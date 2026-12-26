@@ -13,7 +13,7 @@ namespace Commander.Core.Cards
     {
         private const string LaterStep = "the next end step|your next end step|the next turn's upkeep|your next upkeep|your next main phase|your next first main phase|end of combat";
         private static readonly Regex LaterFirst = new Regex($@"^At (?:the beginning of )?(?<when>{LaterStep}), (?<rest>.+)$", Options);
-        private static readonly Regex LaterLast = new Regex($@"^(?<rest>.+?) at (?:the beginning of )?(?<when>{LaterStep})$", Options);
+        private static readonly Regex LaterLast = new Regex($@"^(?<rest>.+?) at (?:the beginning of )?(?<when>{LaterStep})(?: if (?<if>[^,.]+))?$", Options);
 
         /// <summary>A sentence that happens later. The ability it sets up knows what "it" was.</summary>
         private Effect ParseLater(string text)
@@ -29,6 +29,13 @@ namespace Commander.Core.Cards
                 var targets = _scope.Targets.Count;
                 var effect = ParseClause(rest);
                 if (effect == null || _scope.Targets.Count != targets) return null;
+                if (match.Groups["if"].Success)
+                {
+                    // "If it has mana value 3 or less" is asked then, and not now.
+                    var condition = ParseCondition(match.Groups["if"].Value);
+                    if (condition == null) return null;
+                    effect = new Conditional(condition, effect);
+                }
                 if (!isFirst && effect is Sequence several && several.Steps.Count > 1 && rest.Contains(" and ")) return null;
                 return new SetUpTrigger(Capitalize(rest.Substring(0, 1)) + rest.Substring(1), ParseLaterStep(match.Groups["when"].Value), effect);
             });

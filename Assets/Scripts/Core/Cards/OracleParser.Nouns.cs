@@ -38,6 +38,9 @@ namespace Commander.Core.Cards
 
             /// <summary>For "mana value X or less", with the X that is chosen for the cost.</summary>
             public bool LimitIsX;
+
+            /// <summary>For "that player controls" after "target player": which one of the targets that is.</summary>
+            public int? OfTarget;
         }
 
         private static readonly Regex Qualifier = new Regex(@"^(?<rest>.+?),? (?:" +
@@ -184,7 +187,9 @@ namespace Commander.Core.Cards
             {
                 var players = _scope.ThatPlayer;
                 if (players == null) return false;
-                conditions.Add((card, context) => players.Find(context).Any(p => p.PlayerId == card.ControllerId));
+                noun.OfTarget = players.TargetIndex;
+                // While targets are still chosen, TargetSpec.FitsAfter decides which ones go together.
+                conditions.Add((card, context) => (noun.OfTarget != null && context.Item == null && context.Targets.Count <= noun.OfTarget) || players.Find(context).Any(p => p.PlayerId == card.ControllerId));
             }
             else if (match.Groups["other"].Success) filter.ExcludesSource = true;
             else if (match.Groups["giver"].Success)
@@ -510,7 +515,7 @@ namespace Commander.Core.Cards
             if ((lower == "that land" || lower == "that enchantment") && FindEventCard(lower.Substring(5)) is CardSet ofEvent) return _scope.It = ofEvent;
             if (_scope.Original != null && Regex.IsMatch(lower, "^that (?:creature|permanent|card|land|artifact|enchantment|planeswalker)$")) return _scope.It = _scope.Original;
             if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = (lower.StartsWith("those", StringComparison.Ordinal) ? _scope.Those : null) ?? _scope.That;
-            if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return _scope.Mention(CardSet.Attached);
+            if (AttachedOne.IsMatch(text)) return _scope.Mention(CardSet.Attached);
 
             // Only abilities of permanents keep track of what they have exiled.
             if (Regex.IsMatch(lower, "^the exiled cards?$")) return _isSpell ? null : _scope.Mention(CardSet.ExiledWithSource);
@@ -622,13 +627,18 @@ namespace Commander.Core.Cards
                     Total = limit,
                     CanStop = target.Groups["upto"].Success || isAnyNumber || (isSome && i > 0),
                     IsDistinct = count > 1 || (target.Groups["other"].Success && first > 0),
-                    DistinctFrom = count > 1 && !target.Groups["other"].Success ? first : 0
+                    DistinctFrom = count > 1 && !target.Groups["other"].Success ? first : 0,
+                    FitsAfter = noun.OfTarget is int whose && whose < first ? BelongsTo(whose) : null
                 });
             }
             // In "destroy target land an opponent controls. That player ...", that is its controller.
             _scope.ControlledTarget = count == 1 && noun.Filter.Side == Side.Opponent && noun.Zone == ZoneType.Battlefield ? CardSet.Target(first) : null;
             return _scope.Mention(count == 1 ? CardSet.Target(first) : TargetRange(first, count));
         }
+
+        /// <summary>For "target permanents that player controls" and "target cards from their graveyard", where "that player" is an earlier target.</summary>
+        private static Func<GameTarget, IReadOnlyList<GameTarget>, GameState, bool> BelongsTo(int index) => (target, before, state) =>
+            target.CardId is int id && before.Count > index && before[index].PlayerId is int whose && (state.GetCard(id) is var card && card.Zone == ZoneType.Battlefield ? card.ControllerId : card.OwnerId) == whose;
 
         private static CardSet TargetRange(int first, int count) =>
             new CardSet("the targets", c => Enumerable.Range(first, count).SelectMany(i => CardSet.Target(i).Find(c)));
@@ -806,7 +816,7 @@ namespace Commander.Core.Cards
                 case "basic land types among lands you control":
                     return new Amount(text, c => BasicLandTypes.Count(type => c.Controller.Battlefield.Any(card => card.Effective.HasType("Land") && card.Effective.HasType(type))));
                 case "card discarded this way":
-                case "cards discarded this way": return _scope.DiscardedBy == null && _scope.DiscardedTogether != null ? _scope.DiscardedTogether : Amount.ThatMany;
+                case "cards discarded this way": return _scope.DiscardedBy == null && _scope.DiscardedTogether != null ? _scope.DiscardedTogether : ParseThisWayAmount(text);
                 case "life lost this way": return Amount.ThatMany;
                 // What really was drawn: a draw can be replaced, and a library can be empty.
                 case "card drawn this way": return new Amount(text, c => DrawnThisWay(c).Count());

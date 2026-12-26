@@ -248,6 +248,7 @@ namespace Commander.Core.Engine
             {
                 if (targets[i].IsNone) continue;
                 var others = targets.Where((_, n) => n != i).ToList();
+                context.Targets = targets.Skip(item.TargetSpecs[i].Start).ToList();
                 var options = Targeting.GetLegalTargets(item.TargetSpecs[i], context, others).Where(t => t != targets[i]).Select(CreateTargetOption).ToList();
                 if (options.Count == 0) continue;
                 if (!mustChange) options.Insert(0, new ChoiceOption("Keep " + State.NameOf(targets[i])) { Target = targets[i] });

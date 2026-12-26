@@ -524,7 +524,7 @@ namespace Commander.Core.Cards
                 var who = p.AddPlayerTarget(TargetSpec.Player);
                 var first = p._scope.Targets.Count;
                 var filter = new CardFilter("cards in that player's graveyard") { Where = (card, c) => c.Targets.Count <= index || c.Targets[index].PlayerId == null || card.OwnerId == c.Targets[index].PlayerId };
-                for (var i = 0; i < WordIn(m, "n"); i++) p._scope.Targets.Add(new TargetSpec("target card from their graveyard", filter, ZoneType.Graveyard) { IsOptional = true, CanStop = true, IsDistinct = true });
+                for (var i = 0; i < WordIn(m, "n"); i++) p._scope.Targets.Add(new TargetSpec("target card from their graveyard", filter, ZoneType.Graveyard) { IsOptional = true, CanStop = true, IsDistinct = true, FitsAfter = BelongsTo(index) });
                 var cards = TargetRange(first, WordIn(m, "n"));
                 return p.Then(m, new Act(c =>
                 {

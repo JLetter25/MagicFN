@@ -212,12 +212,15 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>What an Aura or Equipment is attached to. With an article or in the plural, it is about anything that has an Aura or Equipment.</summary>
+        private static readonly Regex AttachedOne = new Regex("^(?:equipped creature|enchanted (?:creature|permanent|land|artifact|planeswalker|enchantment|Forest|Island|Swamp|Mountain|Plains))$", Options);
+
         /// <summary>Which card an ability is about. "Anything" means that the phrase was not understood.</summary>
         private (TriggerSubject Subject, CardFilter Cards) ParseSubject(string text)
         {
             text = text.Trim();
             if (text == "~") return (TriggerSubject.Source, null);
-            if (Regex.IsMatch(text, "^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$", Options)) return (TriggerSubject.Attached, null);
+            if (AttachedOne.IsMatch(text)) return (TriggerSubject.Attached, null);
             var filter = ParsePermanents(Regex.Replace(text, "^(?:an?|each|all) ", "", Options)) ?? ParseSeveralKinds(text);
             return filter == null ? (TriggerSubject.Anything, null) : (TriggerSubject.Matching, filter);
         }

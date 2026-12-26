@@ -779,6 +779,13 @@ namespace Commander.Tests
                     "Ephara has lifelink and indestructible as long as you control at least three other enchantments.\nWhenever another enchantment you control " +
                     "enters, draw a card.", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Invasion of Tolvada", "{3}{W}{B}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\n" +
+                    "When this Siege enters, return target nonbattle permanent card from your graveyard to the battlefield.", defense: "5"),
+                Card("The Broken Sky", "", "Enchantment",
+                    "Creature tokens you control get +1/+0 and have lifelink.\nAt the beginning of your end step, create a 1/1 white and black Spirit creature " +
+                    "token with flying.")),
+            TestCards.TwoFaced("transform",
                 Card("Invasion of Zendikar", "{3}{G}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
                     "transformed.)\nWhen this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.", defense: "3"),
@@ -882,6 +889,12 @@ namespace Commander.Tests
                 Card("The Ringhart Crest", "{1}{G}", "Legendary Artifact",
                     "As The Ringhart Crest enters, choose a creature type.\n{T}: Add {G}. Spend this mana only to cast a creature spell of the chosen type or a " +
                     "legendary creature spell.")),
+            TestCards.TwoFaced("transform",
+                Card("Kruin Outlaw", "{1}{R}{R}", "Creature — Human Rogue Werewolf",
+                    "First strike\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.", "2", "2"),
+                Card("Terror of Kruin Pass", "", "Creature — Werewolf",
+                    "Double strike\nWerewolves you control have menace. (A creature with menace can't be blocked except by two or more creatures.)\nAt the " +
+                    "beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.", "3", "3")),
             TestCards.TwoFaced("transform",
                 Card("Kuja, Genome Sorcerer", "{2}{B}{R}", "Legendary Creature — Human Mutant Wizard",
                     "At the beginning of your end step, create a tapped 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, this token " +

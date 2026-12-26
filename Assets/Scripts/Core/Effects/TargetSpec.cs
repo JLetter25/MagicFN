@@ -64,6 +64,17 @@ namespace Commander.Core.Effects
             return copy;
         }
 
+        /// <summary>How many targets of other modes come before those of its own mode.</summary>
+        internal int Start { get; private set; }
+
+        /// <summary>The same for a mode after others. What it says about other targets is only about those of its own mode (601.2c).</summary>
+        internal TargetSpec StartingAt(int start)
+        {
+            var copy = (TargetSpec)MemberwiseClone();
+            copy.Start = start;
+            return copy;
+        }
+
         /// <summary>For "up to one target".</summary>
         public bool IsOptional { get; internal set; }
 
@@ -143,7 +154,11 @@ namespace Commander.Core.Effects
         internal Func<GameTarget, IReadOnlyList<GameTarget>, GameState, bool> FitsAfter { get; set; }
 
         /// <summary>Whether this target goes together with the ones that were chosen before it.</summary>
-        internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, EffectContext context) => GoesWith(target, before, context.State) && FitsAfter?.Invoke(target, before.ToList(), context.State) != false && (Total == null || Total.Allows(target, before, context));
+        internal bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, EffectContext context)
+        {
+            var own = before.Skip(Start).ToList();
+            return GoesWith(target, own, context.State) && FitsAfter?.Invoke(target, own, context.State) != false && (Total == null || Total.Allows(target, own, context));
+        }
 
         private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Skip(DistinctFrom).Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
@@ -267,7 +282,7 @@ namespace Commander.Core.Effects
                 var isNeeded = !specs[i].IsOptional || specs[i].IsRequired?.Invoke(context) == true || (specs[i].Number != null && !specs[i].CanStop && !specs[i].IsNeededIfPossible && !specs[i].IsBeyondX(context));
                 if (!isNeeded) continue;
                 // Distinct targets with the same wording share one pool, so it has to be large enough for all of them.
-                var needed = specs[i].IsDistinct ? specs.Take(i + 1).Count(s => s.Text == specs[i].Text) : 1;
+                var needed = specs[i].IsDistinct ? specs.Take(i + 1).Count(s => s.Text == specs[i].Text && s.Start == specs[i].Start) : 1;
                 if (GetLegalTargets(specs[i], context).Take(needed).Count() < needed) return false;
             }
             return CanChooseRest(specs, new List<GameTarget>(), context);

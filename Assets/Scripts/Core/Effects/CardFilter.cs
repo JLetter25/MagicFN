@@ -292,7 +292,10 @@ namespace Commander.Core.Effects
             c => c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => p.PlayerId != c.ControllerId));
 
         public static PlayerSet Target(int index = 0) => new PlayerSet("target player", c =>
-            index < c.Targets.Count && c.Targets[index].PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+            index < c.Targets.Count && c.Targets[index].PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>()) { TargetIndex = index };
+
+        /// <summary>For "target player": which one of the targets that is. Null for everybody else.</summary>
+        internal int? TargetIndex { get; private set; }
 
         /// <summary>The player in the event that set off the trigger, such as whoever cast the spell.</summary>
         public static PlayerSet TriggerPlayer => new PlayerSet("that player", c =>

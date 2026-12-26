@@ -125,6 +125,8 @@ Changes are first listed under Unreleased. To make a version:
   - Green Slime also counters an ability whose artifact was sacrificed for it, whatever it looked like last (113.7a), and Scourge of the Throne attacks again when it is gone before its ability resolves (608.2h).
   - What Legion Loyalist says about blocks also counts for creatures that come later in the turn (611.2c), the price of Champions of Minas Tirith is for one combat, and Shiko and Narset, Unified copies only
     spells that target a permanent or a player. Aurora Phoenix also sees cascade that another card has given.
+  - The mana of Thieving Varmint pays for spells that you don't own. Before, it could not pay for anything. Nightkin Ambusher looks at the protector of a battle that it attacks (508.5), and Mangara, the
+    Diplomat still counts attackers that have died since.
 - **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a
   card is the reason when its ability cannot be used.
   - When you look at the top card of your library, one question shows the card and names everything that can happen to it: "Forest is on top of your library", with "Put it onto the battlefield tapped"

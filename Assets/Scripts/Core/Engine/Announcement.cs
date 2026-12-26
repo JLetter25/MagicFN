@@ -995,7 +995,7 @@ namespace Commander.Core.Engine
         {
             var purpose = Face != null ? ManaPurpose.Cast(Card, FaceIndex) : Ability is ActivatedAbility activated ? ManaPurpose.Activate(Card, activated) : ManaPurpose.Activate(Card);
             purpose.HasX = Mana?.XCount > 0;
-            if (Face != null) purpose.Option = NamesOfOptions;
+            if (Face != null) (purpose.Option, purpose.CasterId) = (NamesOfOptions, Player.PlayerId);
             return purpose;
         }
 

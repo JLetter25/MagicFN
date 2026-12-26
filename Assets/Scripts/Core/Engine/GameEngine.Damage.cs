@@ -103,7 +103,7 @@ namespace Commander.Core.Engine
         {
             var (source, changes) = (part.Source, new List<DamageChange>());
             var card = target.CardId is int id ? State.GetCard(id) : null;
-            var fitting = FindDamageRules(rules, source, target, damage.IsCombat);
+            var fitting = FindDamageRules(rules, part, target, damage.IsCombat);
             var isProtected = card?.IsProtectedFrom(source) ?? State.GetPlayer(target.PlayerId.Value).IsProtectedFrom(source);
             var isShielded = card?.GetCounters(CounterType.Shield) > 0;
             if (fitting.Count == 0 && !isProtected && !isShielded) return changes;
@@ -120,7 +120,7 @@ namespace Commander.Core.Engine
         private const string AllPrevented = "all of it";
 
         /// <param name="rules">All that say something about damage at the moment.</param>
-        private List<ActiveStatic> FindDamageRules(IReadOnlyList<ActiveStatic> rules, CardInstance source, GameTarget target, bool isCombatDamage)
+        private List<ActiveStatic> FindDamageRules(IReadOnlyList<ActiveStatic> rules, DamagePart part, GameTarget target, bool isCombatDamage)
         {
             var harmedCard = target.CardId is int id ? State.GetCard(id) : null;
             var harmed = State.GetPlayer(target.PlayerId ?? harmedCard.ControllerId);
@@ -129,14 +129,15 @@ namespace Commander.Core.Engine
                 var rule = r.Ability.Rule;
                 if ((rule.OnlyCombat && !isCombatDamage) || (rule.OnlyNoncombat && isCombatDamage)) return false;
                 if ((rule.OnlyToPlayers && harmedCard != null) || (rule.OnlyToPermanents && harmedCard == null)) return false;
-                if (!r.IsAbout(State.GetPlayer(source.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
+                if (!r.IsAbout(State.GetPlayer(part.ControllerId)) || !RuleChange.IsAbout(rule.Harmed, r.ControllerId, harmed.PlayerId)) return false;
                 if (rule.Shield?.IsUsed == true || rule.Shield?.Left <= 0) return false;
-                if (rule.HarmedPlayerId != null && rule.HarmedPlayerId != target.PlayerId) return false;
+                if (rule.HarmedOnly != null && !rule.HarmedOnly.Any(h => h.Target.Equals(target) && (harmedCard == null || h.ZoneChanges == harmedCard.ZoneChangeCount))) return false;
                 if (rule.HarmedSideOf != null && rule.HarmedSideOf != harmed.PlayerId) return false;
                 if (rule.HarmsEnchantedPlayer && (target.PlayerId == null || r.Source.AttachedToPlayerId != target.PlayerId)) return false;
                 if (rule.HarmsChosenPlayer && r.Source.ChosenPlayerId != harmed.PlayerId) return false;
                 if (rule.HarmedCards != null && (harmedCard == null ? !rule.IncludesPlayer : !r.Fits(rule.HarmedCards, harmedCard))) return false;
-                return r.Fits(rule.Cards, source);
+                if (rule.DealtBy != null && !rule.DealtBy.Any(d => d.Deals(part))) return false;
+                return rule.Cards == null || part.Fits(rule.Cards, new EffectContext(State, r.Source, r.ControllerId));
             }).ToList();
         }
 
@@ -169,9 +170,9 @@ namespace Commander.Core.Engine
             {
                 By = by, Name = by.Source?.Name, Key = (by.Ability, by.Source), Kind = (by.Ability, by.Source), Change = n => ApplyTo(n, by, left), IsUsedUp = rule.Shield != null, Left = left, IsForEachSource = rule.IsForEachSource
             };
-            if (rule.IsRedirection)
+            if (rule.Taker != null)
             {
-                change.To = FindTaker(by, part.Source, target);
+                change.To = FindTaker(by, part, target);
                 change.Change = n => n - Math.Min(n, left ?? n);
                 return change.To == null ? null : change;
             }
@@ -210,10 +211,9 @@ namespace Commander.Core.Engine
         /// Who is dealt the damage instead. Null when the effect does nothing, because that permanent is no longer there or cannot be dealt damage, or
         /// the player has left the game (614.9).
         /// </summary>
-        private GameTarget? FindTaker(ActiveStatic by, CardInstance source, GameTarget target)
+        private GameTarget? FindTaker(ActiveStatic by, DamagePart part, GameTarget target)
         {
-            var rule = by.Ability.Rule;
-            var taker = rule.FindsTaker?.Invoke(source) ?? (rule.RedirectsTo.Find(new EffectContext(State, by.Source, by.ControllerId)).FirstOrDefault() is CardInstance found ? GameTarget.Card(found.InstanceId) : GameTarget.None);
+            var taker = by.Ability.Rule.Taker.Find(new EffectContext(State, by.Source, by.ControllerId), part, target);
             if (taker.IsNone || taker.Equals(target)) return null;
             if (taker.PlayerId is int playerId) return State.GetPlayer(playerId).HasLost ? (GameTarget?)null : taker;
             return State.TryGetCard(taker.CardId.Value, out var card) && CanBeDealtDamage(card) ? taker : (GameTarget?)null;
@@ -471,16 +471,16 @@ namespace Commander.Core.Engine
                 var shield = change.IsUsedUp ? change.By.Ability?.Rule.Shield : null;
                 part.Changed.Add(change.Key);
                 if (step.EndsAll && (change.IsPrevention || change.To != null)) damage.Ends.Add((step.Target, change.Key));
+                if (shield != null) damage.Shields.Add(shield);
                 if (shield?.Left is int left) shield.Left = left - taken;
                 if (change.To is GameTarget to)
                 {
-                    if (shield != null) damage.Shields.Add(shield);
                     damage.Log.Add($"{taken} damage from {part.Source.Name} is dealt to {State.NameOf(to)} instead.");
                     if (step.After > 0) damage.Parts.Add(new DamagePart(part.Source, to, taken, part.LastKnown, part.Changed));
                 }
                 else if (change.IsPrevention)
                 {
-                    if (change.By.Ability != null) damage.Prevented.Add(new PreventedDamage(change.By, part.Source, step.Target, step.Much, change.By.Ability.Rule.IsReplacement ? 0 : taken));
+                    damage.Prevented.Add(new PreventedDamage(change.By, change.Key, part, step.Target, step.Much, change.By.Ability?.Rule.IsReplacement == true ? 0 : taken));
                     if (change.Kind.Equals(CounterType.Shield)) damage.Shielded.Add(State.GetCard(step.Target.CardId.Value));
                     else if (change.By.Ability == null) damage.Log.Add($"{State.NameOf(step.Target)} has protection from {part.Source.Name}.");
                     else if (taken > 0 && !change.By.Ability.Rule.IsReplacement) damage.Log.Add(step.After == 0 ? $"The damage from {part.Source.Name} is prevented." : $"{taken} damage from {part.Source.Name} is prevented.");
@@ -576,16 +576,16 @@ namespace Commander.Core.Engine
         /// <summary>615.5: what else happens for prevented damage, right after the rest of it has been dealt.</summary>
         private void FinishPrevention(List<PreventedDamage> prevented)
         {
-            foreach (var shield in prevented.Select(p => p.By.Ability.Rule.Shield).Where(s => s != null)) shield.IsUsed = !(shield.Left > 0);
-            foreach (var group in prevented.Where(p => p.By.Ability.Rule.WhenPrevented != null)
-                .GroupBy(p => (p.By.Ability, p.By.Source, p.Target.PlayerId, p.Target.CardId, From: p.By.Ability.Rule.IsForEachSource ? p.Source : null)).ToList())
+            foreach (var group in prevented.Where(p => p.By.Ability?.Rule.WhenPrevented != null)
+                .GroupBy(p => (p.Key, To: p.By.Ability.Rule.CountsTogether ? GameTarget.None : p.Target, From: p.By.Ability.Rule.IsForEachSource ? p.Part.Source : null)).ToList())
             {
                 var first = group.First();
-                first.By.Ability.Rule.WhenPrevented(this, new EffectContext(State, first.By.Source, first.By.ControllerId), first.Source, first.Target, group.Sum(p => p.Amount));
+                first.By.Ability.Rule.WhenPrevented(this, new EffectContext(State, first.By.Source, first.By.ControllerId) { Prevented = first.Part }, first.Part.Source, first.Target, group.Sum(p => p.Amount));
             }
-            foreach (var group in prevented.Where(p => p.Really > 0 && p.Target.PlayerId != null).GroupBy(p => p.Target.PlayerId))
+            // Once for each effect that has prevented some of what is dealt at the same time (615.13).
+            foreach (var group in prevented.Where(p => p.Really > 0 && p.Target.PlayerId != null).GroupBy(p => (p.Key, p.Target.PlayerId)))
             {
-                Trigger(new TriggerEvent(TriggerType.DamagePrevented) { PlayerId = group.Key, Amount = group.Sum(p => p.Really) });
+                Trigger(new TriggerEvent(TriggerType.DamagePrevented) { PlayerId = group.Key.PlayerId, Amount = group.Sum(p => p.Really) });
             }
         }
 

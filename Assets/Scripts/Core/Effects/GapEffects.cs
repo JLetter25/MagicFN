@@ -104,15 +104,6 @@ namespace Commander.Core.Effects
 
     internal static class GapScripts
     {
-        /// <summary>For the rest of the turn, a permanent is dealt all damage that would be dealt to you and your permanents (614.9).</summary>
-        public static void TakeDamage(EffectContext c, CardSet cards)
-        {
-            if (!(cards.Find(c).FirstOrDefault(o => o.Zone == ZoneType.Battlefield) is CardInstance taker)) return;
-            var then = taker.ZoneChangeCount;
-            var rule = new RuleChange(RuleType.Damage) { Harmed = Side.You, RedirectsTo = new CardSet(taker.Name, _ => taker.ZoneChangeCount == then ? new[] { taker } : Array.Empty<CardInstance>()) };
-            c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"All damage that would be dealt to you and permanents you control is dealt to {taker.Name} instead.") { Rule = rule }, Duration.EndOfTurn);
-        }
-
         /// <summary>The nonland card is what "it" means afterwards.</summary>
         public static void ExileUntilNonland(EffectContext c)
         {

@@ -356,7 +356,7 @@ namespace Commander.Core.Cards
             if (ParseLater(text) is Effect later) return later;
             if (Try(() => ParseForEachOpponentUnless(text) ?? ParseVote(text)) is Effect together) return together;
             if (text.IndexOf("your choice of ", StringComparison.OrdinalIgnoreCase) >= 0 && ParseYourChoice(text) is Effect chosen) return chosen;
-            if (Try(() => ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
+            if (Try(() => ParsePreventedThisWay(text) ?? ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
 
             // "Draw a card, then sacrifice ~ unless you pay {2}": only the last part depends on it.
             var match = Unless.Match(text);
@@ -523,7 +523,7 @@ namespace Commander.Core.Cards
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);
-            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text) ?? Apply(DamageCardRules, text) ?? Apply(DesignationRules, text) ?? Apply(TurningRules, text) ?? Apply(PlaytestCardRules, text);
+            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text) ?? Apply(DesignationRules, text) ?? Apply(TurningRules, text) ?? Apply(PlaytestCardRules, text);
         }
 
         private Effect ParsePredicate(PlayerSet who, string text)
@@ -1029,11 +1029,17 @@ namespace Commander.Core.Cards
             return effect;
         }
 
-        /// <summary>
-        /// Damage divided among the targets from this one on. Each of them gets at least 1, so there cannot be more targets
-        /// than damage.
-        /// </summary>
+        /// <summary>Damage divided among the targets from this one on.</summary>
         private Effect Divide(Amount amount, int first)
+        {
+            ShareOut(amount, "damage", first);
+            return new DivideDamage(amount, first, _scope.Targets.Count - first);
+        }
+
+        /// <summary>
+        /// A number is divided among the targets from this one on. Each of them gets at least 1, so there cannot be more targets than that.
+        /// </summary>
+        private void ShareOut(Amount amount, string what, int first)
         {
             var targets = _scope.Targets;
             if (int.TryParse(amount.Text, out var number))
@@ -1045,8 +1051,7 @@ namespace Commander.Core.Cards
                 // X can be 0, and then there is no target.
                 for (var i = first; i < targets.Count; i++) (targets[i].NeedsX, targets[i].IsOptional) = (i - first + 1, true);
             }
-            ShareAmongTargets(first, new Division(amount, "damage"));
-            return new DivideDamage(amount, first, targets.Count - first);
+            ShareAmongTargets(first, new Division(amount, what));
         }
 
         private void ShareAmongTargets(int first, Division division)

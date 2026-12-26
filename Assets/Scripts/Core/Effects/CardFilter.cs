@@ -308,6 +308,10 @@ namespace Commander.Core.Effects
         public static PlayerSet ControllerOf(CardSet cards) =>
             new PlayerSet("controller of " + cards.Text, c => cards.Recall(c).Select(card => c.State.GetPlayer(c.Remember(card).ControllerId)).Distinct());
 
+        /// <summary>For "that source's controller" after damage was prevented. For a source that is gone it is whoever controlled it last.</summary>
+        internal static PlayerSet ControllerOfPreventedSource =>
+            new PlayerSet("that source's controller", c => c.Prevented == null ? Array.Empty<PlayerState>() : new[] { c.State.GetPlayer(c.Prevented.ControllerId) });
+
         public static PlayerSet OwnerOf(CardSet cards) =>
             new PlayerSet("owner of " + cards.Text, c => cards.Recall(c).Select(card => c.State.GetPlayer(card.OwnerId)).Distinct());
 

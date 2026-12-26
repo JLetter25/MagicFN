@@ -153,6 +153,13 @@ namespace Commander.Core.State
         public CardSnapshot LastKnown { get; }
         public IReadOnlyList<string> Keywords => LastKnown?.Keywords ?? Source.Effective.Keywords;
 
+        /// <summary>Whose source it is, or was.</summary>
+        public int ControllerId => LastKnown?.ControllerId ?? Source.ControllerId;
+        public int ZoneChangeCount => LastKnown?.ZoneChangeCount ?? Source.ZoneChangeCount;
+
+        /// <summary>What is gone counts as it last was (608.2h).</summary>
+        public bool Fits(CardFilter sources, EffectContext context) => LastKnown == null ? sources.Matches(Source, context) : sources.MatchesSnapshot(LastKnown, context);
+
         // These two change until everything is decided.
         public GameTarget Target { get; set; }
         public int Amount { get; set; }
@@ -183,13 +190,19 @@ namespace Commander.Core.State
     /// <summary>Damage that one effect prevented, or that it would have prevented if that were possible.</summary>
     internal sealed class PreventedDamage
     {
-        public PreventedDamage(ActiveStatic by, CardInstance source, GameTarget target, int amount, int really)
+        public PreventedDamage(ActiveStatic by, object key, DamagePart part, GameTarget target, int amount, int really)
         {
-            (By, Source, Target, Amount, Really) = (by, source, target, amount, really);
+            (By, Key, Part, Target, Amount, Really) = (by, key, part, target, amount, really);
         }
 
+        /// <summary>The ability or effect that did it. Without one for protection and for shield counters.</summary>
         public ActiveStatic By { get; }
-        public CardInstance Source { get; }
+
+        /// <summary>The same for everything that one effect prevents.</summary>
+        public object Key { get; }
+
+        /// <summary>What would have been dealt.</summary>
+        public DamagePart Part { get; }
         public GameTarget Target { get; }
 
         /// <summary>What the rest of the effect is about.</summary>

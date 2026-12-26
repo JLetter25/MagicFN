@@ -7,14 +7,6 @@ namespace Commander.Core.Cards
 {
     public enum Rounding { Up, Down }
 
-    /// <summary>What is left of "prevent the next 3 damage" or "the next time ..., prevent that damage".</summary>
-    internal sealed class DamageShield
-    {
-        /// <summary>Null for all the damage of one moment.</summary>
-        public int? Left { get; set; }
-        public bool IsUsed { get; set; }
-    }
-
     public enum RuleType
     {
         /// <summary>The controller may vote one more time whenever they vote.</summary>
@@ -516,16 +508,18 @@ namespace Commander.Core.Cards
         /// <summary>For "for each 1 damage prevented this way": gets what would have dealt it, who would have been dealt it, and how much.</summary>
         internal System.Action<Engine.IGameEffects, EffectContext, CardInstance, GameTarget, int> WhenPrevented { get; set; }
 
+        /// <summary>For WhenPrevented: once for all damage of the moment, no matter to how many it would be dealt.</summary>
+        internal bool CountsTogether { get; set; }
+
         /// <summary>For WhenPrevented: greater than zero when that is good for whoever would have been dealt the damage, less than zero when it is bad, and zero when that depends.</summary>
         internal int Worth { get; set; }
         public bool OnlyNoncombat { get; internal set; }
 
-        /// <summary>For Damage: the permanent that is dealt the damage instead.</summary>
-        public CardSet RedirectsTo { get; internal set; }
+        /// <summary>For Damage: who is dealt it instead. Null when it is not redirected.</summary>
+        internal DamageTaker Taker { get; set; }
 
-        /// <summary>For Damage: who is dealt it instead, when that can be a player or depends on what would deal it. Null for nobody.</summary>
-        internal System.Func<CardInstance, GameTarget?> FindsTaker { get; set; }
-        internal bool IsRedirection => RedirectsTo != null || FindsTaker != null;
+        /// <summary>For Damage: only what one of these objects deals. Null for what the other properties say.</summary>
+        internal System.Collections.Generic.IReadOnlyList<DamageDealer> DealtBy { get; set; }
 
         /// <summary>For SkipsStep. The beginning of combat stands for the whole combat phase.</summary>
         public TurnStep Step { get; internal set; }
@@ -544,8 +538,8 @@ namespace Commander.Core.Cards
         /// <summary>For Damage: "you and creatures you control", so the player as well as those cards.</summary>
         public bool IncludesPlayer { get; internal set; }
 
-        /// <summary>For Damage: only this player.</summary>
-        internal int? HarmedPlayerId { get; set; }
+        /// <summary>For Damage: only what would be dealt to one of these. A permanent that has left and come back is another one.</summary>
+        internal System.Collections.Generic.IReadOnlyList<(GameTarget Target, int ZoneChanges)> HarmedOnly { get; private set; }
 
         /// <summary>For Prevents: the damage is replaced and not prevented, so damage that can't be prevented is too.</summary>
         internal bool IsReplacement { get; set; }
@@ -556,14 +550,12 @@ namespace Commander.Core.Cards
         /// <summary>For Damage: only this player and the permanents they control.</summary>
         internal int? HarmedSideOf { get; set; }
 
-        /// <summary>For Damage: only what would be dealt to this player or permanent, as long as it stays there.</summary>
-        internal void ProtectOnly(State.GameState state, GameTarget target)
-        {
-            HarmedPlayerId = target.PlayerId;
-            if (!(target.CardId is int id)) return;
-            var count = state.GetCard(id).ZoneChangeCount;
-            HarmedCards = new CardFilter(state.GetCard(id).Name) { Where = (card, _) => card.InstanceId == id && card.ZoneChangeCount == count };
-        }
+        /// <summary>For Damage: only what would be dealt to these players and permanents, as long as they stay there.</summary>
+        internal void HarmOnly(GameState state, System.Collections.Generic.IEnumerable<GameTarget> targets) =>
+            HarmedOnly = targets.Select(t => (t, t.CardId is int id ? state.GetCard(id).ZoneChangeCount : 0)).ToList();
+
+        /// <summary>For an effect that creates the same rule each time, with a shield of its own.</summary>
+        internal RuleChange Copy() => (RuleChange)MemberwiseClone();
 
         // For ExtraMana. The times are for what the permanent itself produces.
         public System.Collections.Generic.IReadOnlyList<ManaType> AddsMana { get; internal set; }

@@ -399,7 +399,7 @@ namespace Commander.Core.Cards
                 return Replace(m, new ReplacementEffect(ReplacementType.CreateTokens) { Player = Side.You, ExtraToken = token(null), OnlyWithTokensOf = m.Groups["kind"].Length > 0 ? Capitalize(m.Groups["kind"].Value.Trim()) : null });
             }),
             new StaticRule("if you would draw a card while you have no cards in hand, draw two cards instead", (p, m) =>
-                Replace(m, new ReplacementEffect(ReplacementType.Draw) { Player = Side.You, Times = 2 }, p.ParseCondition("you have no cards in hand"))),
+                new[] { new StaticAbility(m.Value) { Condition = p.ParseCondition("you have no cards in hand"), Rule = new RuleChange(RuleType.DrawsOtherwise) { Player = Side.You, Instead = new DrawCards(PlayerSet.You, 2) } } }),
             new StaticRule("if you would gain life while you have (?<n>\\d+) or less life, you gain twice that much life instead", (p, m) =>
                 Replace(m, new ReplacementEffect(ReplacementType.GainLife) { Player = Side.You, Times = 2 }, p.ParseCondition($"you have {m.Groups["n"].Value} or less life"))),
 

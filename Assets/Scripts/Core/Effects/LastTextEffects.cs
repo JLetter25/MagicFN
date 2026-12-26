@@ -37,7 +37,7 @@ namespace Commander.Core.Effects
             c.Game.DealDamage(c.Source.InstanceId, chosen.Where(p => p.Number == highest).Select(p => GameTarget.Player(p.Player.PlayerId)).ToList(), highest);
             var others = chosen.Where(p => p.Number != lowest).Select(p => p.Player).ToList();
             foreach (var player in others) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, Ids(player.Hand))) yield return request;
-            foreach (var player in others) c.Game.DrawCards(player.PlayerId, count);
+            foreach (var player in others) foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;
         }
 
         /// <summary>"Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them."</summary>

@@ -91,7 +91,7 @@ namespace Commander.Core.Effects
                 chosen.Add((player, cards));
             }
             foreach (var (player, cards) in chosen) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, cards)) yield return request;
-            foreach (var (player, cards) in chosen.Where(o => o.Cards.Count > 0)) c.Game.DrawCards(player.PlayerId, cards.Count);
+            foreach (var (player, cards) in chosen.Where(o => o.Cards.Count > 0)) foreach (var request in Draws.Take(c, player.PlayerId, cards.Count)) yield return request;
         }
 
         /// <summary>Doomsday: five cards from library and graveyard stay as the library, in the order in which they are chosen.</summary>

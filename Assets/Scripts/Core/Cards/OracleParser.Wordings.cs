@@ -431,30 +431,12 @@ namespace Commander.Core.Cards
             new Rule("put (?:the cards in )?(?:your|their) hand on the bottom of (?:your|their) library in any order, then draw that many cards", (p, m) =>
             {
                 var who = p._who;
-                return new Act(c =>
-                {
-                    foreach (var player in who.Find(c))
-                    {
-                        // The order makes no difference to anybody but the player, who does not see these cards again soon.
-                        var hand = player.Hand.Select(x => x.InstanceId).ToList();
-                        c.Game.MoveCards(hand, ZoneType.Library, toLibraryBottom: true);
-                        c.Game.DrawCards(player.PlayerId, hand.Count);
-                    }
-                });
+                return new Script(c => LateScripts.HandToBottom(c, who));
             }),
             new Rule("shuffle (?:the cards from )?(?:your|their) hand into (?:your|their) library, then draw that many cards", (p, m) =>
             {
                 var who = p._who;
-                return new Act(c =>
-                {
-                    var counts = who.Find(c).Select(o => (Player: o, o.Hand.Count)).ToList();
-                    foreach (var (player, count) in counts)
-                    {
-                        c.Game.MoveCards(player.Hand.Select(x => x.InstanceId).ToList(), ZoneType.Library);
-                        c.Game.Shuffle(player.PlayerId);
-                    }
-                    foreach (var (player, count) in counts) c.Game.DrawCards(player.PlayerId, count);
-                });
+                return new Script(c => Draws.ShuffleHandsAndDraw(c, who));
             })
         };
 
@@ -569,7 +551,7 @@ namespace Commander.Core.Cards
                 if (Regex.IsMatch(text, " targets?$", Options))
                 {
                     // Any targets, which may be players.
-                    var count = text.Contains("three") ? 3 : text.Contains("two") ? 2 : 6;
+                    var count = text.Contains("three") ? 3 : text.Contains("two") ? 2 : MaximumTargets;
                     var start = p._scope.Targets.Count;
                     for (var i = 0; i < count; i++) p._scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = i > 0 || text.StartsWith("up", StringComparison.OrdinalIgnoreCase), CanStop = true });
                     return p.Divide(number, start);
@@ -818,7 +800,13 @@ namespace Commander.Core.Cards
                 var kinds = new[] { "Aura", "Equipment" }.Where(match.Groups["kinds"].Value.Contains).ToArray();
                 var cards = match.Groups["what"].Value == "~" ? _scope.This : _scope.It;
                 if (cards == null) return null;
-                return new Amount(text, c => c.State.Battlefield.Count(o => o.AttachedToId != null && kinds.Any(o.Effective.HasType) && cards.Recall(c).Any(x => x.InstanceId == o.AttachedToId)));
+                // What was attached to a permanent that is gone, as it left the battlefield (608.2h).
+                return new Amount(text, c =>
+                {
+                    var there = cards.Find(c);
+                    return cards.Recall(c).Sum(x => there.Contains(x) ? c.State.Battlefield.Count(o => o.AttachedToId == x.InstanceId && kinds.Any(o.Effective.HasType))
+                        : c.Remember(x).Attachments.Count(a => kinds.Contains(a.Type)));
+                });
             }
             match = Regex.Match(text, "^creatures? attacking you$", Options);
             if (match.Success) return new Amount(text, c => c.State.Combat?.Attackers.Count(a => a.Target.PlayerId == c.ControllerId) ?? 0);

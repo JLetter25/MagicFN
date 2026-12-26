@@ -250,7 +250,21 @@ namespace Commander.Core.Engine
         private int FindExtra(int x)
         {
             var generic = Mana.Generic + x * Mana.XCount;
-            return _leavesOneMana && generic > 0 && Mana.ManaValue == Mana.Generic ? Math.Max(ExtraGeneric, 1 - generic) : ExtraGeneric;
+            var extra = ExtraGeneric + _extraByManaValue.Where(c => c.Spells(x)).Sum(c => c.More);
+            return _leavesOneMana && generic > 0 && Mana.ManaValue == Mana.Generic ? Math.Max(extra, 1 - generic) : extra;
+        }
+
+        /// <summary>For spells with {X}, what costs more or less from a certain mana value on. X counts for that, and it is not known before it is chosen.</summary>
+        private readonly List<(Func<int, bool> Spells, int More)> _extraByManaValue = new List<(Func<int, bool>, int)>();
+        private bool HasXInManaCost => Face?.ManaCost?.XCount > 0;
+        private int FindManaValue(int x) => Face.ManaCost.ManaValue + x * Face.ManaCost.XCount;
+
+        /// <summary>False when something forbids the spell with this X, or when it costs too much only with this X.</summary>
+        internal bool AllowsX(int x)
+        {
+            if (!HasXInManaCost) return true;
+            if (ActionRules.FindForbidding(State, Player, Card, FaceIndex, FindManaValue(x)) != null) return false;
+            return _extraByManaValue.Count == 0 || GetPhyrexianChoices(x).Any();
         }
 
         // What has been chosen so far.
@@ -369,7 +383,8 @@ namespace Commander.Core.Engine
             if (Face != null && Mana == null) return $"{name} has no mana cost, so it cannot be cast this way.";
             if (FindCostProblem() is string problem) return problem;
             if (!GetPhyrexianChoices(0).Any()) return DescribeMissingMana(name);
-            return Context.IsXOpen && NeedsFittingX && !GetPossibleX().Any() ? $"No X that you can pay fits for {name}." : null;
+            if (!HasX && !AllowsX(0)) return $"You can't cast {name} with that mana value now.";
+            return Context.IsXOpen && (NeedsFittingX || !AllowsX(0)) && !GetPossibleX().Any() ? $"No X that you can pay fits for {name}." : null;
         }
 
         private string DescribeMissingMana(string name)
@@ -521,6 +536,7 @@ namespace Commander.Core.Engine
         {
             var all = Enumerable.Range(0, GetMaximumX() + 1).Where(n => n >= MinimumX);
             var specs = TargetSpecs;
+            if (HasXInManaCost) all = all.Where(AllowsX);
             if (!NeedsFittingX) return all;
             return all.Where(n =>
             {
@@ -556,7 +572,7 @@ namespace Commander.Core.Engine
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();
             var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player) : Player.ManaPool.Total;
             if (Mana.XCount > 0) available += FindHelpers().Select(h => h.Card).Distinct().Count();
-            var x = Mana.XCount == 0 ? 0 : available / Mana.XCount + Math.Max(0, -ExtraGeneric);
+            var x = Mana.XCount == 0 ? 0 : available / Mana.XCount + Math.Max(0, -ExtraGeneric) + _extraByManaValue.Sum(c => Math.Max(0, -c.More));
             while (x > 0 && !GetPhyrexianChoices(x).Any()) x--;
             return x;
         }
@@ -626,9 +642,13 @@ namespace Commander.Core.Engine
             var changes = State.FindStatics(s => s.CostChange != null).Where(s =>
             {
                 var change = s.Ability.CostChange;
+                var isByX = HasXInManaCost && change.Spells.LimitsManaValue && change.Times == null && change.TimesFor == null && change.TimesForCaster == null && !change.IsForEachTarget && change.IfTarget == null && change.Less?.Colors.Any() != true;
                 if (change.Caster != Side.Any && (s.ControllerId == Player.PlayerId) != (change.Caster == Side.You)) return false;
                 if (change.Applies?.Invoke(new EffectContext(State, s.Source, s.ControllerId), Player, Card) == false) return false;
-                return change.Spells.MatchesSpell(Card, FaceIndex, new EffectContext(State, s.Source, change.Spells.Side == Side.Any ? Player.PlayerId : s.ControllerId));
+                var context = new EffectContext(State, s.Source, change.Spells.Side == Side.Any ? Player.PlayerId : s.ControllerId);
+                if (!isByX) return change.Spells.MatchesSpell(Card, FaceIndex, context);
+                _extraByManaValue.Add((x => change.Spells.MatchesSpell(Card, FaceIndex, context, FindManaValue(x)), (change.More?.Generic ?? 0) - (change.Less?.Generic ?? 0)));
+                return false;
             }).ToList();
             foreach (var found in changes.Where(s => s.Ability.CostChange.IsForTargets))
             {

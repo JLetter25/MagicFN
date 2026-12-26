@@ -24,6 +24,9 @@ namespace Commander.Tools
         /// <summary>What only people read. An echo of the rules text would hide that a word of it was not understood.</summary>
         private static readonly HashSet<string> OnlyForPeople = new HashSet<string> { "Text", "_question", "ImplementedLines", "UnimplementedLines", "IsRegistered", "question", "text" };
 
+        /// <summary>How many targets of one spell or ability are written down one by one.</summary>
+        private const int MostTargets = 12;
+
         private readonly StringBuilder _result = new StringBuilder();
         private readonly HashSet<object> _open = new HashSet<object>(ReferenceEqualityComparer.Instance);
         private readonly bool _isForReading;
@@ -67,13 +70,15 @@ namespace Commander.Tools
             if (value is IEnumerable list)
             {
                 _result.Append('[');
-                var isFirst = true;
-                foreach (var item in list)
+                var items = list.Cast<object>().ToList();
+                // "Any number of targets" has a specification for each of them, which are all alike.
+                var most = value is IEnumerable<TargetSpec> ? MostTargets : items.Count;
+                for (var i = 0; i < items.Count && i < most; i++)
                 {
-                    if (!isFirst) _result.Append(", ");
-                    isFirst = false;
-                    Write(item);
+                    if (i > 0) _result.Append(", ");
+                    Write(items[i]);
                 }
+                if (items.Count > most) _result.Append($" and {items.Count - most} more");
                 _result.Append(']');
             }
             else WriteFields(value, kind);

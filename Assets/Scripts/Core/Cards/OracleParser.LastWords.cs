@@ -83,7 +83,7 @@ namespace Commander.Core.Cards
                 var number = ParseWord(m.Groups["n"].Value.ToLowerInvariant());
                 var who = new PlayerSet("those players", c => Enumerable.Range(start, 2).SelectMany(i => PlayerSet.Target(i).Find(c)).Distinct());
                 if (number < 1) return null;
-                return new Sequence(new Manifest(who, number) { IsFromHand = true }, m.Groups["draw"].Success ? new Act(c => c.Game.DrawCards(c.ControllerId, c.Selected.Count)) : (Effect)new Nothing());
+                return new Sequence(new Manifest(who, number) { IsFromHand = true }, m.Groups["draw"].Success ? new Script(c => Draws.Take(c, c.ControllerId, c.Selected.Count)) : (Effect)new Nothing());
             }),
             new Rule(@"Create a token that's a copy of one of them\.", (p, m) =>
             {

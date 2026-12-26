@@ -128,7 +128,7 @@ namespace Commander.Core.Cards
             new Rule(@"~ deals (?<n>two|three|four|five) times X damage to each of up to X targets\.", (p, m) =>
             {
                 p._scope.UsesX = true;
-                return p.DamageEach(Amount.X.Times(ParseWord(m.Groups["n"].Value.ToLowerInvariant())), 10, true);
+                return p.DamageEach(Amount.X.Times(ParseWord(m.Groups["n"].Value.ToLowerInvariant())), MaximumTargets, true);
             })
         };
 
@@ -139,8 +139,13 @@ namespace Commander.Core.Cards
             {
                 _scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = true, CanStop = true, NeedsX = isX ? i + 1 : 0 });
             }
-            var steps = Enumerable.Range(start, count).Select(i => (Effect)new DealDamage(amount, i)).ToArray();
-            return new Sequence(steps);
+            // All of them are dealt it at the same time.
+            return new Act(c =>
+            {
+                var (targets, much) = (c.Targets.Skip(start).Take(count).Where(t => !t.IsNone).ToList(), amount.Evaluate(c));
+                c.Game.DealDamage(c.Source.InstanceId, targets, much);
+                c.LastAmount = Math.Max(0, much) * targets.Count;
+            });
         }
 
         private static readonly Regex TokenOfTarget = new Regex("^create an? .*token that's a copy of (?:another )?target [^,.]+\\.$", Options);

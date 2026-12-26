@@ -111,7 +111,7 @@ namespace Commander.Core.Effects
             foreach (var loser in losers)
             {
                 c.Game.ChangeLife(loser.PlayerId, -2);
-                c.Game.DrawCards(c.ControllerId, 1);
+                foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
             }
         }
 
@@ -426,7 +426,7 @@ namespace Commander.Core.Effects
             yield return ask;
             if (ask.IsYes)
             {
-                c.Game.DrawCards(c.ControllerId, 1);
+                foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
                 yield break;
             }
             foreach (var request in new Mill(PlayerSet.You, count) { SelectsCards = true }.Run(c)) yield return request;
@@ -590,7 +590,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.CardId == null) yield break;
                 foreach (var request in c.Game.PutOntoBattlefield(ask.CardId.Value, c.ControllerId, true)) yield return request;
-                c.Game.DrawCards(c.ControllerId, 1);
+                foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
             }
         }
 
@@ -745,7 +745,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Malcolm(EffectContext c)
         {
             if (c.IsSourceStillThere) c.Game.AddCounters(c.Source.InstanceId, "chorus", 1);
-            c.Game.DrawCards(c.ControllerId, 1);
+            foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
             if (c.Controller.Hand.Count == 0) yield break;
             var ask = Pick(c, c.Controller, "discard a card.", c.Controller.Hand, "Discard {0}");
             yield return ask;
@@ -783,7 +783,7 @@ namespace Commander.Core.Effects
             if (ask.Value == 0) yield break;
             var payment = new Outcome();
             foreach (var request in c.Game.Pay(c.ControllerId, Cost.OfMana("{" + ask.Value + "}"), "Draw cards?", c.Source, payment)) yield return request;
-            if (payment.IsSuccess) c.Game.DrawCards(c.ControllerId, ask.Value);
+            if (payment.IsSuccess) foreach (var request in Draws.Take(c, c.ControllerId, ask.Value)) yield return request;
         }
 
         /// <summary>"If you haven't added mana with this ability this turn, you may add X mana of any one color, where X is the number of Islands target opponent controls."</summary>
@@ -803,11 +803,11 @@ namespace Commander.Core.Effects
             var opponents = OpponentsOf(c).ToList();
             var drew = opponents.Count(o => c.State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == o.PlayerId) >= 2);
             var lands = opponents.Count(o => c.State.History.Count(e => e.Type == TriggerType.EntersBattlefield && e.PlayerId == o.PlayerId && e.Card.Effective.HasType("Land")) >= 2);
-            if (drew > 0) c.Game.DrawCards(c.ControllerId, drew);
+            foreach (var request in Draws.Take(c, c.ControllerId, drew)) yield return request;
             foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), lands)) yield return request;
         }
 
-        public static void Selvala(EffectContext c)
+        public static IEnumerable<ChoiceRequest> Selvala(EffectContext c)
         {
             var players = PlayerSet.Everyone.Find(c);
             var cards = players.Select(p => p.Library.FirstOrDefault()).Where(o => o != null).ToList();
@@ -818,20 +818,22 @@ namespace Commander.Core.Effects
                 c.Game.AddMana(c.ControllerId, Enumerable.Repeat(ManaType.G, count).ToArray());
                 c.Game.ChangeLife(c.ControllerId, count);
             }
-            foreach (var player in players) c.Game.DrawCards(player.PlayerId, 1);
+            foreach (var player in players) foreach (var request in Draws.Take(c, player.PlayerId, 1)) yield return request;
         }
 
+        /// <summary>"Each player may draw a card, then each player who drew a card this way gains 1 life." Everybody decides before anybody draws (101.4).</summary>
         public static IEnumerable<ChoiceRequest> Kwain(EffectContext c)
         {
-            foreach (var player in PlayerSet.Everyone.Find(c))
+            var before = PlayerSet.Everyone.Find(c).Select(p => (Player: p, Drawn: Draws.CountThisTurn(c.State, p.PlayerId))).ToList();
+            var willing = new List<PlayerState>();
+            foreach (var (player, _) in before.Where(o => c.State.CanDraw(o.Player)))
             {
                 var ask = YesOrNo(c, player, "draw a card and gain 1 life?", "Draw a card", "Don't draw");
                 yield return ask;
-                if (!ask.IsYes) continue;
-                var before = player.Hand.Count;
-                c.Game.DrawCards(player.PlayerId, 1);
-                if (player.Hand.Count > before) c.Game.ChangeLife(player.PlayerId, 1);
+                if (ask.IsYes) willing.Add(player);
             }
+            foreach (var player in willing) foreach (var request in Draws.Take(c, player.PlayerId, 1)) yield return request;
+            foreach (var (player, drawn) in before) if (Draws.CountThisTurn(c.State, player.PlayerId) > drawn) c.Game.ChangeLife(player.PlayerId, 1);
         }
 
         public static IEnumerable<ChoiceRequest> SeizeTheSpotlight(EffectContext c)
@@ -855,7 +857,7 @@ namespace Commander.Core.Effects
             foreach (var effect in new Effect[] { new GainControl(These(taken), Duration.EndOfTurn), new UntapPermanent(These(taken)), new GrantKeywordUntilEot(These(taken), Keyword.Haste) }) effect.Run(c).ToList();
             foreach (var _ in fortune)
             {
-                c.Game.DrawCards(c.ControllerId, 1);
+                foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
                 foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), 1)) yield return request;
             }
         }
@@ -865,7 +867,10 @@ namespace Commander.Core.Effects
             var that = PlayerSet.TriggerPlayer.Find(c).FirstOrDefault();
             if (that == null) yield break;
             bool HasMost(Func<PlayerState, int> count) => c.State.LivingPlayers.All(o => o == that || count(o) < count(that));
-            if (HasMost(o => o.Hand.Count)) c.Game.DrawCards(c.ControllerId, 1);
+            if (HasMost(o => o.Hand.Count))
+            {
+                foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
+            }
             if (HasMost(o => o.Battlefield.Count(card => card.Effective.HasType("Land"))))
             {
                 foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), 1)) yield return request;
@@ -886,17 +891,21 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Ardenn(EffectContext c)
         {
             var host = CardSet.Target().Find(c).FirstOrDefault();
-            if (host == null) yield break;
+            var player = PlayerSet.Target().Find(c).FirstOrDefault();
+            if (host == null && player == null) yield break;
             var done = new List<CardInstance>();
             while (true)
             {
-                var options = c.Controller.Battlefield.Where(o => (o.IsAura || o.IsEquipment) && o.AttachedToId != host.InstanceId && o != host && !done.Contains(o)).ToList();
+                var options = c.Controller.Battlefield.Where(o => (o.IsAura || o.IsEquipment) && !done.Contains(o) && (host != null
+                    ? o.AttachedToId != host.InstanceId && SceneScripts.CanBeAttached(o, host, c)
+                    : o.AttachedToPlayerId != player.PlayerId && SceneScripts.CanEnchant(o, player))).ToList();
                 if (options.Count == 0) yield break;
-                var ask = Pick(c, c.Controller, $"attach what to {host.Name}?", options, "Attach {0}", "Attach nothing more");
+                var ask = Pick(c, c.Controller, $"attach what to {host?.Name ?? player.Name}?", options, "Attach {0}", "Attach nothing more");
                 yield return ask;
                 if (ask.CardId == null) yield break;
                 done.Add(c.State.GetCard(ask.CardId.Value));
-                c.Game.Attach(ask.CardId.Value, host.InstanceId);
+                if (host != null) c.Game.Attach(ask.CardId.Value, host.InstanceId);
+                else c.Game.AttachToPlayer(ask.CardId.Value, player.PlayerId);
             }
         }
 
@@ -917,7 +926,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes)
                 {
-                    c.Game.SetTapped(card.InstanceId, true);
+                    c.Game.SetTapped(card.InstanceId, true, owner.PlayerId);
                     yield break;
                 }
             }
@@ -1024,7 +1033,7 @@ namespace Commander.Core.Effects
         {
             var card = c.Controller.Library.FirstOrDefault();
             if (card != null) c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
-            if (card == null || !card.Face.IsLand) c.Game.DrawCards(c.ControllerId, 1);
+            if (card == null || !card.Face.IsLand) foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
             else foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, true)) yield return request;
         }
 

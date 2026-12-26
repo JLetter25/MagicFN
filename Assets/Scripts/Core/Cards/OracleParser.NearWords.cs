@@ -193,8 +193,10 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, "^(?<who>opponents?|players?) (?<limit>(?:who|with) .+)$", Options);
             if (match.Success && ParsePlayerLimit(match.Groups["limit"].Value) is Func<PlayerState, EffectContext, bool> fits)
             {
-                var all = match.Groups["who"].Value.StartsWith("o", StringComparison.OrdinalIgnoreCase) ? PlayerSet.Opponents : PlayerSet.Everyone;
-                return new Amount(text, c => all.Find(c).Count(p => fits(p, c)));
+                var isOpponents = match.Groups["who"].Value.StartsWith("o", StringComparison.OrdinalIgnoreCase);
+                // Who lost life this turn still counts after losing the game.
+                var isPast = match.Groups["limit"].Value.EndsWith(" this turn", StringComparison.OrdinalIgnoreCase);
+                return new Amount(text, c => (isPast ? c.State.Players : c.State.LivingPlayers).Count(p => !(isOpponents && p.PlayerId == c.ControllerId) && fits(p, c)));
             }
             match = Regex.Match(text, "^greatest number of creatures you control that have a creature type in common$", Options);
             return match.Success ? MostOfOneType : null;

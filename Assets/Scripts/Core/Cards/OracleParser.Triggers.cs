@@ -71,7 +71,7 @@ namespace Commander.Core.Cards
                     SharedLimit = limit,
                     Condition = condition,
                     IsAlsoInCommandZone = isAlsoInCommandZone,
-                    Zone = onlyIn ?? ((FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield)
+                    Zone = onlyIn ?? ((FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source && when.Subject != TriggerSubject.Attached ? ZoneType.Graveyard : ZoneType.Battlefield)
                 }, minimum, maximum);
                 _behavior.Triggers.Add(ability);
                 _scope.KeepsThisAbility?.Abilities.Triggers.Add(ability);

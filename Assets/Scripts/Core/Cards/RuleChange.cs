@@ -98,8 +98,6 @@ namespace Commander.Core.Cards
         /// <summary>"Whenever you tap a land for mana, add an additional {G}" and "it produces twice as much".</summary>
         ExtraMana,
 
-        /// <summary>"If you would draw a card while your library has no cards in it, you win the game instead."</summary>
-        WinsInsteadOfDrawing,
         IgnoresLegendRule,
 
         /// <summary>"If you would flip a coin, instead flip two coins and ignore one."</summary>
@@ -414,6 +412,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "you may instead".</summary>
         internal bool IsChoice { get; set; }
+
+        /// <summary>For "except the first one you draw in each of your draw steps".</summary>
+        internal bool ExceptFirstInDrawStep { get; set; }
 
         /// <summary>For "while your library has no cards in it".</summary>
         internal bool OnlyWithoutLibrary { get; set; }

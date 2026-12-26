@@ -41,16 +41,30 @@ namespace Commander.Core.Effects
             else foreach (var request in new SearchLibrary(filter, places) { IsTapped = true }.Run(c)) yield return request;
         }
 
-        /// <summary>For Soulfire Eruption.</summary>
+        /// <summary>For Soulfire Eruption: one target after the other, in turn order. You choose the order among those of the same player.</summary>
         public static IEnumerable<ChoiceRequest> Erupt(EffectContext c, int firstTarget)
         {
             var exiled = new List<int>();
-            foreach (var target in c.Targets.Skip(firstTarget).Where(t => !t.IsNone).ToList())
+            var targets = c.Targets.Skip(firstTarget).Where(t => !t.IsNone).ToList();
+            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).ToList())
             {
-                foreach (var request in new ExileTop(PlayerSet.You, 1).Run(c)) yield return request;
-                if (!c.Selected.Any()) continue;
-                exiled.AddRange(c.Selected);
-                c.Game.DealDamage(c.Source.InstanceId, target, c.State.GetCard(c.Selected[0]).ManaValue);
+                var theirs = targets.Where(t => (t.PlayerId ?? c.State.GetCard(t.CardId.Value).ControllerId) == player.PlayerId).ToList();
+                while (theirs.Count > 0)
+                {
+                    var next = theirs[0];
+                    if (theirs.Count > 1)
+                    {
+                        var ask = new ChoiceRequest(ChoiceType.Target, c.ControllerId, $"{c.Source.Name}: for which target do you exile the next card?",
+                            theirs.Select((t, i) => new ChoiceOption(t.PlayerId == null ? c.State.GetCard(t.CardId.Value).Name : player.Name, t.CardId, i) { Target = t }), c.Source.InstanceId);
+                        yield return ask;
+                        next = theirs[ask.Value];
+                    }
+                    theirs.Remove(next);
+                    foreach (var request in new ExileTop(PlayerSet.You, 1).Run(c)) yield return request;
+                    if (!c.Selected.Any()) continue;
+                    exiled.AddRange(c.Selected);
+                    c.Game.DealDamage(c.Source.InstanceId, next, c.State.GetCard(c.Selected[0]).ManaValue);
+                }
             }
             c.Selected.Clear();
             c.Selected.AddRange(exiled);
@@ -99,7 +113,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Rampage(EffectContext c)
         {
             c.Game.Destroy(c.State.Battlefield.Where(o => o.Effective.HasType("Artifact") && o.ControllerId != c.ControllerId).Select(o => o.InstanceId).ToList());
-            var broken = c.State.History.Count(e => e.Type == TriggerType.PutIntoGraveyard && e.CameFrom == ZoneType.Battlefield && e.Snapshot?.Looks.HasType("Artifact") == true);
+            var broken = c.State.History.Count(e => e.Type == TriggerType.Dies && e.Snapshot?.Looks.HasType("Artifact") == true);
             foreach (var request in new ExileTop(PlayerSet.You, broken).Run(c)) yield return request;
             var creatures = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Exile && o.Face.HasType("Creature")).ToList();
             c.Selected.Clear();
@@ -172,7 +186,8 @@ namespace Commander.Core.Effects
             foreach (var player in players) counts[player.PlayerId] = permanents.Count(o => o.OwnerId == player.PlayerId);
             c.Game.MoveCards(permanents.Select(o => o.InstanceId).ToList(), ZoneType.Library);
             foreach (var player in players) c.Game.Shuffle(player.PlayerId);
-            var revealed = players.SelectMany(o => o.Library.Take(counts[o.PlayerId])).ToList();
+            // Tokens count as permanents, but they are no cards that could be revealed.
+            var revealed = players.SelectMany(o => o.Library.Where(card => !card.IsToken).Take(counts[o.PlayerId])).ToList();
             foreach (var player in players) c.Game.Write($"{player.Name} reveals {string.Join(", ", revealed.Where(o => o.OwnerId == player.PlayerId).Select(o => o.Name).DefaultIfEmpty("nothing"))}.");
             var first = revealed.Where(o => new[] { "Artifact", "Creature", "Land" }.Any(o.Face.HasType)).Select(o => o.InstanceId).ToList();
             foreach (var request in c.Game.PutOntoBattlefieldTogether(first, o => o.OwnerId, false)) yield return request;

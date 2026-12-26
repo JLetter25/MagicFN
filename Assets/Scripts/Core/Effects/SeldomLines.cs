@@ -36,9 +36,9 @@ namespace Commander.Core.Effects
                     {
                         var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which permanent do you tap? {left} more to tap.", options, "Tap {0}");
                         yield return ask;
-                        c.Game.SetTapped(ask.CardId.Value, true);
+                        c.Game.SetTapped(ask.CardId.Value, true, player.PlayerId);
                     }
-                    else c.Game.SetTapped(options[0].InstanceId, true);
+                    else c.Game.SetTapped(options[0].InstanceId, true, player.PlayerId);
                 }
             }
         }
@@ -526,7 +526,7 @@ namespace Commander.Core.Effects
                 c.Game.AddCounters(id, type, -1);
                 removed++;
             }
-            if (removed > 0) c.Game.DrawCards(c.ControllerId, removed);
+            foreach (var request in Draws.Take(c, c.ControllerId, removed)) yield return request;
         }
 
         /// <summary>For Arna Kennerüd: the copy enters attached to the same creature.</summary>

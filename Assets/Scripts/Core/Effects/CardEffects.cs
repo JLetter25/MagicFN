@@ -346,12 +346,23 @@ namespace Commander.Core.Effects
 
         internal override bool IsPossible(EffectContext context) => _cards.IsWhole || _cards.Find(context).Any(c => context.Game.CanGetCounters(c.InstanceId, _type));
 
-        protected override void Apply(EffectContext context)
+        protected override void Apply(EffectContext context) => Put(context);
+
+        /// <returns>How often this was done: twice when Doubling Season has put twice as many there.</returns>
+        internal int Put(EffectContext context)
         {
             // Counted once, because the counters themselves may change the number: "put X +1/+1 counters on each creature you
             // control, where X is this creature's power".
             var amount = Math.Max(0, _amount.Evaluate(context));
-            foreach (var card in _cards.Find(context)) context.Game.AddCounters(card.InstanceId, _type, amount);
+            var times = 0;
+            foreach (var card in _cards.Find(context))
+            {
+                var before = card.GetCounters(_type);
+                context.Game.AddCounters(card.InstanceId, _type, amount);
+                var more = card.GetCounters(_type) - before;
+                if (more > 0) times = Math.Max(times, Math.Max(1, more / amount));
+            }
+            return times;
         }
     }
 

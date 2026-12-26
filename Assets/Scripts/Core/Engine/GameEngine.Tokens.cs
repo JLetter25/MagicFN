@@ -138,7 +138,7 @@ namespace Commander.Core.Engine
                 var token = CreateCard(player.PlayerId, definition, ZoneType.Battlefield, isToken: true);
                 token.IsTapped = (kind.IsTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
                 Raise(new TokenCreated(token.InstanceId, player.PlayerId));
-                AddCountersForEntering(token, entered);
+                GiveOnEntering(token, FindPrintedCounters(token).Concat(FindCountersForEntering(token, entered)), entered);
                 entered.Add(token);
             }
             if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");
@@ -158,7 +158,7 @@ namespace Commander.Core.Engine
             {
                 var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
                 State.AddCard(token);
-                foreach (var request in EnterBattlefield(token, player.PlayerId, kind.IsTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered)) yield return request;
+                foreach (var request in EnterBattlefield(token, player.PlayerId, kind.IsTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered, changes: kind.Changes)) yield return request;
                 // An Aura with nothing to enchant is not created at all.
                 if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
             }

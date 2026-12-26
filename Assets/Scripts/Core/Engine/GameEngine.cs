@@ -40,7 +40,7 @@ namespace Commander.Core.Engine
         private int _processOwnerId;
         private ChoiceRequest _request;
 
-        // The spell or ability that resolves, or the last one that did.
+        // The spell or ability that resolves, or null.
         private StackItem _resolving;
 
         /// <param name="seed">Decides every shuffle and, unless set in the options, the starting player.</param>
@@ -120,7 +120,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>Does something, carries the game on to the next decision, and then tells the listeners.</summary>
-        private void Run(Action start)
+        internal void Run(Action start)
         {
             _guard.Reset(nameof(GameLimits.StepsPerAction), nameof(GameLimits.Recalculations));
             _isRunning = true;
@@ -270,7 +270,7 @@ namespace Commander.Core.Engine
         private Action SkipFault(Exception fault, bool isLast)
         {
             var item = _process != null && _resolving != null && State.Stack.Contains(_resolving) ? _resolving : null;
-            _process = null;
+            (_process, _resolving, _acting) = (null, null, null);
             _request = null;
             Raise(new FaultSkipped(item?.Name, fault), $"{item?.Name ?? "Something"} could not be carried out because of a mistake in the program.");
             if (isLast)
@@ -303,7 +303,7 @@ namespace Commander.Core.Engine
             if (_request == null)
             {
                 if (_process.MoveNext()) _request = _process.Current;
-                else _process = null;
+                else (_process, _resolving) = (null, null);
                 return; // If a commander has to be moved, its owner is asked about that first.
             }
 

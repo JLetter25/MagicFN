@@ -403,6 +403,20 @@ namespace Commander.Core.State
             _state.Touch();
         }
 
+        /// <summary>
+        /// Whether a face-down permanent would have its own abilities if it were face up. Without them it has no morph cost that
+        /// anybody could pay (702.37e). It is tried out.
+        /// </summary>
+        internal bool WouldHaveAbilitiesFaceUp()
+        {
+            if (!_state.ContinuousEffects.Any(e => e.Change?.TakesAllAbilities == true) && _state.FindStatics(s => s.Change?.TakesAllAbilities == true).Count == 0) return true;
+            var before = (CurrentFaceIndex, Timestamp);
+            (CurrentFaceIndex, Timestamp) = (FaceWhenUp, _state.NextId);
+            var hasThem = !Effective.HasLostAbilities;
+            (CurrentFaceIndex, Timestamp) = before;
+            return hasThem;
+        }
+
         /// <summary>What the card looks like now, with all effects applied.</summary>
         public Characteristics Effective
         {
@@ -541,11 +555,16 @@ namespace Commander.Core.State
         /// <summary>Checks abilities such as "protection from red" against the colors and types of another card.</summary>
         /// <param name="prefix">For example <see cref="Keyword.ProtectionFrom"/>.</param>
         /// <param name="source">What may have the quality.</param>
-        internal bool HasQualityKeyword(string prefix, CardInstance source) => Effective.Keywords.Any(k =>
-            k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (Quality.Matches(k.Substring(prefix.Length), source, ControllerId) ||
-                (k.EndsWith(Quality.OwnColors, StringComparison.OrdinalIgnoreCase) && Effective.Colors.Intersect(source.Effective.Colors).Any())));
+        internal bool HasQualityKeyword(string prefix, CardInstance source) => Effective.Keywords.Any(k => IsAbout(k, prefix, source));
+
+        private bool IsAbout(string keyword, string prefix, CardInstance source) =>
+            keyword.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (Quality.Matches(keyword.Substring(prefix.Length), source, ControllerId) ||
+                (keyword.EndsWith(Quality.OwnColors, StringComparison.OrdinalIgnoreCase) && Effective.Colors.Intersect(source.Effective.Colors).Any()));
 
         public bool IsProtectedFrom(CardInstance source) => HasQualityKeyword(Keyword.ProtectionFrom, source);
+
+        /// <summary>How many of some abilities are protection from this source. Two effects can give the same one.</summary>
+        internal int CountProtection(Characteristics looks, CardInstance source) => looks.Keywords.Count(k => IsAbout(k, Keyword.ProtectionFrom, source));
 
         /// <summary>A permanent's {T} abilities and attacks need it to be rested, unless it is not a creature or has haste.</summary>
         internal bool IsHeldBySummoningSickness => SummoningSickness && IsCreature && !HasKeyword(Keyword.Haste);

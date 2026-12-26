@@ -16,7 +16,7 @@ namespace Commander.Tests
         /// <summary>Uses a loyalty ability by its place on the card.</summary>
         private static void Loyalty(TestGame game, CardInstance walker, int index, params GameTarget[] targets) => game.Submit(new ActivateAbility(0, walker.InstanceId, index, targets));
 
-        private static void Mill(TestGame game, int player, int count) => Effects(game).Mill(player, game.Player(player).Library.Take(count).Select(c => c.InstanceId).ToList());
+        private static void Mill(TestGame game, int player, int count) => Effects(game).Mill(game.Player(player).Library.Take(count).Select(c => c.InstanceId).ToList());
 
         private static CardDefinition Doom => MockDecks.Card("Doom", "{B}", "Instant", "Destroy target permanent.");
         private static CardDefinition Healing => MockDecks.Card("Healing", "{W}", "Instant", "You gain 3 life.");

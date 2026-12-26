@@ -92,7 +92,6 @@ namespace Commander.Core.Cards
             (@"\bfor each opponent you attacked\.", "for each opponent you attacked this turn."),
             (@"\breturn to the battlefield (target [^.]*?card) in your graveyard( with mana value [^.]+)?\.", "return $1$2 from your graveyard to the battlefield."),
             (@"\bbase power and base toughness\b", "base power and toughness"),
-            (@"\bwith ([a-z]+) and all creature types\. It's still a land\b", "with $1 and changeling. It's still a land"),
             (@"\bmana of any type can be spent to cast (?:that spell|those spells|spells this way)\b", "you may spend mana as though it were mana of any type to cast that spell"),
             (@"^Creatures you control have ""([^""]+?) to gain a Class level\.""$", "Creatures you control have \"$1 to gain a Class level\""),
             (@"\bto your hand, then choose an opponent\. ", "to your hand. Choose an opponent. "),
@@ -103,7 +102,6 @@ namespace Commander.Core.Cards
             (@"^(~ gets \+\d+/\+\d+) as long as (your life total is at least [^,.]+)\.$", "As long as $2, $1."),
             (@"\bpay eight \{E\}\. If you pay, untap all creatures you control, and after this phase\b", "pay {E}{E}{E}{E}{E}{E}{E}{E}. If you do, untap all creatures you control and after this phase"),
             (@"\bput an? ([a-z]+ counter) on each of up to one (target [a-z]+) and up to one (target [a-z]+)\.", "put an $1 on up to one $2. Put an $1 on up to one $3."),
-            (@"\bup to three target creatures and/or other planeswalkers\b", "up to three other target creatures and/or planeswalkers"),
             (@"\bput a number of (\+1/\+1 counters) on (up to one other target creature you control) equal to ([^.]+)\.", "put a number of $1 equal to $3 on $2."),
             (@"\b(it's a \d+/\d+ creature in addition to its other types) and it has\b", "$1 and has"),
             (@"^During your turn, as long as ~ has one or more loyalty counters on (?:him|her|it), (?:he|she|it)'s ", "As long as it's your turn and ~ has one or more loyalty counters on it, ~ is "),
@@ -519,7 +517,7 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Amount>[] MoreMiddleAmounts =
         {
-            new Reading<Amount>("(?:~'s|its) loyalty", (p, m) => new Amount(m.Value, c => c.Source.GetCounters(CounterType.Loyalty))),
+            new Reading<Amount>("(?:~'s|its) loyalty", (p, m) => Amount.CountersOn(CardSet.Source, CounterType.Loyalty)),
             // After "draw a card and reveal it". The card is what was selected.
             new Reading<Amount>("the drawn card's mana value", (p, m) => new Amount(m.Value, c => c.Selected.Select(id => c.State.GetCard(id).ManaValue).DefaultIfEmpty(0).Max())),
             new Reading<Amount>("the greatest mana value among your commanders", (p, m) => new Amount(m.Value, c => c.State.Cards.Where(o => o.IsCommander && o.OwnerId == c.ControllerId).Select(o => o.ManaValue).DefaultIfEmpty(0).Max())),

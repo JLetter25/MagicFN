@@ -145,7 +145,7 @@ namespace Commander.Core.Engine
             }
             if (when.Fits?.Invoke(happened, context) == false) return false;
             return FitsHistory(when, source, happened, context) && EffectContext.ForEvent(State, source, happened).Allows(ability) &&
-                   (!when.IsOncePerMoment || IsNewMoment(ability, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(grant == 0 ? ability.SharedLimit ?? ability : (ability.SharedLimit ?? ability, grant)));
+                   (!when.IsOncePerMoment || IsNewMoment(ability, when, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(grant == 0 ? ability.SharedLimit ?? ability : (ability.SharedLimit ?? ability, grant)));
         }
 
         private static bool FitsSubject(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)

@@ -70,7 +70,7 @@ namespace Commander.Core.Effects
             if (card == null) yield break;
             while (true)
             {
-                var left = filter.FindIn(ZoneType.Battlefield, c).Where(o => o != card && o.AttachedToId != card.InstanceId).ToList();
+                var left = filter.FindIn(ZoneType.Battlefield, c).Where(o => o.AttachedToId != card.InstanceId && SceneScripts.CanBeAttached(o, card, c)).ToList();
                 if (left.Count == 0) yield break;
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: what do you attach to {card.Name}?", left, "Attach {0}", "Nothing more");
                 yield return ask;

@@ -52,6 +52,11 @@ namespace Commander.Tests
                     "Wretched Bonemass's power and toughness are each equal to the total power of the exiled cards used to craft it.\nThis creature has flying as " +
                     "long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, " +
                     "indestructible, lifelink, menace, protection, reach, trample, and vigilance.", "*", "*")),
+            TestCards.TwoFaced("adventure",
+                Card("An Unexpected Party", "{2}{W}{W}", "Enchantment",
+                    "As this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +2/+2."),
+                Card("At the Door", "{X}{2}{W}", "Sorcery — Adventure",
+                    "Create X 2/2 red Dwarf creature tokens. (Then exile this card. You may cast the enchantment later from exile.)")),
             TestCards.TwoFaced("transform",
                 Card("Archangel Avacyn", "{3}{W}{W}", "Legendary Creature — Angel",
                     "Flash\nFlying, vigilance\nWhen Archangel Avacyn enters, creatures you control gain indestructible until end of turn.\nWhen a non-Angel " +
@@ -711,6 +716,13 @@ namespace Commander.Tests
                 Card("Defiant Thundermaw", "", "Creature — Dragon",
                     "Flying, trample\nWhenever a Dragon you control attacks, it deals 2 damage to any target.", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Invasion of Theros", "{2}{W}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\n" +
+                    "When this Siege enters, search your library for an Aura, God, or Demigod card, reveal it, put it into your hand, then shuffle.", defense: "4"),
+                Card("Ephara, Ever-Sheltering", "", "Legendary Enchantment Creature — God",
+                    "Ephara has lifelink and indestructible as long as you control at least three other enchantments.\nWhenever another enchantment you control " +
+                    "enters, draw a card.", "4", "4")),
+            TestCards.TwoFaced("transform",
                 Card("Invasion of Zendikar", "{3}{G}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
                     "transformed.)\nWhen this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.", defense: "3"),
@@ -981,6 +993,11 @@ namespace Commander.Tests
                     "Flying, vigilance", "1", "3"),
                 Card("Free the Fae", "{1}{U}", "Instant — Adventure",
                     "Mill four cards. Then put an instant, sorcery, or Faerie card from among the milled cards into your hand.")),
+            TestCards.TwoFaced("adventure",
+                Card("Pollen-Shield Hare", "{1}{W}", "Creature — Rabbit",
+                    "Creature tokens you control get +1/+1.", "2", "2"),
+                Card("Hare Raising", "{G}", "Sorcery — Adventure",
+                    "Target creature you control gains vigilance and gets +X/+X until end of turn, where X is the number of creatures you control.")),
             TestCards.TwoFaced("split",
                 Card("Polluted Cistern", "{1}{B}", "Enchantment — Room",
                     "Whenever one or more cards are put into your graveyard from your library, each opponent loses 1 life for each card type among those " +
@@ -1436,6 +1453,14 @@ namespace Commander.Tests
                     "If you tap a basic land for mana, it produces three times as much of that mana instead."),
                 Card("Garenbrig Growth", "{G}", "Sorcery — Adventure",
                     "Return target creature or land card from your graveyard to your hand. (Then exile this card. You may cast the enchantment later from exile.)")),
+            TestCards.TwoFaced("transform",
+                Card("Voldaren Bloodcaster", "{1}{B}", "Creature — Vampire Wizard",
+                    "Flying\nWhenever this creature or another nontoken creature you control dies, create a Blood token. (It's an artifact with \"{1}, {T}, Discard " +
+                    "a card, Sacrifice this token: Draw a card.\")\nWhenever you create a Blood token, if you control five or more Blood tokens, transform this " +
+                    "creature.", "2", "1"),
+                Card("Bloodbat Summoner", "", "Creature — Vampire Wizard",
+                    "Flying\nAt the beginning of combat on your turn, up to one target Blood token you control becomes a 2/2 black Bat creature with flying and " +
+                    "haste in addition to its other types.", "3", "3")),
             TestCards.TwoFaced("transform",
                 Card("Vorinclex", "{3}{G}{G}", "Legendary Creature — Phyrexian Praetor",
                     "Reach, trample\nWhen Vorinclex enters, search your library for up to two Forest cards, reveal them, put them into your hand, then " +

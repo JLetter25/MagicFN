@@ -11,6 +11,17 @@ namespace Commander.Core.Effects
     /// <summary>What happens in the passages of OracleParser.WholeScenes.cs.</summary>
     internal static class SceneScripts
     {
+        /// <summary>For cards that are still in exile at the end of the turn, and the tokens for those of them that are yours.</summary>
+        /// <param name="token">What is created for each card that goes to your graveyard, or null for nothing.</param>
+        public static IEnumerable<ChoiceRequest> BuryRest(EffectContext c, CardSet cards, Func<EffectContext, CardDefinition> token)
+        {
+            var moved = cards.Find(c).ToList();
+            c.Game.MoveCards(moved.Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
+            if (c.State.IsMoveOpen) yield return null;
+            var count = moved.Count(o => o.Zone == ZoneType.Graveyard && o.OwnerId == c.ControllerId);
+            if (token != null && count > 0) foreach (var request in new CreateToken(token, count, PlayerSet.You).Run(c)) yield return request;
+        }
+
         // ---------------------------------------------------------------- What is attached to what
 
         /// <summary>Whether an Aura or Equipment could be on this permanent. (303.4, 301.5)</summary>
@@ -108,6 +119,7 @@ namespace Commander.Core.Effects
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which permanent goes back to its owner's hand? Your other nonland permanents go into their owners' libraries.", player.Battlefield, "Return {0}");
                     yield return ask;
                     c.Game.MoveCard(ask.CardId.Value, ZoneType.Hand);
+                    if (c.State.IsMoveOpen) yield return null;
                 }
                 var rest = player.Battlefield.Where(o => !o.Effective.HasType("Land")).ToList();
                 c.Game.MoveCards(rest.Select(o => o.InstanceId).ToList(), ZoneType.Library);
@@ -306,7 +318,7 @@ namespace Commander.Core.Effects
             if (left.Count == 0) yield break;
             var third = WhichPlayer(c, left, "who creates two Treasure tokens?");
             yield return third;
-            c.Game.CreateTokens(third.Value, Tokens.FindArtifact("Treasure"), 2, false);
+            foreach (var request in c.CreateTokens(third.Value, Tokens.FindArtifact("Treasure"), 2)) yield return request;
         }
 
         /// <summary>For Master of Ceremonies.</summary>
@@ -328,8 +340,13 @@ namespace Commander.Core.Effects
             foreach (var choice in chosen.GroupBy(o => o.Choice).OrderBy(g => g.Key))
             {
                 var players = choice.SelectMany(o => new[] { c.ControllerId, o.PlayerId }).ToList();
-                if (choice.Key == 2) foreach (var id in players) foreach (var request in Draws.Take(c, id, 1)) yield return request;
-                else c.Game.CreateTokens(players.GroupBy(id => id).Select(g => (g.Key, choice.Key == 0 ? Tokens.FindArtifact("Treasure") : Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" }), g.Count(), false)).ToList());
+                if (choice.Key == 2)
+                {
+                    foreach (var id in players) foreach (var request in Draws.Take(c, id, 1)) yield return request;
+                    continue;
+                }
+                var token = choice.Key == 0 ? Tokens.FindArtifact("Treasure") : Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" });
+                foreach (var request in c.CreateTokens(token, players.GroupBy(id => id).Select(g => (g.Key, g.Count())))) yield return request;
             }
         }
 
@@ -419,7 +436,8 @@ namespace Commander.Core.Effects
                 if (!ask.IsYes) (damage, treasures) = (treasures, damage);
             }
             c.Game.DealDamage(c.Source.InstanceId, c.State.Battlefield.Where(o => o.IsCreature).Select(o => GameTarget.Card(o.InstanceId)).ToList(), damage);
-            c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), treasures, false);
+            if (c.State.IsMoveOpen) yield return null;
+            foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), treasures)) yield return request;
         }
 
         /// <summary>For Pippin: protection from the card type of the controller's choice.</summary>

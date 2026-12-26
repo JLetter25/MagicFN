@@ -94,7 +94,7 @@ namespace Commander.Core.Cards
                 });
             }
             if (OfThatEvent.IsMatch(text)) return _scope.ThatMuch;
-            if (OfYourSacrificed.IsMatch(text)) return new Amount(text, c => c.MovedCards.Where(o => o.From == ZoneType.Battlefield && o.To == ZoneType.Graveyard && o.Card.ControllerId == c.ControllerId).Sum(o => o.Card.Toughness));
+            if (OfYourSacrificed.IsMatch(text)) return new Amount(text, c => c.MovedCards.Where(o => o.Card.Cause == MoveCause.Sacrificed && o.Card.ControllerId == c.ControllerId).Sum(o => o.Card.Toughness));
             if (OfExiledSpell.IsMatch(text) && _isSpell && _scope.That == null) return new Amount(text, c => c.MovedCards.Where(o => o.From == ZoneType.Stack).Sum(o => o.Card.ManaValue));
             if (AmongThem.Match(text) is Match among && among.Success)
             {
@@ -145,7 +145,7 @@ namespace Commander.Core.Cards
                 if (n < 1 || token == null) return null;
                 p._scope.Mention(CardSet.Selected);
                 p._scope.Those = CardSet.Selected;
-                return new Act(c => SeldomDeed.SendTokens(c, token(c), n));
+                return new Script(c => SeldomDeed.SendTokens(c, token(c), n));
             }),
             new Rule(@"you may reveal (?:it|that card) and (?<then>.+)", (p, m) =>
             {

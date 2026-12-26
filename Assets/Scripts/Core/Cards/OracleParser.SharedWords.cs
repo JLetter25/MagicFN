@@ -61,7 +61,7 @@ namespace Commander.Core.Cards
         private static readonly Regex KeepsAttached = new Regex("^(?<rule>Enchanted creature [^.]*?has protection from [^.]+)\\. This effect doesn't remove (?:this Aura|~|(?<all>Auras)|(?<yours>Auras and Equipment you control that are already attached to it))\\.$", Options);
         private static readonly Regex Unattaches = new Regex("^Whenever ~ becomes unattached from a permanent, sacrifice that permanent\\.$", Options);
         private static readonly Regex CannotCopy = new Regex("^~ can't be copied\\.$", Options);
-        private static readonly Regex ManaForCounters = new Regex(@"^(?<cost>[^:""]*\b(?:Remove X [a-z]+ counters from ~|Tap X untapped [a-z ]+ you control)): (?<add>Add X mana in any combination of (?:colors|(?:\{[WUBRG]\})(?: and/or \{[WUBRG]\})))\.$", Options);
+        private static readonly Regex ManaForCounters = new Regex(@"^(?<cost>[^:""]*\b(?:Remove X [a-z]+ counters from ~|Tap X untapped [a-z ]+ you control)): (?<add>Add X mana in any combination of (?:colors|(?:\{[WUBRG]\})(?: and/or \{[WUBRG]\}))\.(?: Spend this mana only [^.""]+\.)?)$", Options);
 
         private bool TrySharedLine(string line)
         {
@@ -105,7 +105,7 @@ namespace Commander.Core.Cards
                 // The amount is only known once X is chosen, so it is no option of the automatic payment. It still does not use the stack. (605.3b)
                 var cost = ParseCost(match.Groups["cost"].Value);
                 _scope = new Scope();
-                var add = cost == null || !cost.HasX ? null : ParseSentence(match.Groups["add"].Value);
+                var add = cost == null || !cost.HasX ? null : ParseEffect(match.Groups["add"].Value);
                 if (add == null) return false;
                 _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(line, add)) { IsSpecialAction = true });
                 return true;
@@ -133,7 +133,7 @@ namespace Commander.Core.Cards
                 Player = Side.You, Cards = new CardFilter("your first creature spell each turn", "Creature") { Where = (card, c) => !c.State.History.Any(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && (e.Snapshot?.Looks.HasType("Creature") ?? e.Card.IsCreature)) }
             })),
             new StaticRule(@"players can't cast (?<what>noncreature spells) with \{X\} in their mana costs", (p, m) =>
-                Only(m, new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = new CardFilter("noncreature spells with {X}") { NoneOf = new[] { "Creature" }, Where = (card, _) => card.Face.ManaCost.XCount > 0 } })),
+                Only(m, new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = new CardFilter("noncreature spells with {X}") { NoneOf = new[] { "Creature" }, Where = (card, _) => card.Face.ManaCost?.XCount > 0 } })),
             new StaticRule(@"players can't cast noncreature spells with mana value equal to the chosen number", (p, m) =>
                 Only(m, new RuleChange(RuleType.CannotCast) { Player = Side.Any, Cards = new CardFilter("noncreature spells of the chosen number") { NoneOf = new[] { "Creature" }, Where = (card, c) => c.ChosenType == card.ManaValue.ToString() } })),
             new StaticRule(@"(?<cards>~|enchanted creature) can't be the targets? of (?:non(?<not>[a-z]+) )?spells(?: your opponents control)? or abilities(?: from non(?<same>[a-z]+) sources)? your opponents control", (p, m) =>
@@ -158,7 +158,7 @@ namespace Commander.Core.Cards
                 new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Attached, Change = new Modification { KeywordsOf = c => c.Source.ChosenType == null ? Enumerable.Empty<string>() : new[] { Keyword.ProtectionFrom + c.Source.ChosenType.ToLowerInvariant() } } }
             }),
             new StaticRule(@"unlock costs you pay cost \{(?<n>\d+)\} less", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsUnlock })),
-            new StaticRule(@"plotting cards from your hand costs \{(?<n>\d+)\} less", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsPlot })),
+            new StaticRule(@"plotting cards from your hand costs \{(?<n>\d+)\} less", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsPlot, Cards = new CardFilter("cards from your hand") { Where = (card, _) => card.Zone == ZoneType.Hand } })),
             new StaticRule(@"if you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll", (p, m) => Only(m, new RuleChange(RuleType.RollsOneMore) { Player = Side.You })),
             new StaticRule(@"spells you cast but don't own cost \{(?<n>\d+)\} less to cast", (p, m) => new[]
             {
@@ -317,10 +317,7 @@ namespace Commander.Core.Cards
                 var to = from == null ? null : ParseCards(match.Groups["to"].Value);
                 return to == null || _scope.Targets.Count != index + 1 ? null : new Act(c =>
                 {
-                    foreach (var card in from.FindIn(ZoneType.Battlefield, c).ToList())
-                    {
-                        foreach (var hurt in to.Find(c).ToList()) c.Game.DealDamage(card.InstanceId, GameTarget.Card(hurt.InstanceId), card.Power);
-                    }
+                    c.Game.DealDamage(to.Find(c).SelectMany(hurt => from.FindIn(ZoneType.Battlefield, c).Select(card => (card.InstanceId, GameTarget.Card(hurt.InstanceId), card.Power))).ToList());
                 });
             }
             match = Detains.Match(text);

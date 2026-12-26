@@ -25,6 +25,13 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> Resolve(StackItem item, IGameEffects game);
     }
 
+    /// <summary>How much damage was really dealt. Known when nobody has to decide anything about it any more, see <see cref="GameState.IsMoveOpen"/>.</summary>
+    public sealed class DealtDamage
+    {
+        /// <summary>To everybody together, after everything that adds to damage or prevents it.</summary>
+        public int Total { get; internal set; }
+    }
+
     /// <summary>
     /// The changes an effect can make. State-based actions are checked after the whole effect is done, and
     /// abilities that trigger wait until then as well.
@@ -42,16 +49,16 @@ namespace Commander.Core.Engine
 
         GameState State { get; }
 
-        /// <returns>How much was really dealt, after everything that adds to damage or prevents it.</returns>
-        int DealDamage(int sourceCardId, GameTarget target, int amount);
+        DealtDamage DealDamage(int sourceCardId, GameTarget target, int amount);
 
         /// <summary>Deals this much to each of them at the same time.</summary>
-        /// <returns>How much was really dealt to all of them together.</returns>
-        int DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
+        DealtDamage DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
 
         /// <summary>Deals a different amount to each of them at the same time.</summary>
-        /// <returns>How much was really dealt to all of them together.</returns>
-        int DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
+        DealtDamage DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
+
+        /// <summary>Several sources deal damage at the same time.</summary>
+        DealtDamage DealDamage(IReadOnlyList<(int SourceCardId, GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
         /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
@@ -123,6 +130,12 @@ namespace Commander.Core.Engine
         /// <summary>The same for cards of which some go on top of their owners' libraries, and others on the bottom.</summary>
         void PutIntoLibraries(IReadOnlyList<int> onTop, IReadOnlyList<int> onBottom);
 
+        /// <summary>A card that was not cast for its madness cost goes to the graveyard. Effects still find it there as the card that was discarded (400.7k).</summary>
+        void DeclineMadness(int cardId);
+
+        /// <summary>Puts a card into its owner's library with this many cards on top of it: two for "third from the top". With fewer cards there, it is the last one (401.7).</summary>
+        void PutBeneath(int cardId, int cardsAbove);
+
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
 
@@ -141,23 +154,49 @@ namespace Commander.Core.Engine
         /// <summary>The same for several cards that enter at the same moment.</summary>
         IEnumerable<ChoiceRequest> PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked);
 
-        /// <summary>Puts a card onto the battlefield face down as a Forest land without other types or abilities.</summary>
-        IEnumerable<ChoiceRequest> PutFaceDownAsForest(int cardId, int controllerId);
+        /// <summary>Puts a card onto the battlefield face down as what the effect says that it is, such as a Forest land or a 2/2 Cyberman artifact creature.</summary>
+        /// <param name="cardId">The card.</param>
+        /// <param name="controllerId">Who controls it then.</param>
+        /// <param name="faceIndex">One of <see cref="SpecialFace"/>.</param>
+        /// <param name="isTapped">Whether it enters tapped.</param>
+        IEnumerable<ChoiceRequest> PutFaceDownAs(int cardId, int controllerId, int faceIndex, bool isTapped = false);
 
         /// <summary>Nothing happens to a permanent that is face up already. Instants and sorceries stay face down.</summary>
         IEnumerable<ChoiceRequest> TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
-        void TurnFaceDown(int cardId);
+        void TurnFaceDown(int cardId, int faceIndex = SpecialFace.FaceDown);
+
+        /// <summary>For what a permanent does by itself as something happens to it: it is done before anything else, and nobody can respond to it.</summary>
+        void DoAsItHappens(CardInstance card, Effect does);
+
+        /// <summary>
+        /// Does something in the middle of something else, where nobody can be asked anything, such as what happens for prevented damage. From the
+        /// first question on it waits, and goes on before anything else.
+        /// </summary>
+        void DoAtOnce(int playerId, IEnumerable<ChoiceRequest> what);
+
+        /// <summary>Does what still waits, between two parts of an effect.</summary>
+        IEnumerable<ChoiceRequest> DoWhatHappened();
 
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
-        void Sacrifice(IReadOnlyList<int> cardIds);
+
+        /// <param name="cardIds">What is sacrificed, if that is possible.</param>
+        /// <param name="isByEffect">False when it is not the spell or ability that resolves that asks for it, but an ability of a permanent that enters.</param>
+        void Sacrifice(IReadOnlyList<int> cardIds, bool isByEffect = true);
         void CounterSpell(int cardId);
         void CounterStackItem(int stackItemId);
+
+        /// <summary>
+        /// Creates tokens in a moment when nobody can be asked anything, such as when they come along with something that is replaced. When the player
+        /// may have others instead, they are created right after that. Effects use the other one.
+        /// </summary>
+        /// <returns>What has been created already.</returns>
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
 
-        /// <summary>Creates tokens of several kinds or for several players. All of them enter at the same moment.</summary>
-        /// <param name="tokens">Who creates how many of which.</param>
+        /// <summary>Creates tokens of one or more kinds, also for several players. All of them enter at the same moment.</summary>
+        /// <param name="tokens">Who creates what.</param>
+        /// <param name="created">Gets the new tokens, which may be others than those.</param>
         /// <param name="counters">How many +1/+1 counters each of them enters with.</param>
-        IReadOnlyList<int> CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens, int counters = 0);
+        IEnumerable<ChoiceRequest> CreateTokens(IReadOnlyList<(int PlayerId, TokenKind Kind)> tokens, List<int> created, int counters = 0);
 
         /// <summary>Creates tokens that are copies of permanents. They enter together, but may have to ask something.</summary>
         /// <param name="playerId">Who gets them.</param>
@@ -233,7 +272,11 @@ namespace Commander.Core.Engine
 
         /// <summary>For "You have no maximum hand size for the rest of the game."</summary>
         void RemoveMaximumHandSize(int playerId);
-        void CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn = false);
+        /// <param name="playerId">Who gets it.</param>
+        /// <param name="emblem">What is written on it.</param>
+        /// <param name="onlyThisTurn">For an ability that is no emblem, and ends with the turn.</param>
+        /// <param name="of">For "cards exiled with ~" on the emblem of a planeswalker: that one. Null when it makes no difference.</param>
+        void CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn = false, CardInstance of = null);
 
         /// <summary>Whether a player could cast a card now, in the middle of an effect.</summary>
         /// <param name="playerId">Who would cast it.</param>
@@ -285,6 +328,14 @@ namespace Commander.Core.Engine
 
         /// <summary>Gives a spell or ability with a single target another one, if that is legal.</summary>
         void ChangeTarget(StackItem item, GameTarget target);
+
+        /// <summary>For "reselect the targets at random": each target becomes a legal one. It only stays when there is none.</summary>
+        /// <param name="item">The spell.</param>
+        /// <param name="mayBe">What else the new targets have to be.</param>
+        void ReselectTargets(StackItem item, Func<GameTarget, bool> mayBe);
+
+        /// <summary>For "gain control of target spell". It lasts until somebody else gains control of it.</summary>
+        void GiveSpell(StackItem item, int playerId);
 
         /// <summary>Sets up an ability that triggers later.</summary>
         void AddDelayedTrigger(DelayedTrigger trigger);

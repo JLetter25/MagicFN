@@ -162,13 +162,7 @@ namespace Commander.Core.Cards
         {
             var start = _scope.Targets.Count;
             AddAnyTargets(count, 0, isX);
-            // All of them are dealt it at the same time.
-            return new Act(c =>
-            {
-                var (targets, much) = (c.Targets.Skip(start).Take(count).Where(t => !t.IsNone).ToList(), amount.Evaluate(c));
-                c.Game.DealDamage(c.Source.InstanceId, targets, much);
-                c.LastAmount = Math.Max(0, much) * targets.Count;
-            });
+            return new DealDamage(amount, start) { TargetCount = count };
         }
 
         private static readonly Regex TokenOfTarget = new Regex("^create an? .*token that's a copy of (?:another )?target [^,.]+\\.$", Options);
@@ -407,7 +401,7 @@ namespace Commander.Core.Cards
                 return n < 1 || filter == null ? null : new Condition(text, c => c.State.Battlefield.Count(o => o.ControllerId != c.ControllerId && filter.Matches(o, c)) >= n);
             }
             if (Regex.IsMatch(text, "^you've drawn more than one card this turn$", Options)) return new Condition(text, c => c.State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == c.ControllerId) > 1);
-            if (Regex.IsMatch(text, "^you didn't cast it from your hand$", Options)) return new Condition(text, c => c.Trigger?.Card != null && !(c.Remember(c.Trigger.Card).WasCast && c.Remember(c.Trigger.Card).CastFrom == ZoneType.Hand));
+            if (Regex.IsMatch(text, "^you didn't cast it from your hand$", Options)) return new Condition(text, c => c.Trigger?.Card != null && !(c.Remember(c.Trigger.Card) is CardSnapshot it && it.CastById == c.ControllerId && it.CastFrom == ZoneType.Hand));
             if (Regex.IsMatch(text, "^that player has more cards in hand than each other player$", Options))
             {
                 return new Condition(text, c => c.Trigger?.PlayerId is int id && c.State.LivingPlayers.All(o => o.PlayerId == id || o.Hand.Count < c.State.GetPlayer(id).Hand.Count));

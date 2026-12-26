@@ -20,6 +20,7 @@ namespace Commander.Core.Cards
     internal sealed partial class OracleParser
     {
         private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
+        private const int KeptPatterns = 3000;
 
         private static readonly Regex Reminder = new Regex(@"\s*\([^)]*\)", Options);
         private static readonly Regex ThisCard = new Regex(
@@ -32,8 +33,8 @@ namespace Commander.Core.Cards
 
         // Below such a line, abilities only count once the permanent has reached that level.
         private static readonly Regex LevelLine = new Regex(@"^(?:LEVEL \d|\{.+\}: Level \d|\d+\+ \||STATION)", RegexOptions.CultureInvariant);
-        private static readonly Regex ChapterLine = new Regex(@"^(?<numbers>[IV]+(?:, [IV]+)*) — (?<text>.+)$", RegexOptions.CultureInvariant);
-        private static readonly Regex LoyaltyLine = new Regex(@"^(?<cost>\+\d+|-\d+|-X|0): (?<text>.+)$", RegexOptions.CultureInvariant);
+        private static readonly Regex ChapterLine = new Regex(@"^(?<numbers>[IV]+(?:, [IV]+)*) — (?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        private static readonly Regex LoyaltyLine = new Regex(@"^(?<cost>\+\d+|-\d+|-X|0): (?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
         private static readonly Regex ActivatedLine = new Regex(@"^(?<cost>[^:""\n]+): (?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
         private readonly string _name;
@@ -183,6 +184,9 @@ namespace Commander.Core.Cards
             public CopyOnStack Copied;
             public TakeSpell Taken;
 
+            /// <summary>What prevents damage, until a sentence has said what else happens because of that.</summary>
+            public ChangeDamage Shield;
+
             /// <summary>The two permanents of "exchange control of two target creatures", for "if you control neither creature".</summary>
             public CardSet Exchanged;
 
@@ -242,6 +246,8 @@ namespace Commander.Core.Cards
 
         public static CardBehavior Parse(string name, string manaCost, string typeLine, string oracleText)
         {
+            // Hundreds of patterns are written right where they are used, as in Regex.IsMatch(text, "..."). .NET keeps 15 of those and builds all others anew each time.
+            if (Regex.CacheSize < KeptPatterns) Regex.CacheSize = KeptPatterns;
             if (oracleText?.Contains("Gift a") == true && ParseWithGift(name, manaCost, typeLine, oracleText) is CardBehavior gift) return gift;
             var behavior = Read(name, manaCost ?? "", typeLine, oracleText, null, out var missed);
             if (missed.Count == 0) return behavior;
@@ -634,7 +640,7 @@ namespace Commander.Core.Cards
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
             if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
-            if (StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text))
+            if ((StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text)) && !MovesCardOfLibrary(cost, text))
             {
                 if (isForOthers || isOnlyOnce) return false;
                 var start = _behavior.ManaOptions.Count;
@@ -713,7 +719,7 @@ namespace Commander.Core.Cards
                 usesX |= _scope.UsesX && _scope.X == null;
                 if (choose.Groups["own"].Success && _scope.Targets.Count(t => t.Players != null) != 1) return null;
                 foreach (var target in choose.Groups["own"].Success ? _scope.Targets.Where(t => t.Players != null) : Array.Empty<TargetSpec>()) target.IsDistinct = true;
-                modes.Add(new Mode(option, effect, _scope.Targets.ToArray()));
+                modes.Add(new Mode(effect is OutsideTheGame ? option + " (A Commander game has no such cards.)" : option, effect, _scope.Targets.ToArray()));
             }
             (_scope.UsesX, _scope.X) = (usesX, usesX ? null : _scope.X);
             switch (choose.Groups["count"].Value.ToLowerInvariant())

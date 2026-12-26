@@ -42,7 +42,7 @@ namespace Commander.Core.Cards
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
-            if ((AddLateMiddleCost(cost, part) ?? AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
+            if ((AddLateMiddleCost(cost, part) ?? AddLastMiddleCost(cost, part) ?? AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;
@@ -193,7 +193,8 @@ namespace Commander.Core.Cards
         private static readonly Regex LifeAfterMana = new Regex(@"^You gain (?<n>\d+) life\.$", Options);
         private static readonly Regex NotForSpells = new Regex(@"^This mana can't be spent to cast (?:a )?non(?<type>[a-z]+) spells?\.$", Options);
         private static readonly Regex Spend = new Regex(@"^Spend this mana only (?<what>(?:to|on) .+)\.$", Options);
-        private static readonly Regex WhenSpent = new Regex(@"^When(?:ever)? (?:that|this) mana is spent to cast (?:an? )?(?<spells>.+?), (?<effect>.+)$", Options);
+        private static readonly Regex WhenSpent = new Regex(@"^When(?:ever)? (?:(?:that|this) mana is spent|you spend (?:that|this) mana) to cast (?:an? )?(?<spells>.+?)(?<also> or activate an ability)?, (?<effect>.+)$", Options);
+        private static readonly Regex TargetsOfCopy = new Regex(@"^You may choose (?:a )?new targets? for the cop(?:y|ies)\.$", Options);
         private static readonly Regex InsteadIf = new Regex(@"^If (?<condition>[^,.]+), (?:instead )?(?<add>add .+?)(?: instead)?\.$", Options);
         private static readonly Regex AddFor = new Regex(@"^Add (?<mana>\{[WUBRGC]\}) for each (?<each>.+)$", Options);
         private static readonly Regex AddOneColorEqual = new Regex(@"^Choose a color\. Add an amount of mana of that color equal to (?<what>[^.]+)\.$", Options);
@@ -202,6 +203,13 @@ namespace Commander.Core.Cards
         private static readonly Regex AddXOfAll = new Regex(@"^Add X mana in any combination of (?<colors>.+?), where X is (?<what>.+)$", Options);
         private static readonly Regex SacrificedWhenEmpty = new Regex(@"^If there are no (?<type>[a-z]+) counters on ~, sacrifice it\.$", Options);
         private static readonly Regex StartsWithMana = new Regex("^(?:Add |For each color among )", Options);
+        private static readonly Regex DrawsAfterMana = new Regex(@"\. Draw (?:a|two|three) cards?\.$", Options);
+
+        /// <summary>
+        /// Abilities that move a card to or from a library are no mana abilities, even if they make mana (605.1a, since 2026). They use the stack, and cannot
+        /// be used while something is paid.
+        /// </summary>
+        private static bool MovesCardOfLibrary(Cost cost, string text) => cost.MillCount > 0 || cost.PutsSourceOnBottom || DrawsAfterMana.IsMatch(text);
 
         private bool TryManaAbility(Cost cost, string costText, string text, Condition condition)
         {
@@ -212,6 +220,13 @@ namespace Commander.Core.Cards
             var options = ofOneColor.Success ? ParseManaOfOneColor(ofOneColor.Groups["what"].Value) : ParseManaChoices(sentences[0].TrimEnd('.'));
             if (options == null) return false;
             if (ofOneColor.Success) sentences.RemoveAt(1);
+            // "When you spend this mana to cast a spell, copy that spell. You may choose new targets for the copy." is one ability.
+            var copies = sentences.FindIndex(s => TargetsOfCopy.IsMatch(s));
+            if (copies > 0 && WhenSpent.IsMatch(sentences[copies - 1]))
+            {
+                sentences[copies - 1] += " " + sentences[copies];
+                sentences.RemoveAt(copies);
+            }
 
             var (damage, life) = (0, 0);
             ManaRestriction restriction = null;
@@ -242,7 +257,7 @@ namespace Commander.Core.Cards
                     if (restriction != null) return false;
                     restriction = new ManaRestriction("not for generic mana costs", _ => true) { AllowsOtherCosts = true, IsNotForGeneric = true };
                 }
-                else if (spent.Success)
+                else if (spent.Success && ParseManaGift(sentence) == null)
                 {
                     if (restriction != null || (restriction = ParseWhenSpent(spent, sentence)) == null) return false;
                 }
@@ -318,6 +333,9 @@ namespace Commander.Core.Cards
                 case color + " that a land you control could produce": return Colors.Select(c => new ManaOption(c) { NeedsOwnLandColor = true }).ToList();
                 case "add one mana of any type that a land you control could produce": return Colors.Concat(new[] { ManaType.C }).Select(c => new ManaOption(c) { NeedsOwnLandColor = true }).ToList();
                 case "add one mana of any of the exiled card's colors": return OfColors("a color of the exiled card", c => FindExiledWith(c));
+                // A land that could produce nothing can be sacrificed too, for no mana.
+                case "add one mana of any type the sacrificed land could produce":
+                    return Colors.Append(ManaType.C).Select(c => new ManaOption(c) { IsOfSacrificed = true }).Append(new ManaOption { IsOfSacrificed = true }).ToList();
                 case "add one mana of the chosen color":
                     return !_choosesColor ? null : Colors.Select(c => new ManaOption(c) { Condition = new Condition("the chosen color", x => IsChosen(x, c)), IsColorCondition = true }).ToList();
             }
@@ -398,7 +416,8 @@ namespace Commander.Core.Cards
         private static List<ManaOption> OfColors(string text, Func<EffectContext, IEnumerable<CardInstance>> find) =>
             Colors.Select(color => new ManaOption(color) { Condition = new Condition(text, c => find(c).Any(card => card.Effective.Colors.Contains(color))), IsColorCondition = true }).ToList();
 
-        internal static IEnumerable<CardInstance> FindExiledWith(GameState state, CardInstance source) => FindExiledWith(state, source.InstanceId, source.ZoneChangeCount);
+        internal static IEnumerable<CardInstance> FindExiledWith(GameState state, CardInstance source) => source.EmblemOf is (int cardId, int zoneChanges)
+            ? FindExiledWith(state, cardId, zoneChanges) : FindExiledWith(state, source.InstanceId, source.ZoneChangeCount);
 
         /// <summary>An ability on the stack is still about the permanent that it came from, even when that has left.</summary>
         internal static IEnumerable<CardInstance> FindExiledWith(EffectContext context) => context.Item?.SourceSnapshot is CardSnapshot source
@@ -406,7 +425,7 @@ namespace Commander.Core.Cards
 
         /// <param name="origin">For an ability that the permanent only has because of another card. It means what abilities from that card have exiled, and no others.</param>
         private static IEnumerable<CardInstance> FindExiledWith(GameState state, int sourceId, int zoneChanges, (int, int)? origin = null) => state.LinkedExiles
-            .Where(l => l.SourceId == sourceId && l.SourceZoneChanges == zoneChanges && l.Origin.Equals(origin)).Select(l => l.Find(state)).Where(card => card != null);
+            .Where(l => l.SourceId == sourceId && l.SourceZoneChanges == zoneChanges && l.Origin.Equals(origin) && !l.IsForToken).Select(l => l.Find(state)).Where(card => card != null);
 
         /// <summary>Every way to pick that many colors, regardless of order.</summary>
         private static IEnumerable<ManaType[]> FindCombinations(IReadOnlyList<ManaType> colors, int count, int start = 0)
@@ -434,6 +453,7 @@ namespace Commander.Core.Cards
             };
             return new ManaRestriction("and then: " + match.Groups["effect"].Value, _ => true)
             {
+                AllowsOtherCosts = true, SpentOnAbilities = match.Groups["also"].Success,
                 WhenSpent = (filter, new TriggeredAbility(sentence, new TriggerCondition(TriggerType.CastSpell), new Mode(sentence, effect)))
             };
         }
@@ -480,7 +500,7 @@ namespace Commander.Core.Cards
             var isInAnyZone = isAnySource || IsAboutSources(match.Groups["source"].Value);
             return new ManaRestriction("only " + text, p =>
                 (spells != null && p.Spell != null && (spells.Value.Filter == null || p.IsSpellThat(spells.Value.Filter))) ||
-                (hasAbilities && p.AbilitySource != null && (isInAnyZone || p.AbilitySource.Zone == ZoneType.Battlefield) && (sources == null || p.IsAbilityOf(sources))));
+                (hasAbilities && p.AbilitySource != null && (isInAnyZone || p.IsAbilityOfPermanent) && (sources == null || p.IsAbilityOf(sources))));
         }
     }
 }

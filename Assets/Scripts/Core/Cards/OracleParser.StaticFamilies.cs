@@ -234,12 +234,12 @@ namespace Commander.Core.Cards
             new StaticRule("you may spend mana as though it were mana of any (?:color|type) to cast (?<what>.+)", (p, m) =>
             {
                 var spells = p.ParseSpells(m.Groups["what"].Value);
-                return spells == null ? null : Only(m, new RuleChange(RuleType.SpendsManaAsAnyColor) { Player = Side.You, Cards = spells.Value.Filter, ForSpells = true });
+                return spells == null ? null : Only(m, new RuleChange(RuleType.SpendsManaAsAnyColor) { Player = Side.You, Cards = spells.Value.Filter, ForSpells = true, Spends = FindManaUse(m.Value) });
             }),
             new StaticRule("you may spend mana as though it were mana of any (?:color|type) to activate abilities of (?<what>.+)", (p, m) =>
             {
                 var cards = p.ParseRuleCards(m.Groups["what"].Value);
-                return cards == null ? null : Only(m, new RuleChange(RuleType.SpendsManaAsAnyColor) { Player = Side.You, Cards = cards, ForAbilities = true });
+                return cards == null ? null : Only(m, new RuleChange(RuleType.SpendsManaAsAnyColor) { Player = Side.You, Cards = cards, ForAbilities = true, Spends = FindManaUse(m.Value) });
             }),
 
             // Casting.
@@ -417,7 +417,7 @@ namespace Commander.Core.Cards
             @"with (?<weaker>lesser|greater) power|" +
             @"with base power (?:and toughness (?<bp>\d+)/(?<bt>\d+)|or toughness (?<one>\d+))|" +
             @"with (?<many>\w+) or more (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters on (?:it|them)|" +
-            @"(?<attached>attached to (?:it|~|equipped creature|enchanted creature))|" +
+            @"(?<attached>(?<! with an(?:other)? [a-z]+ )attached to (?:it|~|equipped creature|enchanted creature))|" +
             @"(?<exiled>exiled with ~)|" +
             @"attacking (?<whom>your opponents|one of your opponents|you))$", Options);
 

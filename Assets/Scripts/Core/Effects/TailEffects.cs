@@ -22,7 +22,7 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = _count.Evaluate(context);
             if (count <= 0) yield break;
@@ -45,13 +45,13 @@ namespace Commander.Core.Effects
                         continue;
                     }
                 }
-                context.Game.CreateTokens(player.PlayerId, Tokens.Creature("Spirit", count, count, new[] { "W" }), 1, false);
+                foreach (var request in context.CreateTokens(player.PlayerId, Tokens.Creature("Spirit", count, count, new[] { "W" }), 1)) yield return request;
             }
         }
     }
 
     /// <summary>"Incubate 3": an Incubator token with three +1/+1 counters, which can transform into a creature.</summary>
-    internal sealed class Incubate : SimpleEffect
+    internal sealed class Incubate : Effect
     {
         private readonly Amount _count;
         public Incubate(Amount count) => _count = count;
@@ -59,10 +59,10 @@ namespace Commander.Core.Effects
         /// <summary>For "its controller incubates X".</summary>
         public PlayerSet Who { get; internal set; } = PlayerSet.You;
 
-        protected override void Apply(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = Math.Max(0, _count.Evaluate(context));
-            context.Game.CreateTokens(Who.Find(context).Select(player => (player.PlayerId, Tokens.Incubator, 1, false)).ToList(), count);
+            foreach (var request in context.CreateTokens(Tokens.Incubator, Who.Find(context).Select(player => (player.PlayerId, 1)), counters: count)) yield return request;
         }
     }
 
@@ -77,15 +77,6 @@ namespace Commander.Core.Effects
             c.Selected.Add(card.InstanceId);
             if (toHand) c.Game.MoveCard(card.InstanceId, ZoneType.Hand);
             else foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, isTapped)) yield return request;
-        }
-
-        /// <summary>"Into its owner's library third from the top". With fewer cards there, it is the last one. (401.7)</summary>
-        public static void PutBelowTheTop(EffectContext c, CardInstance card, int place)
-        {
-            c.Game.MoveCard(card.InstanceId, ZoneType.Library);
-            if (card.Zone != ZoneType.Library) return;
-            var top = c.State.GetPlayer(card.OwnerId).Library.Take(place).Select(o => o.InstanceId).Where(id => id != card.InstanceId).ToList();
-            c.Game.ArrangeLibraryTop(card.OwnerId, top.Append(card.InstanceId).ToList());
         }
 
         /// <summary>"Exile cards from the top of your library until you exile cards with total mana value 4 or greater."</summary>
@@ -121,7 +112,7 @@ namespace Commander.Core.Effects
             var before = c.State.History.Count;
             foreach (var request in new DiscardCards(PlayerSet.You, 1).Run(c)) yield return request;
             if (!c.State.History.Skip(before).Any(e => e.Type == TriggerType.Discards && e.PlayerId == c.ControllerId && !e.Snapshot.Looks.HasType("Land"))) yield break;
-            c.Game.CreateTokens(c.ControllerId, Tokens.Creature("Human Soldier", 1, 1, new[] { "W" }), 1, false);
+            foreach (var request in c.CreateTokens(c.ControllerId, Tokens.Creature("Human Soldier", 1, 1, new[] { "W" }), 1)) yield return request;
         }
 
         /// <summary>The amounts are all worked out before anybody is dealt damage.</summary>
@@ -137,7 +128,7 @@ namespace Commander.Core.Effects
                 amounts.Add((player.PlayerId, amount.Evaluate(c)));
             }
             c.CurrentPlayerId = before;
-            foreach (var (playerId, damage) in amounts.Where(a => a.Amount > 0)) c.Game.DealDamage(from.InstanceId, GameTarget.Player(playerId), damage);
+            c.Game.DealDamage(from.InstanceId, amounts.Select(a => (GameTarget.Player(a.PlayerId), a.Amount)).ToList());
         }
     }
 }

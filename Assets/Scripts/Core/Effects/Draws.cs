@@ -69,6 +69,8 @@ namespace Commander.Core.Effects
             // A draw that is not possible cannot be replaced either (614.17c).
             for (; count > 0 && state.CanDraw(player); count--)
             {
+                // Where the last card went, dredged or drawn, can matter for the next one.
+                if (state.IsMoveOpen) yield return null;
                 var isFirst = IsFirstOfTurn(state, player) || used.Contains(StillFirst(player.PlayerId));
                 player.LastDrawTurn = state.TurnNumber;
                 used = used.Where(o => !StillFirst(player.PlayerId).Equals(o)).ToList();
@@ -80,7 +82,7 @@ namespace Commander.Core.Effects
                     var isPlain = FindOthers(state, player, used, false, false).Count == 0 &&
                         (count <= player.Library.Count || !state.FindRules(RuleType.DrawsOtherwise, player).Any(r => r.Ability.Rule.OnlyWithoutLibrary));
                     game.DrawCards(player.PlayerId, isPlain ? count : 1);
-                    if (isPlain) yield break;
+                    if (isPlain) break;
                     continue;
                 }
                 var isForced = others.Any(o => !o.Ability.Rule.IsChoice);
@@ -119,8 +121,8 @@ namespace Commander.Core.Effects
                 if (isFirst) context.UsedDraws.Add(StillFirst(player.PlayerId));
                 if (ability.Rule.IsOnlyNext) state.RuleEffects.RemoveAll(e => e.Ability == ability);
                 foreach (var request in ability.Rule.Instead.Run(context)) yield return request;
-                if (state.IsMoveOpen) yield return null;
             }
+            if (state.IsMoveOpen) yield return null;
         }
 
         /// <summary>"Shuffles the cards from their hand into their library, then draws that many cards."</summary>

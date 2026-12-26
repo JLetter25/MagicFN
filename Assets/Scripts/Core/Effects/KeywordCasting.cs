@@ -12,7 +12,7 @@ namespace Commander.Core.Effects
     /// <summary>Madness: the discarded card is in exile, and is cast from there or goes to the graveyard.</summary>
     internal sealed class CastForMadness : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var card = context.Source;
             if (card.Zone != ZoneType.Exile || !context.IsSourceStillThere) yield break;
@@ -30,14 +30,14 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes) foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, permission, null, new Outcome())) yield return request;
             }
-            if (card.Zone == ZoneType.Exile && card.ZoneChangeCount == zoneChanges) context.Game.MoveCard(card.InstanceId, ZoneType.Graveyard);
+            if (card.Zone == ZoneType.Exile && card.ZoneChangeCount == zoneChanges) context.Game.DeclineMadness(card.InstanceId);
         }
     }
 
     /// <summary>Demonstrate: "You may copy it. If you do, choose an opponent to also copy it."</summary>
     internal sealed class Demonstrate : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var spell = context.Trigger?.Item;
             if (spell == null || !context.State.Stack.Contains(spell)) yield break;
@@ -70,7 +70,8 @@ namespace Commander.Core.Effects
                 {
                     var card = state.GetCard(id);
                     game.Write($"{player.Name} dredges {card.Name}.");
-                    game.MoveCards(player.Library.Take(NumberOf(card)).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+                    game.Mill(player.Library.Take(game.FindMillCount(player.PlayerId, NumberOf(card))).Select(c => c.InstanceId).ToList());
+                    if (state.IsMoveOpen) yield return null;
                     game.MoveCard(card.InstanceId, ZoneType.Hand);
                     yield break;
                 }

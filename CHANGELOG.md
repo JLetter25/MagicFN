@@ -20,6 +20,70 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-26
+
+- **All but one of the 10,500 most played cards are Full now** (10,426 before). What is left is _____ Goblin, which needs a sheet of stickers.
+- **Mechanics that single cards need,** for cards among the 3,501st to 7,000th most played, each with tests from its official text and rulings:
+  - Tokens that you may turn into other tokens: Jinnie Fay, Esix, Moonlit Meditation, Mirrormind Crown, Draconic Visitor. That counts for tokens that come with something else, too,
+    such as the Zombies of Kalitas, and Divine Visitation makes Angels of what Treasures have become.
+  - Daybreak Coronet, Unable to Scream, Abstruse Appropriation, Monastery Siege, Pyre of Heroes, Shelob, Sorceress's Schemes, Season of Loss, Season of the Bold, Magus
+    Sisters, Terra, Magical Adept, Cybership and Gilgamesh work completely.
+  - What is chosen as a card enters, transforms, is attached or is turned face up, and what permanents become: Sower of Discord, Greymond, Mariposa Military Base,
+    Neverwinter Hydra, Sin, Unending Cataclysm, Zenos, Psychic Paper, Thran Portal, Gift of Doom, Crucible of the Spirit Dragon, New Blood, Bloatfly Swarm, Khârn, The
+    Irencrag, Gemcutter Buccaneer, Secret Arcade, Squandered Resources, Tyvar the Bellicose and Ninja Teen work completely.
+  - Cards that are cast from unusual places: Share the Spoils, Fblthp, Lost on the Range, Maralen, Havengul Lich, Tarrian's Journal, Gale, Surge to Victory, Triple Triad,
+    The Omenkeel and Emrakul, the Exigent Doom work completely.
+  - Chainer, Nightmare Adept and Court of Locthwain let you cast one spell each time, and not any number. Cait Sith and Tavern Brawler count the exiled card.
+  - "A spell with mana value 3 or less" looks at the half or side that is cast. "If that spell would be put into a graveyard, exile it instead" no longer exiles a spell that
+    goes back to a hand. Suspending follows the times and the rules for casting, and split second does not stop foretelling, plotting and suspending.
+  - Turning a card face up, foretell, plot, suspend, unlocking a door and a companion are no abilities: neither discounts nor mana for abilities count for them any more.
+  - Mana for "abilities of Dragons" only counts for permanents, and mana for "abilities of Dragon sources" also for cards elsewhere (Crucible of the Spirit Dragon).
+  - A card with sneak that you may play from exile can also be cast with sneak.
+  - "Mana of any type" pays for colorless symbols, and "mana of any color" does not. Chromatic Orrery and its like also count for abilities and other payments.
+  - What a spell costs more or less for its targets only counts players and what is on the battlefield (Killian).
+  - Spells and abilities that change hands or are copied: Valki and Tibalt, Chef's Kiss, Sudden Substitution, Aboleth Spawn, Stensian Sanguinist, Guff Rewrites History,
+    Entreat the Angels, Jade Orb of Dragonkind and Sunken Palace work completely.
+  - Whoever takes a spell has not cast it. The One Ring, Approach of the Second Sun, Apex of Power, storm and rebound ask who has. A copy was not cast either (Unbreakable Formation).
+  - "Choose new targets": only a new target becomes a target again, for ward and the like, and two targets can change places.
+  - A copy of a split card or an adventure that has already left the stack has the side that was cast.
+  - Mana that gives something to a spell also pays for abilities and for "unless you pay" (Path of Ancestry, Hall of the Bandit Lord).
+  - Miracle and foretell costs that other cards give may have an {X}, and what makes them cheaper also counts for it (Aminatou, Dream Devourer).
+  - A token that leaves the battlefield is never found among cards, and a commander that is shuffled into a library is not on top of it.
+  - Only the Role of a card is attached, and not a Food that is created with it (Peregrin Took).
+  - Cards with a rule of their own: The Master, Multiplied, Mystic Reflection, Senu, The Deck of Many Things, Burning-Rune Demon, Sokrates, Intuition, Mechtitan Core, Faerie
+    Artisans, Omnath, Locus of All, Comet, Territorial Hellkite, Hofri Ghostforge, Tranquil Frillback, Avatar Aang and The Rise of Sozin work completely.
+  - Abilities can trigger when you waterbend, earthbend, firebend or airbend.
+  - "Costs {W}{U}{B}{R}{G} less" and the like also take off commander tax and {X}, where the cost does not have that color. A symbol such as {W/U} or {2/W} is taken off by
+    its best half (Morophon), and K'rrik and the Defilers let you pay life for the half of their color.
+  - A goaded creature attacks a player if it can, and not a planeswalker or a battle. When several effects say whom a creature has to attack, it does as much of it as possible. One
+    that can attack nothing but a planeswalker has to do that, and when only one creature may attack, it is one that has to.
+  - "Attacks this combat if able" is over with that combat, also when there is another one in the same turn.
+  - When you cannot be made to sacrifice anything (Sigarda, Tamiyo), nobody offers it to you any more, such as for Desecration Demon. What can't be sacrificed gives no mana
+    that way (Assault Suit), and a Saga that can't be sacrificed stays.
+  - Bots do not exile valuable permanents to pay for an ability.
+- **Milled, discarded, destroyed and sacrificed cards count wherever they go,** such as into exile because of Rest in Peace or Dauthi Voidwalker:
+  - "A land card milled this way", "if you discarded a creature card this way" and the like find the card in exile, too, but not in a library or a hand. Before, they only looked in
+    the graveyard.
+  - "Exile that card from your graveyard" (Necropotence, Containment Construct, Tinybones, Bag of Holding) leaves a card alone that never went there.
+  - A card with madness that you do not cast is still the discarded card for Necropotence, Conspiracy Theorist and others.
+  - Tablet of Discovery lets you play the milled card. Before, it let you play the Tablet.
+- **Extra mana counts everywhere:**
+  - "One mana of any type that land produced" (Mirari's Wake, Kinnan, Vorinclex, Mana Flare) asks you when a land makes several types, and "one mana of any color" (Fertile
+    Ground, Dawn's Reflection, Regal Behemoth) always does. When the game pays for you, it counts this mana and chooses what the cost needs.
+  - Abilities with an X are changed by other cards too, such as those of storage lands by Nyxbloom Ancient.
+  - "Tapped for mana" only counts abilities with a tap symbol, and not Lion's Eye Diamond. A creature that is sacrificed for the mana adds nothing to it.
+  - The damage of Overabundance and Barbflare Gremlin, and the mana of Groundchuck & Dirtbag, come at once and not on the stack.
+  - When several cards change the mana of a land (Damping Sphere, Contamination, Mana Reflection), you get the order that gives the most.
+  - Fellwar Stone, Reflecting Pool and their like see what the lands would make right now, also with Contamination.
+  - Roaming Throne doubles these abilities, too.
+- **Cards that look for others outside the game** do everything else that they say, such as Karn, the Great Creator and Mastermind's Acquisition. The official rules give a
+  Commander game no cards outside the game, so they find none there. The deck check says so for every such card.
+- **Opening a deck takes about a sixth of the time.** Reading the texts of its cards stopped the app for one to two seconds, and now for a few tenths of one. Every card is read exactly as before.
+- With Gaddock Teeg in the game, a card without a mana cost, such as Ancestral Vision, no longer causes an error.
+- A spell stays on the stack while its controller decides where it goes instead of the graveyard, such as with buyback and rebound. Before, it was nowhere to be seen for that moment.
+- Nobody is asked any more whether to create a copy of something that is the same as what is created anyway (two Moonlit Meditations on one permanent).
+- **An ability that moves a card to or from a library is no mana ability any more,** as in the rules of 2026: Millikin, Deranged Assistant, Chromatic Sphere and Selvala, Explorer
+  Returned use the stack, and cannot be used while something is paid.
 - **Rules that were missing or shortened are now as they are in the official rules:**
   - Exert and enlist are chosen while you declare attackers, and nobody can respond in between (Glorybringer, Combat Celebrant).
   - You can divide the combat damage of a creature as you like with "Divide It Yourself", also with trample over one blocker.
@@ -32,10 +96,28 @@ Changes are first listed under Unreleased. To make a version:
     Grave). The game puts them on the bottom of a large library in any order unless you stop at every step (E).
   - The legend rule happens at the same moment as other deaths, so a creature that dies then still sees the other legend leave.
   - When several players search, scry, get tokens or counters, or pay life for something, all of them choose first (Scheming Symmetry, Orzhov Advokist, Killing Wave, Kozilek).
+  - When several effects change the same thing, the player it happens to chooses between them: the Zombie of Kalitas or the void counter of Dauthi Voidwalker, buyback or rebound, Progenitus into the library
+    or into exile, which of two Umbras is destroyed, regeneration or an Umbra. You are only asked when more than one answer can be good for you. Rest in Peace no longer takes the extra turn of
+    Ugin's Nexus away, and Feather, the Redeemed also returns a spell that was cast with flashback.
+  - Numbers are worked out in the best order: Xorn adds a Treasure before Academy Manufactor makes one of each, and Vorinclex of an opponent halves your counters when that costs the least.
+  - Cards that go to a hand or library together with a commander wait until its owner has decided, and then all of them leave at the same moment (Evacuation). That also works when the commander is
+    countered (Remand), drawn, or shuffled into the library (Chaos Warp).
+  - When damage is about to be dealt, whoever would be dealt it decides what happens to it when that can matter: which of two Palisade Giants takes it, whether Vigor turns it into counters before
+    Furnace of Rath doubles it, or which attackers a shield against "the next 3 damage" stops. One answer counts for all attackers when the effect is about all of the damage.
+  - Damage can be redirected or prevented for a while in every way that the rules know: the next damage, the next time, a source of your choice, damage from sources of a color or type, and
+    what else happens for the damage that was prevented. 94 more cards that are seldom played work because of that, such as Captain's Maneuver, Harm's Way and General's Regalia. When you
+    choose the source of the damage, what is most likely to hurt you comes first.
+  - "The damage can't be prevented" also works as a part of a spell (Combust, Banefire, Demonfire, Urza's Rage).
+  - Gatta and Luzzu prevents only the damage to the creature that you choose. Before, it prevented all damage to everybody.
+  - Dredge mills, and so does the cost of Millikin, so "whenever you mill" and Bruvac count for them.
+  - What Banisher Priest and similar cards have exiled is back at once when they die of damage, before anybody can do anything.
+  - What you put on top of your library with Library of Leng is not named in the log, and does not count as a discarded creature or land card.
+  - Life, counters and power stop at 100 million, so that endless doubling no longer makes them negative.
   - Opposition Agent, Aven Mindcensor and Leonin Arbiter count for every card that searches a library, such as Doomsday, Intuition and Long-Term Plans.
   - Tokens of several kinds enter together (Wurmcoil Engine, Farmer Cotton). What an effect says about its tokens, such as tapped or with counters, also counts for tokens that
     Chatterfang or Peregrin Took add. Two Academy Manufactors make three of each. An Incubator enters with its counters, so Doubling Season counts for them.
   - Tempt with Reflections copies the target for everybody, and no longer the token that you got first.
+- **Bots no longer aim something harmful at their own side** just because nobody else is left: Inferno Titan leaves its third target out, and Murder stays in the hand.
 - **When you choose a card, the question tells what for,** such as "Return a land you control to its owner's hand. Choose a land you control." for Simic Growth Chamber.
 - **Finished cards ranked 8,201 to 9,300 were compared with their official rulings,** and what did not match is fixed:
   - **Everybody decides before anything happens.** When several players choose, such as for Torment of Hailfire, Painful Quandary, Pox Plague, Rottenmouth Viper or Tempt with
@@ -43,7 +125,7 @@ Changes are first listed under Unreleased. To make a version:
     players search for enter together. Before, each player was finished before the next one chose.
   - "At the beginning of your second main phase" (survival, Estinien, Ninja Pizza) and "after this main phase, there is an additional combat phase" (Relentless Assault, Seize the Day,
     Full Throttle) count the main phases of the turn. Before, they also worked in the first or in no main phase at all.
-  - A copy of a spell for each creature has only that creature as its target, and none is made where that is not allowed (Zada, Mirrorwing Dragon, Ivy). The additional copy
+  - A copy of a spell for each creature has only that creature as its target, and none is made where that is not allowed (Zada, Mirrorwing Dragon, Ivy, Frontline Heroism). The additional copy
     of Twinning Staff may get new targets.
   - Effects of a player who has left the game last until their next turn would have begun.
   - What a permanent says about itself counts as it enters (Mowu, Loyal Companion), and exploit sees the creature that is sacrificed for it (Colonel Autumn).

@@ -62,7 +62,7 @@ namespace Commander.Core.Cards
         private static readonly Regex TurnedByTurn = new Regex(@"^(?<who>Equipped creature|Enchanted creature|~) (?<one>has [a-z ]+?) during your turn\. Otherwise, (?:it|~) (?<two>has [a-z ]+)\.$", Options);
         private static readonly Regex TwoLooks = new Regex(@"^(?<who>Equipped creature|Enchanted creature) (?<one>gets [^,]+, has [a-z ]+), and (?<two>is an? [a-z]+ [A-Z][a-z]+)\.$", Options);
         private static readonly Regex BeholdsToEnter = new Regex(@"^As ~ enters, you may behold an? (?<type>[A-Z][a-z]+)\. If you don't, ~ enters tapped\.$", Options);
-        private static readonly Regex UncounterableIf = new Regex(@"^If X is (?<n>\d+) or more, ~ can't be countered and the damage can't be prevented\.$", Options);
+        private static readonly Regex UncounterableIf = new Regex(@"^If (?<if>[^,.]+), ~ can't be countered and the damage can't be prevented\.$", Options);
         private static readonly Regex GivenElsewhere = new Regex(
             @"^(?:Each )?(?<what>[A-Za-z ,]+? cards?) in (?<where>your hand|your graveyard|each player's hand) (?:has|have) (?<ability>(?:[a-z]*cycling|unearth|dredge|miracle) [^.]+)\.$", Options);
         private static readonly Regex GivenCasualty = new Regex(@"^(?:Each )?(?<what>[A-Za-z ,]*?spells?) you cast (?:has|have) casualty (?<n>\d+)\.$", Options);
@@ -135,11 +135,7 @@ namespace Commander.Core.Cards
                 return true;
             }
             match = UncounterableIf.Match(line);
-            if (match.Success && _isSpell && _hasX)
-            {
-                _behavior.IsSureFromX = int.Parse(match.Groups["n"].Value);
-                return true;
-            }
+            if (match.Success && _isSpell) return (_behavior.IsSureIf = ParseCondition(match.Groups["if"].Value)) != null;
             return TryGivenLine(line);
         }
 
@@ -275,7 +271,7 @@ namespace Commander.Core.Cards
         {
             var paid = Regex.Match(text, @"^the (?<cost>(?:\{[^}]+\})+) cost was paid$", Options);
             if (paid.Success && _behavior.CastingOptions.Any(o => o.Name == "Alternative cost" && o.InsteadOfMana?.Text == paid.Groups["cost"].Value)) return Condition.CastWith("Alternative cost");
-            if (Regex.IsMatch(text, "^(?:~|this spell) was cast from your hand$", Options)) return new Condition(text, c => c.Item?.CastFrom == ZoneType.Hand);
+            if (Regex.IsMatch(text, "^(?:~|this spell) was cast from your hand$", Options)) return new Condition(text, c => c.Item?.IsFromHandOf(c.ControllerId) == true);
             if (Regex.IsMatch(text, "^the sacrificed (?:permanent|creature) was a commander$", Options)) return new Condition(text, c => CardSet.Sacrificed.Recall(c).Any(o => o.IsCommander));
             if (Regex.IsMatch(text, "^(?:~|it) entered this turn$", Options) && _scope.This?.Text == CardSet.Source.Text) return new Condition(text, c => c.Source.Zone == ZoneType.Battlefield && c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == c.Source));
             if (Regex.IsMatch(text, "^enchanted creature is attacking alone$", Options))
@@ -380,7 +376,7 @@ namespace Commander.Core.Cards
                 var filter = does == null ? null : p.ParseThings(Regex.Replace(m.Groups["what"].Value, "^an? ", "", Options));
                 var then = filter == null ? null : p.ParseSentence(m.Groups["then"].Value);
                 if (then == null) return null;
-                return p.Then(m, new Conditional(new Condition("there is something to sacrifice", c => c.Controller.Battlefield.Any(o => filter.Matches(o, c) && !o.HasKeyword(Keyword.CannotBeSacrificed))), does, then));
+                return p.Then(m, new Conditional(new Condition("there is something to sacrifice", c => c.Controller.Battlefield.Any(o => filter.Matches(o, c) && o.CanBeSacrificed)), does, then));
             }),
             new Rule(@"Double target creature's power until end of turn X times\.", (p, m) =>
             {

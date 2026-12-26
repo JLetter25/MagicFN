@@ -28,11 +28,15 @@ namespace Commander.Core.Cards
                 _build = build;
             }
 
+            /// <returns>Null when the text means something else, or a part of it is not understood. Then nothing of the attempt is left.</returns>
             public Effect Apply(OracleParser parser, string text)
             {
+                // Nearly all rules fail here, before anything has to be written down for them.
                 var match = _pattern.Match(text);
-                return match.Success ? _build(parser, match) : null;
+                return match.Success ? Build(parser, match) : null;
             }
+
+            private Effect Build(OracleParser parser, Match match) => parser.Try(() => _build(parser, match));
         }
 
         // ---------------------------------------------------------------- Several sentences
@@ -86,8 +90,9 @@ namespace Commander.Core.Cards
             new Rule(@"At the beginning of your next upkeep, pay (?<cost>MANA)\. If you don't, you lose the game\.", (p, m) =>
                 new SetUpTrigger(m.Value, new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You },
                     new UnlessPays(PlayerSet.You, p.ParseCost("pay " + m.Groups["cost"].Value), new EndGame(PlayerSet.You, wins: false)))),
-            new Rule(@"(?:Until end of turn, whenever|Whenever) (?<cards>that creature|it) deals combat damage to a player(?: this turn)?, (?<rest2>.+)", (p, m) => p.WatchFor(m, TriggerType.DealsCombatDamage, isRepeated: true)),
-            new Rule(@"When (?<cards>that creature|it) dies this turn, (?<rest2>.+)", (p, m) => p.WatchFor(m, TriggerType.Dies, isRepeated: false)),
+            new Rule(@"(?:Until end of turn, whenever|Whenever) (?<cards>that creature|it) deals combat damage to a player(?: this (?:turn|(?<combat>combat)))?, (?<rest2>.+)", (p, m) => p.WatchFor(m, TriggerType.DealsCombatDamage, isRepeated: true)),
+            new Rule(@"When (?<cards>that creature|it) dies(?<turn> this turn)?, (?<rest2>.+)", (p, m) => p.WatchFor(m, TriggerType.Dies, isRepeated: false)),
+            new Rule(@"When (?<cards>that (?:creature|token|permanent)|it) leaves the battlefield(?<turn> this turn)?, (?<rest2>.+)", (p, m) => p.WatchFor(m, TriggerType.LeavesBattlefield, isRepeated: false)),
             new Rule(@"(?:Look at|Reveal) the top (?<count>#) cards of your library\. (?<may>You may )?(?:reveal |put )(?<what>[^.]+?) from among them (?:and put (?:it|that card|them|the revealed cards) )?(?<to>into your hand|onto the battlefield(?: tapped)?)\. (?:Then )?put the rest (?<rest1>on the bottom of your library in (?:any|a random) order|into your graveyard)\.(?<rest>.*)",
                 (p, m) => p.TakeFromTop(m, m.Groups["what"].Value)),
             new Rule(@"(?:Look at|Reveal) the top (?<count>#) cards of your library(?:\. Put|, then put) (?<what>one|two|three) of them (?<to>into your hand) and the (?:rest|others?) (?<rest1>on the bottom of your library(?: in (?:any|a random) order)?|into your graveyard)\.(?<rest>.*)",
@@ -142,7 +147,7 @@ namespace Commander.Core.Cards
             return new Sequence(first, new Conditional(condition, then, otherwise));
         }
 
-        /// <summary>"When that creature dies this turn, ...", which is set up while the effect happens.</summary>
+        /// <summary>"When that creature dies this turn, ...", which is set up while the effect happens. Without "this turn" it waits as long as it takes.</summary>
         private Effect WatchFor(Match m, TriggerType type, bool isRepeated)
         {
             var cards = ParseCards(m.Groups["cards"].Value.ToLowerInvariant());
@@ -157,7 +162,7 @@ namespace Commander.Core.Cards
             _scope = before;
             return !isUsable ? null : new SetUpTrigger(m.Value, new TriggerCondition(type) { OnlyToPlayers = type == TriggerType.DealsCombatDamage }, effect)
             {
-                Cards = cards, IsRepeated = isRepeated, IsOnlyThisTurn = true
+                Cards = cards, IsRepeated = isRepeated, IsOnlyThisTurn = type == TriggerType.DealsCombatDamage || m.Groups["turn"].Success, IsOnlyThisCombat = m.Groups["combat"].Success
             };
         }
 
@@ -238,9 +243,9 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages) : Array.Empty<Rule>()))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(LastMiddlePassages).Concat(LastMiddleCastingPassages).Concat(LastMiddleStackPassages).Concat(LastMiddleSinglePassages).Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages) : Array.Empty<Rule>()))
             {
-                if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
+                if (passage.Apply(this, text) is Effect effect) return effect;
             }
             return null;
         }
@@ -312,6 +317,8 @@ namespace Commander.Core.Cards
                 if (effect == null || !_scope.UsesX) return null;
                 var (after, those) = (_scope.It, _scope.That);
                 if (Regex.IsMatch(where.Groups["rest"].Value, "^(?:(?:you )?create |(?:look at|reveal|exile) the top X cards of your library$)", Options)) (_scope.It, _scope.That) = (before, that);
+                // "Target creature gets +X/+0, where X is that card's mana value": a permanent would not be called a card.
+                if (before != null && where.Groups["what"].Value.StartsWith("that card's ", StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(where.Groups["rest"].Value, @"\b(?:gets?|gain|gains) [+-]|\bcounters? on\b", Options)) (_scope.It, _scope.That) = (before, that);
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
@@ -341,7 +348,7 @@ namespace Commander.Core.Cards
         private static readonly Regex ForEach = new Regex(@"^(?:for each (?<noun>[^,]+), (?<rest>.+)|(?<rest>.+) for each (?<noun>[^,]+?)(?<tail> until end of turn)?)$", Options);
         private static readonly Regex May = new Regex(@"^(?<who>.+?) may (?<rest>.+)$", Options);
         private static readonly Regex Subject = new Regex(@"^(?<who>you and target opponent|you and that player|you|target player|target opponent|each player|each opponent|each other player|that player|they|its controller|its owner|" +
-            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|the exiled card's owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents) (?<rest>[a-z]+(?: .+)?)$", Options);
+            @"that (?:creature|permanent|spell|land|source)'s controller|that (?:creature|card|permanent)'s owner|the exiled card's owner|each other opponent|the attacking player|that attacking player|defending player|the player|that opponent|enchanted player|each of its controller's opponents|the (?:other )?chosen player) (?<rest>[a-z]+(?: .+)?)$", Options);
 
         /// <summary>
         /// How many parts of the current line have been tried. A long list of conditions can be taken apart in millions of ways, which
@@ -363,7 +370,7 @@ namespace Commander.Core.Cards
             if (ParseLater(text) is Effect later) return later;
             if (Try(() => ParseForEachOpponentUnless(text) ?? ParseVote(text)) is Effect together) return together;
             if (text.IndexOf("your choice of ", StringComparison.OrdinalIgnoreCase) >= 0 && ParseYourChoice(text) is Effect chosen) return chosen;
-            if (Try(() => ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
+            if (Try(() => ParsePreventedThisWay(text) ?? ParseSureDamage(text) ?? ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
 
             // "Draw a card, then sacrifice ~ unless you pay {2}": only the last part depends on it.
             var match = Unless.Match(text);
@@ -530,7 +537,7 @@ namespace Commander.Core.Cards
             }
             var predicate = ToBaseVerb(text);
             if (predicate != null) return ParsePredicate(_scope.Subject, predicate);
-            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text) ?? Apply(DamageCardRules, text) ?? Apply(DesignationRules, text) ?? Apply(TurningRules, text) ?? Apply(PlaytestCardRules, text);
+            return ParsePredicate(PlayerSet.You, text) ?? Apply(CardRules, text) ?? Apply(RareCardRules, text) ?? Apply(MoreCardRules, text) ?? Apply(PopularCardRules, text) ?? Apply(InteractionCardRules, text) ?? Apply(DesignationRules, text) ?? Apply(TurningRules, text) ?? Apply(PlaytestCardRules, text);
         }
 
         private Effect ParsePredicate(PlayerSet who, string text)
@@ -549,7 +556,7 @@ namespace Commander.Core.Cards
         {
             foreach (var rule in rules)
             {
-                if (Try(() => rule.Apply(this, text)) is Effect effect) return effect;
+                if (rule.Apply(this, text) is Effect effect) return effect;
             }
             return null;
         }
@@ -860,7 +867,6 @@ namespace Commander.Core.Cards
                 return new ExilePermanent(p._scope.This) { SelectsCards = true };
             }),
             new Rule("exile (?<cards>.+) until ~ leaves the battlefield", (p, m) => p._isSpell ? null : p.On(m, c => new ExilePermanent(c) { UntilSourceLeaves = true })),
-            new Rule("exile that card from your graveyard", (p, m) => p._scope.That == null ? null : new ExilePermanent(p._scope.That)),
             new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c =>
             {
                 if (!c.Text.StartsWith("all ", StringComparison.Ordinal)) return new ExilePermanent(c);
@@ -1037,11 +1043,17 @@ namespace Commander.Core.Cards
             return effect;
         }
 
-        /// <summary>
-        /// Damage divided among the targets from this one on. Each of them gets at least 1, so there cannot be more targets
-        /// than damage.
-        /// </summary>
+        /// <summary>Damage divided among the targets from this one on.</summary>
         private Effect Divide(Amount amount, int first)
+        {
+            ShareOut(amount, "damage", first);
+            return new DivideDamage(amount, first, _scope.Targets.Count - first);
+        }
+
+        /// <summary>
+        /// A number is divided among the targets from this one on. Each of them gets at least 1, so there cannot be more targets than that.
+        /// </summary>
+        private void ShareOut(Amount amount, string what, int first)
         {
             var targets = _scope.Targets;
             if (int.TryParse(amount.Text, out var number))
@@ -1053,8 +1065,7 @@ namespace Commander.Core.Cards
                 // X can be 0, and then there is no target.
                 for (var i = first; i < targets.Count; i++) (targets[i].NeedsX, targets[i].Number, targets[i].IsOptional) = (i - first + 1, amount, true);
             }
-            ShareAmongTargets(first, new Division(amount, "damage"));
-            return new DivideDamage(amount, first, targets.Count - first);
+            ShareAmongTargets(first, new Division(amount, what));
         }
 
         private void ShareAmongTargets(int first, Division division)

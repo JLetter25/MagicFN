@@ -142,9 +142,9 @@ namespace Commander.Core.Cards
                 p._scope.Those = CardSet.Selected;
                 return new ExileTop(PlayerSet.You, count);
             }),
-            new Rule("(?<back>return .+? from your graveyard to the battlefield) tapped and attacking(?<with> with an? .+? counter on it)?", (p, m) =>
+            new Rule("(?<back>return .+? from your graveyard to the battlefield)(?<tapped> tapped and)? attacking(?<with> with an? .+? counter on it)?", (p, m) =>
             {
-                var back = p.ParseSentence(m.Groups["back"].Value + " tapped" + m.Groups["with"].Value);
+                var back = p.ParseSentence(m.Groups["back"].Value + (m.Groups["tapped"].Success ? " tapped" : "") + m.Groups["with"].Value);
                 if (back == null) return null;
                 var cards = p._scope.It ?? CardSet.Source;
                 return new Sequence(back, new JoinAttack(cards));
@@ -242,7 +242,7 @@ namespace Commander.Core.Cards
                 return filter == null || (to == null && player == null) ? null : p.With(m, n => new Act(c =>
                 {
                     var targets = to != null ? to.Find(c).Select(o => GameTarget.Card(o.InstanceId)).ToList() : player.Find(c).Select(o => GameTarget.Player(o.PlayerId)).ToList();
-                    foreach (var card in filter.FindIn(ZoneType.Battlefield, c).ToList()) c.Game.DealDamage(card.InstanceId, targets, n.Evaluate(c));
+                    c.Game.DealDamage(filter.FindIn(ZoneType.Battlefield, c).SelectMany(card => targets.Select(target => (card.InstanceId, target, n.Evaluate(c)))).ToList());
                 }));
             }),
             // What a card becomes
@@ -453,10 +453,10 @@ namespace Commander.Core.Cards
                 });
             }),
             new Rule("copy (?:it|~)", (p, m) => !m.Value.EndsWith("~", StringComparison.Ordinal) && p._scope.It?.Text != CardSet.Source.Text && p._scope.It?.Text != CardSet.TriggerCard.Text ? null : new CopyOnStack(c => c.State.Stack.FirstOrDefault(o => o.Kind == StackItemKind.Spell && o.SourceCardId == c.Source.InstanceId))),
-            new Rule("you may cast (?<what>an? [^.]+? card exiled with ~)(?<any>,? and you may spend mana as though it were mana of any color to cast that spell)?", (p, m) =>
+            new Rule("you may cast (?<what>an? [^.]+? card exiled with ~)(?<any>,? and you may spend mana as though it were mana of any (?:color|type) to cast that spell)?", (p, m) =>
             {
                 var filter = p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "^an? | exiled with ~$", ""));
-                return filter == null ? null : new CastNow(new CardSet("the exiled cards", c => FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile && filter.Matches(o, c)))) { IsFree = false, SpendsAnyMana = m.Groups["any"].Success };
+                return filter == null ? null : new CastNow(new CardSet("the exiled cards", c => FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile && filter.Matches(o, c)))) { IsFree = false, Spends = FindManaUse(m.Groups["any"].Value) };
             }),
             new Rule("you may have its controller create (?<token>an? [^.]+? token) that's tapped and attacking", (p, m) =>
             {
@@ -587,11 +587,11 @@ namespace Commander.Core.Cards
             new Rule("(?<who>target creature you control) deals X damage to (?<to>any other target) and X damage to itself, where X is its power\\.", (p, m) =>
             {
                 var hurts = p.ParseSentence($"{m.Groups["who"].Value} deals damage equal to its power to {m.Groups["to"].Value}");
-                return hurts == null ? null : new Sequence(hurts, new Act(c =>
+                return hurts == null ? null : new Act(c =>
                 {
                     var card = CardSet.Target(0).Find(c).FirstOrDefault();
-                    if (card != null) c.Game.DealDamage(card.InstanceId, GameTarget.Card(card.InstanceId), card.Power);
-                }));
+                    if (card != null) c.Game.DealDamage(card.InstanceId, new[] { c.Targets[1], GameTarget.Card(card.InstanceId) }.Where(t => !t.IsNone).ToList(), card.Power);
+                });
             }),
             new Rule("destroy (?<what>target [^.]+?) unless its controller has ~ deal damage to them equal to (?:his|her|its|their) power\\.", (p, m) => p.On(m, cards => new Script(c => MiddleScripts.DestroyUnlessHurt(c, cards)))),
             // An amount that later sentences use again.
@@ -626,8 +626,8 @@ namespace Commander.Core.Cards
                 const string milled = "the milled cards";
                 var mill = p.ParseSentence(m.Groups["mill"].Value);
                 var middle = m.Groups["middle"].Success ? p.ParseEffect(m.Groups["middle"].Value.Trim()) : new Sequence();
-                return mill == null || middle == null ? null : new Sequence(mill, new Act(c => c.RememberAs(milled, c.MovedCards.Where(o => o.From == ZoneType.Library).Select(o => o.Card.CardId))), middle,
-                    new AllowPlaying(new CardSet(milled, c => c.Recalled(milled).Select(c.State.GetCard).Where(o => o.Zone != ZoneType.Library && o.Zone != ZoneType.Hand)), Duration.EndOfTurn) { OnlySpells = true, Most = 1 });
+                return mill == null || middle == null ? null : new Sequence(mill, new Act(c => c.RememberAs(milled, c.FindMilled().Select(o => o.InstanceId))), middle,
+                    new AllowPlaying(new CardSet(milled, c => c.Recalled(milled).Select(c.State.GetCard).Where(o => EffectContext.IsPublic(o.Zone))), Duration.EndOfTurn) { OnlySpells = true, Most = 1 });
             }),
             new Rule(@"You may discard any number of cards\. If you do, (?<then>[^.]+)\.(?<keeps> Until end of turn, you don't lose this mana as steps and phases end\.)?", (p, m) =>
             {
@@ -648,7 +648,7 @@ namespace Commander.Core.Cards
             {
                 var before = p.ParseEffect(m.Groups["before"].Value);
                 return before == null ? null : new Sequence(before, new AllowPlaying(new CardSet("the exiled cards", c => c.MovedCards.Where(o => o.To == ZoneType.Exile).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Exile).Distinct()),
-                    Duration.Permanent) { SpendsAnyMana = m.Groups["any"].Success });
+                    Duration.Permanent) { Spends = FindManaUse(m.Groups["any"].Value) });
             }),
             new Rule(@"(?<cards>Target artifact) becomes an artifact creature\. If it isn't a (?<type>Vehicle), it has base power and toughness (?<p>\d+)/(?<t>\d+)\.", (p, m) => p.On(m, cards => new Act(c =>
             {
@@ -753,11 +753,6 @@ namespace Commander.Core.Cards
                     foreach (var card in cards.Find(c).ToList()) c.Game.SetTapped(card.InstanceId, card.ControllerId != c.ControllerId);
                 }));
             }),
-            new Rule(@"Choose up to one target (?<what>artifact or creature card in your graveyard)\. You get (?<gain>(?:\{E\})+)\. (?:Then )?you may pay an amount of \{E\} equal to that card's mana value\. If you do, return it from your graveyard to the battlefield\.", (p, m) =>
-            {
-                p._scope.Targets.Add(new TargetSpec("up to one target " + m.Groups["what"].Value, new CardFilter("artifact or creature card", "Artifact", "Creature") { Side = Side.You }, ZoneType.Graveyard) { IsOptional = true });
-                return new Script(c => MiddleScripts.JoltAwake(c, m.Groups["gain"].Length / 3));
-            }),
             new Rule(@"(?<what>Target artifact creature)'s controller sacrifices it\. That player may search their library for (?<card>[^,.]+ card), put it onto the battlefield, then shuffle\.", (p, m) =>
             {
                 var (cards, filter) = (p.ParseCards(m.Groups["what"].Value), p.ParsePileCards(Regex.Replace(m.Groups["card"].Value, "^an? ", "")));
@@ -771,7 +766,7 @@ namespace Commander.Core.Cards
                 if (token == null) return null;
                 p._scope.Targets.Add(new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true });
                 p._scope.Targets.Add(new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true });
-                return new Act(c => MiddleScripts.Transfuse(c, token));
+                return new Script(c => MiddleScripts.Transfuse(c, token));
             }),
             new Rule(@"Each player exiles the top card of their library\. Until your next end step, each player may play the card they exiled this way\.", (p, m) => new Act(MiddleScripts.StreetFood)),
             new Rule(@"Flip (?<n>[a-z]+) coins\. Take an extra turn after this one for each coin that comes up heads\.", (p, m) => new FlipCoins(WordIn(m, "n"), new Act(c => c.Game.AddExtraTurn(c.ControllerId)), new Act(_ => { }))),

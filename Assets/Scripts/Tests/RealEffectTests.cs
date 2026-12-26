@@ -266,11 +266,8 @@ namespace Commander.Tests
             var commander = game.Put(0, Legend, ZoneType.Command, isCommander: true);
             game.GiveMana(0, "RCCCC");
             game.AssertRejected(new CastSpell(0, commander.InstanceId), "");
-            Engine(game).MoveCard(commander, ZoneType.Hand);
-            game.Submit(new CastSpell(0, commander.InstanceId));
+            game.Submit(new CastSpell(0, game.Put(0, Legend, ZoneType.Hand, isCommander: true).InstanceId));
         }
-
-        private static GameEngine Engine(TestGame game) => game.Engine;
 
         [Test]
         public void SeedbornMuseUntapsInEveryUntapStep()

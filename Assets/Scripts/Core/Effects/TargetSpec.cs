@@ -47,8 +47,8 @@ namespace Commander.Core.Effects
         /// <summary>For "target spell or permanent": spells on the stack that can be targeted as well. Null for none.</summary>
         internal CardFilter AlsoSpells { get; set; }
 
-        /// <summary>For "target permanent or suspended card": which suspended cards in exile can be targeted as well. Null for none.</summary>
-        internal CardFilter AlsoSuspended { get; set; }
+        /// <summary>For "target permanent or suspended card": which cards in exile can be targeted as well. Null for none.</summary>
+        internal CardFilter AlsoInExile { get; set; }
 
         /// <summary>For "target creatures and/or creature cards from graveyards": which cards in graveyards can be targeted as well. Null for none.</summary>
         internal CardFilter AlsoInGraveyards { get; set; }
@@ -190,7 +190,13 @@ namespace Commander.Core.Effects
     internal static class Targeting
     {
         /// <returns>Why this is not a legal target, or null when it is.</returns>
-        public static string GetError(TargetSpec spec, GameTarget target, EffectContext context)
+        public static string GetError(TargetSpec spec, GameTarget target, EffectContext context) =>
+            FindError(spec, target, context) ?? (target.IsNone || context.CanPayWithTarget?.Invoke(target) != false ? null : $"You cannot pay the mana to target {GetName(context.State, target)}.");
+
+        private static string GetName(GameState state, GameTarget target) => target.PlayerId is int playerId ? state.GetPlayer(playerId).Name
+            : target.CardId is int id ? state.GetCard(id).Name : state.Stack.First(i => i.Kind == StackItemKind.Ability && i.Id == target.AbilityId).Name;
+
+        private static string FindError(TargetSpec spec, GameTarget target, EffectContext context)
         {
             var state = context.State;
             if (target.IsNone) return spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop || spec.IsBeyondX(context)) ? null : $"Choose {spec.Text}.";
@@ -222,10 +228,9 @@ namespace Commander.Core.Effects
             // A spell on the stack is no legal target for itself (115.5).
             if (card.Zone == ZoneType.Stack && context.TargetsOf?.Kind == StackItemKind.Spell && context.TargetsOf.SourceCardId == card.InstanceId) return $"{card.Name} cannot target itself.";
             if (card.Zone == ZoneType.Stack && spec.AlsoSpells != null) return spec.AlsoSpells.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
-            if (card.Zone == ZoneType.Exile && spec.AlsoSuspended != null) return card.IsSuspended && spec.AlsoSuspended.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
+            if (card.Zone == ZoneType.Exile && spec.AlsoInExile != null) return spec.AlsoInExile.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (card.Zone == ZoneType.Graveyard && spec.AlsoInGraveyards != null) return spec.AlsoInGraveyards.Matches(card, context) ? null : $"{card.Name} is not {spec.Text}.";
             if (spec.Cards == null || card.Zone != spec.Zone || !spec.Cards.Matches(card, context)) return $"{card.Name} is not {spec.Text}.";
-            if (card.Zone == ZoneType.Stack) return context.CanPayWithTarget?.Invoke(target) == false ? $"You cannot pay the mana to target {card.Name}." : null;
             return card.Zone == ZoneType.Battlefield ? GetProtectionError(card, context) ?? GetPriceError(card, context) : null;
         }
 
@@ -234,8 +239,7 @@ namespace Commander.Core.Effects
             context.State.FindRules(RuleType.TargetingCostsLife).Where(r => r.Source == card && r.ControllerId != context.ControllerId).Sum(r => r.Ability.Rule.Number);
 
         private static string GetPriceError(CardInstance card, EffectContext context) =>
-            context.IsAnnouncing && !context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? $"You cannot pay the life to target {card.Name}."
-                : context.CanPayWithTarget?.Invoke(GameTarget.Card(card.InstanceId)) == false ? $"You cannot pay the mana to target {card.Name}." : null;
+            context.IsAnnouncing && !context.State.GetPlayer(context.ControllerId).CanPayLife(GetPrice(card, context)) ? $"You cannot pay the life to target {card.Name}." : null;
 
         /// <summary>Hexproof does not count for this creature or, without one, for opponents themselves.</summary>
         private static bool IgnoresHexproof(EffectContext context, CardInstance card) => context.State.FindRules(RuleType.IgnoresHexproof).Any(r =>
@@ -272,7 +276,7 @@ namespace Commander.Core.Effects
             var abilities = spec.Abilities == null ? Enumerable.Empty<GameTarget>()
                 : context.State.Stack.Where(i => i.Kind == StackItemKind.Ability).Select(i => GameTarget.Ability(i.Id));
             if (spec.AlsoSpells != null) cards = cards.Concat(spec.AlsoSpells.FindIn(ZoneType.Stack, context).Select(c => GameTarget.Card(c.InstanceId)));
-            if (spec.AlsoSuspended != null) cards = cards.Concat(spec.AlsoSuspended.FindIn(ZoneType.Exile, context).Select(c => GameTarget.Card(c.InstanceId)));
+            if (spec.AlsoInExile != null) cards = cards.Concat(spec.AlsoInExile.FindIn(ZoneType.Exile, context).Select(c => GameTarget.Card(c.InstanceId)));
             if (spec.AlsoInGraveyards != null) cards = cards.Concat(spec.AlsoInGraveyards.FindIn(ZoneType.Graveyard, context).Select(c => GameTarget.Card(c.InstanceId)));
             return players.Concat(cards).Concat(abilities).Where(t => GetError(spec, t, context) == null &&
                                                     (chosen == null || spec.GoesWith(t, chosen, context)));

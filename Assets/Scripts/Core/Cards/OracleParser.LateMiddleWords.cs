@@ -187,7 +187,7 @@ namespace Commander.Core.Cards
                 if (m.Groups["cost"].Success && extra == null) return null;
                 return Only(m, new RuleChange(RuleType.PlayFromZone)
                 {
-                    Player = Side.You, Zone = ZoneType.Exile, OnlyExiledWithIt = true, OnlyOwnCards = m.Groups["own"].Success, ForSpells = true, ForLands = m.Groups["cards"].Success, Cards = spells?.Filter, SpendsAnyMana = m.Groups["any"].Success,
+                    Player = Side.You, Zone = ZoneType.Exile, OnlyExiledWithIt = true, OnlyOwnCards = m.Groups["own"].Success, ForSpells = true, ForLands = m.Groups["cards"].Success, Cards = spells?.Filter, Spends = FindManaUse(m.Groups["any"].Value),
                     Extra = extra, Gift = m.Groups["counter"].Success ? new ManaGift { Counter = m.Groups["counter"].Value.ToLowerInvariant() } : null
                 });
             }),
@@ -212,7 +212,7 @@ namespace Commander.Core.Cards
                 return sources == null ? null : Only(m, new RuleChange(RuleType.Damage)
                 {
                     Player = Side.You, Cards = sources, OnlyCombat = m.Groups["combat"].Success, OnlyToPlayers = true, Harmed = m.Groups["whom"].Value.StartsWith("an", StringComparison.OrdinalIgnoreCase) ? Side.Opponent : Side.Any,
-                    Prevents = true, IsReplacement = true, WhenPrevented = (game, c, _, target, n) =>
+                    Prevents = true, IsReplacement = true, IsForEachSource = true, WhenPrevented = (game, c, _, target, n) =>
                     {
                         if (target.PlayerId is int id) game.Mill(c.State.GetPlayer(id).Library.Take(game.FindMillCount(id, n)).Select(o => o.InstanceId).ToList());
                     }

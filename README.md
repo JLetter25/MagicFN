@@ -36,8 +36,7 @@ Full means that the game understood the text. It does not mean that somebody tes
 **Decks** in the main menu shows these numbers for the deck that is open. To see exactly which lines of a deck do nothing, use the
 **Coverage** button on the rules test screen described below. It is always up to date.
 
-Of the 1,050 most played Commander cards, all were Full on December 26, 2026, and of the first 10,500 it was 10,426. What is
-left are mostly cards with a wording of their own.
+Of the 10,500 most played Commander cards, all but one were Full on December 26, 2026. _____ Goblin needs a sheet of stickers.
 [CLAUDE.md](CLAUDE.md) has the detailed list, the other known gaps and the roadmap.
 
 ## Play it
@@ -170,6 +169,9 @@ dotnet run -c Release -- explain 3500 0 "Sol Ring"    what the game understood o
 
 "Full" only means that the text was understood. `ignored`, `watch` and `explain` are there to compare it with what the card
 really does. `watch more` ends with what it could not set off either (NEVER SEEN), which needs a test of its own.
+
+With `HOLD=1` in front of `watch`, `play` or `dotnet test`, all cards that move wait as if somebody had to decide about them first. A card that then does
+something else looks at the result too early.
 
 The games are checked after every action, and the same seed gives the same game again. `play 40 1 3500 names.txt` makes half
 of each deck out of the cards in a list, which is how new cards are tried out.

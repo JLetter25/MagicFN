@@ -140,7 +140,7 @@ namespace Commander.Core.Cards
         {
             if (Regex.IsMatch(text, "^card types? among cards discarded this way$", Options))
             {
-                return new Amount(text, c => c.MovedCards.Where(m => m.From == ZoneType.Hand).SelectMany(m => m.Card.Looks.Types).Where(CardTypes.Contains).Distinct().Count());
+                return new Amount(text, c => c.MovedCards.Where(m => m.Card.Cause == MoveCause.Discarded).SelectMany(m => m.Card.Looks.Types).Where(CardTypes.Contains).Distinct().Count());
             }
             if (Regex.IsMatch(text, "^opponents? dealt damage$", Options)) return new Amount(text, c => DamageOfMoment(c, ofAllPlayers: true).Where(e => e.PlayerId != c.ControllerId).Select(e => e.PlayerId).Distinct().Count());
             return null;
@@ -217,12 +217,12 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Choose artifact or enchantment\. Destroy all permanents of the chosen type\.(?<rest>.*)", (p, m) =>
                 p.Then(m, new ModalChoice(PlayerSet.You, ("Destroy all artifacts", new DestroyPermanent(CardSet.All(new CardFilter("artifacts", "Artifact")))), ("Destroy all enchantments", new DestroyPermanent(CardSet.All(new CardFilter("enchantments", "Enchantment"))))))),
-            // A choice, and not a target. The sentences after it say "it".
+            // A choice, and not a target. The sentences after it say "it" or "the chosen permanent".
             new Rule(@"Choose (?:an?|(?<other>another)) (?<what>[^.]*?you control)\. (?<then>.+)", (p, m) =>
             {
                 var filter = p.ParsePermanents((m.Groups["other"].Success ? "another " : "") + m.Groups["what"].Value);
                 if (filter == null) return null;
-                p._scope.Mention(CardSet.Selected);
+                p._scope.Chosen = p._scope.Mention(CardSet.Selected);
                 var then = p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new ChooseCards(PlayerSet.You, filter, ZoneType.Battlefield, 1), new Conditional(new Condition("something was chosen", c => c.Selected.Count > 0), then));
             }),
@@ -401,7 +401,7 @@ namespace Commander.Core.Cards
             new StaticRule(@"~ has all activated abilities of all creatures your opponents control\. You may spend mana as though it were mana of any color to activate those abilities", (p, m) => new[]
             {
                 new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Source, Change = new Modification { ActivatedOf = c => c.State.Battlefield.Where(o => o.IsCreature && o.ControllerId != c.ControllerId && o != c.Source) } },
-                new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.SpendsManaAsAnyColor) { Player = Side.You, ForAbilities = true, Cards = new CardFilter("~") { Where = (card, c) => card == c.Source } } }
+                new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.SpendsManaAsAnyColor) { Player = Side.You, ForAbilities = true, Spends = ManaUse.AnyColor, Cards = new CardFilter("~") { Where = (card, c) => card == c.Source } } }
             }),
             new StaticRule(@"creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof\. Ward abilities of those creatures don't trigger", (p, m) =>
                 Only(m, new RuleChange(RuleType.IgnoresHexproof) { Player = Side.You, Cards = new CardFilter("creatures your opponents control", "Creature") { Side = Side.Opponent }, IgnoresWard = true }))

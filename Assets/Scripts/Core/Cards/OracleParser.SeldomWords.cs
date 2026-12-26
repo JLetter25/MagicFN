@@ -96,8 +96,7 @@ namespace Commander.Core.Cards
         private CardSet ParseSeldomCards(string text)
         {
             var match = GiverByName.Match(text);
-            if (!match.Success) return null;
-            return ParseGiver(match.Groups["name"].Value);
+            return match.Success ? ParseGiver(match.Groups["name"].Value) : null;
         }
 
         private static CardSet ParseGiver(string name) => new CardSet(name, c => FindGiver(name, c) is CardInstance giver ? new[] { giver } : Array.Empty<CardInstance>());
@@ -213,7 +212,7 @@ namespace Commander.Core.Cards
             {
                 return new Condition(text, c =>
                 {
-                    var milled = c.MovedCards.Where(m => m.From == ZoneType.Library && m.To == ZoneType.Graveyard).Select(m => string.Join(" ", CardTypes.Where(t => c.State.GetCard(m.Card.CardId).Face.HasType(t)))).ToList();
+                    var milled = c.Milled.Select(m => string.Join(" ", CardTypes.Where(m.Looks.HasType))).ToList();
                     return milled.Distinct().Count() < milled.Count;
                 });
             }
@@ -234,7 +233,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var orEntered = match.Groups["entered"].Success;
-                return new Condition(text, c => c.Remember(c.Source).CastFrom == ZoneType.Library || (orEntered && c.Trigger?.Type == TriggerType.EntersBattlefield && c.Trigger.CameFrom == ZoneType.Library));
+                return new Condition(text, c => c.Source.OwnerId == c.ControllerId && (c.Remember(c.Source).CastFrom == ZoneType.Library || (orEntered && c.Trigger?.Type == TriggerType.EntersBattlefield && c.Trigger.CameFrom == ZoneType.Library)));
             }
             return null;
         }

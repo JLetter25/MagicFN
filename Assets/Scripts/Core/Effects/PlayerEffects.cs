@@ -29,7 +29,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsForGroup => _who.IsDeciding;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Everybody's number is worked out before anybody draws.
             var draws = _who.Find(context).Select(p => (Player: p, Count: Math.Max(0, context.EvaluateFor(p, _count)))).ToList();
@@ -59,7 +59,7 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context) => _count == null || _who.Find(context).Any(p => p.Hand.Count >= _count.Evaluate(context));
         internal override bool IsForGroup => _who.IsDeciding;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Everybody chooses before anybody discards.
             var discards = new List<(int PlayerId, List<int> CardIds)>();
@@ -143,7 +143,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    public sealed class DealDamage : SimpleEffect
+    public sealed class DealDamage : Effect
     {
         private readonly Amount _amount;
         private readonly int _targetIndex = -1;
@@ -164,6 +164,9 @@ namespace Commander.Core.Effects
             _players = players;
         }
 
+        /// <summary>How many targets are dealt the damage at the same time, from the first one on.</summary>
+        internal int TargetCount { get; set; } = 1;
+
         /// <summary>What deals the damage. Normally the card itself.</summary>
         public CardSet From { get; internal set; }
 
@@ -181,26 +184,25 @@ namespace Commander.Core.Effects
 
         internal override bool IsForGroup => _players?.IsDeciding == true && _cards == null && !SpillsOver;
 
-        protected override void Apply(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var source = From == null ? context.Source : From.Recall(context).FirstOrDefault();
-            if (source == null) return;
-            if (context.DecidingPlayers != null && IsForGroup)
-            {
-                var hits = _players.Find(context).Select(p => (Target: GameTarget.Player(p.PlayerId), Amount: Math.Max(0, context.EvaluateFor(p, _amount)))).ToList();
-                context.LastAmount = context.Game.DealDamage(source.InstanceId, hits);
-                return;
-            }
+            if (source == null) yield break;
+            var dealt = context.Game.DealDamage(source.InstanceId, FindHits(context, source));
+            if (context.State.IsMoveOpen) yield return null;
+            // For "the damage dealt this way", which can be more or less than it was meant to be.
+            context.LastAmount = dealt.Total;
+        }
+
+        private IReadOnlyList<(GameTarget Target, int Amount)> FindHits(EffectContext context, CardInstance source)
+        {
+            if (context.DecidingPlayers != null && IsForGroup) return _players.Find(context).Select(p => (Target: GameTarget.Player(p.PlayerId), Amount: Math.Max(0, context.EvaluateFor(p, _amount)))).ToList();
             var amount = _amount.Evaluate(context);
             var targets = new List<GameTarget>();
-            if (_targetIndex >= 0 && _targetIndex < context.Targets.Count) targets.Add(context.Targets[_targetIndex]);
+            if (_targetIndex >= 0) targets.AddRange(context.Targets.Skip(_targetIndex).Take(TargetCount));
             if (_cards != null) targets.AddRange(_cards.Find(context).Select(c => GameTarget.Card(c.InstanceId)));
             if (_players != null) targets.AddRange(_players.Find(context).Select(p => GameTarget.Player(p.PlayerId)));
-            targets.RemoveAll(t => t.IsNone);
-            // For "the damage dealt this way", which can be more or less than it was meant to be.
-            context.LastAmount = SpillsOver
-                ? context.Game.DealDamage(source.InstanceId, targets.SelectMany(t => t.CardId is int id ? Spill(source, context.State.GetCard(id), amount) : new[] { (t, amount) }).ToList())
-                : context.Game.DealDamage(source.InstanceId, targets, amount);
+            return targets.Where(t => !t.IsNone).SelectMany(t => SpillsOver && t.CardId is int id ? Spill(source, context.State.GetCard(id), amount) : new[] { (t, amount) }).ToList();
         }
     }
 
@@ -216,6 +218,9 @@ namespace Commander.Core.Effects
 
         /// <summary>What can be chosen.</summary>
         public ManaType[] Colors { get; internal set; } = { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G };
+
+        /// <summary>For "in any combination of its colors": only these can be chosen. Without a color there is no mana.</summary>
+        internal CardSet ColorsOf { get; set; }
 
         /// <summary>For "that much mana of any one color".</summary>
         public bool IsOneColor { get; internal set; }
@@ -233,11 +238,12 @@ namespace Commander.Core.Effects
             _anyColor = anyColor;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Mana that is kept is not lost at the end of each step, only at the end of the turn.
             for (var i = Times?.Evaluate(context) ?? 1; i > 0; i--) context.Game.AddMana(context.ControllerId, _mana, IsKept, Restriction);
-            var count = _anyColor?.Evaluate(context) ?? 0;
+            var colors = ColorsOf == null ? Colors : ColorsOf.Recall(context).SelectMany(o => o.Effective.Colors).Distinct().ToArray();
+            var count = colors.Length == 0 ? 0 : _anyColor?.Evaluate(context) ?? 0;
             ManaType? same = null;
             for (var i = 0; i < count; i++)
             {
@@ -246,7 +252,6 @@ namespace Commander.Core.Effects
                     context.Game.AddMana(context.ControllerId, new[] { same.Value }, IsKept, Restriction);
                     continue;
                 }
-                var colors = Colors;
                 var ask = new ChoiceRequest(ChoiceType.Color, context.ControllerId, $"{context.Source.Name}: choose a color of mana.",
                     colors.Select(c => new ChoiceOption("{" + c + "}", value: (int)c)), context.Source.InstanceId);
                 yield return ask;
@@ -335,7 +340,7 @@ namespace Commander.Core.Effects
         private string Describe(ZoneType to) =>
             Instead != null ? "into your hand or onto the battlefield" : to == ZoneType.Battlefield ? "onto the battlefield" : to == ZoneType.Hand ? "into your hand" : to == ZoneType.Graveyard ? "into your graveyard" : to == ZoneType.Exile ? "into exile" : "on top of your library";
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Found first, because it may be the controller of the card that was selected before.
             var players = Who.Find(context).Select(p => (Player: p, Searcher: IsByYou ? context.Controller : p)).ToList();
@@ -377,7 +382,7 @@ namespace Commander.Core.Effects
         public PlayerSet Who { get; internal set; } = PlayerSet.You;
         internal override bool IsForGroup => Who.IsDeciding;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var looks = new List<(PlayerState Player, int Seen, List<int> Away, List<int> Kept)>();
             foreach (var player in Who.Find(context).ToList())
@@ -423,7 +428,7 @@ namespace Commander.Core.Effects
         private readonly Amount _count;
         public ArrangeTop(Amount count) => _count = count;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             var order = new List<int>();
@@ -466,7 +471,7 @@ namespace Commander.Core.Effects
         /// <summary>For "other than Wall", or null.</summary>
         public string Except { get; internal set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var ask = CreateRequest(context.State, context.ControllerId, context.Source, context.Source.Name, Subtypes.CreatureTypes.Where(t => t != Except));
             yield return ask;
@@ -517,7 +522,7 @@ namespace Commander.Core.Effects
         private readonly CardFilter _filter;
         public TakeTopCard(CardFilter filter) => _filter = filter;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             var card = player.Library.FirstOrDefault();
@@ -558,7 +563,7 @@ namespace Commander.Core.Effects
         /// <summary>For the battlefield.</summary>
         internal bool IsTapped { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             var count = _count.Evaluate(context);
@@ -619,7 +624,7 @@ namespace Commander.Core.Effects
         public bool TakesAll { get; internal set; }
         public bool IsTapped { get; internal set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
@@ -659,7 +664,7 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         public RevealTopCard(PlayerSet who) => _who = who;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var player in _who.Find(context))
             {
@@ -719,7 +724,7 @@ namespace Commander.Core.Effects
             _isTrue = isTrue;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var (source, changes, controllerId) = (context.Source, context.Source.ZoneChangeCount, context.ControllerId);
             bool IsOver() => source.Zone != ZoneType.Battlefield || source.ZoneChangeCount != changes || !_isTrue(source, controllerId);
@@ -739,7 +744,7 @@ namespace Commander.Core.Effects
         /// <param name="question">What the player whose turn it is gets asked, or null when it just happens.</param>
         public EndTheTurn(string question) => _question = question;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (_question != null)
             {

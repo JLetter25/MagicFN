@@ -131,10 +131,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var place = Array.IndexOf(new[] { "", "", "second", "third", "fourth", "fifth" }, match.Groups["place"].Value.ToLowerInvariant());
-                return On(match, cards => new Act(c =>
-                {
-                    foreach (var card in cards.Find(c).ToList()) TailScripts.PutBelowTheTop(c, card, place);
-                }));
+                return On(match, cards => new PutIntoLibraryAt(cards, place));
             }
             match = CopiesAgain.Match(text);
             if (match.Success)

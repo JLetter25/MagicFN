@@ -37,7 +37,7 @@ namespace Commander.Core.Effects
     /// <summary>What every Siege does when it is defeated: "Exile it, then you may cast it transformed without paying its mana cost."</summary>
     internal sealed class CastDefeatedSiege : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (!context.IsSourceStillThere) yield break;
             var siege = context.Source;
@@ -57,7 +57,7 @@ namespace Commander.Core.Effects
             _what = what;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // An exiled card would not come back when the champion has already left.
             if (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield) yield break;
@@ -104,15 +104,6 @@ namespace Commander.Core.Effects
 
     internal static class GapScripts
     {
-        /// <summary>For the rest of the turn, a permanent is dealt all damage that would be dealt to you and your permanents (614.9).</summary>
-        public static void TakeDamage(EffectContext c, CardSet cards)
-        {
-            if (!(cards.Find(c).FirstOrDefault(o => o.Zone == ZoneType.Battlefield) is CardInstance taker)) return;
-            var then = taker.ZoneChangeCount;
-            var rule = new RuleChange(RuleType.Damage) { Harmed = Side.You, RedirectsTo = new CardSet(taker.Name, _ => taker.ZoneChangeCount == then ? new[] { taker } : Array.Empty<CardInstance>()) };
-            c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"All damage that would be dealt to you and permanents you control is dealt to {taker.Name} instead.") { Rule = rule }, Duration.EndOfTurn);
-        }
-
         /// <summary>The nonland card is what "it" means afterwards.</summary>
         public static void ExileUntilNonland(EffectContext c)
         {

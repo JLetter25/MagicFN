@@ -41,6 +41,9 @@ namespace Commander.Core.State
 
         /// <summary>On an Equipment. Each gives +1/+0 to the creature it is attached to (122.1j).</summary>
         public const string Hone = "hone";
+
+        /// <summary>What the player who controls a permanent has reason to want few of, apart from those that make it smaller.</summary>
+        internal static readonly IReadOnlyList<string> Unwanted = new[] { Stun, "age", "ice", "slumber", "incarnation" };
     }
 
     /// <summary>One physical card or token in a game. Two copies of the same card are two instances.</summary>
@@ -361,11 +364,17 @@ namespace Commander.Core.State
         /// <summary>For a creature that was suspended: it has haste until somebody else controls it.</summary>
         internal bool HasSuspendHaste { get; set; }
 
+        /// <summary>For an emblem that is about "cards exiled with" a planeswalker: which one, also after it has left (ruling of Tibalt).</summary>
+        internal (int CardId, int ZoneChanges)? EmblemOf { get; set; }
+
         /// <summary>For permanents: how often multikicker or squad was paid.</summary>
         internal int TimesPaid { get; set; }
 
         /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
-        internal bool WasCast { get; set; }
+        internal bool WasCast => CastById != null;
+
+        /// <summary>For permanents that were cast: by whom. Somebody else may have gained control of the spell.</summary>
+        internal int? CastById { get; set; }
 
         /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
         internal ZoneType? CastFrom { get; set; }
@@ -409,6 +418,10 @@ namespace Commander.Core.State
         /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
         internal bool IsExiledFromStack { get; set; }
 
+        /// <summary>For "If you do, it is a Vampire in addition to its other types": the spell is one already. Null for no change.</summary>
+        internal Modification ChangeAsSpell { get => _changeAsSpell; set => Change(ref _changeAsSpell, value); }
+        private Modification _changeAsSpell;
+
         /// <summary>For a spell: what else happens to it when it would be put into a graveyard.</summary>
         internal List<SpellEnd> Ends { get; } = new List<SpellEnd>();
 
@@ -424,8 +437,13 @@ namespace Commander.Core.State
             get
             {
                 var face = FaceByStatus;
-                if (_textBox == null || IsFaceDown) return face;
-                if (_faceWithText.Before != face) _faceWithText = (face, face.WithTextOf(_textBox));
+                if ((_textBox == null && _otherWords == null) || IsFaceDown) return face;
+                if (_faceWithText.Before != face)
+                {
+                    var after = _textBox == null ? face : face.WithTextOf(_textBox);
+                    foreach (var (from, to) in _otherWords ?? new List<(string From, string To)>()) after = after.WithType(from, to);
+                    _faceWithText = (face, after);
+                }
                 return _faceWithText.After;
             }
         }
@@ -435,7 +453,6 @@ namespace Commander.Core.State
         {
             get
             {
-                if (IsFaceDown && FaceDownLook != null) return FaceDownLook;
                 var face = CopiedFace ?? GetFace(CurrentFaceIndex);
                 if (IsFaceDown)
                 {
@@ -481,17 +498,13 @@ namespace Commander.Core.State
             get
             {
                 var face = FaceByStatus;
-                if (IsFaceDown && FaceDownLook == null) return CardCharacteristics.Of(FaceDown.GetPublicDefinition(face), 0);
-                if (IsFaceDown || face.Faces == null || Zone == ZoneType.Stack || (face.Faces.IsSplit && !face.Faces.IsRoom)) return face.WithoutParts;
+                if (IsFaceDown) return CardCharacteristics.Of(FaceDown.GetPublicDefinition(face), 0);
+                if (face.Faces == null || Zone == ZoneType.Stack || (face.Faces.IsSplit && !face.Faces.IsRoom)) return face.WithoutParts;
                 return face.Faces.IsRoom ? face.Faces[SpecialFace.RoomWithoutDoors] : face.Faces.IsFlipCard || IsBestowed ? face.Faces[0] : face;
             }
         }
 
         private (CardCharacteristics Up, int Index, CardCharacteristics Down) _copyFaceDown;
-
-        /// <summary>For "face down. They're 2/2 Horror creatures": what it is instead of a 2/2 creature without a type, also for copies (708.2a).</summary>
-        internal CardCharacteristics FaceDownLook { get => _faceDownLook; set => Change(ref _faceDownLook, value); }
-        private CardCharacteristics _faceDownLook;
 
         private CardCharacteristics _textBox;
         private (CardCharacteristics Before, CardCharacteristics After) _faceWithText;
@@ -502,6 +515,16 @@ namespace Commander.Core.State
             var (mine, theirs) = (Face, other.Face);
             (_textBox, other._textBox) = (theirs, mine);
             (_faceWithText, other._faceWithText) = (default, default);
+            _state.Touch();
+        }
+
+        private List<(string From, string To)> _otherWords;
+
+        /// <summary>For "change the text of that creature by replacing all instances of one creature type with Vampire", for as long as this is the same permanent.</summary>
+        internal void ReplaceType(string from, string to)
+        {
+            (_otherWords = _otherWords ?? new List<(string From, string To)>()).Add((from, to));
+            _faceWithText = default;
             _state.Touch();
         }
 
@@ -658,6 +681,12 @@ namespace Commander.Core.State
         /// <summary>True when the card has the ability itself or was given it.</summary>
         public bool HasKeyword(string keyword) => Effective.HasKeyword(keyword);
 
+        /// <summary>Whether an effect can make its controller sacrifice it right now. What a spell or ability costs only looks at the keyword.</summary>
+        public bool CanBeSacrificed => !HasKeyword(Keyword.CannotBeSacrificed) && !_state.IsKeptFrom(_state.GetPlayer(ControllerId), "sacrifice", this);
+
+        /// <summary>Whether an effect can exile it from the battlefield right now.</summary>
+        public bool CanBeExiled => Zone != ZoneType.Battlefield || !_state.IsKeptFrom(_state.GetPlayer(ControllerId), "exile", this);
+
         /// <summary>Checks abilities such as "protection from red" against the colors and types of another card.</summary>
         /// <param name="prefix">For example <see cref="Keyword.ProtectionFrom"/>.</param>
         /// <param name="source">What may have the quality.</param>
@@ -683,7 +712,7 @@ namespace Commander.Core.State
 
         internal void AddCounters(string type, int amount)
         {
-            var count = GetCounters(type) + amount;
+            var count = Numbers.Add(GetCounters(type), amount);
             if (count > 0) _counters[type] = count;
             else _counters.Remove(type);
             if (count > 0 && amount > 0 && Keyword.Simple.Any(k => Keyword.Is(k, type))) _keywordCounterTimestamps[type] = _state.NextId++;
@@ -735,8 +764,19 @@ namespace Commander.Core.State
         }
 
         /// <summary>For "as this enters, choose a player".</summary>
-        public int? ChosenPlayerId { get => _chosenPlayerId; internal set => Change(ref _chosenPlayerId, value); }
-        private int? _chosenPlayerId;
+        public int? ChosenPlayerId => ChosenPlayerIds.Count > 0 ? ChosenPlayerIds[0] : (int?)null;
+
+        /// <summary>The same for "choose two players".</summary>
+        internal IReadOnlyList<int> ChosenPlayerIds { get => _chosenPlayerIds; set => Change(ref _chosenPlayerIds, value); }
+        private IReadOnlyList<int> _chosenPlayerIds = Array.Empty<int>();
+
+        /// <summary>For "choose two abilities from among first strike, vigilance, and lifelink".</summary>
+        internal IReadOnlyList<string> ChosenKeywords { get => _chosenKeywords; set => Change(ref _chosenKeywords, value); }
+        private IReadOnlyList<string> _chosenKeywords = Array.Empty<string>();
+
+        /// <summary>For "choose a creature card name and a creature type": the name. The type is <see cref="ChosenType"/>.</summary>
+        internal string ChosenName { get => _chosenName; set => Change(ref _chosenName, value); }
+        private string _chosenName;
 
         // Soulbond. Both creatures know each other, so a pair ends when one of them leaves or finds another.
         private int? _pairedWithId;
@@ -767,7 +807,6 @@ namespace Commander.Core.State
             DamageMarked = 0;
             HasDeathtouchDamage = false;
             CurrentFaceIndex = 0;
-            FaceDownLook = null;
             AttachedToId = null;
             AttachedToPlayerId = null;
             ProtectorId = null;
@@ -786,7 +825,7 @@ namespace Commander.Core.State
             HasGainedSuspend = false;
             HasSuspendHaste = false;
             TimesPaid = 0;
-            WasCast = false;
+            CastById = null;
             CastFrom = null;
             ManaSpent = null;
             NotedMana = null;
@@ -816,11 +855,15 @@ namespace Commander.Core.State
             IsExiledIfDying = false;
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
+            _changeAsSpell = null;
             Ends.Clear();
             CopiedFace = null;
             _textBox = null;
+            _otherWords = null;
             ChosenType = null;
-            ChosenPlayerId = null;
+            ChosenPlayerIds = Array.Empty<int>();
+            ChosenKeywords = Array.Empty<string>();
+            ChosenName = null;
             NotedNumber = 0;
             NotedBy = null;
             NotedCard = null;

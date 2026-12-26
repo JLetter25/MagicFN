@@ -17,6 +17,9 @@ namespace Commander.Tools
     /// </summary>
     internal sealed class Watch
     {
+        /// <summary>With HOLD=1 before the command, see <see cref="GameOptions.HoldsMoves"/>.</summary>
+        internal static readonly bool HoldsMoves = Environment.GetEnvironmentVariable("HOLD") == "1";
+
         private static readonly CardDefinition Blank = MockDecks.Card("Blank", "{1}", "Artifact");
         private static readonly CardDefinition BlankSpell = MockDecks.Card("Blank", "{1}", "Instant");
         private static readonly CardDefinition Land = MockDecks.Card("AnyLand", "", "Land", "{T}: Add {W}{U}{B}{R}{G}.");
@@ -136,7 +139,7 @@ namespace Commander.Tools
             }).ToList();
             var commander = MockDecks.Commander("Boss", "{2}{W}{U}{B}{R}{G}", "Human", 3, 3, "WUBRG");
             _engine = new GameEngine(1, Enumerable.Range(0, 3).Select(i => new PlayerSeat("P" + i, new[] { commander }, library)).ToList(),
-                new GameOptions { AutoAssignDamage = true, StartingPlayerId = 0 });
+                new GameOptions { AutoAssignDamage = true, StartingPlayerId = 0, HoldsMoves = HoldsMoves });
             _engine.Start();
             while (State.PendingChoice?.Type == ChoiceType.Mulligan) Submit(new ResolveChoice(State.DecisionPlayerId, State.PendingChoice.Id, 0));
             foreach (var player in State.Players)

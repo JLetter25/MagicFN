@@ -222,7 +222,7 @@ namespace Commander.Core.Cards
                 p._scope.Targets.Add(new TargetSpec("target face-up exiled card", new CardFilter("face-up exiled card") { Where = (card, _) => !card.IsHidden && !card.IsFaceDown }, ZoneType.Exile));
                 return new MoveToZone(CardSet.Target(p._scope.Targets.Count - 1), ZoneType.Graveyard);
             }),
-            new Rule(@"put (?<cards>target [^.]+?) into its owner's library just beneath the top (?<n>X|#) cards of that library", (p, m) => p.On(m, cards => p.With(m, n => new Act(c => SeldomLine.Bury(c, cards, n.Evaluate(c)))))),
+            new Rule(@"put (?<cards>target [^.]+?) into its owner's library just beneath the top (?<n>X|#) cards of that library", (p, m) => p.On(m, cards => p.With(m, n => new PutIntoLibraryAt(cards, n.Plus(1))))),
             new Rule(@"(?<cards>target creature) an opponent controls attacks during its controller's next combat phase if able", (p, m) =>
                 p.ParseCards("target creature an opponent controls") is CardSet cards ? new Act(c => SeldomLine.MakeAttackNext(c, cards)) : null),
             new Rule(@"return (?<cards>target [^.]+? from your graveyard) to the battlefield if its mana value is less than or equal to their total power", (p, m) =>
@@ -257,7 +257,7 @@ namespace Commander.Core.Cards
                 c.LastAmount = lazy.Count;
             }) : null),
             new Rule(@"~ deals damage to (?:the|that) player equal to the number of creatures tapped this way", (p, m) =>
-                p._scope.ThatPlayer is PlayerSet who ? new Act(c => { if (c.LastAmount > 0) foreach (var player in who.Find(c).ToList()) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(player.PlayerId), c.LastAmount); }) : null),
+                p._scope.ThatPlayer is PlayerSet who ? new DealDamage(new Amount("the number of creatures tapped this way", c => c.LastAmount), null, who) : null),
             new Rule(@"tap each creature dealt damage this way", (p, m) => new Act(c =>
             {
                 foreach (var card in SeldomPlays.FindHurt(c).Where(o => o.IsCreature).ToList()) c.Game.SetTapped(card.InstanceId, true);
@@ -327,19 +327,14 @@ namespace Commander.Core.Cards
                 }
             }))),
             new Rule(@"(?<first>.+? milled this way|.+?) onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) =>
-                Regex.Match(m.Groups["first"].Value, @"^(?<mill>.+\. )?Put all (?<what>[a-z]+) cards milled this way$", Options) is Match put && put.Success && p.ParseEffect(put.Groups["mill"].Value.Trim()) is Effect mill && p.ParsePileCards(put.Groups["what"].Value + " card") is CardFilter filter
-                    ? new Sequence(mill, new Script(c => SeldomLine.EnterAsStrangers(c, c.MovedCards.Where(o => o.From == ZoneType.Library && o.To == ZoneType.Graveyard).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).Distinct().ToList(), StrangerTypes(m.Groups["look"].Value), false))) : null),
+                Regex.Match(m.Groups["first"].Value, @"^(?<mill>.+\. )?Put all (?<what>[a-z]+) cards milled this way$", Options) is Match put && put.Success && p.ParseEffect(put.Groups["mill"].Value.Trim()) is Effect mill && p.ParsePileCards(put.Groups["what"].Value + " card") is CardFilter filter && FaceDown.FindFace(m.Groups["look"].Value) is int face
+                    ? new Sequence(mill, new Script(c => SeldomLine.EnterAsStrangers(c, c.FindMilled().Where(o => filter.Matches(o, c)).ToList(), face, false))) : null),
             new Rule(@"return it to the battlefield under your control face down(?<tapped> and tapped)?\. It's a (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creature)\.", (p, m) =>
-                p._scope.It is CardSet it ? new Script(c => SeldomLine.EnterAsStrangers(c, it.Find(c).ToList(), StrangerTypes(m.Groups["look"].Value), m.Groups["tapped"].Success)) : null),
+                p._scope.It is CardSet it && FaceDown.FindFace(m.Groups["look"].Value) is int face ? new Script(c => SeldomLine.EnterAsStrangers(c, it.Find(c).ToList(), face, m.Groups["tapped"].Success)) : null),
             new Rule(@"turn any number of target tapped nontoken creatures face down\. They're (?<look>2/2 [A-Z][a-z]+ creatures)\.", (p, m) =>
-                p.ParseCards("any number of target tapped nontoken creatures") is CardSet cards ? new Act(c =>
+                FaceDown.FindFace(m.Groups["look"].Value) is int face && p.ParseCards("any number of target tapped nontoken creatures") is CardSet cards ? new Act(c =>
                 {
-                    foreach (var card in cards.Find(c).ToList())
-                    {
-                        var wasDown = card.IsFaceDown;
-                        c.Game.TurnFaceDown(card.InstanceId);
-                        if (!wasDown && card.IsFaceDown) SeldomLine.MakeStranger(card, StrangerTypes(m.Groups["look"].Value));
-                    }
+                    foreach (var card in cards.Find(c).ToList()) c.Game.TurnFaceDown(card.InstanceId, face);
                 }) : null),
             new Rule(@"reveal cards from the top of your library until you reveal (?<n>X|#) (?<what>[a-z]+) cards(?:, where X is (?<x>[^.]+))?\. Put any number of those \k<what> cards onto the battlefield, then put the rest of the revealed cards on the bottom of your library in a random order\.", (p, m) =>
             {
@@ -363,11 +358,11 @@ namespace Commander.Core.Cards
                 var it = p._scope.It;
                 if (token == null || it == null) return null;
                 var isPower = m.Groups["stat"].Value.Equals("power", StringComparison.OrdinalIgnoreCase);
-                return new Script(c => MiddleScripts.IfDone(c, first, new Act(x =>
+                return new Script(c => MiddleScripts.IfDone(c, first, new Script(x =>
                 {
                     var one = it.Recall(x).FirstOrDefault() ?? x.Source;
                     var count = isPower ? x.Remember(one).Power : x.Remember(one).Toughness;
-                    if (count > 0) x.Game.CreateTokens(x.ControllerId, token(x), count, false);
+                    return x.CreateTokens(x.ControllerId, token(x), count);
                 })));
             }),
             new Rule(@"Return target creature card from an opponent's graveyard to the battlefield under their control with a (?<type>[a-z]+) counter on it\. For as long as that creature has a \k<type> counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control\.", (p, m) =>
@@ -545,18 +540,16 @@ namespace Commander.Core.Cards
             new Rule(@"that player exiles the top card of their library\. Until end of turn, that creature's controller may play that card and they may spend mana as though it were mana of any color to cast that spell\.", (p, m) =>
             {
                 var (who, creature) = (p._scope.ThatPlayer, p._scope.That ?? p._scope.It);
-                return who == null || creature == null ? null : new Sequence(new ExileTop(who, 1), new AllowPlaying(CardSet.Selected, Duration.EndOfTurn) { Who = PlayerSet.ControllerOf(creature), SpendsAnyMana = true });
+                return who == null || creature == null ? null : new Sequence(new ExileTop(who, 1), new AllowPlaying(CardSet.Selected, Duration.EndOfTurn) { Who = PlayerSet.ControllerOf(creature), Spends = ManaUse.AnyColor });
             }),
             new Rule(@"sacrifice ~ unless you pay \{(?<n>\d+)\}\. This cost is reduced by \{(?<less>\d+)\} for each (?<each>[^.]+)\.", (p, m) =>
                 p.ParseCount(m.Groups["each"].Value) is Amount each ? new Script(c => SeldomLine.PayUpkeep(c, Math.Max(0, int.Parse(m.Groups["n"].Value) - int.Parse(m.Groups["less"].Value) * each.Evaluate(c)))) : null)
         };
 
-        private static string[] StrangerTypes(string look) => Regex.Matches(look, "[A-Za-z]+").Cast<Match>().Select(w => w.Value.EndsWith("creatures", StringComparison.Ordinal) ? "Creature" : Wording.Capitalize(w.Value)).ToArray();
-
         private static ManaRestriction ParseLineRestriction(string text)
         {
             if (Regex.IsMatch(text, "^on costs other than spells from your hand$", Options)) return new ManaRestriction("not to cast spells from your hand", p => p.Spell == null || (p.SpellCard != null && p.SpellCard.Zone != ZoneType.Hand)) { AllowsOtherCosts = true };
-            if (Regex.IsMatch(text, "^to turn permanents face up$", Options)) return new ManaRestriction("only " + text, p => p.AbilitySource?.IsFaceDown == true);
+            if (Regex.IsMatch(text, "^to turn permanents face up$", Options)) return new ManaRestriction("only " + text, p => p.ActionSource?.IsFaceDown == true);
             return !Regex.IsMatch(text, @"^to cast a spell that's one or more colors without \{X\} in its mana cost$", Options) ? null
                 : new ManaRestriction("only " + text, p => p.Spell != null && p.SpellColors.Any(o => o != ManaType.C) && !(p.Spell.ManaCost?.XCount > 0));
         }
@@ -581,14 +574,11 @@ namespace Commander.Core.Cards
         {
             new StaticRule(@"Whenever a player taps a land for mana, (?<if>if ~ is tapped, )?that player adds one mana of any type that land produced(?:, and ~|\. Then that land) deals (?<n>\d+) damage to (?:the|that) player", (p, m) =>
             {
-                var needsTap = m.Groups["if"].Success ? new Condition("~ is tapped", c => c.Source.IsTapped) : null;
-                var byLand = m.Value.Contains("that land deals");
-                var lands = new CardFilter("lands", "Land");
-                p.AddTrigger(m.Value, new TriggerCondition(TriggerType.TapsForMana, TriggerSubject.Matching, lands), new Act(c =>
+                var rule = new RuleChange(RuleType.ExtraMana)
                 {
-                    if (c.Trigger?.PlayerId is int id) c.Game.DealDamage(byLand && c.Trigger.Card != null ? c.Trigger.Card.InstanceId : c.Source.InstanceId, GameTarget.Player(id), int.Parse(m.Groups["n"].Value));
-                }), needsTap);
-                return new[] { new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.ExtraMana) { Player = Side.Any, Cards = lands, AddsSameMana = true }, Condition = needsTap } };
+                    Player = Side.Any, Cards = new CardFilter("lands", "Land"), AddsSameMana = true, DamageWithMana = int.Parse(m.Groups["n"].Value), IsDamageOfTapped = m.Value.Contains("that land deals")
+                };
+                return new[] { new StaticAbility(m.Value) { Rule = rule, Condition = m.Groups["if"].Success ? new Condition("~ is tapped", c => c.Source.IsTapped) : null } };
             }),
             new StaticRule(@"Each opponent who attacked you(?<walkers> or a planeswalker you control)? this turn can't cast spells", (p, m) => Only(m, new RuleChange(RuleType.CannotCast)
             {

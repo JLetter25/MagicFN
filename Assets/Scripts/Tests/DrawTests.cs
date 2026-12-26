@@ -209,7 +209,7 @@ namespace Commander.Tests
         }
 
         [Test]
-        public void ManaAbilitiesCanDrawSomethingElse()
+        public void SelvalaCanDrawSomethingElse()
         {
             var game = new TestGame().Main();
             var selvala = game.Put(0, Real("Selvala, Explorer Returned"));
@@ -217,6 +217,7 @@ namespace Commander.Tests
             game.Put(2, Real("Notion Thief"));
             var before = Hands(game);
             game.Use(0, selvala, "Each player reveals");
+            game.ResolveStack();
             Assert.That((game.Player(0).ManaPool.Total, game.Player(0).Life), Is.EqualTo((4, 44)));
             Assert.That(Drawn(game, before), Is.EqualTo(new[] { 0, 0, 4, 0 }));
         }

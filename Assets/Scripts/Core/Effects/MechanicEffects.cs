@@ -14,7 +14,7 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         public RingTempts(PlayerSet who) => _who = who;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var player in _who.Find(context))
             {
@@ -56,7 +56,7 @@ namespace Commander.Core.Effects
     /// <summary>Ninjutsu: the card enters tapped and attacks whatever the creature that was returned was attacking.</summary>
     internal sealed class Ninjutsu : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (!context.IsSourceStillThere || context.Paid.Count == 0) yield break;
             var target = context.Paid[0].Card.Attacks;
@@ -114,8 +114,11 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var cards = _cards.Find(context).ToList();
-            foreach (var spell in cards.Where(c => c.Zone == ZoneType.Stack)) context.Game.TakeFromStack(spell.InstanceId, ZoneType.Exile);
+            var (spells, moves) = (cards.Where(c => c.Zone == ZoneType.Stack).ToList(), context.State.Moves.Count);
+            foreach (var spell in spells) context.Game.TakeFromStack(spell.InstanceId, ZoneType.Exile);
             context.Game.MoveCards(cards.Where(c => c.Zone == ZoneType.Battlefield).Select(c => c.InstanceId).ToList(), ZoneType.Exile);
+            // Only somebody who has exiled something has airbent (701.65b).
+            var hasExiled = spells.Any(s => context.State.Stack.All(i => i.Kind != StackItemKind.Spell || i.SourceCardId != s.InstanceId)) || context.State.Moves.Skip(moves).Any(m => m.To == ZoneType.Exile);
             foreach (var card in cards.Where(c => c.Zone == ZoneType.Exile && !c.HasLeftGame))
             {
                 context.Game.AllowPlaying(new PlayPermission
@@ -123,13 +126,21 @@ namespace Commander.Core.Effects
                     PlayerId = card.OwnerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = false, InsteadOfMana = ManaCost.Parse("{2}"), Name = "Airbend", Duration = Duration.Permanent
                 });
             }
+            if (hasExiled) Bending.Report(context, "air");
         }
+    }
+
+    /// <summary>For "whenever you waterbend, earthbend, firebend, or airbend".</summary>
+    internal static class Bending
+    {
+        internal static void Report(EffectContext context, string element) =>
+            context.Game.Report(new TriggerEvent(TriggerType.Bends) { PlayerId = context.ControllerId, Element = element });
     }
 
     /// <summary>Encore: a copy for each opponent, which has to attack that opponent.</summary>
     internal sealed class Encore : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var original = context.Remember(context.Source);
             var all = new List<int>();
@@ -150,7 +161,7 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Create a Monster Role token attached to it.", and other Aura tokens.</summary>
-    internal sealed class CreateRole : SimpleEffect
+    internal sealed class CreateRole : Effect
     {
         private readonly CardDefinition _role;
         private readonly CardSet _host;
@@ -161,14 +172,16 @@ namespace Commander.Core.Effects
             _host = host;
         }
 
-        protected override void Apply(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var host in _host.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList())
             {
                 // An Aura token that could not be on this permanent is not created at all (303.4g).
                 var trial = new CardInstance(context.State, 0, _role, context.ControllerId, false, true);
                 if (host.IsProtectedFrom(trial) || trial.Enchant?.Cards?.Matches(host, context) == false) continue;
-                foreach (var id in context.Game.CreateTokens(context.ControllerId, _role, 1, false)) context.Game.Attach(id, host.InstanceId);
+                var created = new List<int>();
+                foreach (var request in context.CreateTokens(context.ControllerId, _role, 1, created: created)) yield return request;
+                foreach (var id in created) context.Game.Attach(id, host.InstanceId);
             }
         }
     }
@@ -179,7 +192,7 @@ namespace Commander.Core.Effects
         private readonly Effect _gift;
         public GiveGift(Effect gift) => _gift = gift;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var id = context.Item?.GiftedPlayerId ?? context.Item?.SourceSnapshot?.GiftedPlayerId ?? context.Source.GiftedPlayerId;
             var chosen = id == null ? null : context.State.GetPlayer(id.Value);

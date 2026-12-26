@@ -133,7 +133,7 @@ namespace Commander.Core.Engine
             State.StepAfterExtraPhases = null;
             (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep) = (0, 0, false);
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
-            State.DelayedTriggers.RemoveAll(d => d.IsUntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
+            State.DelayedTriggers.RemoveAll(d => d.Lasts == Duration.UntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
         }
 
@@ -207,6 +207,7 @@ namespace Commander.Core.Engine
             {
                 State.CombatsThisTurn++;
                 State.ChosenAttackers = null;
+                State.GetPlayer(State.ActivePlayerId).BeginCombat();
                 StartControl(State.GetPlayer(State.ActivePlayerId), isCombat: true);
             }
             if (step == TurnStep.PrecombatMain || step == TurnStep.PostcombatMain) State.MainPhasesThisTurn++;
@@ -411,7 +412,7 @@ namespace Commander.Core.Engine
                     EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
                     foreach (var over in State.Emblems.Where(e => e.IsOnlyThisTurn).ToList()) RemoveCopy(over);
-                    State.DelayedTriggers.RemoveAll(d => d.IsOnlyThisTurn);
+                    State.DelayedTriggers.RemoveAll(d => d.Lasts == Duration.EndOfTurn || (d.Lasts == Duration.UntilEndOfYourNextTurn && d.ControllerId == active.PlayerId && d.Turn < State.TurnNumber));
                     break;
             }
             State.HasTakenTurnBasedActions = true;
@@ -543,21 +544,13 @@ namespace Commander.Core.Engine
                     break;
 
                 case ChoiceType.LibraryInstead:
-                    if (option.CardId is int saved) State.HeldMoves[0].ToLibrary.Add(State.GetCard(saved));
-                    else State.HeldMoves[0].Done.Add(player.PlayerId);
-                    break;
-
+                case ChoiceType.InsteadOfGraveyard:
+                case ChoiceType.InsteadOfDestruction:
+                case ChoiceType.InsteadOfDamage:
+                case ChoiceType.ShieldedDamage:
                 case ChoiceType.CommanderRedirect:
-                    var move = State.CommanderMoves[0];
-                    State.CommanderMoves.RemoveAt(0);
-                    var moving = State.GetCard(move.CardId);
-                    if (optionIndex == 0) MoveCard(moving, ZoneType.Command, text: $"{moving.Name} goes to the command zone instead.");
-                    else
-                    {
-                        MoveCard(moving, move.Destination, move.ToBottom);
-                        // It goes there together with the others, so it is one of those that can be arranged.
-                        if (moving.Zone == ZoneType.Library) State.OpenOrders.FirstOrDefault(o => o.OwnerId == moving.OwnerId && o.Zone == ZoneType.Library && o.IsBottom == move.ToBottom)?.Add(moving);
-                    }
+                    _heldQuestion.Answer(option);
+                    _heldQuestion = null;
                     break;
 
                 case ChoiceType.CardOrder:

@@ -35,6 +35,7 @@ namespace Commander.Core.Effects
             foreach (var (player, number) in chosen) c.Game.Write($"{player.Name} chose {number}.");
             var (highest, lowest) = (chosen.Max(p => p.Number), chosen.Min(p => p.Number));
             c.Game.DealDamage(c.Source.InstanceId, chosen.Where(p => p.Number == highest).Select(p => GameTarget.Player(p.Player.PlayerId)).ToList(), highest);
+            if (c.State.IsMoveOpen) yield return null;
             var others = chosen.Where(p => p.Number != lowest).Select(p => p.Player).ToList();
             foreach (var player in others) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, Ids(player.Hand))) yield return request;
             foreach (var player in others) foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;
@@ -73,6 +74,7 @@ namespace Commander.Core.Effects
             if (card.Zone != ZoneType.Battlefield || back.Zone != ZoneType.Graveyard || back.OwnerId != card.ControllerId) yield break;
             var player = card.ControllerId;
             c.Game.Sacrifice(new[] { there });
+            if (c.State.IsMoveOpen) yield return null;
             foreach (var request in c.Game.PutOntoBattlefield(buried, player, false)) yield return request;
         }
 
@@ -208,7 +210,7 @@ namespace Commander.Core.Effects
                 var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: return {card.Name} to the battlefield as a face-down Forest?", card.InstanceId);
                 yield return ask;
                 if (!ask.IsYes) continue;
-                foreach (var request in c.Game.PutFaceDownAsForest(card.InstanceId, card.OwnerId)) yield return request;
+                foreach (var request in c.Game.PutFaceDownAs(card.InstanceId, card.OwnerId, SpecialFace.FaceDownForest)) yield return request;
             }
         }
 

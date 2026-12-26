@@ -41,7 +41,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsPossible(EffectContext context) => Needs?.Invoke(context) != false;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context) => _run(context);
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context) => _run(context);
     }
 
     /// <summary>"You may repeat this process any number of times."</summary>
@@ -56,7 +56,7 @@ namespace Commander.Core.Effects
             _effect = effect;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             for (var i = 0; i < Maximum; i++)
             {
@@ -81,7 +81,7 @@ namespace Commander.Core.Effects
             _effect = effect;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var request in RunFor(_who.Find(context), _effect, context)) yield return request;
         }
@@ -104,7 +104,7 @@ namespace Commander.Core.Effects
         /// <summary>They exile it instead of sacrificing it.</summary>
         internal bool IsExile { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var chosen = new List<int>();
             foreach (var player in _who.Find(context))
@@ -112,7 +112,8 @@ namespace Commander.Core.Effects
                 var own = player.Battlefield.Where(c => _filter.Matches(c, context)).ToList();
                 if (own.Count == 0) continue;
                 var greatest = own.Max(_size);
-                var options = own.Where(c => _size(c) == greatest).ToList();
+                var options = own.Where(c => _size(c) == greatest && (IsExile ? c.CanBeExiled : c.CanBeSacrificed)).ToList();
+                if (options.Count == 0) continue;
                 if (options.Count == 1)
                 {
                     chosen.Add(options[0].InstanceId);
@@ -150,7 +151,7 @@ namespace Commander.Core.Effects
             _isTapped = isTapped;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var you = context.Controller;
             context.Selected.Clear();
@@ -195,7 +196,7 @@ namespace Commander.Core.Effects
         /// <summary>Also when the player does not want what they may do with a card that fits.</summary>
         public Effect Otherwise { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var player in _whose.Find(context))
             {
@@ -234,12 +235,12 @@ namespace Commander.Core.Effects
             _filter = filter;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var chosen = new List<int>();
             while (true)
             {
-                var options = context.Controller.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && _filter.Matches(c, context)).ToList();
+                var options = context.Controller.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && c.CanBeSacrificed && _filter.Matches(c, context)).ToList();
                 if (options.Count == 0) break;
                 var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: sacrifice how many ({chosen.Count} so far)?", options, "Sacrifice {0}", "Done");
                 yield return ask;
@@ -270,7 +271,7 @@ namespace Commander.Core.Effects
             _isTapped = isTapped;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var counts = Who.Find(context).ToDictionary(p => p, p => Math.Min(100, Math.Max(0, context.EvaluateFor(p, _count))));
             return new SearchLibrary(_filter, Enumerable.Repeat(_to, counts.Values.DefaultIfEmpty(0).Max()).ToArray()) { IsTapped = _isTapped, Who = Who, Most = player => counts[player] }.Run(context);
@@ -293,7 +294,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsForGroup => _who.IsDeciding;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Everybody's number is counted before anything changes, and then all of them do it at the same time (101.4).
             var counts = _who.Find(context).Select(p => (Player: p, Count: _count(p, context))).ToList();
@@ -308,7 +309,7 @@ namespace Commander.Core.Effects
         private readonly int _more;
         public DiscardSelectedAndDraw(int more) => _more = more;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = context.Selected.ToList();
             if (cards.Count > 0) foreach (var request in context.Game.DiscardByEffect(context.ControllerId, cards)) yield return request;
@@ -338,7 +339,7 @@ namespace Commander.Core.Effects
             _no = no;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var answers = new List<(PlayerState Player, bool IsYes)>();
             foreach (var player in _who.Find(context))
@@ -368,7 +369,7 @@ namespace Commander.Core.Effects
             _filter = filter;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var sacrificed = new List<int>();
             foreach (var player in _who.Find(context))
@@ -397,11 +398,12 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public Explore(CardSet cards) => _cards = cards;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var all = _cards.Recall(context).SelectMany(o => Enumerable.Repeat(o, 1 << Math.Min(4, context.State.FindRules(RuleType.ExploresAgain, context.State.GetPlayer(context.Remember(o).ControllerId)).Count()))).ToList();
             foreach (var creature in all)
             {
+                if (context.State.IsMoveOpen) yield return null;
                 var player = context.State.GetPlayer(context.Remember(creature).ControllerId);
                 var card = player.Library.FirstOrDefault();
                 if (card != null) context.Game.Write($"{player.Name} reveals {card.Name}.");
@@ -462,7 +464,7 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var announced = context.Targets.Zip(context.Shares, (t, share) => (Target: t, Share: share)).Skip(_first).Take(_count).Where(t => !t.Target.IsNone && t.Share > 0).ToList();
             if (announced.Count > 0)
@@ -509,7 +511,7 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
@@ -539,7 +541,7 @@ namespace Commander.Core.Effects
             _find = find;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var player in _whose.Find(context))
             {
@@ -563,7 +565,7 @@ namespace Commander.Core.Effects
             _isTapped = isTapped;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var you = context.Controller;
             var cards = you.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
@@ -603,7 +605,7 @@ namespace Commander.Core.Effects
             _rest = rest;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var you = context.Controller;
             var found = you.Library.FirstOrDefault(c => _filter.Matches(c, context));

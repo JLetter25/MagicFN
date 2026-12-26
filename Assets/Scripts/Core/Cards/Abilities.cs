@@ -147,7 +147,7 @@ namespace Commander.Core.Cards
         internal bool IsCycling { get; set; }
         internal bool IsEquip { get; set; }
 
-        /// <summary>For suspend, foretell and plot, which happen at once and do not use the stack.</summary>
+        /// <summary>For suspend, foretell and plot, and for mana abilities with X, which happen at once and do not use the stack.</summary>
         internal bool IsSpecialAction { get; set; }
 
         /// <summary>For the door of a Room: which half it unlocks.</summary>
@@ -155,6 +155,8 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Plotting cards from your hand costs {2} less."</summary>
         internal bool IsPlot { get; set; }
+
+        internal bool IsSuspend { get; set; }
 
         /// <summary>For turning a face-down permanent face up.</summary>
         internal bool IsTurnUp { get; set; }
@@ -164,6 +166,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Whether it belongs to the permanent by the rules and not by its text, so that it cannot be lost or forbidden.</summary>
         internal bool IsByRules => IsUnlock || IsTurnUp || IsCompanionMove;
+
+        /// <summary>Whether it is a special action (116.2) and no ability. What counts for activated abilities does not count for it.</summary>
+        internal bool IsNoAbility => IsByRules || (IsSpecialAction && (Zone == ZoneType.Hand || IsForOthers));
         public bool IsLoyalty => Cost.IsLoyalty;
 
         /// <summary>Where the card has to be. Cycling works from the hand.</summary>
@@ -383,6 +388,12 @@ namespace Commander.Core.Cards
         /// <summary>A face-down permanent was turned face up. The amount is the X that was paid for it.</summary>
         TurnedFaceUp,
 
+        /// <summary>Somebody else gets control of a permanent. The player is who had it before. Leaving the battlefield is an event of its own.</summary>
+        LosesControl,
+
+        /// <summary>A mana ability of a permanent has resolved. The amount is how much mana that permanent produced.</summary>
+        ManaAbilityResolves,
+
         /// <summary>A spell was countered. The player is who did it.</summary>
         CountersSpell,
 
@@ -415,7 +426,10 @@ namespace Commander.Core.Cards
         ChangesControl,
 
         /// <summary>A player has won a clash.</summary>
-        WinsClash
+        WinsClash,
+
+        /// <summary>A player has airbent, earthbent, firebent or waterbent. The event says which.</summary>
+        Bends
     }
 
     /// <summary>Which card a trigger watches.</summary>
@@ -519,6 +533,14 @@ namespace Commander.Core.Cards
 
         /// <summary>For "except the first one they draw in each of their draw steps".</summary>
         public bool ExceptFirstInDrawStep { get; internal set; }
+
+        /// <summary>The same event, with one more thing that has to be true.</summary>
+        internal TriggerCondition AndOnly(Func<TriggerEvent, EffectContext, bool> also)
+        {
+            var (copy, before) = ((TriggerCondition)MemberwiseClone(), Fits);
+            copy.Fits = before == null ? also : (e, c) => before(e, c) && also(e, c);
+            return copy;
+        }
     }
 
     public enum ReplacementType
@@ -598,6 +620,9 @@ namespace Commander.Core.Cards
         /// <summary>For ExileInsteadOfGraveyard: what else happens then to the permanent that does it, for the one that is exiled as it last was.</summary>
         internal System.Action<Engine.IGameEffects, CardInstance, CardSnapshot> ExilesFor { get; set; }
 
+        /// <summary>For ExileInsteadOfGraveyard: whether it does anything else than exiling the card.</summary>
+        internal bool HasMore => CounterType != null || AlsoGainsLife > 0 || WhenDone != null || AlsoCreates != null || AfterExile != null || ExilesFor != null;
+
         // For tokens.
         public string OnlyTokenName { get; internal set; }
         public bool OnlyCreatureTokens { get; internal set; }
@@ -614,8 +639,17 @@ namespace Commander.Core.Cards
         /// <summary>"Instead create one of each", if the token is one of them.</summary>
         public IReadOnlyList<string> OneOfEach { get; internal set; }
 
-        /// <summary>For "that many 4/4 Angel tokens are created instead".</summary>
+        /// <summary>For "that many 4/4 Angel tokens are created instead". It is about creature tokens, unless <see cref="OnlyWithTokensOf"/> or <see cref="OnlyTokenName"/> says something else.</summary>
         internal CardDefinition InsteadToken { get; set; }
+
+        /// <summary>For "you may instead create that many ... or that many ...": the tokens to choose from.</summary>
+        internal IReadOnlyList<CardDefinition> MayBecome { get; set; }
+
+        /// <summary>For "you may instead create that many tokens that are copies of ...": what can be copied.</summary>
+        internal CardSet MayCopy { get; set; }
+
+        /// <summary>For "the first time you would create one or more tokens each turn".</summary>
+        internal bool OnlyFirstEachTurn { get; set; }
 
         /// <summary>For counters: "if you would put", and not "if an effect would put". Who gets them does not matter then.</summary>
         internal bool IsAboutWhoPuts { get; set; }
@@ -753,6 +787,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For "has all loyalty abilities of ...".</summary>
         internal bool OnlyLoyaltyOf { get; set; }
+
+        /// <summary>For "becomes a legendary Equipment artifact named ...": its new name. Only for what resolved spells and abilities leave behind.</summary>
+        internal string Name { get; set; }
+
+        /// <summary>For "Mana abilities of this land cost an additional 1 life to activate."</summary>
+        internal int LifeForMana { get; set; }
     }
 
     /// <summary>Changes what spells cost.</summary>
@@ -774,6 +814,11 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Spells you cast that target a creature cost {2} less to cast."</summary>
         internal CardFilter IfTarget { get; set; }
+
+        /// <summary>For "Spells your opponents cast that target you or a permanent you control cost {2} more to cast."</summary>
+        internal bool IfTargetsYou { get; set; }
+
+        internal bool IsForTargets => IfTarget != null || IfTargetsYou;
 
         /// <summary>For "for each target".</summary>
         internal bool IsForEachTarget { get; set; }
@@ -822,6 +867,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For AppliesInAllZones: which cards outside the battlefield it is about, by what they look like. Creature cards if it is null.</summary>
         internal Func<Characteristics, bool> CardsElsewhere { get; set; }
+
+        /// <summary>For AppliesInAllZones: only for spells besides the battlefield, as in "permanent spells you control are enchantments".</summary>
+        internal bool OnlySpellsElsewhere { get; set; }
 
         /// <summary>For "You control enchanted creature."</summary>
         public bool GrantsControl { get; internal set; }

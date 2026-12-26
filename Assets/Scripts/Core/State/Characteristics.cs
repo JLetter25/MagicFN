@@ -20,6 +20,9 @@ namespace Commander.Core.State
         private readonly HashSet<ManaType> _colors;
         private readonly List<string> _keywords;
         private readonly List<TriggeredAbility> _triggers;
+
+        /// <summary>For each of the triggers: the timestamp of the effect that gave it, or 0 for one of its own.</summary>
+        private readonly List<int> _grants;
         private readonly List<ActivatedAbility> _activated;
         private readonly List<StaticAbility> _statics;
         private readonly List<ManaOption> _manaOptions;
@@ -45,6 +48,7 @@ namespace Commander.Core.State
             _colors = new HashSet<ManaType>(printed.Colors);
             _keywords = new List<string>(printed.Behavior.Keywords);
             _triggers = new List<TriggeredAbility>(printed.Behavior.Triggers);
+            _grants = new List<int>(new int[_triggers.Count]);
             _activated = new List<ActivatedAbility>(printed.Behavior.Activated);
             _statics = new List<StaticAbility>(printed.Behavior.Statics);
             _manaOptions = new List<ManaOption>(printed.Behavior.ManaOptions);
@@ -63,6 +67,7 @@ namespace Commander.Core.State
             _colors = new HashSet<ManaType>(original._colors);
             _keywords = new List<string>(original._keywords);
             _triggers = new List<TriggeredAbility>(original._triggers);
+            _grants = new List<int>(original._grants);
             _activated = new List<ActivatedAbility>(original._activated);
             _statics = new List<StaticAbility>(original._statics);
             _manaOptions = new List<ManaOption>(original._manaOptions);
@@ -201,10 +206,19 @@ namespace Commander.Core.State
             }
         }
 
+        /// <summary>For "Mana abilities of this land cost an additional 1 life to activate."</summary>
+        internal void ChargeLifeForMana(int life)
+        {
+            for (var i = 0; i < _manaOptions.Count; i++) _manaOptions[i] = _manaOptions[i].ForMoreLife(life);
+        }
+
         internal bool HasStatic(StaticAbility ability) => _statics.Contains(ability);
 
         /// <summary>When it got this ability from an effect, or 0 for its own.</summary>
         internal int GetStaticTimestamp(StaticAbility ability) => _staticTimestamps != null && _staticTimestamps.TryGetValue(ability, out var timestamp) ? timestamp : 0;
+
+        /// <summary>When something gave this ability to the permanent, or 0 when it is its own.</summary>
+        internal int FindGrant(int trigger) => _grants[trigger];
 
         /// <param name="abilities">The new abilities.</param>
         /// <param name="timestamp">Of the effect that gives them.</param>
@@ -214,12 +228,13 @@ namespace Commander.Core.State
             foreach (var ability in abilities.Statics) (_staticTimestamps = _staticTimestamps ?? new Dictionary<StaticAbility, int>())[ability] = timestamp;
             _keywords.AddRange(abilities.Keywords);
             _triggers.AddRange(abilities.Triggers);
+            _grants.AddRange(abilities.Triggers.Select(_ => timestamp));
             _activated.AddRange(abilities.Activated);
             _manaOptions.AddRange(abilities.ManaOptions);
         }
 
         /// <summary>For "has all activated abilities of ...". Mana abilities are activated abilities, too.</summary>
-        internal void AddActivated(CardInstance from, bool onlyLoyalty, bool onceEach = false, bool alsoTriggered = false)
+        internal void AddActivated(CardInstance from, int timestamp, bool onlyLoyalty, bool onceEach = false, bool alsoTriggered = false)
         {
             // They only work on the battlefield, so abilities for the hand or the graveyard are of no use there.
             var other = from.Zone == ZoneType.Battlefield ? from.Effective : new Characteristics(from.Face);
@@ -232,6 +247,7 @@ namespace Commander.Core.State
                 var triggered = other._triggers.ToList();
                 NoteOrigin(triggered, from);
                 _triggers.AddRange(triggered);
+                _grants.AddRange(triggered.Select(_ => timestamp));
                 _keywords.AddRange(other._keywords.Where(Keyword.IsTriggered));
             }
             if (onlyLoyalty) return;
@@ -264,6 +280,7 @@ namespace Commander.Core.State
             HasLostAbilities = true;
             _keywords.Clear();
             _triggers.Clear();
+            _grants.Clear();
             _activated.RemoveAll(a => !a.IsByRules);
             _statics.Clear();
             _manaOptions.Clear();

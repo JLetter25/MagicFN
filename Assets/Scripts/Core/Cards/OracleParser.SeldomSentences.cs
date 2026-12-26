@@ -19,7 +19,7 @@ namespace Commander.Core.Cards
         {
             foreach (var rule in SeldomSentences.Concat(SeldomDeeds).Concat(SeldomTwists).Concat(SeldomSteps).Concat(SeldomLineRules).Concat(SeldomOffers).Concat(SeldomRests).Concat(SeldomEndRules).Concat(OwnSentences).Concat(OddSentences))
             {
-                if (Try(() => rule.Apply(this, text)) is Effect effect) return effect;
+                if (rule.Apply(this, text) is Effect effect) return effect;
             }
             return null;
         }
@@ -170,10 +170,10 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"you may cast the exiled card without paying its mana cost", (p, m) => p._isSpell ? null : p._scope.FreeCast = new CastNow(CardSet.ExiledWithSource)),
             new Rule(@"(?:until end of turn, )?you may play an? card exiled with ~ without paying its mana cost", (p, m) => new AllowPlaying(CardSet.ExiledWithSource, Duration.EndOfTurn) { Most = 1, IsFree = true }),
-            new Rule(@"until end of turn, (?<who>that creature's controller|that player) may play that card(?<any> and they may spend mana as though it were mana of any color to cast that spell)?", (p, m) =>
+            new Rule(@"until end of turn, (?<who>that creature's controller|that player) may play that card(?<any> and they may spend mana as though it were mana of any (?:color|type) to cast that spell)?", (p, m) =>
             {
                 var (who, cards) = (p.ParsePlayers(m.Groups["who"].Value), p._scope.That ?? p._scope.It);
-                return who == null || cards == null ? null : new AllowPlaying(cards, Duration.EndOfTurn) { Who = who, SpendsAnyMana = m.Groups["any"].Success };
+                return who == null || cards == null ? null : new AllowPlaying(cards, Duration.EndOfTurn) { Who = who, Spends = FindManaUse(m.Groups["any"].Value) };
             }),
             new Rule(@"as you cast spells from your hand this turn, they gain (?<what>[a-z]+)", (p, m) => p.ForThisTurn($"Spells you cast from your hand have {m.Groups["what"].Value}.")),
 
@@ -215,9 +215,7 @@ namespace Commander.Core.Cards
                 return aimed == null ? null : new Act(c =>
                 {
                     if (!(aimed.Find(c).FirstOrDefault() is CardInstance card)) return;
-                    var others = c.State.GetPlayer(card.ControllerId).Battlefield.Where(o => o.IsCreature && o != card).Select(o => GameTarget.Card(o.InstanceId)).ToList();
-                    c.Game.DealDamage(c.Source.InstanceId, GameTarget.Card(card.InstanceId), x.Evaluate(c));
-                    c.Game.DealDamage(c.Source.InstanceId, others, n.Evaluate(c));
+                    c.Game.DealDamage(c.Source.InstanceId, c.State.GetPlayer(card.ControllerId).Battlefield.Where(o => o.IsCreature).Select(o => (GameTarget.Card(o.InstanceId), (o == card ? x : n).Evaluate(c))).ToList());
                 });
             }),
             new Rule(@"~ deals X damage to target player or planeswalker and each creature that player or that planeswalker's controller controls", (p, m) =>
@@ -266,10 +264,10 @@ namespace Commander.Core.Cards
                 var keywords = rules?.SelectMany(r => r.Change?.Keywords ?? Array.Empty<string>()).ToArray();
                 return rules == null || rules.Any(r => r.Rule != null || r.Change == null) || keywords.Length == 0 ? null : p.On(m, cards => new ChangeUntilEot(cards, _ => new Modification { Keywords = keywords }));
             }),
-            new Rule(@"you may cast the exiled card(?<free> without paying its mana cost)? for as long as it remains exiled(?<any>, and you may spend mana as though it were mana of any color to cast that spell)?", (p, m) =>
-                new AllowPlaying(new CardSet("the exiled card", c => c.MovedCards.Where(o => o.To == ZoneType.Exile).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Exile)), Duration.Permanent) { OnlySpells = true, IsFree = m.Groups["free"].Success, SpendsAnyMana = m.Groups["any"].Success }),
+            new Rule(@"you may cast the exiled card(?<free> without paying its mana cost)? for as long as it remains exiled(?<any>, and you may spend mana as though it were mana of any (?:color|type) to cast that spell)?", (p, m) =>
+                new AllowPlaying(new CardSet("the exiled card", c => c.MovedCards.Where(o => o.To == ZoneType.Exile).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Exile)), Duration.Permanent) { OnlySpells = true, IsFree = m.Groups["free"].Success, Spends = FindManaUse(m.Groups["any"].Value) }),
             new Rule(@"you may cast spells from among those cards for as long as they remain exiled(?<any>, and mana of any type can be spent to cast them)?", (p, m) =>
-                (p._scope.Those ?? p._scope.It ?? CardSet.Selected) is CardSet cards ? new AllowPlaying(cards, Duration.Permanent) { OnlySpells = true, SpendsAnyMana = m.Groups["any"].Success } : null),
+                (p._scope.Those ?? p._scope.It ?? CardSet.Selected) is CardSet cards ? new AllowPlaying(cards, Duration.Permanent) { OnlySpells = true, Spends = FindManaUse(m.Groups["any"].Value) } : null),
             new Rule(@"exile cards equal to (?<n>its power|its toughness) from the top of its owner's library", (p, m) =>
             {
                 var card = p._scope.It ?? p._scope.That;

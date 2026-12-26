@@ -258,7 +258,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseNearSentence(string text)
         {
-            if ((ParseMeldClause(text) ?? Try(() => ParseOwnerAndOthers(text)) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? Try(() => ParseLastSentence(text)) ?? Try(() => ParseLastTextSentence(text)) ?? (_isSeldom ? Apply(MoreMiddleSentences, text) ?? Apply(LateMiddleSentences, text) ?? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
+            if ((ParseMeldClause(text) ?? Try(() => ParseOwnerAndOthers(text)) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? Try(() => ParseLastSentence(text)) ?? Try(() => ParseLastTextSentence(text)) ?? (_isSeldom ? Apply(MoreMiddleSentences, text) ?? Apply(LateMiddleSentences, text) ?? Apply(LastMiddleSentences, text) ?? Apply(LastMiddleCastingSentences, text) ?? Apply(LastMiddleStackSentences, text) ?? Apply(LastMiddleSingleSentences, text) ?? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
             var other = TradesLife.Match(text);
             if (other.Success)
             {
@@ -271,7 +271,7 @@ namespace Commander.Core.Cards
                 var filter = ParsePermanents(other.Groups["what"].Value);
                 return filter == null ? null : new Act(c =>
                 {
-                    foreach (var card in filter.FindIn(ZoneType.Battlefield, c).ToList()) c.Game.DealDamage(card.InstanceId, GameTarget.Card(card.InstanceId), card.Power);
+                    c.Game.DealDamage(filter.FindIn(ZoneType.Battlefield, c).Select(card => (card.InstanceId, GameTarget.Card(card.InstanceId), card.Power)).ToList());
                 });
             }
             other = GraveyardOf.Match(text);

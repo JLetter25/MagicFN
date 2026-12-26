@@ -24,7 +24,7 @@ namespace Commander.Core.Effects
             _movesAll = movesAll;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var from = _from.Find(context).FirstOrDefault();
             var to = _to.Find(context).FirstOrDefault();
@@ -86,7 +86,7 @@ namespace Commander.Core.Effects
             _becomesAura = becomesAura;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (!context.IsSourceStillThere) yield break;
             var aura = context.Source;
@@ -159,7 +159,7 @@ namespace Commander.Core.Effects
             c.Game.MoveCards(found.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             foreach (var card in found.Where(o => o.Zone == ZoneType.Exile))
             {
-                c.Game.AllowPlaying(new PlayPermission { PlayerId = agent.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, SpendsAnyMana = true, Duration = Duration.Permanent });
+                c.Game.AllowPlaying(new PlayPermission { PlayerId = agent.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, Spends = ManaUse.AnyColor, Duration = Duration.Permanent });
                 c.Game.Write($"{agent.Name} takes {card.Name} from the search and may play it.");
             }
             found.Clear();
@@ -179,34 +179,35 @@ namespace Commander.Core.Effects
         /// <param name="hasDifferentNames">For "with different names".</param>
         /// <param name="mustFind">For "a card" and "three cards": without any quality, as many as possible have to be found (701.23d).</param>
         /// <param name="others">Cards in other zones that are searched together with the library. Null for none.</param>
+        /// <param name="isAllOrNothing">For "exactly two cards with different names": all of them, or none.</param>
         public static IEnumerable<ChoiceRequest> Run(EffectContext c, PlayerState library, PlayerState searcher, string what, Func<CardInstance, bool> fits, int count, List<CardInstance> found,
-            bool hasDifferentNames = false, bool mustFind = false, IReadOnlyCollection<CardInstance> others = null)
+            bool hasDifferentNames = false, bool mustFind = false, IReadOnlyCollection<CardInstance> others = null, bool isAllOrNothing = false)
         {
-            foreach (var request in Choose(c, library, searcher, _ => what, fits, count, found, hasDifferentNames, mustFind, others)) yield return request;
+            foreach (var request in Choose(c, library, searcher, _ => what, fits, count, found, hasDifferentNames, mustFind, others, isAllOrNothing)) yield return request;
             Finish(c, library, searcher, found);
         }
 
         public static IEnumerable<ChoiceRequest> Choose(EffectContext c, PlayerState library, PlayerState searcher, Func<int, string> what, Func<CardInstance, bool> fits, int count, List<CardInstance> found,
-            bool hasDifferentNames = false, bool mustFind = false, IReadOnlyCollection<CardInstance> others = null)
+            bool hasDifferentNames = false, bool mustFind = false, IReadOnlyCollection<CardInstance> others = null, bool isAllOrNothing = false)
         {
             var isPossible = IsPossible(c, searcher);
             var cards = (isPossible ? FindCards(c, searcher, library) : Enumerable.Empty<CardInstance>()).Concat(others ?? Array.Empty<CardInstance>()).ToList();
-            return ChooseFrom(c, isPossible ? FindChooser(c, searcher, library) : searcher.PlayerId, what, cards, fits, count, found, hasDifferentNames, mustFind);
+            return ChooseFrom(c, isPossible ? FindChooser(c, searcher, library) : searcher.PlayerId, what, cards, fits, count, found, hasDifferentNames, mustFind, isAllOrNothing);
         }
 
         /// <summary>The questions of a search, also for one that is in no library. The parameters are those of <see cref="Run"/>.</summary>
         public static IEnumerable<ChoiceRequest> ChooseFrom(EffectContext c, int chooser, Func<int, string> what, IReadOnlyCollection<CardInstance> cards, Func<CardInstance, bool> fits, int count, List<CardInstance> found,
-            bool hasDifferentNames = false, bool mustFind = false)
+            bool hasDifferentNames = false, bool mustFind = false, bool isAllOrNothing = false)
         {
             while (found.Count < count)
             {
                 // Copies of the same card are interchangeable in a library, so each name is offered once.
                 var options = cards.Except(found).Where(o => fits(o) && (!hasDifferentNames || CardNames.IsNew(o, found))).GroupBy(o => (o.Name, o.Zone)).Select(g => g.First()).ToList();
-                if (options.Count == 0) yield break;
-                var note = count > 1 && count < 100 ? $" ({found.Count + 1} of {(mustFind ? "" : "up to ")}{count})" : "";
+                if (options.Count == 0 || (isAllOrNothing && CardNames.CountDifferent(options) < count - found.Count)) yield break;
+                var note = count > 1 && count < 100 ? $" ({found.Count + 1} of {(mustFind || isAllOrNothing ? "" : "up to ")}{count})" : "";
                 var ask = new ChoiceRequest(ChoiceType.Card, chooser, $"{c.Source.Name}: search for {what(found.Count)}{note}.",
                     options.Select(o => new ChoiceOption($"Find {o.Name}{(o.Zone == ZoneType.Library ? "" : $" ({o.Zone.ToString().ToLowerInvariant()})")}", o.InstanceId))
-                        .Concat(mustFind ? Array.Empty<ChoiceOption>() : new[] { new ChoiceOption(found.Count == 0 ? "Find nothing" : "Find nothing more") }));
+                        .Concat(mustFind || (isAllOrNothing && found.Count > 0) ? Array.Empty<ChoiceOption>() : new[] { new ChoiceOption(found.Count == 0 ? "Find nothing" : "Find nothing more") }));
                 yield return ask;
                 if (ask.CardId == null) yield break;
                 found.Add(c.State.GetCard(ask.CardId.Value));

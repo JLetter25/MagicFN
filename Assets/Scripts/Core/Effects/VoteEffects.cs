@@ -29,7 +29,7 @@ namespace Commander.Core.Effects
         /// <summary>Nobody sees what the others chose before all have voted.</summary>
         public bool IsSecret { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             context.Votes.Clear();
             var all = _findChoices(context);
@@ -107,7 +107,7 @@ namespace Commander.Core.Effects
             _effect = effect;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var before = context.DecidingPlayerId;
             foreach (var vote in context.Votes.Where(v => v.Choice == _choice).ToList())

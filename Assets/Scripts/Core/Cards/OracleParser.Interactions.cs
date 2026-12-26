@@ -38,12 +38,6 @@ namespace Commander.Core.Cards
             new StaticRule(@"(?<who>.+?) can attack as though (?:it|they) didn't have defender", (p, m) => p.GiveKeyword(m, Keyword.AttacksDespiteDefender)),
 
             // Damage.
-            new StaticRule(@"All damage that would be dealt to you(?<others> and other permanents you control)? is dealt to (?<who>~|this creature|enchanted creature|equipped creature) instead", (p, m) =>
-                Only(m, new RuleChange(RuleType.Damage)
-                {
-                    Harmed = Side.You, OnlyToPlayers = !m.Groups["others"].Success,
-                    RedirectsTo = Regex.IsMatch(m.Groups["who"].Value, "^(?:enchanted|equipped)", Options) ? CardSet.Attached : CardSet.Source
-                })),
             new StaticRule(@"(?<who>.+?) assigns? combat damage equal to its toughness rather than its power", (p, m) =>
             {
                 var who = Regex.Replace(m.Groups["who"].Value, " with toughness greater than its power$", "", Options);

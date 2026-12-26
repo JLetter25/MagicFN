@@ -112,17 +112,24 @@ namespace Commander.Core.State
         public IEnumerable<PlayerState> LivingPlayers => Players.Where(p => !p.HasLost);
         public IEnumerable<CardInstance> Battlefield => Players.SelectMany(p => p.Battlefield);
 
-        /// <summary>The name that an Aura gives to the creature it is attached to, or null. Asked very often, so it makes no lists.</summary>
+        /// <summary>The name that an Aura, an Equipment or an earlier effect gives to a permanent, or null. Asked very often, so it makes no lists.</summary>
         internal string FindNewName(CardInstance card)
         {
+            var (found, when) = ((string)null, -1);
             foreach (var player in Players)
             {
                 foreach (var aura in player.Battlefield)
                 {
-                    if (aura.AttachedToId == card.InstanceId && aura.Face.Behavior.NewNameOfHost is string name) return name;
+                    if (aura.AttachedToId != card.InstanceId || aura.Timestamp <= when) continue;
+                    var behavior = aura.Face.Behavior;
+                    if ((behavior.NewNameOfHost ?? (behavior.NamesHostAsChosen ? aura.ChosenName : null)) is string name) (found, when) = (name, aura.Timestamp);
                 }
             }
-            return null;
+            foreach (var effect in MutableContinuousEffects)
+            {
+                if (effect.Change.Name != null && effect.Timestamp > when && effect.Affects(card)) (found, when) = (effect.Change.Name, effect.Timestamp);
+            }
+            return found;
         }
 
         // The rest is the engine's place in the rules between two decisions.
@@ -132,15 +139,21 @@ namespace Commander.Core.State
         internal int NextPriorityPlayerId { get; set; }
         internal bool CleanupNeedsPriority { get; set; }
 
-        internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
-        internal List<HeldMove> HeldMoves { get; } = new List<HeldMove>();
+        /// <summary>What a player has to do because something has just happened, before anything else. See <see cref="Cards.CardBehavior.AsHappens"/>.</summary>
+        internal Queue<(int PlayerId, Func<IEnumerable<ChoiceRequest>> Do)> AsItHappened { get; } = new Queue<(int, Func<IEnumerable<ChoiceRequest>>)>();
+
+        /// <summary>What waits until somebody has decided about it. The first one comes first.</summary>
+        internal List<HeldEvent> HeldEvents { get; } = new List<HeldEvent>();
         internal List<OpenOrder> OpenOrders { get; } = new List<OpenOrder>();
 
         /// <summary>Of several legendary permanents with the same name, those that their controllers keep. The others go once all of that is decided.</summary>
         internal List<CardInstance> KeptLegends { get; } = new List<CardInstance>();
 
-        /// <summary>Whether somebody still has to decide where a card goes, or in which order several cards lie there.</summary>
-        internal bool IsMoveOpen => CommanderMoves.Count > 0 || HeldMoves.Count > 0 || OpenOrders.Count > 0;
+        /// <summary>What saves permanents with lethal damage, for those that have more than one such thing. It happens once all of that is decided.</summary>
+        internal Dictionary<CardInstance, Substitute> ChosenSubstitutes { get; } = new Dictionary<CardInstance, Substitute>();
+
+        /// <summary>Whether somebody still has to decide what happens to a card, where it goes, or in which order several cards lie there.</summary>
+        internal bool IsMoveOpen => HeldEvents.Count > 0 || OpenOrders.Count > 0;
 
         /// <summary>
         /// Cards that have just been drawn and have an ability for being revealed: their own, which is miracle, or one of a permanent.
@@ -268,7 +281,7 @@ namespace Commander.Core.State
         {
             Restarts++;
             foreach (var player in Players) player.Restart(Rules.StartingLife);
-            (Combat, PendingChoice, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, DecisionType.None, 0);
+            (Combat, PendingChoice, Resolving, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, null, DecisionType.None, 0);
             (TurnNumber, ActivePlayerId, StartingPlayerId, LastActivePlayerId, LastNormalTurnPlayerId, NextPriorityPlayerId, Step) = (0, 0, 0, -1, 0, 0, TurnStep.Setup);
             (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, IsExtraTurn, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false, false);
             (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null);
@@ -276,12 +289,23 @@ namespace Commander.Core.State
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
             {
-                _stack, CommanderMoves, HeldMoves, OpenOrders, KeptLegends, _orderWatchers, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, CopiesForAWhile,
+                _stack, HeldEvents, OpenOrders, KeptLegends, _orderWatchers, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, CopiesForAWhile,
                 DelayedTriggers, History, PastTurns, Moves, ExtraPhases, RuleEffects, PlayPermissions, StrayTokens
             }) list.Clear();
             CombatDamageThisGame.Clear();
+            ChosenSubstitutes.Clear();
             Touch();
         }
+
+        /// <summary>The spell or ability that resolves right now, or null.</summary>
+        internal StackItem Resolving { get; set; }
+
+        /// <summary>"Spells and abilities your opponents control can't cause you to sacrifice permanents": whether what resolves now cannot make a player do that.</summary>
+        /// <param name="player">Who would do it.</param>
+        /// <param name="what">"discard", "sacrifice" or "exile".</param>
+        /// <param name="card">Which card it would be, or null for any.</param>
+        internal bool IsKeptFrom(PlayerState player, string what, CardInstance card = null) => Resolving is StackItem item && FindRules(RuleType.CannotMakeYou, player).Any(r => r.Ability.Rule.Keyword == what &&
+            (r.Ability.Rule.OnlyOwnTriggers ? item.ControllerId == player.PlayerId && item.Ability is TriggeredAbility : item.ControllerId != player.PlayerId) && (card == null || r.Fits(r.Ability.Rule.Cards, card)));
 
         internal void AddCard(CardInstance card)
         {
@@ -527,49 +551,15 @@ namespace Commander.Core.State
         /// <summary>The card whose ability exiled it, when the permanent only had that ability because of the card. See <see cref="Characteristics.FindOrigin"/>.</summary>
         internal (int CardId, int ZoneChanges)? Origin { get; set; }
 
+        /// <summary>The source is a token, and the card was exiled to create it. Only the ability that the token was given with that means it (607.5).</summary>
+        internal bool IsForToken { get; set; }
+
         /// <summary>For "until an opponent becomes the monarch", or null.</summary>
         internal System.Func<GameState, bool> IsOver { get; set; }
 
         /// <summary>The card if it is still in exile, otherwise null.</summary>
         public CardInstance Find(GameState state) =>
             state.TryGetCard(CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == CardZoneChanges ? card : null;
-    }
-
-    /// <summary>A commander on its way to its owner's hand or library, waiting for the owner's decision.</summary>
-    internal sealed class CommanderMove
-    {
-        public CommanderMove(int cardId, ZoneType destination, bool toBottom)
-        {
-            CardId = cardId;
-            Destination = destination;
-            ToBottom = toBottom;
-        }
-
-        public int CardId { get; }
-        public ZoneType Destination { get; }
-        public bool ToBottom { get; }
-    }
-
-    /// <summary>
-    /// Cards that would be put into a graveyard at the same moment, while somebody decides whether some of them go on top of a library instead.
-    /// They stay where they are until then, so that whatever triggers sees all of them leave together.
-    /// </summary>
-    internal sealed class HeldMove
-    {
-        public HeldMove(IEnumerable<CardInstance> cards, object moment)
-        {
-            Cards = cards.Select(c => (c, c.ZoneChangeCount)).ToList();
-            Moment = moment;
-        }
-
-        public IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Cards { get; }
-        public object Moment { get; }
-
-        /// <summary>The players who want to put no more cards on a library.</summary>
-        public List<int> Done { get; } = new List<int>();
-
-        /// <summary>What goes on top of a library, the topmost card last.</summary>
-        public List<CardInstance> ToLibrary { get; } = new List<CardInstance>();
     }
 
     /// <summary>
@@ -627,6 +617,10 @@ namespace Commander.Core.State
 
         /// <summary>Who decides whether it happens, or null when it always does.</summary>
         public int? AskedPlayerId { get; set; }
+
+        /// <summary>Whose spell or ability says so, and its name.</summary>
+        public int? ControllerId { get; set; }
+        public string Cause { get; set; }
 
         /// <summary>A counter that it is exiled with, or null.</summary>
         public string CounterType { get; set; }

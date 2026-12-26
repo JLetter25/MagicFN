@@ -504,7 +504,7 @@ namespace Commander.Core.Cards
             new StaticRule(@"the first time you flip one or more coins each turn, those coins come up heads and you win those flips", (p, m) => Only(m, new RuleChange(RuleType.WinsFirstFlips) { Player = Side.You })),
             new StaticRule(@"spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents", (p, m) => new[]
             {
-                Rules(m, new RuleChange(RuleType.OpponentsCannotMakeYou) { Player = Side.You, Keyword = "discard" }), Rules(m, new RuleChange(RuleType.OpponentsCannotMakeYou) { Player = Side.You, Keyword = "sacrifice" })
+                Rules(m, new RuleChange(RuleType.CannotMakeYou) { Player = Side.You, Keyword = "discard" }), Rules(m, new RuleChange(RuleType.CannotMakeYou) { Player = Side.You, Keyword = "sacrifice" })
             })
         };
 

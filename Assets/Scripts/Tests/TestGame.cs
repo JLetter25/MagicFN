@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
@@ -27,6 +28,7 @@ namespace Commander.Tests
             var seats = libraries.Select((cards, i) => new PlayerSeat("P" + i, new CardDefinition[0], cards)).ToList();
             options ??= new GameOptions { AutoAssignDamage = true };
             options.StartingPlayerId = 0;
+            options.HoldsMoves |= System.Environment.GetEnvironmentVariable("HOLD") == "1";
             Engine = new GameEngine(1, seats, options, effects);
             Engine.EventRaised += Events.Add;
             Engine.Start();
@@ -174,6 +176,20 @@ namespace Commander.Tests
         public void Notice()
         {
             if (State.Decision == DecisionType.Priority) Engine.Run(() => State.Decision = DecisionType.None);
+        }
+
+        /// <summary>Turns the generator on until the next dice will show these numbers.</summary>
+        public void LoadDice(int sides, params int[] wanted)
+        {
+            var field = typeof(DeterministicRandom).GetField("_state", BindingFlags.NonPublic | BindingFlags.Instance);
+            for (var i = 0; i < 200000; i++)
+            {
+                var before = field.GetValue(State.Random);
+                if (!wanted.All(n => State.Random.Next(sides) + 1 == n)) continue;
+                field.SetValue(State.Random, before);
+                return;
+            }
+            Assert.Fail("These numbers never came.");
         }
 
         /// <summary>Everyone passes once: the top of the stack resolves, or the step ends.</summary>

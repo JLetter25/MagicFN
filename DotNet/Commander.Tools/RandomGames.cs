@@ -74,7 +74,7 @@ namespace Commander.Tools
             var commanders = pool.Where(c => c.FrontTypeLine.Contains("Legendary") && c.FrontTypeLine.Contains("Creature")).ToArray();
             var seats = Enumerable.Range(0, 2 + seed % 3).Select(i => new PlayerSeat("P" + i, new[] { commanders[random.Next(commanders.Length)] },
                 Enumerable.Range(0, CardsPerDeck).Select(n => n % 2 == 0 ? special[random.Next(special.Length)] : pool[random.Next(pool.Length)]).Concat(Enumerable.Repeat(Land, 100 - 1 - CardsPerDeck)))).ToList();
-            return new GameEngine(seed, seats);
+            return new GameEngine(seed, seats, new GameOptions { HoldsMoves = Watch.HoldsMoves });
         }
 
         /// <param name="engine">The game.</param>

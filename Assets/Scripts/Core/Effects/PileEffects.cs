@@ -28,7 +28,7 @@ namespace Commander.Core.Effects
         /// <summary>The rest goes there and not to the bottom of the library.</summary>
         public bool RestToGraveyard { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = _whose.Find(context).FirstOrDefault();
             context.Selected.Clear();

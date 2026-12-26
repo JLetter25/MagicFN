@@ -292,7 +292,6 @@ namespace Commander.Core.Cards
                 var lose = win == null ? null : p.ParseWhenYouDo(m.Groups["lose"].Value);
                 return lose == null ? null : new FlipCoin(win, lose);
             }),
-            new Rule(@"Mill a card\. You may play that card this turn\.", (p, m) => new Sequence(new Mill(PlayerSet.You, 1) { SelectsCards = true }, new AllowPlaying(CardSet.Selected, Duration.EndOfTurn))),
             new Rule(@"You may sacrifice an? (?<what>[A-Za-z ]+)\. If you do, (?<then>(?:mill (?:#) cards\. You may put .+? from among them|flip a coin\.) .+)", (p, m) =>
             {
                 var cost = p.ParseCost("Sacrifice a " + m.Groups["what"].Value);
@@ -387,7 +386,7 @@ namespace Commander.Core.Cards
             new Rule(@"You may search your library for an? (?<what>[a-z]+ card) and reveal it\. Put it onto the battlefield if its mana value is (?<n>\d+) or less\. Otherwise, put it into your hand\. If you search your library this way, shuffle\.", (p, m) =>
                 p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => SeldomOffer.SearchAndPlace(c, filter, int.Parse(m.Groups["n"].Value))) : null),
             new Rule(@"Exile cards from the top of your library until you exile a nonland card, then put that card into your hand\. If the card's mana value is (?<n>\d+) or greater, repeat this process\. ~ deals 1 damage to you for each card put into your hand this way\.", (p, m) =>
-                new Act(c => SeldomOffer.DigForMore(c, int.Parse(m.Groups["n"].Value)))),
+                new Script(c => SeldomOffer.DigForMore(c, int.Parse(m.Groups["n"].Value)))),
             new Rule(@"Reveal cards from the top of your library until you reveal an? (?<what>[a-z ]+? card)\. Put that card onto the battlefield and the rest on the bottom of your library in a random order\. ~ deals damage to you equal to the number of cards revealed this way\.", (p, m) =>
                 p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => SeldomOffer.Reshape(c, filter)) : null),
             new Rule(@"You get \{E\}\. You may pay one or more \{E\}\. If you do, each creature you control with power equal to the amount of \{E\} paid this way gains indestructible until end of turn\.", (p, m) =>
@@ -397,7 +396,7 @@ namespace Commander.Core.Cards
             new Rule(@"You and target opponent each flip a coin\. ~ deals 1 damage to each player whose coin comes up tails\. Repeat this process until both players' coins come up heads on the same flip\.", (p, m) =>
             {
                 var who = p.AddPlayerTarget(TargetSpec.Opponent);
-                return new Act(c => SeldomOffer.ClashOfCoins(c, who));
+                return new Script(c => SeldomOffer.ClashOfCoins(c, who));
             }),
             new Rule(@"You and defending player each discard a card or sacrifice a permanent\. You draw a card for each land card put into a graveyard this way\.", (p, m) => new Script(SeldomOffer.Waste)),
             new Rule(@"You may have (?<do>target opponent gain control of target permanent you control)\. When you do, (?<then>.+)", (p, m) =>

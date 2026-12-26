@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
+using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -40,18 +41,21 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        private IEnumerable<CardInstance> FindFor(PlayerState player, EffectContext context, List<int> among) =>
-            _filter.FindIn(_zone, context).Where(c => ((_zone != ZoneType.Hand && !IsFromOwn) || c.OwnerId == player.PlayerId) && among?.Contains(c.InstanceId) != false);
+        /// <param name="player">Who chooses.</param>
+        /// <param name="context">What has happened so far.</param>
+        /// <param name="among">What was found before, or null. Those cards can be somewhere else than expected, such as in exile after they were milled.</param>
+        private IEnumerable<CardInstance> FindFor(PlayerState player, EffectContext context, List<CardInstance> among) =>
+            (among == null ? _filter.FindIn(_zone, context) : _filter.FindAmong(among, context)).Where(c => (_zone != ZoneType.Hand && !IsFromOwn) || c.OwnerId == player.PlayerId);
 
         internal override bool IsPossible(EffectContext context)
         {
             var count = IsUpTo ? 0 : _count.Evaluate(context);
-            return count <= 0 || _who.Find(context).Any(p => FindFor(p, context, IsFromSelected ? context.Selected : null).Take(count).Count() == count);
+            return count <= 0 || _who.Find(context).Any(p => FindFor(p, context, IsFromSelected ? context.FindSelected() : null).Take(count).Count() == count);
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            var among = IsFromSelected ? context.Selected.ToList() : null;
+            var among = IsFromSelected ? context.FindSelected() : null;
             context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
@@ -72,7 +76,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    public sealed class DestroyPermanent : SimpleEffect
+    public sealed class DestroyPermanent : Effect
     {
         private readonly CardSet _cards;
         public DestroyPermanent(CardSet cards) => _cards = cards;
@@ -84,12 +88,14 @@ namespace Commander.Core.Effects
         public bool SelectsCards { get; internal set; }
 
         internal override bool IsPossible(EffectContext context) => _cards.Find(context).Any(c => c.Zone == ZoneType.Battlefield);
+        internal override bool HasChoice => false;
 
-        protected override void Apply(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = _cards.Find(context).Where(c => c.Zone == ZoneType.Battlefield).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
             context.Game.Destroy(cards.Select(c => c.Card.InstanceId).ToList(), !CannotRegenerate);
-            if (!SelectsCards) return;
+            if (!SelectsCards) yield break;
+            if (context.State.IsMoveOpen) yield return null;
             context.Selected.Clear();
             context.Selected.AddRange(cards.Where(c => c.Card.ZoneChangeCount != c.Count).Select(c => c.Card.InstanceId));
             context.LastAmount = context.Selected.Count;
@@ -107,7 +113,8 @@ namespace Commander.Core.Effects
         /// <summary>For "until this enchantment leaves the battlefield".</summary>
         public bool UntilSourceLeaves { get; internal set; }
 
-        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context);
+        /// <summary>A hand without cards can be exiled too.</summary>
+        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context) && _cards.Find(context) is var cards && (cards.Count == 0 || cards.Any(c => c.CanBeExiled));
 
         protected override void Apply(EffectContext context)
         {
@@ -157,7 +164,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsPossible(EffectContext context) => _cards.IsThere(context);
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = _cards.Find(context);
             if (_zone != ZoneType.Battlefield)
@@ -269,7 +276,7 @@ namespace Commander.Core.Effects
         internal override bool IsForGroup => true;
 
         /// <summary>Who creates what. "That player" in it is each of the players who decided.</summary>
-        private IEnumerable<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> FindTokens(EffectContext context)
+        private IEnumerable<(int PlayerId, TokenKind Kind)> FindTokens(EffectContext context)
         {
             var (one, all) = (context.DecidingPlayerId, context.DecidingPlayers);
             foreach (var deciding in all?.Select(id => (int?)id) ?? new[] { one })
@@ -278,19 +285,19 @@ namespace Commander.Core.Effects
                 for (var part = this; part != null; part = part.Also)
                 {
                     var token = part._token(context);
-                    foreach (var player in part._who.Find(context)) yield return (player.PlayerId, token, Math.Max(0, context.EvaluateFor(player, part._count)), part.IsTapped);
+                    foreach (var player in part._who.Find(context)) yield return (player.PlayerId, new TokenKind(token, Math.Max(0, context.EvaluateFor(player, part._count)), part.IsTapped));
                 }
             }
             (context.DecidingPlayerId, context.DecidingPlayers) = (one, all);
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var tokens = FindTokens(context).ToList();
             // Not before that, because "a number of tokens equal to that card's mana value" is about what was selected so far.
             var before = IsInAddition ? context.Selected.Count : 0;
             if (!IsInAddition) context.Selected.Clear();
-            context.Selected.AddRange(context.Game.CreateTokens(tokens));
+            foreach (var request in context.Game.CreateTokens(tokens, context.Selected)) yield return request;
             var created = context.Selected.Skip(before).Select(context.State.GetCard).ToList();
             foreach (var card in created) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
             foreach (var card in created.Where(o => o.Face.Behavior.Enters?.Devours > 0))
@@ -313,7 +320,7 @@ namespace Commander.Core.Effects
                 devoured.Add(ask.CardId.Value);
             }
             if (devoured.Count == 0) yield break;
-            context.Game.Sacrifice(devoured);
+            context.Game.Sacrifice(devoured, isByEffect: false);
             context.Game.AddCounters(token.InstanceId, CounterType.PlusOnePlusOne, devoured.Count * rule.Devours);
         }
     }
@@ -341,13 +348,21 @@ namespace Commander.Core.Effects
         public bool IsTapped { get; internal set; }
         internal override bool IsForGroup => _who.IsDeciding;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Looked up first, because the card to copy may itself be one of the selected ones.
             var originals = _cards.Recall(context).Select(context.Remember).ToList();
             var (players, count) = (_who.Find(context), _count.Evaluate(context));
             context.Selected.Clear();
             foreach (var request in context.Game.CreateTokenCopies(players, originals, count, IsTapped, _changes, context.Selected)) yield return request;
+            foreach (var card in context.Selected.Select(context.State.GetCard)) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
+            if (_changes?.Abilities.IsAboutExiledCard != true) yield break;
+            // All tokens of this one time mean the card that was exiled for them, and no other one. A copy of such a token means none (607.1d).
+            var exiled = context.MovedCards.Where(m => m.To == ZoneType.Exile).Select(m => m.Card).Where(o => context.State.TryGetCard(o.CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == o.ZoneChangeCount + 1).ToList();
+            foreach (var token in context.Selected.Select(context.State.GetCard))
+            {
+                context.State.LinkedExiles.AddRange(exiled.Select(o => new LinkedExile(token.InstanceId, token.ZoneChangeCount, context.State.GetCard(o.CardId)) { IsForToken = true }));
+            }
         }
     }
 
@@ -389,7 +404,7 @@ namespace Commander.Core.Effects
     /// <summary>Permanents and players of your choice get another counter of each kind they already have.</summary>
     public sealed class Proliferate : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var times = context.State.FindStatics(context.Controller, s => s.Replacement?.Type == Cards.ReplacementType.Proliferate).Aggregate(1, (n, s) => n * s.Replacement.Times);
             for (var i = 0; i < times; i++) foreach (var request in RunOnce(context)) yield return request;
@@ -516,10 +531,16 @@ namespace Commander.Core.Effects
         /// <summary>For "until your next turn", and for changes that never end, such as "it gains haste".</summary>
         public Duration Duration { get; internal set; }
 
+        /// <summary>For "this combat". The change is over when there is another combat phase in the same turn.</summary>
+        internal bool IsOnlyThisCombat { get; set; }
+
         internal bool RemovesAbilities(EffectContext context) => _create(context)?.RemovesAbilities == true;
 
-        protected override void Apply(EffectContext context) =>
-            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration, context.ControllerId));
+        protected override void Apply(EffectContext context)
+        {
+            var (state, number) = (context.State, context.State.CombatsThisTurn);
+            context.Game.AddContinuousEffect(new ContinuousEffect(_cards.Find(context), _create(context), Duration, context.ControllerId) { IsOver = IsOnlyThisCombat ? () => state.CombatsThisTurn != number : (Func<bool>)null });
+        }
     }
 
     public sealed class GainControl : SimpleEffect
@@ -571,19 +592,19 @@ namespace Commander.Core.Effects
 
         /// <summary>Only the controller of a permanent can sacrifice it.</summary>
         private IEnumerable<CardInstance> FindCertain(EffectContext context) =>
-            _cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && !c.HasKeyword(Keyword.CannotBeSacrificed));
+            _cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && c.CanBeSacrificed);
 
         internal override bool IsPossible(EffectContext context)
         {
             if (_cards != null) return FindCertain(context).Any();
             var count = _count.Evaluate(context);
             return count <= 0 || count == int.MaxValue ||
-                _who.Find(context).Any(p => p.Battlefield.Count(c => !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)) >= count);
+                _who.Find(context).Any(p => p.Battlefield.Count(c => c.CanBeSacrificed && _filter.Matches(c, context)) >= count);
         }
 
         internal override bool IsForGroup => _who?.IsDeciding == true;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var chosen = new List<int>();
             if (_cards != null)
@@ -600,7 +621,7 @@ namespace Commander.Core.Effects
                     context.AmountByPlayer[player.PlayerId] = 0;
                     for (var i = 0; i < count; i++)
                     {
-                        var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)).ToList();
+                        var options = player.Battlefield.Where(c => !chosen.Contains(c.InstanceId) && c.CanBeSacrificed && _filter.Matches(c, context)).ToList();
                         if (options.Count <= count - i)
                         {
                             // Everything there is, so there is nothing to choose.
@@ -695,7 +716,7 @@ namespace Commander.Core.Effects
         /// <summary>For a card that has just died: it returns from there, and to its owner.</summary>
         internal bool FromGraveyard { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
@@ -726,9 +747,7 @@ namespace Commander.Core.Effects
         {
             if (!IsPossible(context)) return;
             var (first, second) = (_first.Find(context).First(), _second.Find(context).First());
-            var (firstPower, secondPower) = (first.Power, second.Power);
-            context.Game.DealDamage(first.InstanceId, GameTarget.Card(second.InstanceId), firstPower);
-            context.Game.DealDamage(second.InstanceId, GameTarget.Card(first.InstanceId), secondPower);
+            context.Game.DealDamage(new[] { (first.InstanceId, GameTarget.Card(second.InstanceId), first.Power), (second.InstanceId, GameTarget.Card(first.InstanceId), second.Power) });
             var moment = new object();
             foreach (var card in new[] { first, second }.Distinct()) context.Game.Report(new TriggerEvent(TriggerType.Fights) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }

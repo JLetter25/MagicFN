@@ -617,7 +617,8 @@ namespace Commander.Core.Cards
                 case "that permanent's owner": return _scope.That == null ? null : PlayerSet.OwnerOf(_scope.That);
                 case "the attacking player":
                 case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
-                case "the chosen player": return _choosesPlayer ? new PlayerSet("the chosen player", c => c.State.LivingPlayers.Where(p => p.PlayerId == c.Source.ChosenPlayerId)) : null;
+                case "the other chosen player": return !_choosesPlayer ? null : new PlayerSet("the other chosen player", c => c.State.LivingPlayers.Where(p => p.PlayerId != c.Trigger?.PlayerId && c.Remember(c.Source).ChosenPlayerIds.Contains(p.PlayerId)));
+                case "the chosen player": return _choosesPlayer ? new PlayerSet("the chosen player", c => c.State.LivingPlayers.Where(p => c.Remember(c.Source).ChosenPlayerIds.Contains(p.PlayerId))) : null;
                 case "each other opponent" when _scope.ThatPlayer is PlayerSet but && _scope.Targets.Count == 0: return new PlayerSet(text, c => PlayerSet.Opponents.Find(c).Except(but.Find(c)));
                 default: return ParsePlayersWho(text) ?? ParseBroadPlayers(text) ?? (_isSeldom ? ParseLinePlayers(text) : null);
             }
@@ -635,7 +636,7 @@ namespace Commander.Core.Cards
             @"with (?<high>toughness greater than its power|power greater than its toughness)|" +
             @"(?<xcost>with \{X\} in (?:its|their) mana costs?|with a mana cost that contains \{X\})|" +
             @"(?<notowned>(?:you control )?but don't own|you control but don't own|(?:you|they) don't own)|" +
-            @"with (?<either>[a-z ]+ or (?!less|greater|lesser)[a-z ]+)|" +
+            @"with (?<either>[a-z ]+ or (?!less|greater|lesser|more )[a-z ]+)|" +
             @"with (?<any>flying|defender|decayed|toxic|a counter|counters))$", Options);
 
         private bool AddMoreQualifiers(ref string text, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
@@ -768,7 +769,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var those = _scope.That;
-                if ((those == null || those.Text == CardSet.Source.Text) && _scope.HasMilled && text.Contains("cards")) return new Amount(text, c => c.MovedCards.Where(o => o.From == ZoneType.Library).Sum(o => o.Card.ManaValue));
+                if ((those == null || those.Text == CardSet.Source.Text) && _scope.HasMilled && text.Contains("cards")) return new Amount(text, c => c.Milled.Sum(o => o.ManaValue));
                 return those == null ? null : text.Contains("power") ? Amount.PowerOf(those) : Amount.ManaValueOf(those);
             }
             return null;
@@ -776,7 +777,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ReadFrom(LateMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) ?? ReadFrom(OwnAmounts, "the number of " + text) : null)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ReadFrom(LateMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ReadFrom(LastMiddleAmounts, "the number of " + text) ?? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) ?? ReadFrom(OwnAmounts, "the number of " + text) : null)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {

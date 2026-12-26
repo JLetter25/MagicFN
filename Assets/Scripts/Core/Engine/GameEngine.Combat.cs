@@ -85,6 +85,7 @@ namespace Commander.Core.Engine
             foreach (var card in attackers.Select(a => State.GetCard(a.CardId)).Where(c => c.HasKeyword(Keyword.Decayed))) SacrificeAfterCombat(card);
 
             player.AttackedInLastTurn.UnionWith(action.Attacks.Where(a => a.Target.PlayerId != null).Select(a => a.Target.PlayerId.Value));
+            player.AttacksInThisCombat.AddRange(action.Attacks.Where(a => a.Target.PlayerId != null).Select(a => (a.AttackerId, State.GetCard(a.AttackerId).ZoneChangeCount, a.Target.PlayerId.Value)));
             // Once for "whenever you attack", and once for each creature.
             Trigger(new TriggerEvent(TriggerType.Attacks) { PlayerId = player.PlayerId, Moment = attackers });
             foreach (var attack in attackers)
@@ -286,7 +287,7 @@ namespace Commander.Core.Engine
         /// <summary>All combat damage is worked out first and then dealt at once.</summary>
         private void DealCombatDamage()
         {
-            var hits = new List<(CardInstance Source, GameTarget Target, int Amount)>();
+            var hits = new List<DamagePart>();
             foreach (var attack in State.Combat.Attackers)
             {
                 var attacker = State.GetCard(attack.CardId);
@@ -295,12 +296,12 @@ namespace Commander.Core.Engine
                     if (attack.IsBlocked || attack.Assignment != null)
                     {
                         var parts = attack.Assignment ?? LegalActionGenerator.GetDefaultAssignment(State, attack);
-                        hits.AddRange(parts.Select(p => (attacker, p.Target, p.Amount)));
+                        hits.AddRange(parts.Select(p => new DamagePart(attacker, p.Target, p.Amount)));
                     }
                     else if (ActionRules.CanDamageTarget(State, attack))
                     {
                         // Otherwise the attacked permanent or player is gone by now.
-                        hits.Add((attacker, attack.Target, ActionRules.GetCombatDamage(State, attacker)));
+                        hits.Add(new DamagePart(attacker, attack.Target, ActionRules.GetCombatDamage(State, attacker)));
                     }
                 }
                 attack.Assignment = null;
@@ -308,7 +309,7 @@ namespace Commander.Core.Engine
             foreach (var blocker in State.Combat.Attackers.SelectMany(a => a.BlockerIds).Distinct().Select(State.GetCard).Where(DealsDamageNow))
             {
                 var parts = State.Combat.BlockerAssignments.TryGetValue(blocker.InstanceId, out var chosen) ? chosen : LegalActionGenerator.GetDefaultAssignment(State, blocker.InstanceId);
-                hits.AddRange(parts.Select(p => (blocker, p.Target, p.Amount)));
+                hits.AddRange(parts.Select(p => new DamagePart(blocker, p.Target, p.Amount)));
             }
             State.Combat.BlockerAssignments.Clear();
 
@@ -317,7 +318,7 @@ namespace Commander.Core.Engine
                 var fighters = State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds));
                 State.Combat.FirstStrikers.UnionWith(fighters.Where(id => HasFirstStrike(State.GetCard(id))));
             }
-            DealDamageTogether(hits, isCombatDamage: true);
+            DealDamage(hits, isCombatDamage: true);
         }
     }
 }

@@ -35,7 +35,7 @@ namespace Commander.Core.Cards
         private static readonly Regex GivesCreatureAbility = new Regex(@"^(?<cards>creature cards in your graveyard) gain ""You may cast ~ from your graveyard"" until end of turn$", Options);
         private static readonly Regex PutsInAnyOrder = new Regex("^put (?<n>[a-z]+) counters? of any kind on it$", Options);
 
-        private static readonly Regex HurtsWhatWasHurt = new Regex(@"^~ deals (?<n>\d+) damage to that permanent or player$", Options);
+        private static readonly Regex HurtsWhatWasHurt = new Regex(@"^(?:~|it) deals (?<n>\d+) damage to that permanent or player$", Options);
         private static readonly Regex BecomesOtherType = new Regex("^it's an? (?<type>[A-Z][a-z]+) in addition to its other types and has no abilities$", Options);
         private static readonly Regex DestroysThatWalker = new Regex("^destroy that planeswalker$", Options);
         private static readonly Regex TapsAllOf = new Regex("^tap all lands that player controls$", Options);
@@ -163,7 +163,13 @@ namespace Commander.Core.Cards
             match = HurtsWhatWasHurt.Match(text);
             if (match.Success)
             {
-                return !_scope.HurtInEvent ? null : new Act(c =>
+                if (!_scope.HurtInEvent)
+                {
+                    // It is the target of the sentence before.
+                    var index = _scope.Targets.FindIndex(t => t.Players == Side.Any && t.Cards != null);
+                    return index < 0 || _scope.Targets.Count > 1 ? null : new DealDamage(int.Parse(match.Groups["n"].Value), index);
+                }
+                return new Act(c =>
                 {
                     var target = c.Trigger?.Type == TriggerType.IsDealtDamage ? GameTarget.Card(c.Trigger.Card.InstanceId) : c.Trigger?.PlayerId is int id ? GameTarget.Player(id) : GameTarget.None;
                     if (!target.IsNone) c.Game.DealDamage(c.Source.InstanceId, target, int.Parse(match.Groups["n"].Value));
@@ -472,7 +478,7 @@ namespace Commander.Core.Cards
                     c.Game.MoveCards(cards, ZoneType.Exile);
                     c.Selected.Clear();
                     c.Selected.AddRange(cards.Where(id => c.State.GetCard(id).Zone == ZoneType.Exile));
-                }), new AllowPlaying(CardSet.Selected, Duration.Permanent) { SpendsAnyMana = true }))),
+                }), new AllowPlaying(CardSet.Selected, Duration.Permanent) { Spends = ManaUse.AnyType }))),
             new Rule(@"(?<first>Exile the top (?<n>[a-z]+) cards of your library)\. Until the end of your next turn, you may play those cards\. If (?<if>~ was cast from a graveyard), you may play cards this way without paying their mana costs\.", (p, m) =>
             {
                 var first = p.ParseSentence(m.Groups["first"].Value);
@@ -583,27 +589,18 @@ namespace Commander.Core.Cards
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 return then == null ? null : new Script(c => MiddleScripts.IfDone(c, new Script(x => MiddleScripts.MoveSomeCounters(x, cards)), then));
             })),
-            new Rule(@"(?<first>Turn target creature face down)\. It's a 2/2 Cyberman artifact creature\.", (p, m) =>
-            {
-                var first = p.ParseSentence(m.Groups["first"].Value);
-                var it = p._scope.It;
-                return first == null ? null : new Sequence(first, new Script(c =>
+            new Rule(@"Turn (?<cards>target creature) face down\. It's a (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creature)\.", (p, m) => FaceDown.FindFace(m.Groups["look"].Value) is int face
+                ? p.On(m, cards => new Act(c =>
                 {
-                    var down = it.Find(c).Where(o => o.IsFaceDown).ToList();
-                    foreach (var card in down)
-                    {
-                        // Only as long as it stays face down.
-                        c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = new[] { "Artifact", "Creature", "Cyberman" }, ReplacesTypes = true }, Duration.Permanent, c.ControllerId) { IsOver = () => !card.IsFaceDown });
-                    }
-                    return Enumerable.Empty<ChoiceRequest>();
-                }));
-            }),
+                    foreach (var card in cards.Find(c)) c.Game.TurnFaceDown(card.InstanceId, face);
+                }))
+                : null),
             new Rule(@"Choose (?<cards>target creature you control)\. If damage would be dealt to that creature this turn, prevent that damage and put that many \+1/\+1 counters on it\.", (p, m) => p.On(m, cards => new Act(c =>
             {
                 var those = Fixed(cards.Find(c), "that creature");
                 c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("If damage would be dealt to that creature this turn, prevent that damage and put that many +1/+1 counters on it.")
                 {
-                    Rule = new RuleChange(RuleType.Damage) { Player = Side.Any, OtherCards = those, Prevents = true, ActsOnAllDamage = true, WhenPrevented = (game, _, __, target, n) => { if (target.CardId is int id) game.AddCounters(id, CounterType.PlusOnePlusOne, n); } }
+                    Rule = new RuleChange(RuleType.Damage) { Player = Side.Any, OtherCards = those, Prevents = true, ActsOnAllDamage = true, Worth = 1, WhenPrevented = (game, _, __, target, n) => { if (target.CardId is int id) game.AddCounters(id, CounterType.PlusOnePlusOne, n); } }
                 }, Duration.EndOfTurn);
             }))),
             new Rule(@"You may exchange control of ~ and that spell\. If you do, you may choose new targets for the spell\.", (p, m) => new Script(MiddleScripts.TradeWithSpell)),

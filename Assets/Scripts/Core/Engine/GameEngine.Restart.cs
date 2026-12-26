@@ -52,7 +52,7 @@ namespace Commander.Core.Engine
         private void StopEverything()
         {
             StopProcess();
-            (_restart, _resolving, _entersAttacking, _tapping, _lostTogether, _payment) = (null, null, null, null, null, null);
+            (_restart, _entersAttacking, _tapping, _lostTogether, _payment) = (null, null, null, null, null);
             _convoked.Clear();
             IGameEffects effects = this;
             (effects.AsItEnters, effects.IsEnteringWithoutAbilities, effects.EntersEnchanting) = (null, false, null);

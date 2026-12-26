@@ -172,9 +172,12 @@ namespace Commander.Core.Effects
             var cards = zone == ZoneType.Stack
                 ? context.State.Stack.Where(i => i.Kind == StackItemKind.Spell).Select(i => context.State.GetCard(i.SourceCardId))
                 : context.State.LivingPlayers.SelectMany(p => p.GetZone(zone));
-            // A card that was exiled face down has no characteristics (406.3).
-            return cards.Where(card => Matches(card, context) && !(zone == ZoneType.Exile && card.IsHidden && AsksForLooks));
+            return FindAmong(cards, context);
         }
+
+        /// <summary>A card that was exiled face down has no characteristics (406.3).</summary>
+        internal IEnumerable<CardInstance> FindAmong(IEnumerable<CardInstance> cards, EffectContext context) =>
+            cards.Where(card => Matches(card, context) && !(card.Zone == ZoneType.Exile && card.IsHidden && AsksForLooks));
 
         private bool AsksForLooks => AnyOf.Count + AllOf.Count + Kinds.Count + Colors.Count > 0 || IsPermanentCard || MinManaValue > 0 || MinPower != null || MaxPower != null || MaxToughness != null || WithKeyword != null;
 
@@ -307,6 +310,10 @@ namespace Commander.Core.Effects
 
         public static PlayerSet ControllerOf(CardSet cards) =>
             new PlayerSet("controller of " + cards.Text, c => cards.Recall(c).Select(card => c.State.GetPlayer(c.Remember(card).ControllerId)).Distinct());
+
+        /// <summary>For "that source's controller" after damage was prevented. For a source that is gone it is whoever controlled it last.</summary>
+        internal static PlayerSet ControllerOfPreventedSource =>
+            new PlayerSet("that source's controller", c => c.Prevented == null ? Array.Empty<PlayerState>() : new[] { c.State.GetPlayer(c.Prevented.ControllerId) });
 
         public static PlayerSet OwnerOf(CardSet cards) =>
             new PlayerSet("owner of " + cards.Text, c => cards.Recall(c).Select(card => c.State.GetPlayer(card.OwnerId)).Distinct());

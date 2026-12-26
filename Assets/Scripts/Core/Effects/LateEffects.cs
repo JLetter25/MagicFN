@@ -17,13 +17,11 @@ namespace Commander.Core.Effects
         public TakeSpell(Func<EffectContext, StackItem> find) => _find = find;
         public bool MayChooseTargets { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var item = _find(context);
             if (item == null || !context.State.Stack.Contains(item)) yield break;
-            item.ControllerId = context.ControllerId;
-            if (!item.IsCopy) context.State.GetCard(item.SourceCardId).ControllerId = context.ControllerId;
-            context.Game.Write($"{context.Controller.Name} gains control of {item.Name}.");
+            context.Game.GiveSpell(item, context.ControllerId);
             if (!MayChooseTargets) yield break;
             foreach (var request in context.Game.ChooseNewTargets(item, context.ControllerId)) yield return request;
         }
@@ -43,7 +41,7 @@ namespace Commander.Core.Effects
             _type = type;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var before = context.State.ContinuousEffects.ToList();
             foreach (var request in _effect.Run(context)) yield return request;
@@ -224,7 +222,7 @@ namespace Commander.Core.Effects
         {
             var cards = OracleParser.FindExiledWith(c).ToList();
             c.Game.MoveCards(Ids(cards), ZoneType.Graveyard);
-            foreach (var opponent in PlayerSet.Opponents.Find(c).ToList()) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(opponent.PlayerId), cards.Count);
+            c.Game.DealDamage(c.Source.InstanceId, PlayerSet.Opponents.Find(c).Select(o => GameTarget.Player(o.PlayerId)).ToList(), cards.Count);
         }
 
         /// <summary>A spell on the stack gets something for the permanent that it becomes.</summary>

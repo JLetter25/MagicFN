@@ -47,7 +47,7 @@ namespace Commander.Core.State
         {
             Id = id;
             Kind = kind;
-            ControllerId = controllerId;
+            OriginalControllerId = controllerId;
             SourceCardId = source.InstanceId;
             Name = source.Name;
             Ability = ability;
@@ -55,7 +55,22 @@ namespace Commander.Core.State
 
         public int Id { get; }
         public StackItemKind Kind { get; }
-        public int ControllerId { get; internal set; }
+        public int ControllerId => TakenBy.Count > 0 ? TakenBy[TakenBy.Count - 1] : OriginalControllerId;
+
+        /// <summary>Who put it on the stack. That player also controls the permanent it becomes by default (110.2b).</summary>
+        internal int OriginalControllerId { get; }
+
+        /// <summary>The players to whom effects gave control of it, the latest last. When one of them leaves the game, that effect ends (800.4a).</summary>
+        internal List<int> TakenBy { get; } = new List<int>();
+
+        /// <summary>For "if you cast it". A copy was not cast, and whoever has only gained control of a spell did not cast it either.</summary>
+        internal bool IsCastBy(int playerId) => Kind == StackItemKind.Spell && !IsCopy && OriginalControllerId == playerId;
+
+        /// <summary>For "if you cast it from your hand".</summary>
+        internal bool IsFromHandOf(int playerId) => IsCastBy(playerId) && CastFrom == ZoneType.Hand;
+
+        /// <summary>For a spell that has left the stack: what it was there, because it can still be copied (707.10). Null while it is there.</summary>
+        internal (int FaceIndex, string ChosenType)? LastLooks { get; set; }
 
         /// <summary>The spell itself, or the card the ability came from.</summary>
         public int SourceCardId { get; }
@@ -117,6 +132,9 @@ namespace Commander.Core.State
 
         /// <summary>Set by the mana that was spent on it, as from Cavern of Souls.</summary>
         public bool CannotBeCountered { get; internal set; }
+
+        /// <summary>For "the damage can't be prevented": the damage that its source deals because of it at the moment.</summary>
+        internal bool DamageIsSure { get; set; }
 
         /// <summary>Whether a sorcery could have been cast at that moment.</summary>
         internal bool WasSorceryTime { get; set; }
@@ -202,6 +220,9 @@ namespace Commander.Core.State
         /// <summary>For a card that was drawn. It is not <see cref="Card"/>, because the others may not know which one it is.</summary>
         internal CardInstance Drawn { get; set; }
 
+        /// <summary>For a discarded card that went into a library instead, where nobody saw which card it is. So it has no name and no type (701.9c).</summary>
+        internal bool IsUnknown { get; set; }
+
         /// <summary>For a permanent that is dealt damage: what dealt it. Other events say what it is for them.</summary>
         internal CardInstance Source { get; set; }
 
@@ -252,11 +273,17 @@ namespace Commander.Core.State
         /// <summary>For RollsDie.</summary>
         internal Effects.DieRoll Die { get; set; }
 
+        /// <summary>For CausesTrigger: what the permanent did that set off its own ability.</summary>
+        internal TriggerType? Cause { get; set; }
+
         /// <summary>For LeavesBattlefield: who is activating a craft ability at that moment, or null.</summary>
         internal int? CrafterId { get; set; }
 
         /// <summary>For FinishesVoting: who voted for what.</summary>
         internal IReadOnlyList<(int PlayerId, int Choice)> Votes { get; set; }
+
+        /// <summary>For Bends: "air", "earth", "fire" or "water".</summary>
+        internal string Element { get; set; }
 
         /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
         internal bool IsFirstInDrawStep { get; set; }

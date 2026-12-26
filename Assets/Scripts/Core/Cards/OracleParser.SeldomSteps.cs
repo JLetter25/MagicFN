@@ -110,11 +110,10 @@ namespace Commander.Core.Cards
             new Rule(@"(?<who>that player|you|target player|target opponent) (?:discards?|discard) (?:their|your) hand, then draws? that many cards plus one", (p, m) =>
                 p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who ? new Script(c => SeldomStep.Rummage(c, who)) : null),
             new Rule(@"(?<cards>~|it|that creature) attacks that player this (?:combat|turn) if able", (p, m) =>
-                p._scope.ThatPlayer is PlayerSet who ? p.On(m, cards => new Act(c =>
+                p._scope.ThatPlayer is PlayerSet who ? p.On(m, cards => new ChangeUntilEot(cards, c => new Modification
                 {
-                    if (!(who.Find(c).FirstOrDefault() is PlayerState player)) return;
-                    c.Game.AddContinuousEffect(new ContinuousEffect(cards.Find(c), new Modification { Keywords = new[] { Keyword.MustAttackPlayer + player.PlayerId } }, Duration.EndOfTurn, c.ControllerId));
-                })) : null),
+                    Keywords = who.Find(c).Take(1).Select(player => Keyword.MustAttackPlayer + player.PlayerId).ToArray()
+                }) { IsOnlyThisCombat = m.Value.Contains("this combat") }) : null),
             new Rule(@"it's (?<look>an? \d+/\d+ [A-Za-z ]+? creature(?: with [a-z, ]+?)? in addition to its other types)", (p, m) => p.ParseBecoming("it becomes " + m.Groups["look"].Value)),
             new Rule(@"(?<who>its controller) searches their library for (?<what>[^,]+), puts it onto the battlefield tapped with a (?<type>[a-z]+) counter on it, then shuffles", (p, m) =>
                 p.ParseSentence($"{m.Groups["who"].Value} searches their library for {m.Groups["what"].Value}, puts it onto the battlefield tapped, then shuffles") is Effect search ? new Sequence(search, new Act(c =>

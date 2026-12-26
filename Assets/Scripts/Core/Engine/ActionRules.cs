@@ -62,10 +62,10 @@ namespace Commander.Core.Engine
         // ---------------------------------------------------------------- Combat
 
         /// <summary>Why this creature may not attack that player, planeswalker or battle, or null when it may.</summary>
-        public static string GetAttackerError(GameState state, int playerId, AttackDeclaration attack) => GetAttackRestriction(state, playerId, attack) ?? GetAttackDutyError(state, playerId, attack);
+        public static string GetAttackerError(GameState state, int playerId, AttackDeclaration attack) => FindAttackRestriction(state, playerId, attack) ?? FindBetterAttack(state, playerId, attack);
 
-        /// <summary>The same without what the creature has to do (508.1c).</summary>
-        private static string GetAttackRestriction(GameState state, int playerId, AttackDeclaration attack)
+        /// <summary>The same without what is required of the creature (508.1c).</summary>
+        private static string FindAttackRestriction(GameState state, int playerId, AttackDeclaration attack)
         {
             if (!state.TryGetCard(attack.AttackerId, out var card) || card.Zone != ZoneType.Battlefield ||
                 card.ControllerId != playerId || !card.IsCreature)
@@ -107,65 +107,72 @@ namespace Commander.Core.Engine
         });
 
         /// <summary>
-        /// What a creature has to do if it can, as one demand for each effect: attack at all, attack another player than the one who goaded it,
-        /// or attack a certain player (508.1d, 701.15b).
+        /// What is required of a creature, as one demand for each effect (508.1d): that it attacks, that it attacks a certain player, or anybody but a
+        /// certain player. A goaded creature has two of them for each player who goaded it, and nothing more when that player goads it again (701.15).
         /// </summary>
         /// <param name="isAll">For "all creatures that opponent controls attack if able".</param>
         private static List<Func<GameTarget, bool>> FindAttackDuties(CardInstance card, bool isAll = false)
         {
             var duties = new List<Func<GameTarget, bool>>();
             if (isAll || card.HasKeyword(Keyword.MustAttack) || card.Game.ChosenAttackers?.Contains(card.InstanceId) == true) duties.Add(_ => true);
-            foreach (var keyword in card.Effective.Keywords.Distinct())
+            var goaders = new HashSet<string>();
+            foreach (var keyword in card.Effective.Keywords)
             {
                 if (keyword.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal))
                 {
-                    var wanted = FindPlayers(keyword);
+                    // One of several for "an opponent with the most life".
+                    var wanted = keyword.Substring(Keyword.MustAttackPlayer.Length).Split(',').Select(int.Parse).ToList();
                     duties.Add(t => t.PlayerId is int p && wanted.Contains(p));
                     continue;
                 }
                 var isGoaded = keyword.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal);
-                if (!isGoaded && !keyword.StartsWith(Keyword.AttacksOthersThan, StringComparison.Ordinal)) continue;
-                var goader = int.Parse(keyword.Substring((isGoaded ? Keyword.GoadedBy : Keyword.AttacksOthersThan).Length));
+                if (isGoaded ? !goaders.Add(keyword) : !keyword.StartsWith(Keyword.AttacksOthersThan, StringComparison.Ordinal)) continue;
+                var other = int.Parse(keyword.Substring((isGoaded ? Keyword.GoadedBy : Keyword.AttacksOthersThan).Length));
                 if (isGoaded) duties.Add(_ => true);
-                duties.Add(t => t.PlayerId is int p && p != goader);
+                duties.Add(t => t.PlayerId is int p && p != other);
             }
             return duties;
         }
 
-        /// <summary>For "attacks that opponent this turn if able", and one of several for "an opponent with the most life".</summary>
-        private static List<int> FindPlayers(string mustAttackPlayer) => mustAttackPlayer.Substring(Keyword.MustAttackPlayer.Length).Split(',').Select(int.Parse).ToList();
-
         /// <summary>
-        /// Everything that a creature can attack without paying for it. Whoever limits how many creatures attack them is left out, because
-        /// others may have taken those places.
+        /// Whom a creature has to attack instead, because that does more of what is required of it, or null when nobody is better (508.1d). A creature
+        /// that all opponents have goaded therefore attacks one of them, and not a planeswalker.
         /// </summary>
-        private static IEnumerable<GameTarget> FindFreeTargets(GameState state, int playerId, CardInstance card)
-        {
-            bool IsLimited(GameTarget target) => target.CardId is int id
-                ? state.FindRules(RuleType.AttackLimit, state.GetPlayer(state.GetCard(id).ControllerId)).Any(r => r.Ability.Rule.Cards == null && r.Ability.Rule.IncludesPlaneswalkers) ||
-                    state.FindRules(RuleType.AttackBan).Any(r => r.Ability.Rule.Number > 0 && r.Fits(r.Ability.Rule.OtherCards, state.GetCard(id)))
-                : state.FindRules(RuleType.AttackLimit, state.GetPlayer(target.PlayerId.Value)).Any(r => r.Ability.Rule.Cards == null);
-            return state.LivingPlayers.Where(p => p.PlayerId != playerId).Select(p => GameTarget.Player(p.PlayerId))
-                .Concat(state.Battlefield.Where(c => c.IsPlaneswalker || c.IsBattle).Select(c => GameTarget.Card(c.InstanceId))).ToList()
-                .Where(target => new AttackDeclaration(card.InstanceId, target) is var attack && GetAttackRestriction(state, playerId, attack) == null && GetAttackTax(state, new[] { attack }) == null && !IsLimited(target));
-        }
-
-        /// <summary>
-        /// An attack has to fulfil as many demands as any other attack of this creature could (508.1d). A creature that was goaded by all
-        /// opponents therefore attacks one of them, and not a planeswalker.
-        /// </summary>
-        private static string GetAttackDutyError(GameState state, int playerId, AttackDeclaration attack)
+        private static string FindBetterAttack(GameState state, int playerId, AttackDeclaration attack)
         {
             var card = state.GetCard(attack.AttackerId);
             var duties = FindAttackDuties(card);
-            var fulfilled = duties.Count(d => d(attack.Target));
-            if (fulfilled == duties.Count) return null;
-            var better = FindFreeTargets(state, playerId, card).Where(t => duties.Count(d => d(t)) > fulfilled).OrderByDescending(t => duties.Count(d => d(t))).ToList();
+            var met = duties.Count(d => d(attack.Target));
+            if (met == duties.Count) return null;
+            var paid = GetAttackTax(state, new[] { attack })?.Text;
+            // An attack on a planeswalker or a battle never does more than one on a player.
+            var better = state.LivingPlayers.Select(p => (Player: p, Met: duties.Count(d => d(GameTarget.Player(p.PlayerId)))))
+                .Where(b => b.Met > met && CanBeRequired(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(b.Player.PlayerId)), paid)).ToList();
             if (better.Count == 0) return null;
-            var wanted = card.Effective.Keywords.Where(k => k.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal)).Select(FindPlayers).FirstOrDefault(p => better[0].PlayerId is int id && p.Contains(id));
-            if (wanted != null) return $"{card.Name} has to attack {state.GetPlayer(better[0].PlayerId.Value).Name}{(wanted.Count > 1 ? " or somebody else with the most life" : "")}.";
-            return $"{card.Name} has to attack {(attack.Target.PlayerId != null ? "somebody else" : "a player")}{(card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal)) ? ", because it is goaded" : "")}.";
+            var names = better.Where(b => b.Met == better.Max(o => o.Met)).Select(b => b.Player.Name);
+            var isGoaded = card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal));
+            return $"{card.Name} has to attack {string.Join(" or ", names)}{(isGoaded ? ", because it is goaded" : "")}.";
         }
+
+        /// <summary>Whether an attack is possible and does not cost anything that the player would not pay anyway. Nobody has to pay for what is required (508.1d).</summary>
+        /// <param name="paid">What the player pays for another attack with the same creature, or null for nothing.</param>
+        private static bool CanBeRequired(GameState state, int playerId, AttackDeclaration attack, string paid = null)
+        {
+            // When only so many creatures can attack somebody, others may take these places.
+            if (FindAttackRestriction(state, playerId, attack) != null || IsAttackLimited(state, attack.Target)) return false;
+            var tax = GetAttackTax(state, new[] { attack });
+            return tax == null || tax.Text == paid;
+        }
+
+        /// <summary>Whether no more than so many creatures can attack a player, or a certain planeswalker, in one combat.</summary>
+        private static bool IsAttackLimited(GameState state, GameTarget target) => target.PlayerId is int player
+            ? state.FindRules(RuleType.AttackLimit, state.GetPlayer(player)).Any(r => r.Ability.Rule.Number > 0)
+            : state.FindRules(RuleType.AttackBan).Any(r => r.Ability.Rule.Number > 0 && r.Fits(r.Ability.Rule.OtherCards, state.GetCard(target.CardId.Value)));
+
+        /// <summary>The opponents, and their planeswalkers and battles.</summary>
+        internal static List<GameTarget> FindAttackTargets(GameState state, int playerId) => state.LivingPlayers.Where(p => p.PlayerId != playerId).Select(p => GameTarget.Player(p.PlayerId))
+            .Concat(state.Battlefield.Where(c => c.IsPlaneswalker || c.IsBattle).Select(c => GameTarget.Card(c.InstanceId)))
+            .Where(t => GetDefendingPlayer(state, t) is int defender && defender != playerId).ToList();
 
         /// <summary>The living player who defends against an attack on this target, or null if it cannot be attacked.</summary>
         public static int? GetDefendingPlayer(GameState state, GameTarget target)
@@ -264,7 +271,7 @@ namespace Commander.Core.Engine
 
             var forced = GetForcedAttackers(state, action.PlayerId, action.Attacks.Count > 0).Select(c => c.InstanceId).ToList();
             var missing = forced.Except(action.Attacks.Select(a => a.AttackerId)).ToList();
-            // With "no more than one creature can attack", those that have to attack come first.
+            // When no more creatures can attack, it is enough that all of them have to.
             return missing.Count == 0 || (action.Attacks.Count == most && action.Attacks.All(a => forced.Contains(a.AttackerId))) ? null : $"{state.GetCard(missing[0]).Name} has to attack.";
         }
 
@@ -321,10 +328,12 @@ namespace Commander.Core.Engine
         public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId, bool isAttacking = false)
         {
             var isAll = isAttacking && state.FindRules(RuleType.AttacksTogether, state.GetPlayer(playerId)).Any();
-            var forced = state.GetPlayer(playerId).Battlefield.Where(card => FindAttackDuties(card, isAll) is var duties && duties.Count > 0 && FindFreeTargets(state, playerId, card).Any(t => duties.Any(d => d(t)))).ToList();
+            var targets = FindAttackTargets(state, playerId);
+            bool CanAttackFor(CardInstance card, Func<GameTarget, bool> isWanted) => targets.Any(t => isWanted(t) && CanBeRequired(state, playerId, new AttackDeclaration(card.InstanceId, t)));
+            var forced = state.GetPlayer(playerId).Battlefield.Where(card => FindAttackDuties(card, isAll) is var duties && duties.Count > 0 && CanAttackFor(card, t => duties.Any(d => d(t)))).ToList();
             // What a creature is not allowed to do counts more than what it has to do (508.1d).
             if (forced.Count > 1 && forced.Any(c => c.HasKeyword(Keyword.OnlyAttacksAlone))) forced.RemoveAll(c => c.HasKeyword(Keyword.OnlyAttacksAlone));
-            if (forced.Count == 1 && forced[0].HasKeyword(Keyword.CannotAttackAlone) && !state.GetPlayer(playerId).Battlefield.Any(c => c != forced[0] && FindFreeTargets(state, playerId, c).Any())) forced.Clear();
+            if (forced.Count == 1 && forced[0].HasKeyword(Keyword.CannotAttackAlone) && !state.GetPlayer(playerId).Battlefield.Any(c => c != forced[0] && CanAttackFor(c, _ => true))) forced.Clear();
             return forced;
         }
 
@@ -659,7 +668,7 @@ namespace Commander.Core.Engine
             if (option.Extra != null && Announcement.ForMana(state, player, card, option).FindCostProblem() is string problem) return problem;
             if (!player.CanPayLife(option.LifeCost)) return "You do not have enough life.";
             if (option.LifeCost > 0 && !card.IsEmblem && state.FindRules(RuleType.CannotPayWith).Any()) return "You cannot pay life now.";
-            if (option.SacrificesSource && IsBarredAsCost(state, card)) return $"{card.Name} can't be sacrificed for that.";
+            if (option.SacrificesSource && (card.HasKeyword(Keyword.CannotBeSacrificed) || IsBarredAsCost(state, card))) return $"{card.Name} can't be sacrificed for that.";
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
             var context = new EffectContext(state, card, player.PlayerId);
             if (option.Condition?.IsMet(context) == false) return $"{card.Name} can only be tapped for that with {option.Condition.Text}.";
@@ -674,7 +683,8 @@ namespace Commander.Core.Engine
         public static IEnumerable<CardInstance> GetSacrificesForMana(GameState state, PlayerState player, CardInstance card, ManaOption option)
         {
             var context = new EffectContext(state, card, player.PlayerId);
-            return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context) && !IsBarredAsCost(state, c));
+            return player.Battlefield.Where(c => option.Sacrifice.Matches(c, context) && !c.HasKeyword(Keyword.CannotBeSacrificed) && !IsBarredAsCost(state, c) &&
+                (!option.IsOfSacrificed || (option.Produces.Count > 0 ? CouldProduce(state, c, option.Produces[0]) : !AllTypes.Any(type => CouldProduce(state, c, type)))));
         }
 
         /// <summary>"Players can't pay life or sacrifice creatures to cast spells or activate abilities."</summary>
@@ -685,10 +695,33 @@ namespace Commander.Core.Engine
         /// does not matter, but what its ability looks for does.
         /// </summary>
         private static bool CanLandsProduce(GameState state, IEnumerable<PlayerState> players, ManaType color, Func<CardInstance, bool> isWanted = null) =>
-            players.Any(p => p.Battlefield.Where(c => c.Effective.HasType("Land") && isWanted?.Invoke(c) != false).Any(land => land.Effective.ManaOptions.Any(o => !o.NeedsOpponentLandColor && !o.NeedsOwnLandColor &&
-                ((o.ProducesNow?.Invoke(new EffectContext(state, land, p.PlayerId)) ?? o.Produces).Contains(color) || o.AnyCombinationOf?.Contains(color) == true) &&
-                (!o.IsColorCondition || o.Condition.IsMet(new EffectContext(state, land, p.PlayerId))) &&
-                (!o.NeedsCommanderColor || p.CommanderColorIdentity.Contains(color.ToString())))));
+            players.Any(p => p.Battlefield.Where(c => c.Effective.HasType("Land") && isWanted?.Invoke(c) != false).Any(land => CouldProduce(state, land, color)));
+
+        private static readonly ManaType[] AllTypes = { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G, ManaType.C };
+
+        /// <summary>
+        /// Whether a mana ability of this land would make such mana if it happened now, whatever it costs and whether or not it could be used (106.7).
+        /// An ability that would make none now, such as "for each creature you control" without any, does not count.
+        /// </summary>
+        private static bool CouldProduce(GameState state, CardInstance land, ManaType type)
+        {
+            var controller = state.GetPlayer(land.ControllerId);
+            // "If a land is tapped for mana, it produces {B} instead" counts, too, but there is seldom such a card.
+            var isChanged = state.FindRules(RuleType.LandsProduceOnly).Any();
+            return land.Effective.ManaOptions.Any(option =>
+            {
+                if (option.NeedsOpponentLandColor || option.NeedsOwnLandColor) return false;
+                var context = new EffectContext(state, land, land.ControllerId);
+                if (option.IsColorCondition && !option.Condition.IsMet(context)) return false;
+                if (option.NeedsCommanderColor && !controller.CommanderColorIdentity.Contains(option.Produces[0].ToString())) return false;
+                bool IsMade(ManaType one) => option.AnyCombinationOf?.Contains(one) ?? (option.ProducesNow?.Invoke(context) ?? option.Produces).Contains(one);
+                if (!isChanged && !IsMade(type)) return false;
+                var mana = ManaPlanner.FindOwnMana(state, controller, land, option);
+                if (!isChanged) return mana.Count > 0;
+                if (option.AnyCombinationOf != null) mana = mana.Select(u => u.As(option.AnyCombinationOf.Contains(type) ? type : option.AnyCombinationOf[0])).ToList();
+                return ManaPlanner.FindChanges(state, controller, land, option).Apply(mana).Own.Any(u => u.Type == type);
+            });
+        }
 
         private static string GetCastError(GameState state, PlayerState player, CastSpell action)
         {
@@ -818,7 +851,9 @@ namespace Commander.Core.Engine
             if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) return false;
             if (rule.OnlyOwnCards && card.OwnerId != player.PlayerId) return false;
             if (face.IsLand ? !rule.ForLands : !rule.ForSpells) return false;
+            if (rule.OnlyInOwnTurn && state.ActivePlayerId != player.PlayerId) return false;
             if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule.SharedLimit ?? rule)) return false;
+            if (rule.SharedLimit is PlayLimit limit && limit.Left < 1) return false;
             if (rule.Cards == null) return true;
             var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
             return face.ManaCost?.XCount > 0 ? FindPossibleValues(face).Any(v => FitsSpell(state, player, active, card, index, v)) : FitsSpell(state, player, active, card, index);
@@ -839,11 +874,13 @@ namespace Commander.Core.Engine
                 IsAnyTime = rule.IsAnyTime,
                 InsteadOfMana = rule.InsteadOfMana,
                 ExilesAfterwards = rule.ExilesAfterwards,
-                SpendsAnyMana = rule.SpendsAnyMana,
+                Spends = rule.Spends,
                 Gift = rule.Gift,
                 Extra = rule.Extra,
                 OnceFrom = rule.IsOncePerTurn ? active.Source : null,
                 As = rule.IsOneOfEachType ? rule.Cards.Text : null,
+                From = active.Source.Name,
+                WhenPlayed = rule.WhenPlayed == null ? ((TriggeredAbility, CardInstance, int)?)null : (rule.WhenPlayed, active.Source, active.ControllerId),
                 OnceKey = rule.SharedLimit ?? rule,
                 AllowsManaValue = rule.Cards == null ? null : (faceIndex, value) => FitsSpell(player.Game, player, active, card, faceIndex, value)
             };
@@ -861,9 +898,10 @@ namespace Commander.Core.Engine
                     .Where(o => isTime || o?.IsAnyTime == true).Where(o => action.Option == null || action.Option == (o?.Name ?? CastSpell.Normally))
                     .Select(o => Announcement.ForSpell(state, player, card, action.FaceIndex, o, action.TapsForMana)));
             }
-            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells && (isTime || p.IsAnyTime)))
+            foreach (var permission in FindPermissions(state, player, card, face).Where(p => p.ForSpells))
             {
                 ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, action.TapsForMana)
+                    .Where(w => isTime || permission.IsAnyTime || w.Option?.IsAnyTime == true)
                     .Where(w => action.Option == null || action.Option == (permission.Name ?? w.Option?.Name ?? CastSpell.Normally)));
             }
             return ways;
@@ -920,8 +958,13 @@ namespace Commander.Core.Engine
         {
             if (face.IsLand) return Enumerable.Empty<CastingOption>();
             var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
-            return state.FindRules(RuleType.SpellsHaveAbilities, player).Where(r => (r.Ability.Rule.Zone ?? card.Zone) == card.Zone && FitsSpell(state, player, r, card, index))
+            var options = state.FindRules(RuleType.SpellsHaveAbilities, player).Where(r => (r.Ability.Rule.Zone ?? card.Zone) == card.Zone && FitsSpell(state, player, r, card, index))
                 .Select(r => r.Ability.Rule.Gives(card)).Where(given => given != null).SelectMany(given => given.CastingOptions);
+            if (card.Zone != ZoneType.Graveyard) return options;
+            var usable = state.FindRules(RuleType.GraveyardSpellsUse, player).Where(r => FitsSpell(state, player, r, card, index)).Select(r => r.Ability.Rule.Keyword).ToList();
+            if (usable.Count == 0) return options;
+            var all = options.ToList();
+            return all.Concat(face.Behavior.CastingOptions.Concat(all).Where(o => !o.IsFromGraveyard && usable.Contains(o.Name)).Select(o => o.FromGraveyard()).ToList());
         }
 
         private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback)
@@ -969,8 +1012,7 @@ namespace Commander.Core.Engine
             var (chosenModes, chosenX, wasOpen) = (spell.Modes, spell.X, spell.Context.IsXOpen);
             spell.Modes = GetImpliedModes(spell.Ability, modes);
             spell.X = x ?? chosenX;
-            var error = spell.Modes == null ? "Choose the modes first." : Targeting.GetError(spell.TargetSpecs, Targeting.FillUp(spell.TargetSpecs, targets), spell.Context);
-            if (error == null && !spell.CanPayStrive(targets)) error = "There is not enough mana for these targets.";
+            var error = spell.Modes == null ? "Choose the modes first." : spell.FindTargetError(targets);
             (spell.Modes, spell.X) = (chosenModes, chosenX);
             spell.Context.IsXOpen = wasOpen;
             return error;
@@ -993,15 +1035,17 @@ namespace Commander.Core.Engine
             var ability = abilities[action.AbilityIndex];
             if (card.ControllerId != player.PlayerId && !ability.IsForOthers) return "You do not control that card.";
             if (card.ControllerId == player.PlayerId && ability.IsOnlyForOthers) return $"Only opponents can use that ability of {card.Name}.";
-            // Special actions are still possible with split second (702.61b).
-            if (!ability.IsByRules && IsFrozen(state)) return SplitSecondError;
-            if (card.Zone != ability.Zone && !(card.IsEmblem && ability.Zone == ZoneType.Battlefield)) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
+            // Special actions and mana abilities are still possible with split second (702.61b).
+            if (!ability.IsSpecialAction && IsFrozen(state)) return SplitSecondError;
+            // Whoever could begin to cast it from the hand can suspend it (702.62a).
+            if (ability.IsSuspend && (FindCastingBan(state, player, card, 0) ?? (IsTimeToCast(state, player, card, 0) ? null : $"{card.Name} can only be suspended while you could cast it.")) is string ban) return ban;
+            if (card.Zone != ability.Zone && !(card.IsEmblem && ability.Zone == ZoneType.Battlefield) && !(ability.IsPlot && CanPlotFromLibrary(state, player, card))) return $"That ability only works while {card.Name} is {(ability.Zone == ZoneType.Battlefield ? "on" : "in")} the {ability.Zone.ToString().ToLowerInvariant()}.";
             if ((ability.IsSorcerySpeed || ability.IsLoyalty) && !IsSorceryTime(state, player) && !state.FindRules(RuleType.ActivatesAnyTime, player).Any(r =>
                 (ability.IsEquip ? r.Ability.Rule.OnlyEquip : ability.IsLoyalty && r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card)))
             {
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
-            if (!ability.IsByRules && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (!ability.IsNoAbility && state.FindRules(RuleType.CannotActivate, player).Any(r => (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.IsExhausted(ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
@@ -1017,13 +1061,13 @@ namespace Commander.Core.Engine
 
         private static bool IsUsedUp(GameState state, CardInstance card, ActivatedAbility ability) => card.WasUsedThisTurn(GetLimitKey(ability)) &&
             !(ability.IsBoast && !card.WasUsedThisTurn((ability, 2)) && state.FindRules(RuleType.BoastsTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card))) &&
-            !(ability.IsLoyalty && GetLoyaltyLimit(state, card) is var limit && limit > 1 && !card.WasUsedThisTurn((CounterType.Loyalty, limit)));
+            !(ability.IsLoyalty && GetLoyaltyLimit(state, card, ability) is var limit && limit > 1 && !card.WasUsedThisTurn((CounterType.Loyalty, limit)));
 
-        /// <summary>How many loyalty abilities of a planeswalker can be activated this turn. "Twice" is only said once, but every "one more time" counts.</summary>
-        private static int GetLoyaltyLimit(GameState state, CardInstance card)
+        /// <summary>How many loyalty abilities of a planeswalker may have been activated this turn, so that this one is the last. "Twice" is only said once, but every "one more time" counts.</summary>
+        private static int GetLoyaltyLimit(GameState state, CardInstance card, ActivatedAbility ability)
         {
             var controller = state.GetPlayer(card.ControllerId);
-            return 1 + (state.FindRules(RuleType.LoyaltyTwice, controller).Any(r => r.Fits(r.Ability.Rule.Cards, card)) ? 1 : 0) + state.FindRules(RuleType.LoyaltyOnceMore, controller).Count(r => r.Fits(r.Ability.Rule.Cards, card));
+            return 1 + (state.FindRules(RuleType.LoyaltyTwice, controller).Any(r => r.Fits(r.Ability.Rule.Cards, card)) ? 1 : 0) + state.FindRules(RuleType.LoyaltyOnceMore, controller).Count(r => (r.Ability.Rule.OnlyAbility ?? ability.Text) == ability.Text && r.Fits(r.Ability.Rule.Cards, card));
         }
 
         /// <summary>Notes that a "once each turn" ability was used. Boasting twice needs a second note.</summary>
@@ -1037,6 +1081,10 @@ namespace Commander.Core.Engine
 
         /// <summary>For Carth the Lion: what a loyalty ability of this player costs more. A number above 0 is more loyalty.</summary>
         internal static int FindMoreLoyalty(GameState state, PlayerState player) => state.FindRules(RuleType.LoyaltyCostsMore, player).Sum(r => r.Ability.Rule.Number);
+
+        /// <summary>For "You may plot nonland cards from the top of your library."</summary>
+        internal static bool CanPlotFromLibrary(GameState state, PlayerState player, CardInstance card) => card.Zone == ZoneType.Library && player.Library.Count > 0 && player.Library[0] == card &&
+            state.FindRules(RuleType.PlotsFromLibrary, player).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
         /// <summary>What is used up by a "once each turn" ability. All loyalty abilities of a planeswalker share it.</summary>
         public static object GetLimitKey(ActivatedAbility ability) => ability.IsLoyalty ? (object)CounterType.Loyalty : ability;

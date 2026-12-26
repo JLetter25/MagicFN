@@ -187,11 +187,11 @@ namespace Commander.Core.Cards
             {
                 var first = p.ParseSentence(m.Groups["first"].Value);
                 return first == null ? null : new Sequence(first, new ForEachOwnAmount(PlayerSet.Everyone,
-                    (o, c) => c.MovedCards.Count(x => x.From == ZoneType.Battlefield && x.To == ZoneType.Graveyard && x.Card.Looks.HasType("Creature") && x.Card.ControllerId == o.PlayerId), (o, n) => new LoseLife(o, n)));
+                    (o, c) => c.MovedCards.Count(x => x.Card.Cause == MoveCause.Destroyed && x.Card.Looks.HasType("Creature") && x.Card.ControllerId == o.PlayerId), (o, n) => new LoseLife(o, n)));
             }),
             new Rule(@"Each opponent discards a card, then each opponent who didn't discard a nonland card this way loses (?<n>\d+) life\.", (p, m) =>
                 new Sequence(new DiscardCards(PlayerSet.Opponents, 1), new LoseLife(new PlayerSet("each of those opponents", c => PlayerSet.Opponents.Find(c)
-                    .Where(o => !c.MovedCards.Any(x => x.From == ZoneType.Hand && x.Card.OwnerId == o.PlayerId && !x.Card.Looks.HasType("Land")))), int.Parse(m.Groups["n"].Value)))),
+                    .Where(o => !c.MovedCards.Any(x => x.Card.Cause == MoveCause.Discarded && x.Card.OwnerId == o.PlayerId && !x.Card.Looks.HasType("Land")))), int.Parse(m.Groups["n"].Value)))),
             new Rule(@"For each (?<what>[^.,]+?) (?<who>target player|target opponent) controls, create a token that's a copy of (?:it|that creature|that permanent)\.", (p, m) =>
             {
                 var filter = p.ParsePermanents(m.Groups["what"].Value);
@@ -232,6 +232,7 @@ namespace Commander.Core.Cards
         /// <summary>"You may sacrifice another creature. When you do, choose two": the modes belong to an ability of its own.</summary>
         private Effect ParseModesLater(string text)
         {
+            if (_isSeldom && ParsePaidOften(text) is Effect often) return often;
             var match = ModesLater.Match(text);
             if (!match.Success) return null;
             var isMay = match.Groups["may"].Success;
@@ -243,17 +244,25 @@ namespace Commander.Core.Cards
             var does = cost != null ? new Nothing() : ParseSentence(first);
             if (does == null) return null;
             if (cost != null) _scope.Mention(cost.Sacrifice != null && cost.SacrificeCount == 1 ? CardSet.Sacrificed : null);
+            var modes = ParseModesOfAnother(UpperFirst(match.Groups["modes"].Value), _scope.Targets.Count > 0, out var number);
+            if (modes == null) return null;
+            var then = new WhenYouDo("When you do, " + match.Groups["modes"].Value, modes) { Number = number };
+            if (isAboutAnother) return new OptionalMay(UpperFirst(first) + "?", new Script(c => PlainScripts.IfMoved(c, does, then)));
+            return !isMay ? WhenDone(does, then) : new OptionalMay(UpperFirst(first) + "?", WhenDone(does, then)) { Cost = cost };
+        }
+
+        /// <summary>The modes of an ability that triggers later. Its targets are its own.</summary>
+        private Mode[] ParseModesOfAnother(string text, bool forgetsIt, out (int Minimum, int Maximum) number)
+        {
             var outer = _scope;
             _scope = outer.Copy();
             _scope.Targets.Clear();
-            if (outer.Targets.Count > 0) _scope.Mention(null);
-            var modes = ParseModes(UpperFirst(match.Groups["modes"].Value), out var minimum, out var maximum);
+            if (forgetsIt) _scope.Mention(null);
+            var modes = ParseModes(text, out var minimum, out var maximum);
             var usesX = _scope.UsesX && _scope.X == null;
             _scope = outer;
-            if (modes == null || usesX || _moreModesIf != null || _onlyNewModes || _hasOwnPlayers || _mayChooseNoMode) return null;
-            var then = new WhenYouDo("When you do, " + match.Groups["modes"].Value, modes.ToArray()) { Number = (minimum, maximum) };
-            if (isAboutAnother) return new OptionalMay(UpperFirst(first) + "?", new Script(c => PlainScripts.IfMoved(c, does, then)));
-            return !isMay ? WhenDone(does, then) : new OptionalMay(UpperFirst(first) + "?", WhenDone(does, then)) { Cost = cost };
+            number = (minimum, maximum);
+            return modes == null || usesX || _moreModesIf != null || _onlyNewModes || _hasOwnPlayers || _mayChooseNoMode ? null : modes.ToArray();
         }
 
         // ---------------------------------------------------------------- One sentence

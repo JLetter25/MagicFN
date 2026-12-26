@@ -13,7 +13,7 @@ namespace Commander.Core.Effects
     {
         private static readonly string[] KindsToKeep = { "Artifact", "Creature", "Enchantment", "Planeswalker" };
 
-        private static ChoiceRequest AskForNumber(EffectContext c, int playerId, string question, int from, int to) =>
+        internal static ChoiceRequest AskForNumber(EffectContext c, int playerId, string question, int from, int to) =>
             new ChoiceRequest(ChoiceType.X, playerId, $"{c.Source.Name}: {question}", Enumerable.Range(from, to - from + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
 
         /// <summary>For Squee's Revenge.</summary>
@@ -64,6 +64,7 @@ namespace Commander.Core.Effects
                     if (!c.Selected.Any()) continue;
                     exiled.AddRange(c.Selected);
                     c.Game.DealDamage(c.Source.InstanceId, next, c.State.GetCard(c.Selected[0]).ManaValue);
+                    if (c.State.IsMoveOpen) yield return null;
                 }
             }
             c.Selected.Clear();
@@ -85,8 +86,19 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> CopyForToken(EffectContext c, Effect create)
         {
             foreach (var request in create.Run(c)) yield return request;
-            var tokens = CardSet.Selected.Find(c);
-            foreach (var request in new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = _ => tokens.FirstOrDefault() }.Run(c)) yield return request;
+            var spell = StackTargets.OfTrigger(c);
+            if (spell == null) yield break;
+            // Of several tokens one is chosen (707.10e). Those that the spell could not target are no choice.
+            var tokens = c.Selected.Select(c.State.GetCard).Where(o => o.IsToken && c.Game.CouldOnlyTarget(spell, c.ControllerId, GameTarget.Card(o.InstanceId))).ToList();
+            var target = tokens.FirstOrDefault();
+            if (tokens.GroupBy(o => (o.Name, o.Power, o.Toughness)).Count() > 1)
+            {
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which token does the copy of {spell.Name} target?", tokens, "Target {0}");
+                yield return ask;
+                target = c.State.GetCard(ask.CardId.Value);
+            }
+            if (target == null) yield break;
+            foreach (var request in new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = _ => target }.Run(c)) yield return request;
         }
 
         /// <summary>For Midnight Crusader Shuttle.</summary>
@@ -108,6 +120,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Rampage(EffectContext c)
         {
             c.Game.Destroy(c.State.Battlefield.Where(o => o.Effective.HasType("Artifact") && o.ControllerId != c.ControllerId).Select(o => o.InstanceId).ToList());
+            if (c.State.IsMoveOpen) yield return null;
             var broken = c.State.History.Count(e => e.Type == TriggerType.Dies && e.Snapshot?.Looks.HasType("Artifact") == true);
             foreach (var request in new ExileTop(PlayerSet.You, broken).Run(c)) yield return request;
             var creatures = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Exile && o.Face.HasType("Creature")).ToList();
@@ -176,6 +189,7 @@ namespace Commander.Core.Effects
             foreach (var player in players) counts[player.PlayerId] = permanents.Count(o => o.OwnerId == player.PlayerId);
             c.Game.MoveCards(permanents.Select(o => o.InstanceId).ToList(), ZoneType.Library);
             foreach (var player in players) c.Game.Shuffle(player.PlayerId);
+            if (c.State.IsMoveOpen) yield return null;
             // Tokens count as permanents, but they are no cards that could be revealed.
             var revealed = players.SelectMany(o => o.Library.Where(card => !card.IsToken).Take(counts[o.PlayerId])).ToList();
             foreach (var player in players) c.Game.Write($"{player.Name} reveals {string.Join(", ", revealed.Where(o => o.OwnerId == player.PlayerId).Select(o => o.Name).DefaultIfEmpty("nothing"))}.");
@@ -194,7 +208,8 @@ namespace Commander.Core.Effects
             var tapped = pack.Where(o => o.IsTapped).ToList();
             var target = prey.Find(c).FirstOrDefault();
             if (target == null) yield break;
-            foreach (var wolf in tapped) if (wolf.Power > 0) c.Game.DealDamage(wolf.InstanceId, GameTarget.Card(target.InstanceId), wolf.Power);
+            c.Game.DealDamage(tapped.Select(wolf => (wolf.InstanceId, GameTarget.Card(target.InstanceId), wolf.Power)).ToList());
+            if (c.State.IsMoveOpen) yield return null;
             var hits = new Dictionary<int, int>();
             for (var left = Math.Max(0, target.Power); left > 0 && tapped.Count > 0; left--)
             {

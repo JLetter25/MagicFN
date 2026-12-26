@@ -1561,7 +1561,7 @@ namespace Commander.Tests
             var walker = game.Put(2, Planeswalker(5));
             game.AdvanceTo(TurnStep.DeclareAttackers, 0);
             Assert.That((AttackError(game, bear, At(1)) == null, AttackError(game, bear, At(2)) == null, AttackError(game, bear, On(walker)) == null), Is.EqualTo((false, true, false)));
-            Assert.That(AttackError(game, bear, On(walker)), Does.Contain("attack a player, because it is goaded"));
+            Assert.That(AttackError(game, bear, On(walker)), Does.Contain("has to attack P2 or P3, because it is goaded"));
         }
 
         [Test]

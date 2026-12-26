@@ -121,7 +121,6 @@ namespace Commander.Core.Cards
                     cost.Return = CreateUnblockedAttacker(onlyInBlockersStep: true);
                     AddAlternative("Sneak", cost, Condition.YourTurn);
                     _behavior.CastingOptions.Last().IsAnyTime = true;
-                    if (!_isSpell && !AddEntersTappedWhenCastWith("Sneak")) return false;
                     return true;
 
                 case "mayhem":
@@ -240,15 +239,6 @@ namespace Commander.Core.Cards
             Where = (card, c) => c.State.Step >= TurnStep.DeclareBlockers && c.State.Step <= (onlyInBlockersStep ? TurnStep.DeclareBlockers : TurnStep.EndOfCombat) && c.State.Combat?.DefendersToDeclare.Count == 0 &&
                 c.State.Combat.Attackers.Any(a => a.CardId == card.InstanceId && !a.IsBlocked)
         };
-
-        private bool AddEntersTappedWhenCastWith(string option)
-        {
-            _behavior.Enters = _behavior.Enters ?? new EntersRule();
-            if (_behavior.Enters.IsTapped) return false;
-            _behavior.Enters.IsTapped = true;
-            _behavior.Enters.UntappedIf = Condition.CastWith(option).Not;
-            return true;
-        }
 
         /// <summary>A cost that is lower by the power or the mana value of the one creature that helps. Each creature is a way of its own.</summary>
         private void AddWithHelper(string name, ManaCost mana, Func<EffectContext, IEnumerable<CardInstance>> find, Func<CardInstance, CardFilter, Cost> pay, Func<CardInstance, int> getValue, bool isFromGraveyard)

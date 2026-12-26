@@ -16,7 +16,7 @@ namespace Commander.Core.Effects
         /// <summary>For the initiative, whose dungeon can only be entered that way.</summary>
         public bool IsUndercity { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var player in _who.Find(context).ToList())
             {

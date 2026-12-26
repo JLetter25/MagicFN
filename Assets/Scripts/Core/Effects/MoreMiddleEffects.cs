@@ -169,6 +169,7 @@ namespace Commander.Core.Effects
                 if (payment.IsSuccess) payments.Add(payment);
             }
             c.Game.PayTogether(payments);
+            if (c.State.IsMoveOpen) yield return null;
             if (payments.Count > 0) foreach (var request in then.Run(c)) yield return request;
         }
 
@@ -183,6 +184,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.Value == 1) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(card.ControllerId), damage);
                 else c.Game.Destroy(new[] { card.InstanceId });
+                if (c.State.IsMoveOpen) yield return null;
             }
         }
 
@@ -372,6 +374,7 @@ namespace Commander.Core.Effects
             }
             if (chosen.Count == 0) yield break;
             foreach (var request in c.Game.DiscardByEffect(c.ControllerId, chosen)) yield return request;
+            if (c.State.IsMoveOpen) yield return null;
             c.LastAmount = chosen.Count;
             foreach (var request in then.Run(c)) yield return request;
         }
@@ -405,7 +408,7 @@ namespace Commander.Core.Effects
         /// <summary>For Conspiracy Theorist: one of the nonland cards that were discarded together.</summary>
         public static IEnumerable<ChoiceRequest> ExileOneDiscarded(EffectContext c)
         {
-            var options = c.State.History.Where(e => e.Type == TriggerType.Discards && Equals(e.Moment, c.Trigger?.Moment) && e.PlayerId == c.ControllerId && e.Card?.Zone == ZoneType.Graveyard && !e.Card.Face.IsLand)
+            var options = c.State.History.Where(e => e.Type == TriggerType.Discards && Equals(e.Moment, c.Trigger?.Moment) && e.PlayerId == c.ControllerId && e.Card?.Zone == ZoneType.Graveyard && c.IsStillDiscarded(e) && !e.Card.Face.IsLand)
                 .Select(e => e.Card).Distinct().ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: exile a discarded card, to cast it this turn?", options, "Exile {0}", "Exile nothing");
@@ -478,6 +481,7 @@ namespace Commander.Core.Effects
         {
             var back = c.State.LivingPlayers.SelectMany(o => o.Graveyard).Where(o => o.Face.IsCreature).Select(o => (Card: o, o.ZoneChangeCount)).ToList();
             c.Game.Sacrifice(c.State.Battlefield.Where(o => o.IsCreature && o != c.Source).Select(o => o.InstanceId).ToList());
+            if (c.State.IsMoveOpen) yield return null;
             var ids = back.Where(o => o.Card.Zone == ZoneType.Graveyard && o.Card.ZoneChangeCount == o.ZoneChangeCount).Select(o => o.Card.InstanceId).ToList();
             foreach (var request in c.Game.PutOntoBattlefieldTogether(ids, o => o.OwnerId, false)) yield return request;
         }
@@ -489,6 +493,7 @@ namespace Commander.Core.Effects
             var target = c.Targets[0];
             var who = target.PlayerId ?? c.Remember(c.State.GetCard(target.CardId.Value)).ControllerId;
             c.Game.DealDamage(c.Source.InstanceId, target, damage);
+            if (c.State.IsMoveOpen) yield return null;
             if (c.State.GetPlayer(who).HasLost) yield break;
             var payment = new Outcome();
             foreach (var request in c.Game.Pay(who, cost, $"pay {cost.Mana} to copy it?", c.Source, payment)) yield return request;
@@ -653,17 +658,6 @@ namespace Commander.Core.Effects
             c.Game.PutIntoAttack(card.InstanceId, target);
         }
 
-        /// <summary>For Jolted Awake.</summary>
-        public static IEnumerable<ChoiceRequest> JoltAwake(EffectContext c, int energy)
-        {
-            c.Game.AddPlayerCounters(c.ControllerId, "energy", energy);
-            var card = CardSet.Target(0).Find(c).FirstOrDefault();
-            if (card == null) yield break;
-            var payment = new Outcome();
-            foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Energy = card.ManaValue }, $"pay {card.ManaValue} energy to return {card.Name}?", c.Source, payment)) yield return request;
-            if (payment.IsSuccess) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
-        }
-
         /// <summary>For Arcum Dagsson.</summary>
         public static IEnumerable<ChoiceRequest> TradeIn(EffectContext c, CardSet cards, CardFilter filter)
         {
@@ -681,15 +675,15 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Profane Transfusion.</summary>
-        public static void Transfuse(EffectContext c, Func<EffectContext, CardDefinition> token)
+        public static IEnumerable<ChoiceRequest> Transfuse(EffectContext c, Func<EffectContext, CardDefinition> token)
         {
             var players = c.Targets.Where(t => t.PlayerId != null).Select(t => c.State.GetPlayer(t.PlayerId.Value)).ToList();
-            if (players.Count < 2) return;
+            if (players.Count < 2) yield break;
             var difference = players[0].Life - players[1].Life;
             c.Game.ChangeLife(players[0].PlayerId, -difference);
             c.Game.ChangeLife(players[1].PlayerId, difference);
             c.LastAmount = Math.Abs(players[0].Life - players[1].Life);
-            c.Game.CreateTokens(c.ControllerId, token(c), 1, false);
+            foreach (var request in c.CreateTokens(c.ControllerId, token(c), 1)) yield return request;
         }
 
         /// <summary>For Rocco, Street Chef: each player may play the card of their own library.</summary>
@@ -722,7 +716,8 @@ namespace Commander.Core.Effects
             var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: does {player.Name} get an attacking {definition.Name} token?", c.Source.InstanceId, "Create it", "No token");
             yield return ask;
             if (!ask.IsYes) yield break;
-            var created = c.Game.CreateTokens(player.PlayerId, definition, 1, true);
+            var created = new List<int>();
+            foreach (var request in c.CreateTokens(player.PlayerId, definition, 1, isTapped: true, created)) yield return request;
             if (c.State.Combat == null || c.State.ActivePlayerId != player.PlayerId) yield break;
             foreach (var id in created)
             {
@@ -756,13 +751,14 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SacrificeOneOfThem(EffectContext c, Effect then)
         {
             var options = c.State.History.Where(e => e.Type == TriggerType.DealsCombatDamage && Equals(e.Moment, c.Trigger?.Moment) && e.PlayerId == c.Trigger?.PlayerId && e.Card?.Zone == ZoneType.Battlefield &&
-                e.Card.ControllerId == c.ControllerId && e.Card.ZoneChangeCount == e.Snapshot?.ZoneChangeCount).Select(e => e.Card).Distinct().ToList();
+                e.Card.ControllerId == c.ControllerId && e.Card.ZoneChangeCount == e.Snapshot?.ZoneChangeCount && e.Card.CanBeSacrificed).Select(e => e.Card).Distinct().ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: sacrifice one of them?", options, "Sacrifice {0}", "Sacrifice nothing");
             yield return ask;
             if (!(ask.CardId is int id)) yield break;
             var before = new CardSnapshot(c.State.GetCard(id));
             c.Game.Sacrifice(new[] { id });
+            if (c.State.IsMoveOpen) yield return null;
             if (c.State.GetCard(id).Zone == ZoneType.Battlefield) yield break;
             c.RememberAs("the sacrificed creature", new[] { id });
             c.Pay(new[] { (CostKind.Sacrifice, before) });

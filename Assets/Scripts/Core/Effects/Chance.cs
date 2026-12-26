@@ -22,7 +22,7 @@ namespace Commander.Core.Effects
         /// <summary>For "that player flips a coin". What follows is still about the controller of the effect.</summary>
         public PlayerSet Who { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var hasWon = Flip(context, Who?.Find(context).FirstOrDefault());
             return (hasWon ? _win : _lose)?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
@@ -60,7 +60,7 @@ namespace Commander.Core.Effects
             _lose = lose;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var results = new List<bool>();
             var count = _count?.Evaluate(context) ?? Maximum;
@@ -89,10 +89,10 @@ namespace Commander.Core.Effects
         /// <summary>For "ignore the lower roll".</summary>
         internal bool OnlyHighest { get; set; }
 
-        /// <summary>For "and add the number of cards in your hand", which belongs to the result.</summary>
+        /// <summary>For "and add the number of cards in your hand", which belongs to the result. Below zero for "and subtract".</summary>
         internal Amount Plus { get; set; } = 0;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context) => Roll(context, _count.Evaluate(context), _sides, null, OnlyHighest, Plus.Evaluate(context));
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context) => Roll(context, _count.Evaluate(context), _sides, null, OnlyHighest, Plus.Evaluate(context));
 
         /// <param name="context">Gets the results.</param>
         /// <param name="wanted">How many dice.</param>
@@ -123,7 +123,7 @@ namespace Commander.Core.Effects
             context.Game.Write($"{player.Name} rolls {string.Join(", ", naturals)} on a die with {sides} sides.");
             var results = naturals.ToList();
             results[0] += plus;
-            if (plus != 0) context.Game.Write($"With {plus} added, the result is {results[0]}.");
+            if (plus != 0) context.Game.Write($"With {System.Math.Abs(plus)} {(plus > 0 ? "added" : "subtracted")}, the result is {results[0]}.");
             foreach (var request in Shift(context, player, results)) yield return request;
             context.DieResults = results;
             context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = player.PlayerId, Amount = results.Sum() });
@@ -174,7 +174,10 @@ namespace Commander.Core.Effects
 
         public DieTable(IReadOnlyList<(int From, int To, Effect Effect)> rows) => _rows = rows;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        /// <summary>The same table with one more row, such as for "if the result is 0 or less".</summary>
+        public DieTable With(int from, int to, Effect effect) => new DieTable(_rows.Append((from, to, effect)).ToList());
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (context.DieResults.Count == 0) return Enumerable.Empty<ChoiceRequest>();
             var result = context.DieResult;
@@ -196,7 +199,7 @@ namespace Commander.Core.Effects
             _effect = effect;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var results = context.DieResults.Where(_fits);
             foreach (var _ in (_onlyDifferent ? results.Distinct() : results).ToList())

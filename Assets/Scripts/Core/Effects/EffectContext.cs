@@ -26,7 +26,7 @@ namespace Commander.Core.Effects
             GiftedPlayerId = card.GiftedPlayerId;
             TimesPaid = card.TimesPaid;
             TimesTurnedOver = card.TimesTurnedOver;
-            WasCast = card.WasCast;
+            CastById = card.CastById;
             EnchantedPlayerId = card.AttachedToPlayerId;
             HostId = card.AttachedToId;
             CastFrom = card.CastFrom;
@@ -37,6 +37,7 @@ namespace Commander.Core.Effects
             IsMerged = card.MergedCards.Count > 0;
             FaceIndex = card.CurrentFaceIndex;
             ChosenType = card.ChosenType;
+            ChosenPlayerIds = card.ChosenPlayerIds;
             NotedNumber = card.NotedNumber;
             NotedCard = card.NotedCard;
             NotedWords = card.NotedWords.ToList();
@@ -72,7 +73,8 @@ namespace Commander.Core.Effects
 
         /// <summary>Still grows for a permanent that is gone, when another of its abilities resolves after that.</summary>
         internal List<string> NotedWords { get; }
-        internal bool WasCast { get; }
+        internal bool WasCast => CastById != null;
+        internal int? CastById { get; }
         internal bool IsSaddled { get; }
         internal IReadOnlyList<(int CardId, int ZoneChanges)> SaddledBy { get; }
         internal bool IsMonstrous { get; }
@@ -93,6 +95,7 @@ namespace Commander.Core.Effects
         internal bool IsMerged { get; }
         internal int FaceIndex { get; }
         internal string ChosenType { get; }
+        internal IReadOnlyList<int> ChosenPlayerIds { get; }
 
         /// <summary>For ninjutsu: whom it was attacking, or None.</summary>
         internal GameTarget Attacks { get; }
@@ -107,6 +110,25 @@ namespace Commander.Core.Effects
         /// <summary>For an Aura or Equipment that left the battlefield: the permanent that it was attached to, as it was then.</summary>
         internal (CardInstance Card, int ZoneChangeCount)? Host { get; set; }
         public IReadOnlyDictionary<string, int> Counters { get; }
+
+        /// <summary>For a card that has moved: what was done to it.</summary>
+        internal MoveCause Cause { get; set; }
+    }
+
+    /// <summary>Why a card has changed zones. Something may have put it elsewhere than it usually goes, and it was milled or destroyed all the same.</summary>
+    internal enum MoveCause
+    {
+        Other,
+        Destroyed,
+        Sacrificed,
+        Milled,
+        Discarded,
+
+        /// <summary>Discarded and put on top of a library without showing it, so that nobody knows what it was (701.9c).</summary>
+        DiscardedUnseen,
+
+        /// <summary>From exile into the graveyard, because it was not cast for its madness cost.</summary>
+        NotCast
     }
 
     /// <summary>
@@ -125,6 +147,18 @@ namespace Commander.Core.Effects
         /// <summary>The cards that have changed zones since this spell or ability began to resolve. For "when you do", also those of the effect before it.</summary>
         internal IEnumerable<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedCards => MovedEarlier.Concat(State.Moves.Skip(_movesBefore));
         internal IReadOnlyList<(CardSnapshot Card, ZoneType From, ZoneType To)> MovedEarlier { get; set; } = Array.Empty<(CardSnapshot, ZoneType, ZoneType)>();
+
+        /// <summary>All players can see what is there (400.2).</summary>
+        internal static bool IsPublic(ZoneType zone) => zone != ZoneType.Library && zone != ZoneType.Hand;
+
+        /// <summary>The cards that were milled, as they were in the library. Those that were exiled instead count too, and those that were shuffled back do not (701.17c).</summary>
+        internal IEnumerable<CardSnapshot> Milled => MovedCards.Where(m => m.Card.Cause == MoveCause.Milled && IsPublic(m.To)).Select(m => m.Card);
+
+        /// <summary>The same cards, as long as they have not moved again.</summary>
+        internal List<CardInstance> FindMilled() => Milled.Select(s => (Card: State.GetCard(s.CardId), s.ZoneChangeCount)).Where(o => o.Card.ZoneChangeCount == o.ZoneChangeCount + 1 && !o.Card.HasLeftGame).Select(o => o.Card).Distinct().ToList();
+
+        /// <summary>For "from among them": what an effect before this one has found, in whatever public zone it is (400.7j).</summary>
+        internal List<CardInstance> FindSelected() => Selected.Distinct().Select(State.GetCard).Where(o => IsPublic(o.Zone) && !o.HasLeftGame).ToList();
 
         /// <summary>For "that many" after permanents were exiled, also in an ability that this has set up for later.</summary>
         internal int CountExiled() => MovedCards.Count(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile) + ExiledBefore;
@@ -193,7 +227,15 @@ namespace Commander.Core.Effects
             _snapshots[happened.Snapshot.CardId] = happened.Snapshot;
             // These abilities remember the card as it was right before the event moved it.
             var isMoved = happened.Type == TriggerType.Dies || happened.Type == TriggerType.LeavesBattlefield || happened.Type == TriggerType.Sacrificed;
-            IsTriggerCardStillThere = happened.Card.ZoneChangeCount == happened.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0);
+            IsTriggerCardStillThere = happened.Card.ZoneChangeCount == happened.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0) || IsStillDiscarded(happened);
+        }
+
+        /// <summary>Whether a discarded card is still where it went, also after its owner did not cast it for its madness cost (400.7k).</summary>
+        internal bool IsStillDiscarded(TriggerEvent happened)
+        {
+            if (happened.Type != TriggerType.Discards || happened.Card == null || happened.Snapshot == null) return false;
+            var moves = happened.Card.ZoneChangeCount - happened.Snapshot.ZoneChangeCount;
+            return moves == 0 || (moves == 1 && State.Moves.LastOrDefault(m => m.Card.CardId == happened.Card.InstanceId).Card?.Cause == MoveCause.NotCast);
         }
 
         /// <summary>For the "if" in "whenever ..., if ..., ...", at the moment when the event happens.</summary>
@@ -210,6 +252,18 @@ namespace Commander.Core.Effects
 
         /// <summary>Null outside a resolution.</summary>
         public IGameEffects Game { get; }
+
+        /// <summary>Creates tokens of one kind. The player may be asked whether other ones take their place.</summary>
+        internal IEnumerable<ChoiceRequest> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped = false, List<int> created = null) =>
+            Game.CreateTokens(new[] { (playerId, new TokenKind(token, count, isTapped)) }, created ?? new List<int>());
+
+        /// <summary>The same for several players. All tokens enter at the same moment.</summary>
+        /// <param name="token">What everybody creates.</param>
+        /// <param name="counts">Who creates how many.</param>
+        /// <param name="created">Gets the new tokens, which may be others than those.</param>
+        /// <param name="counters">How many +1/+1 counters each of them enters with.</param>
+        internal IEnumerable<ChoiceRequest> CreateTokens(CardDefinition token, IEnumerable<(int PlayerId, int Count)> counts, List<int> created = null, int counters = 0) =>
+            Game.CreateTokens(counts.Select(p => (p.PlayerId, new TokenKind(token, p.Count))).ToList(), created ?? new List<int>(), counters);
 
         /// <summary>The card that the spell or ability comes from.</summary>
         public CardInstance Source { get; }
@@ -267,6 +321,12 @@ namespace Commander.Core.Effects
         /// <summary>For "choose an opponent": who that is.</summary>
         internal int? ChosenPlayerId { get; set; }
 
+        /// <summary>For what is chosen as a permanent enters: what has to be written down on it once it is there.</summary>
+        internal List<Action<CardInstance>> OnEntering { get; } = new List<Action<CardInstance>>();
+
+        /// <summary>For the same: what enters together with it, and so is not there yet.</summary>
+        internal IReadOnlyList<CardInstance> EntersWith { get; set; } = Array.Empty<CardInstance>();
+
         /// <summary>X while the spell or ability is still being cast or used.</summary>
         internal int AnnouncedX { get; set; }
 
@@ -312,6 +372,10 @@ namespace Commander.Core.Effects
 
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
+
+        /// <summary>Damage that was prevented, while what else happens then is done. "That source" is what would have dealt it.</summary>
+        internal DamagePart Prevented { get; set; }
+        internal int PreventedAmount { get; set; }
 
         /// <summary>Whether the controller won the last clash.</summary>
         internal bool HasWonClash { get; set; }

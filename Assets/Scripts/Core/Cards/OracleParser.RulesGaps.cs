@@ -97,23 +97,15 @@ namespace Commander.Core.Cards
             var match = OrSuspended.Match(text);
             if (!match.Success) return null;
             var side = match.Groups["your"].Success ? Side.You : Side.Any;
-            _scope.Targets.Add(new TargetSpec(text, new CardFilter("permanent") { Side = side }) { AlsoSuspended = new CardFilter("suspended card") { Side = side } });
+            _scope.Targets.Add(new TargetSpec(text, new CardFilter("permanent") { Side = side }) { AlsoInExile = new CardFilter("suspended card") { Side = side, Where = (card, _) => card.IsSuspended } });
             return _scope.Mention(CardSet.Target(_scope.Targets.Count - 1));
         }
 
         private static IEnumerable<TriggerEvent> DrawnThisWay(EffectContext c) => c.State.History.Skip(c.EventsBefore).Where(e => e.Type == TriggerType.DrawsCard);
 
-        /// <summary>"For each card discarded this way", wherever it went. Other cards may have been drawn since, so this is not always "that many".</summary>
-        private Amount CountDiscarded(string text)
-        {
-            var before = ParseThisWayAmount(text);
-            return new Amount(text, c => Math.Max(before.Evaluate(c), c.State.History.Skip(c.EventsBefore).Count(e => e.Type == TriggerType.Discards)));
-        }
-
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex EntersBlocking = new Regex(@"^(?<create>create .+? creature tokens?(?: with [^""]+?)?) (?:that's|that are) blocking (?<whom>that creature|target creature attacking you)$", Options);
-        private static readonly Regex TakesDamage = new Regex("^all damage that would be dealt this turn to you and permanents you control is dealt to (?<cards>.+?) instead$", Options);
 
         private static readonly Regex ControlsPlayer = new Regex(@"^(?:you )?(?:gain )?control (?:of )?(?<who>target player|target opponent|that player) during (?:that player's|their) next (?<what>turn|combat phase)(?<extra>\. After that turn, that player takes an extra turn)?$", Options);
 
@@ -138,8 +130,7 @@ namespace Commander.Core.Cards
                 var who = ParsePlayers(match.Groups["who"].Value);
                 return who == null ? null : new ControlPlayer(who) { IsOnlyForCombat = match.Groups["what"].Value == "combat phase", GivesExtraTurn = match.Groups["extra"].Success };
             }
-            match = TakesDamage.Match(text);
-            return match.Success ? On(match, cards => new Act(c => GapScripts.TakeDamage(c, cards))) : null;
+            return null;
         }
 
         // ---------------------------------------------------------------- Several sentences
@@ -185,8 +176,7 @@ namespace Commander.Core.Cards
                 damage.SpillsOver = true;
                 return damage;
             }),
-            new Rule(@"Choose a (?<what>creature or planeswalker) you control\. All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead(?: \(if it's still on the battlefield\))?\.", (p, m) =>
-                new Sequence(new ChooseCards(PlayerSet.You, new CardFilter("creature or planeswalker you control", "Creature", "Planeswalker") { Side = Side.You }, ZoneType.Battlefield, 1), new Act(c => GapScripts.TakeDamage(c, CardSet.Selected)))),
+            new Rule(@"(?<damage>.+\bdeals? .*damage [^.]+)\. The damage can't be prevented\.(?<rest>.*)", (p, m) => p.Then(m, SureDamage(p.ParseEffect(m.Groups["damage"].Value + ".")))),
             new Rule(@"(?<control>you gain control of target opponent during that player's next turn\. After that turn, that player takes an extra turn)\.", (p, m) =>
                 p.ParseGapClause(m.Groups["control"].Value)),
             // Exiled as a cost.

@@ -109,7 +109,7 @@ namespace Commander.Core.Cards
                 return then == null ? null : new Sequence(new RollDie(int.Parse(m.Groups["n"].Value)), then);
             }),
             new Rule(@"If ~ was cast from your hand and you've cast another spell named ~ this game, you win the game\. Otherwise, put ~ into its owner's library seventh from the top and you gain (?<n>\d+) life\.", (p, m) => new Conditional(
-                new Condition("it is the second one", c => c.Item.CastFrom == ZoneType.Hand && c.State.SpellsCast.Count(s => s.PlayerId == c.ControllerId && s.Name == p._name) > 1),
+                new Condition("it is the second one", c => c.Item.IsFromHandOf(c.ControllerId) && c.State.SpellsCast.Count(s => s.PlayerId == c.ControllerId && s.Name == p._name) > 1),
                 new EndGame(PlayerSet.You, wins: true),
                 new Sequence(new PutIntoLibraryAt(CardSet.Source, 7), new GainLife(PlayerSet.You, int.Parse(m.Groups["n"].Value))))),
             new Rule(@"Move a counter from (?<cards>target .+?) onto (?<to>a second target .+?)\.", (p, m) =>
@@ -220,7 +220,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^you cast ~ during your main phase$", Options))
             {
                 // Nothing moves on while it is on the stack, so it is still the same phase. A copy was never cast (707.10).
-                return new Condition(text, c => c.State.ActivePlayerId == c.ControllerId && c.State.Step.IsMainPhase() && c.Item?.IsCopy != true);
+                return new Condition(text, c => c.Item?.IsCastBy(c.ControllerId) == true && c.State.ActivePlayerId == c.ControllerId && c.State.Step.IsMainPhase());
             }
             var total = Regex.Match(text, "^creatures you control have total power (?<n>\\d+) or greater$", Options);
             if (total.Success)
@@ -516,7 +516,7 @@ namespace Commander.Core.Cards
             new Rule("(?<cards>[a-z ]+ your opponents control) attack this turn if able", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
                 ? new ChangeEvenLater(filter, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }, Duration.EndOfTurn) : null),
             new Rule("(?<cards>target .+?|that creature|it|that token|those tokens|those creatures|they) attacks? (?:this turn|this combat) if able", (p, m) =>
-                p.On(m, c => new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }), allowGroups: true)),
+                p.On(m, c => new ChangeUntilEot(c, _ => new Modification { Keywords = new[] { Keyword.MustAttack } }) { IsOnlyThisCombat = m.Value.Contains("this combat") }, allowGroups: true)),
             new Rule("(?<cards>.+? your opponents control) attack each combat if able and attack a player other than you if able until your next turn", (p, m) => p.ParsePermanents(m.Groups["cards"].Value) is CardFilter filter
                 ? new ChangeEvenLater(filter, c => new Modification { Keywords = new[] { Keyword.GoadedBy + c.ControllerId } }, Duration.UntilYourNextTurn) : null),
             new Rule("(?<cards>.+?) gains? (?<keywords>[a-z, ]+?),? and \"(?<quoted>[^\"]+)\" until end of turn", (p, m) =>
@@ -679,19 +679,20 @@ namespace Commander.Core.Cards
                 if (m.Groups["chosen"].Success && !p._choosesColor) return null;
                 return Only(m, p.CreateExtraMana(m, new CardFilter("the enchanted permanent") { Where = (card, context) => card.InstanceId == context.Source.AttachedToId }, Side.Any));
             }),
-            new StaticRule(@"Whenever (?<who>you tap|a player taps) (?<what>an? [a-z ]+?) for (?:mana|(?<only>\{C\})), (?:that player adds?|add) (?:an additional (?<mana>MANA)|(?<same>one mana of any type that (?:land|permanent|creature|artifact) produced)|one mana of any type (?<same>that [a-z]+ produced))", (p, m) =>
+            new StaticRule(@"Whenever (?<who>you tap|a player taps) (?<what>an? [a-z ]+?) for (?:mana|(?<only>\{C\}))(?: while (?<if>you're the monarch))?, (?:that player adds?|add) (?:(?:an additional )?(?<mana>MANA)|an additional (?<any>one mana of any color)|(?<same>one mana of any type that (?:land|permanent|creature|artifact) produced)|one mana of any type (?<same>that [a-z]+ produced))", (p, m) =>
             {
                 var cards = p.ParsePermanents(Regex.Replace(m.Groups["what"].Value, "^an? ", "", Options));
-                if (cards == null) return null;
+                var condition = m.Groups["if"].Success ? p.ParseCondition(m.Groups["if"].Value) : null;
+                if (cards == null || m.Groups["if"].Success != (condition != null)) return null;
                 var rule = p.CreateExtraMana(m, cards, ParseSide(m.Groups["who"].Value));
-                if (rule != null && m.Groups["only"].Success) rule.OnlyFor = ManaType.C;
-                return Only(m, rule);
+                if (m.Groups["only"].Success) rule.OnlyFor = ManaType.C;
+                return new[] { new StaticAbility(m.Value) { Rule = rule, Condition = condition } };
             }),
             new StaticRule(@"If you tap a permanent for mana, it produces (?<n>twice|three times) as much of that mana instead", (p, m) => Only(m,
                 new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("permanents"), Times = m.Groups["n"].Value.StartsWith("tw", StringComparison.OrdinalIgnoreCase) ? 2 : 3 })),
 
             new StaticRule(@"Whenever a land's ability causes you to add one or more mana of the chosen color, add an additional one mana of that color", (p, m) => !p._choosesColor ? null : Only(m,
-                new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("lands", "Land"), AddsChosenColor = true, OnlyForChosenColor = true })),
+                new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("lands", "Land"), AddsChosenColor = true, OnlyForChosenColor = true, CountsUntapped = true })),
 
             // Playing cards from other places.
             new StaticRule(@"Each (?<what>[a-z ]+?) card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (?<n>three) other cards from your graveyard", (p, m) =>

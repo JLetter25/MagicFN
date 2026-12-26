@@ -23,61 +23,11 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var ability in _abilities) context.Game.AddRule(context.Source, context.ControllerId, ability, _duration);
-        }
-    }
-
-    /// <summary>"Prevent all combat damage that would be dealt to and dealt by that creature this turn."</summary>
-    internal sealed class PreventDamage : SimpleEffect
-    {
-        private readonly CardSet _cards;
-
-        public PreventDamage(CardSet cards)
-        {
-            _cards = cards;
-        }
-
-        public bool OnlyCombat { get; set; }
-        public Duration Duration { get; set; } = Duration.EndOfTurn;
-
-        /// <summary>Damage that the cards would deal.</summary>
-        public bool DealtBy { get; set; }
-
-        /// <summary>Damage that would be dealt to them.</summary>
-        public bool DealtTo { get; set; }
-
-        protected override void Apply(EffectContext context)
-        {
-            var those = _cards.Find(context).ToDictionary(c => c.InstanceId, c => c.ZoneChangeCount);
-            if (those.Count == 0) return;
-            var filter = new CardFilter(_cards.Text) { Where = (card, _) => those.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount };
-            void Add(RuleChange rule) => context.Game.AddRule(context.Source, context.ControllerId, new StaticAbility("Prevent damage") { Rule = rule }, Duration);
-            if (DealtBy) Add(new RuleChange(RuleType.Damage) { Prevents = true, OnlyCombat = OnlyCombat, Cards = filter });
-            if (DealtTo) Add(new RuleChange(RuleType.Damage) { Prevents = true, OnlyCombat = OnlyCombat, HarmedCards = filter });
-        }
-    }
-
-    /// <summary>"Prevent the next 3 damage that would be dealt to any target this turn."</summary>
-    internal sealed class ShieldFromDamage : SimpleEffect
-    {
-        private readonly Amount _amount;
-        private readonly Func<EffectContext, IEnumerable<GameTarget>> _who;
-
-        public ShieldFromDamage(Amount amount, Func<EffectContext, IEnumerable<GameTarget>> who)
-        {
-            _amount = amount;
-            _who = who;
-        }
-
-        protected override void Apply(EffectContext context)
-        {
-            var amount = _amount.Evaluate(context);
-            if (amount <= 0) return;
-            foreach (var target in _who(context).ToList())
+            var limit = new PlayLimit { Left = 1 };
+            foreach (var ability in _abilities)
             {
-                var rule = new RuleChange(RuleType.Damage) { Prevents = true, Shield = new DamageShield { Left = amount } };
-                rule.ProtectOnly(context.State, target);
-                context.Game.AddRule(context.Source, context.ControllerId, new StaticAbility($"Prevent the next {amount} damage") { Rule = rule }, Duration.EndOfTurn);
+                var now = ability.Rule?.IsForOneCard == true ? new StaticAbility(ability.Text) { Rule = ability.Rule.WithLimit(limit), Condition = ability.Condition } : ability;
+                context.Game.AddRule(context.Source, context.ControllerId, now, _duration);
             }
         }
     }
@@ -99,6 +49,7 @@ namespace Commander.Core.Effects
 
         /// <summary>For "cast": lands stay where they are.</summary>
         public bool OnlySpells { get; set; }
+        internal bool OnlyLands { get; set; }
 
         // For airbend, foretell and plot.
         internal ManaCost InsteadOfMana { get; set; }
@@ -109,7 +60,7 @@ namespace Commander.Core.Effects
         public bool IsForLaterTurns { get; set; }
 
         // Sentences after the permission can add these.
-        public bool SpendsAnyMana { get; set; }
+        public ManaUse Spends { get; set; }
         public bool ExilesAfterwards { get; set; }
         internal bool GoesUnderLibrary { get; set; }
         public bool IsFree { get; set; }
@@ -143,8 +94,8 @@ namespace Commander.Core.Effects
                 {
                     context.Game.AllowPlaying(new PlayPermission
                     {
-                        PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
-                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
+                        PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, ForSpells = !OnlyLands, From = context.Source.Name, Duration = _duration,
+                        Spends = Spends, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
                         PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
@@ -192,7 +143,7 @@ namespace Commander.Core.Effects
         internal ManaGift Gift { get; set; }
         internal bool GoesUnderLibrary { get; set; }
         public bool ExilesAfterwards { get; set; }
-        internal bool SpendsAnyMana { get; set; }
+        internal ManaUse Spends { get; set; }
 
         /// <summary>For "you may play it", which can also be a land.</summary>
         internal bool IncludesLands { get; set; }
@@ -209,16 +160,17 @@ namespace Commander.Core.Effects
         /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
         public Amount MaximumManaValue { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            var maximum = MaximumManaValue?.Evaluate(context);
+            // The side that is cast counts, which has a mana value of its own.
+            var spells = MaximumManaValue?.Evaluate(context) is int maximum ? new CardFilter(_spells?.Text ?? "spells") { Where = (card, c) => card.ManaValue <= maximum && _spells?.Matches(card, c) != false } : _spells;
             var cards = _cards.Find(context).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
             var most = Most?.Evaluate(context) ?? int.MaxValue;
             foreach (var player in Who.Find(context))
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, Spends = Spends, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {
@@ -230,8 +182,8 @@ namespace Commander.Core.Effects
                 }
                 while (most > 0)
                 {
-                    var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count && !(c.Card.ManaValue > maximum)).Select(c => c.Card)
-                        .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), _spells)).ToList();
+                    var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count).Select(c => c.Card)
+                        .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), spells)).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: cast {(IsTransformed ? options[0].GetFace(1).Name : "a spell")}{(IsFree ? " without paying its mana cost" : "")}?", options,
                         IsTransformed ? "Cast " + options[0].GetFace(1).Name : "Cast {0}", "Cast nothing");
@@ -239,7 +191,7 @@ namespace Commander.Core.Effects
                     if (ask.CardId == null) break;
                     var card = context.State.GetCard(ask.CardId.Value);
                     var outcome = new Outcome();
-                    foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, Permit(card), _spells, outcome)) yield return request;
+                    foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, Permit(card), spells, outcome)) yield return request;
                     if (outcome.IsSuccess) (context.LastAmount, most) = (1, most - 1);
                     if (outcome.IsSuccess && !IsAnyNumber) break;
                     // Somebody who takes a spell back can still choose another one, but is not asked about the same one for ever.
@@ -342,7 +294,7 @@ namespace Commander.Core.Effects
         private readonly Effect _tapping;
         public Enlist(Effect tapping) => _tapping = tapping;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var untapped = context.State.GetPlayer(context.ControllerId).Battlefield.Where(c => c.IsCreature && !c.IsTapped).ToList();
             foreach (var request in _tapping.Run(context)) yield return request;
@@ -400,7 +352,7 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context) => _find(context) is StackItem item && (OnlyTarget == null ||
             (OnlyTarget(context) is CardInstance aim && context.Game.CouldOnlyTarget(item, context.ControllerId, GameTarget.Card(aim.InstanceId))));
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var original = _find(context);
             var aim = OnlyTarget?.Invoke(context);
@@ -449,7 +401,7 @@ namespace Commander.Core.Effects
         /// <summary>For "change the target": it only stays when there is no other legal one.</summary>
         public bool MustChange { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var item = StackTargets.Find(context, _target);
             if (item == null) yield break;

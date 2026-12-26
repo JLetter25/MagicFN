@@ -58,8 +58,8 @@ namespace Commander.Core.Cards
 
         private static readonly (Regex From, string To)[] TailMeanings = new[]
         {
-            ("^(that token|it|target creature[^.,]*|that creature) gains (.+?) until end of turn and attacks this (combat|turn) if able$", "$1 gains $2 until end of turn. It attacks this turn if able"),
-            ("^(those tokens|they|those creatures) gain (.+?) until end of turn and attack this (combat|turn) if able$", "$1 gain $2 until end of turn. They attack this turn if able"),
+            ("^(that token|it|target creature[^.,]*|that creature) gains (.+?) until end of turn and attacks this (combat|turn) if able$", "$1 gains $2 until end of turn. It attacks this $3 if able"),
+            ("^(those tokens|they|those creatures) gain (.+?) until end of turn and attack this (combat|turn) if able$", "$1 gain $2 until end of turn. They attack this $3 if able"),
             // Who sacrifices chooses anyway.
             ("^(.*may (?:sacrifice|discard) .+?) of their choice$", "$1"),
             ("^untap (it|~|that creature) and all (.+)$", "untap $1. Untap all $2"),

@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Commander.Core.Models;
 
 namespace Commander.Core.State
 {
     public enum ManaType { W, U, B, R, G, C }
 
-    /// <summary>What mana is about to be spent on. Exactly one of the two is set.</summary>
+    /// <summary>What mana is about to be spent on: a spell, an ability or a special action.</summary>
     public sealed class ManaPurpose
     {
         private readonly int _faceIndex;
@@ -18,10 +19,18 @@ namespace Commander.Core.State
         public CardCharacteristics Spell => SpellCard?.GetFace(_faceIndex);
         public CardInstance AbilitySource { get; }
 
+        /// <summary>The card of a special action (116.2), such as turning it face up or foretelling it. That is no ability.</summary>
+        internal CardInstance ActionSource { get; private set; }
+
+        /// <summary>The ability, unless it is a mana ability.</summary>
+        internal Cards.ActivatedAbility Ability { get; private set; }
+
         /// <param name="card">The card, which may still be where it is cast from.</param>
         /// <param name="faceIndex">The face that is cast.</param>
         public static ManaPurpose Cast(CardInstance card, int faceIndex) => new ManaPurpose(card, faceIndex, null);
         public static ManaPurpose Activate(CardInstance source) => new ManaPurpose(null, 0, source);
+        internal static ManaPurpose Activate(CardInstance source, Cards.ActivatedAbility ability) =>
+            ability.IsNoAbility ? new ManaPurpose(null, 0, null) { ActionSource = source } : new ManaPurpose(null, 0, source) { Ability = ability };
 
         /// <summary>Whether what is paid contains {X}.</summary>
         internal bool HasX { get; set; }
@@ -33,6 +42,9 @@ namespace Commander.Core.State
         internal bool IsSpellOfOnly(ManaType color) => SpellCard != null && SpellColors.Distinct().SequenceEqual(new[] { color });
         internal bool IsSpellOf(string type) => SpellCard != null && type != null && SpellCard.AsSpell(_faceIndex, () => SpellCard.Effective.HasType(type));
         internal bool IsAbilityOf(string type) => AbilitySource != null && type != null && AbilitySource.Effective.HasType(type);
+
+        /// <summary>For "abilities of Dragons": without the word "source" or "card" that means permanents (109.2).</summary>
+        internal bool IsAbilityOfPermanent => AbilitySource?.Zone == ZoneType.Battlefield;
 
         /// <summary>For spells and sources of abilities that a filter describes. It only looks at the card itself, so it does not matter whose point of view it is.</summary>
         internal bool IsSpellThat(Effects.CardFilter fits) => SpellCard != null && fits.MatchesSpell(SpellCard, _faceIndex, new Effects.EffectContext(SpellCard.Game, SpellCard, SpellCard.ControllerId));
@@ -65,6 +77,9 @@ namespace Commander.Core.State
         /// <summary>For "When that mana is spent to cast a creature spell, scry 1.": which spells, and what happens.</summary>
         internal (Effects.CardFilter Spells, Cards.TriggeredAbility Ability)? WhenSpent { get; set; }
 
+        /// <summary>For "When you spend this mana to cast a spell or activate an ability, ...".</summary>
+        internal bool SpentOnAbilities { get; set; }
+
         /// <summary>For "If that mana is spent on a creature spell, it gains haste."</summary>
         internal ManaGift Gift { get; set; }
 
@@ -76,7 +91,7 @@ namespace Commander.Core.State
 
         /// <summary>The restriction for mana from one permanent, whose chosen type no longer changes.</summary>
         internal ManaRestriction For(CardInstance source) => source.ChosenType == null || (!Text.Contains(ChosenType) && !Text.Contains(ChosenColor)) ? this
-            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType).Replace(ChosenColor, "the color " + source.ChosenType.ToLowerInvariant()), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, WhenSpent = WhenSpent, Gift = Gift };
+            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType).Replace(ChosenColor, "the color " + source.ChosenType.ToLowerInvariant()), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, AllowsOtherCosts = AllowsOtherCosts, IsNotForGeneric = IsNotForGeneric, WhenSpent = WhenSpent, SpentOnAbilities = SpentOnAbilities, Gift = Gift };
 
         /// <summary>Costs without a purpose, such as "unless you pay {1}", never accept restricted mana.</summary>
         public bool Allows(ManaPurpose purpose) => purpose == null ? AllowsOtherCosts : _allows(purpose, _chosenType);
@@ -100,7 +115,17 @@ namespace Commander.Core.State
         public bool GivesHaste { get; set; }
 
         /// <summary>For "until end of turn".</summary>
-        public bool IsOnlyThisTurn { get; set; }
+        public bool IsOnlyThisTurn
+        {
+            get => Lasts == Duration.EndOfTurn;
+            set => Lasts = value ? Duration.EndOfTurn : Duration.Permanent;
+        }
+
+        /// <summary>For how long the permanent has what it gets, counted from when it enters.</summary>
+        public Duration Lasts { get; set; } = Duration.Permanent;
+
+        /// <summary>Whose turn "until your next turn" is about. Null for the controller of the permanent.</summary>
+        public int? PlayerId { get; set; }
         public bool CannotBeCountered { get; set; }
 
         /// <summary>The kind of counter that the permanent enters with, or null.</summary>
@@ -111,6 +136,9 @@ namespace Commander.Core.State
 
         /// <summary>For "If you do, it gains ...": what else the permanent gets, or null.</summary>
         public Cards.Modification Change { get; set; }
+
+        /// <summary>For "it is a Vampire in addition to its other types": the spell gets the types of <see cref="Change"/> as well.</summary>
+        public bool AlsoChangesSpell { get; set; }
 
         /// <summary>For Opal Palace: as many counters as the commander was cast from the command zone.</summary>
         public bool IsForEachCast { get; set; }
@@ -141,6 +169,20 @@ namespace Commander.Core.State
         {
             IsHelp = isHelp;
         }
+
+        private ManaUnit(ManaUnit like, ManaType type, ManaRestriction restriction, bool isKept)
+        {
+            this = like;
+            Type = type;
+            Restriction = restriction;
+            IsKept = isKept;
+        }
+
+        /// <summary>Mana of another type that is the same in everything else.</summary>
+        internal ManaUnit As(ManaType type) => new ManaUnit(this, type, Restriction, IsKept);
+
+        /// <summary>Mana from the same permanent, with what an effect says about it.</summary>
+        internal ManaUnit As(ManaType type, ManaRestriction restriction, bool isKept) => new ManaUnit(this, type, restriction, isKept);
 
         public ManaType Type { get; }
 
@@ -246,6 +288,21 @@ namespace Commander.Core.State
         internal bool Accepts(ManaUnit unit) => (OnlyColor == null || unit.Type == OnlyColor) && (unit.Restriction == null || unit.Restriction.Allows(Purpose));
     }
 
+    /// <summary>What mana may pay for besides itself, as cards say it. Each of them allows all that the ones before it do.</summary>
+    public enum ManaUse
+    {
+        AsItIs,
+
+        /// <summary>"You may spend colorless mana as though it were mana of any color."</summary>
+        ColorlessAsAnyColor,
+
+        /// <summary>"You may spend mana as though it were mana of any color."</summary>
+        AnyColor,
+
+        /// <summary>"Mana of any type can be spent." Colorless is a type and not a color, so only this pays for {C} as well.</summary>
+        AnyType
+    }
+
     /// <summary>A mana cost such as "{X}{2}{G}{W/U}{B/P}{S}".</summary>
     /// <remarks>A cost with a symbol the engine does not know is not supported and can never be paid.</remarks>
     public sealed class ManaCost
@@ -272,8 +329,21 @@ namespace Commander.Core.State
 
         /// <summary>How many {X} symbols the cost has.</summary>
         public int XCount { get; private set; }
+
+        /// <summary>
+        /// Written {X-4}: that much less is paid for {X}, which is generic mana as well (107.4b). For the miracle cost of The Meathook
+        /// Massacre when it is "its mana cost reduced by {4}".
+        /// </summary>
+        public int LessForX { get; private set; }
+
+        /// <summary>The generic mana that this cost asks for with a value of X.</summary>
+        internal int FindGeneric(int x) => Generic + Math.Max(0, x * XCount - LessForX);
+
         /// <summary>How many symbols can be paid with this mana, as devotion counts them.</summary>
         internal int CountSymbols(ManaType type) => _symbols.Count(s => s.Types.Contains(type));
+
+        /// <summary>A symbol with two colors is one colored symbol, and so are {2/W} and {W/P} (107.4e, 107.4f).</summary>
+        internal int ColoredCount => _symbols.Count(s => s.Types.Any(t => t != ManaType.C));
 
         public int PhyrexianCount => _symbols.Count(s => s.IsPhyrexian);
         public bool IsSupported { get; private set; } = true;
@@ -298,56 +368,83 @@ namespace Commander.Core.State
 
         public static string Format(IEnumerable<ManaType> mana) => string.Concat(mana.Select(m => "{" + m + "}"));
 
-        /// <summary>For "you may spend mana as though it were mana of any color".</summary>
-        /// <param name="only">For "blue mana as though it were mana of any color". Null for mana of any type.</param>
-        internal ManaCost WithAnyColors(ManaType? only = null)
+        /// <summary>The same cost, with more kinds of mana that can pay for its symbols.</summary>
+        /// <param name="use">What all mana can be spent as.</param>
+        /// <param name="asAnyColor">For "you may spend blue mana as though it were mana of any color": the colors that this is said of.</param>
+        internal ManaCost PaidWith(ManaUse use, IReadOnlyCollection<ManaType> asAnyColor)
         {
+            if (use == ManaUse.AsItIs && asAnyColor.Count == 0) return this;
             var cost = new ManaCost(Text);
-            foreach (var symbol in cost._symbols.Where(s => s.Types.Any(t => t != ManaType.C)))
+            // Only "mana of any type" can also pay for {C}. Snow stays snow.
+            foreach (var symbol in cost._symbols.Where(s => s.Types.Any(t => t != ManaType.C) || (use == ManaUse.AnyType && !s.IsSnow)))
             {
-                if (only is ManaType color)
-                {
-                    if (!symbol.Types.Contains(color)) symbol.Types.Add(color);
-                    continue;
-                }
-                symbol.Types.Clear();
-                symbol.Types.AddRange((ManaType[])Enum.GetValues(typeof(ManaType)));
+                var more = use == ManaUse.AsItIs ? Array.Empty<ManaType>() : use == ManaUse.ColorlessAsAnyColor ? new[] { ManaType.C } : (ManaType[])Enum.GetValues(typeof(ManaType));
+                symbol.Types.AddRange(more.Concat(asAnyColor).Except(symbol.Types).ToList());
             }
             return cost;
         }
 
         /// <summary>For "For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
-        internal ManaCost WithPhyrexianBlack() => new ManaCost(Text.Replace("{B}", "{B/P}"));
+        internal ManaCost WithPhyrexianBlack() => new ManaCost(SymbolText.Replace(Text, m => IsFor(m.Groups[1].Value, "B") ? $"{{{m.Groups[1].Value}/P}}" : m.Value));
 
-        /// <summary>Lets 2 life be paid for one of these symbols.</summary>
+        /// <summary>Lets 2 life be paid for one symbol of a color, such as "{G}".</summary>
         internal ManaCost WithOnePhyrexian(string symbol)
         {
-            var at = Text.IndexOf(symbol, StringComparison.Ordinal);
-            return at < 0 ? this : new ManaCost(Text.Substring(0, at) + symbol.Replace("}", "/P}") + Text.Substring(at + symbol.Length));
+            var found = SymbolText.Matches(Text).Cast<Match>().Where(m => IsFor(m.Groups[1].Value, symbol.Trim('{', '}'))).OrderBy(m => m.Length).FirstOrDefault();
+            return found == null ? this : new ManaCost($"{Text.Substring(0, found.Index)}{{{found.Groups[1].Value}/P}}{Text.Substring(found.Index + found.Length)}");
         }
+
+        /// <summary>
+        /// Whether a symbol asks for this color. {B/R} and {2/B} do too, because the player chooses one half of them before anything else
+        /// is decided about the cost (601.2b). Those that can already be paid with life do not.
+        /// </summary>
+        private static bool IsFor(string symbol, string color) => symbol.Split('/') is var parts && parts.Contains(color) && !parts.Contains("P");
 
         public ManaCost Plus(ManaCost other) => other == null ? this : new ManaCost(Text + other.Text);
 
         /// <summary>
         /// Takes a reduction off this cost. Colored mana that the cost does not contain reduces the generic part
-        /// instead, and nothing goes below zero.
+        /// instead (118.7b, 118.7c), and nothing goes below zero.
         /// </summary>
+        public ManaCost Minus(ManaCost reduction)
+        {
+            var symbols = FindSymbolsWithout(reduction, out var left);
+            var generic = Generic - reduction.Generic - left;
+            var x = symbols.FindIndex(IsX);
+            if (generic < 0 && x >= 0) symbols[x] = $"X-{-generic + (symbols[x].Length > 1 ? int.Parse(symbols[x].Substring(2)) : 0)}";
+            return Create(generic, symbols);
+        }
+
+        /// <summary>Takes only the colored mana of a reduction off this cost.</summary>
         /// <param name="reduction">What to take off.</param>
-        /// <param name="onlyColored">
-        /// For "This effect reduces only the amount of colored mana you pay." Hybrid symbols count as either color.
-        /// </param>
-        public ManaCost Minus(ManaCost reduction, bool onlyColored = false)
+        /// <param name="left">How much of it this cost does not have. That counts as generic mana, unless "this effect reduces only the amount of colored mana you pay".</param>
+        internal ManaCost MinusColored(ManaCost reduction, out int left) => Create(Generic, FindSymbolsWithout(reduction, out left));
+
+        private static ManaCost Create(int generic, List<string> symbols) =>
+            new ManaCost((generic > 0 || symbols.Count == 0 ? "{" + Math.Max(0, generic) + "}" : "") + string.Concat(symbols.Select(s => "{" + s + "}")));
+
+        /// <summary>
+        /// The symbols that are left of this cost. One such as {W/U} or {2/W} is taken off by any of its colors, because the player chooses
+        /// that half before the cost is reduced (601.2b). They are shared out so that as many as possible are taken off.
+        /// </summary>
+        private List<string> FindSymbolsWithout(ManaCost reduction, out int left)
         {
             var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
-            var generic = Generic - reduction.Generic;
-            var unused = reduction._symbols.Select(s => s.Types[0].ToString()).Where(s => !symbols.Remove(s)).ToList();
-            foreach (var symbol in unused)
+            var colors = reduction._symbols.Select(s => s.Types[0].ToString()).Where(s => !symbols.Remove(s)).ToList();
+            // Which color takes which symbol off. A color that finds none makes another one look for a different symbol.
+            var taken = new Dictionary<int, int>();
+            bool Take(int color, HashSet<int> tried)
             {
-                if (!onlyColored) generic--;
-                else symbols.Remove(symbols.Find(s => s.Split('/').Contains(symbol)));
+                for (var i = 0; i < symbols.Count; i++)
+                {
+                    if (!symbols[i].Split('/').Contains(colors[color]) || !tried.Add(i) || (taken.TryGetValue(i, out var other) && !Take(other, tried))) continue;
+                    taken[i] = color;
+                    return true;
+                }
+                return false;
             }
-            return new ManaCost((generic > 0 || symbols.Count == 0 ? "{" + Math.Max(0, generic) + "}" : "") +
-                                string.Concat(symbols.Select(s => "{" + s + "}")));
+            left = Enumerable.Range(0, colors.Count).Count(i => !Take(i, new HashSet<int>()));
+            return symbols.Where((_, i) => !taken.ContainsKey(i)).ToList();
         }
 
         /// <summary>Works out which mana to spend.</summary>
@@ -378,7 +475,7 @@ namespace Commander.Core.State
         /// </summary>
         internal (int Generic, int Less) FindGeneric(PaymentTerms terms)
         {
-            var generic = Generic + terms.X * XCount + terms.ExtraGeneric;
+            var generic = FindGeneric(terms.X) + terms.ExtraGeneric;
             return (Math.Max(0, generic), Math.Max(0, -generic));
         }
 
@@ -418,11 +515,15 @@ namespace Commander.Core.State
             return true;
         }
 
+        /// <summary>"X", or "X-4" for one that costs less.</summary>
+        private static bool IsX(string symbol) => symbol == "X" || (symbol.StartsWith("X-", StringComparison.Ordinal) && int.TryParse(symbol.Substring(2), out _));
+
         private bool TryAdd(string text)
         {
-            if (text == "X")
+            if (IsX(text))
             {
                 XCount++;
+                if (text.Length > 1) LessForX += int.Parse(text.Substring(2));
                 return true;
             }
             if (int.TryParse(text, out var number))
@@ -516,6 +617,9 @@ namespace Commander.Core.State
         /// <summary>For "Sacrifice a creature: Add {C}{C}." The player picks one.</summary>
         public Effects.CardFilter Sacrifice { get; internal set; }
 
+        /// <summary>For "Sacrifice a land: Add one mana of any type the sacrificed land could produce." Without <see cref="Produces"/> it is for lands that could produce nothing.</summary>
+        internal bool IsOfSacrificed { get; set; }
+
         /// <summary>Only for colors in the commander's color identity, as on Command Tower.</summary>
         public bool NeedsCommanderColor { get; internal set; }
 
@@ -566,6 +670,14 @@ namespace Commander.Core.State
             return copy;
         }
 
+        /// <summary>The same for more life.</summary>
+        internal ManaOption ForMoreLife(int life)
+        {
+            var copy = (ManaOption)MemberwiseClone();
+            copy.LifeCost += life;
+            return copy;
+        }
+
         /// <summary>For "If there are no depletion counters on this land, sacrifice it." after the mana: which counters.</summary>
         internal string SacrificedWithout { get; set; }
 
@@ -580,6 +692,19 @@ namespace Commander.Core.State
 
         /// <summary>For delve, convoke and improvise: not a mana ability, but something that helps to pay for one spell.</summary>
         internal string Help { get; set; }
+
+        /// <summary>
+        /// The types of the mana that other cards add to it, where the player chooses them, in order. Null as long as nobody has chosen:
+        /// only the automatic payment knows them before the permanent is tapped.
+        /// </summary>
+        internal IReadOnlyList<ManaType> AddedTypes { get; private set; }
+
+        internal ManaOption WithAdded(IReadOnlyList<ManaType> types)
+        {
+            var copy = (ManaOption)MemberwiseClone();
+            copy.AddedTypes = types;
+            return copy;
+        }
 
         /// <summary>For "Add {G} for each creature you control". Null means once.</summary>
         internal Effects.Amount CountOf { get; set; }

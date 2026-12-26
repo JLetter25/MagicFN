@@ -40,12 +40,14 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>Tokens for each opponent, which have to attack that opponent this turn.</summary>
-        public static void SendTokens(EffectContext c, CardDefinition token, int count)
+        public static IEnumerable<ChoiceRequest> SendTokens(EffectContext c, CardDefinition token, int count)
         {
             var all = new List<CardInstance>();
             foreach (var opponent in PlayerSet.Opponents.Find(c))
             {
-                var tokens = c.Game.CreateTokens(c.ControllerId, token, count, false).Select(c.State.GetCard).ToList();
+                var made = new List<int>();
+                foreach (var request in c.CreateTokens(c.ControllerId, token, count, created: made)) yield return request;
+                var tokens = made.Select(c.State.GetCard).ToList();
                 c.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.MustAttackPlayer + opponent.PlayerId } }, Duration.EndOfTurn, c.ControllerId));
                 all.AddRange(tokens);
             }
@@ -103,11 +105,11 @@ namespace Commander.Core.Effects
             c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text) { CostChange = new CostChange(spells ?? new CardFilter("spell"), Side.You, ManaCost.Parse("{" + less + "}")) { IsOnlyNext = true } }, Duration.EndOfTurn);
         }
 
-        /// <summary>After surveil: the cards that were looked at and not put into the graveyard.</summary>
+        /// <summary>After surveil: the cards that were looked at and not put into the graveyard, or into exile instead.</summary>
         public static IEnumerable<ChoiceRequest> ForEachKept(EffectContext c, Effect does)
         {
             var seen = c.State.History.Skip(c.EventsBefore).Where(e => e.Type == TriggerType.Surveils || e.Type == TriggerType.Scries).Sum(e => e.Amount);
-            var gone = c.MovedCards.Count(m => m.From == ZoneType.Library && m.To == ZoneType.Graveyard);
+            var gone = c.MovedCards.Count(m => m.From == ZoneType.Library && EffectContext.IsPublic(m.To));
             for (var i = seen - gone; i > 0; i--) foreach (var request in does.Run(c)) yield return request;
         }
 
@@ -159,8 +161,7 @@ namespace Commander.Core.Effects
         /// <summary>Cards that this spell or ability has just milled.</summary>
         public static IEnumerable<ChoiceRequest> TakeBuried(EffectContext c, CardFilter filter, int most, bool isUpTo, bool toHand, bool isTapped)
         {
-            var options = c.MovedCards.Where(m => m.From == ZoneType.Library && m.To == ZoneType.Graveyard && m.Card.OwnerId == c.ControllerId).Select(m => c.State.GetCard(m.Card.CardId))
-                .Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).Distinct().ToList();
+            var options = c.FindMilled().Where(o => o.OwnerId == c.ControllerId && filter.Matches(o, c)).ToList();
             var chosen = new List<CardInstance>();
             while (chosen.Count < Math.Min(most, options.Count))
             {

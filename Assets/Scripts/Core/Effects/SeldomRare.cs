@@ -185,7 +185,7 @@ namespace Commander.Core.Effects
             var chosen = new List<CardInstance>();
             while (chosen.Count < possible.Count)
             {
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: sacrifice {Wording.One(filter.Text)}?{(chosen.Count == 0 ? "" : $" ({chosen.Count} so far)")}", possible.Except(chosen), "Sacrifice {0}", chosen.Count == 0 ? "Sacrifice nothing" : "No more");
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: sacrifice {Wording.One(filter.Text)}{(chosen.Count == 0 ? "" : $" ({chosen.Count} so far)")}?", possible.Except(chosen), "Sacrifice {0}", chosen.Count == 0 ? "Sacrifice nothing" : "No more");
                 yield return ask;
                 if (ask.CardId == null) break;
                 chosen.Add(c.State.GetCard(ask.CardId.Value));

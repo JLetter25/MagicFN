@@ -69,6 +69,8 @@ namespace Commander.Tests
                 "{'name':'Twin-Silk Spider','all_parts':[{'component':'combo_piece','id':'x'},{'component':'token','id':'Spider'},{'component':'token','id':'gone'}]}"));
             Assert.That(maker.TokenIds, Is.EqualTo(new[] { "Spider", "gone" }));
 
+            Assert.That(ScryfallCardParser.Parse(Newtonsoft.Json.Linq.JObject.Parse("{'name':'Garth One-Eye'}")).TokenIds.Count, Is.EqualTo(6), "The cards that it copies.");
+
             var client = CreateClient();
             IReadOnlyList<CardDefinition> Find() => Task.Run(() => client.ResolveTokensAsync(new[] { maker, maker })).GetAwaiter().GetResult();
             Assert.That(Find().Select(t => t.Name), Is.EqualTo(new[] { "Spider" }));

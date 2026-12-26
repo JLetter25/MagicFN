@@ -186,7 +186,7 @@ namespace Commander.Core.Engine
 
             // An attacker with trample whose blockers are all gone deals its damage to what it attacks.
             var tramples = attacker.HasKeyword(Keyword.Trample) && ActionRules.CanDamageTarget(state, attack);
-            return DivideInOrder(state, attacker, attack.BlockerIds, tramples ? attack.Target : (GameTarget?)null);
+            return DivideInOrder(state, attacker, attack.BlockerIds, tramples ? attack.Target : (GameTarget?)null, victim => ActionRules.GetDamageBeforeTrample(state, attack, victim));
         }
 
         /// <summary>Trample over planeswalkers: enough for each blocker, enough for the planeswalker, and the rest for its controller.</summary>
@@ -194,7 +194,7 @@ namespace Commander.Core.Engine
         {
             var before = ActionRules.GetDamageBeforePlayer(state, attack);
             // A planeswalker that is a creature as well can block what attacks it. It needs the greater of both.
-            var needs = attack.BlockerIds.Select(id => (Target: GameTarget.Card(id), Amount: Math.Max(ActionRules.GetLethalDamage(attacker, state.GetCard(id)), attack.Target.CardId == id ? before : 0))).ToList();
+            var needs = attack.BlockerIds.Select(id => (Target: GameTarget.Card(id), Amount: Math.Max(ActionRules.GetDamageBeforeTrample(state, attack, state.GetCard(id)), attack.Target.CardId == id ? before : 0))).ToList();
             if (ActionRules.CanDamageTarget(state, attack) && needs.All(n => n.Target != attack.Target)) needs.Add((attack.Target, before));
             var left = Math.Max(0, ActionRules.GetCombatDamage(state, attacker));
             var parts = new List<DamageAssignment>();
@@ -212,17 +212,17 @@ namespace Commander.Core.Engine
         {
             if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creatureId) is AttackingCreature attack) return GetDefaultAssignment(state, attack);
             var blocker = state.GetCard(creatureId);
-            return DivideInOrder(state, blocker, state.Combat.FindBlockedBy(creatureId).Select(a => a.CardId), null);
+            return DivideInOrder(state, blocker, state.Combat.FindBlockedBy(creatureId).Select(a => a.CardId), null, victim => ActionRules.GetLethalDamage(blocker, victim));
         }
 
         /// <summary>Lethal damage to each in turn, and the rest beyond them, or to the last one when there is nothing.</summary>
-        private static List<DamageAssignment> DivideInOrder(GameState state, CardInstance creature, IEnumerable<int> victims, GameTarget? beyond)
+        private static List<DamageAssignment> DivideInOrder(GameState state, CardInstance creature, IEnumerable<int> victims, GameTarget? beyond, Func<CardInstance, int> getLethal)
         {
             var left = Math.Max(0, ActionRules.GetCombatDamage(state, creature));
             var parts = new List<DamageAssignment>();
             foreach (var victim in victims.Select(state.GetCard))
             {
-                var amount = Math.Min(left, ActionRules.GetLethalDamage(creature, victim));
+                var amount = Math.Min(left, getLethal(victim));
                 parts.Add(new DamageAssignment(GameTarget.Card(victim.InstanceId), amount));
                 left -= amount;
             }

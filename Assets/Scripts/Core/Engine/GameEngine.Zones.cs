@@ -856,13 +856,18 @@ namespace Commander.Core.Engine
             return kinds.GroupBy(k => k.Token.Name).SelectMany(g => CreateSameTokens(player, g.First().Token, g.Sum(k => k.Count), isTapped)).ToList();
         }
 
+        /// <summary>For cards that no deck has. The picture is all of a definition that is ever filled in later, and says nothing about the rules.</summary>
+        private void AddPicture(CardDefinition definition)
+        {
+            if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
+        }
+
         private IReadOnlyList<CardInstance> CreateSameTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
         {
             count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count, token: definition);
             LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
 
-            // The only thing about a definition that is ever filled in later. It says nothing about the rules.
-            if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
+            AddPicture(definition);
 
             var tokens = new List<CardInstance>();
             for (var i = 0; i < count; i++)

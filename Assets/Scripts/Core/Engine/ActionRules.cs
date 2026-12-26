@@ -479,7 +479,7 @@ namespace Commander.Core.Engine
             {
                 return "Damage can only go to creatures that block this attacker.";
             }
-            if (!isUnblocked && blockers.Any(b => For(b) < GetLethalDamage(attacker, state.GetCard(b.CardId.Value)))) return "Every blocker needs lethal damage before the rest can trample over.";
+            if (!isUnblocked && blockers.Any(b => For(b) < GetDamageBeforeTrample(state, attack, state.GetCard(b.CardId.Value)))) return "Every blocker needs lethal damage before the rest can trample over.";
             return isOverPlaneswalker && For(player) > 0 && For(attack.Target) < GetDamageBeforePlayer(state, attack)
                 ? $"{state.GetCard(attack.Target.CardId.Value).Name} needs {GetDamageBeforePlayer(state, attack)} damage before the rest can go to its controller."
                 : null;
@@ -495,6 +495,32 @@ namespace Commander.Core.Engine
             var left = Math.Max(0, GetDamageToDie(creature) - creature.DamageMarked);
             return source.HasKeyword(Keyword.Deathtouch) ? Math.Min(1, left) : left;
         }
+
+        /// <summary>
+        /// How much damage of an attacker a creature that blocks it needs before the rest may trample over. What other attackers deal to it in
+        /// the same step counts too (702.19b), as far as that is certain by now.
+        /// </summary>
+        internal static int GetDamageBeforeTrample(GameState state, AttackingCreature attack, CardInstance blocker)
+        {
+            var others = state.Combat.Attackers.Where(o => o != attack && o.BlockerIds.Contains(blocker.InstanceId))
+                .Select(o => (Attacker: state.GetCard(o.CardId), Amount: GetCertainDamage(state, o, blocker))).Where(o => o.Amount > 0).ToList();
+            if (others.Any(o => o.Attacker.HasKeyword(Keyword.Deathtouch))) return 0;
+            var left = Math.Max(0, GetDamageToDie(blocker) - blocker.DamageMarked - others.Sum(o => o.Amount));
+            return state.GetCard(attack.CardId).HasKeyword(Keyword.Deathtouch) ? Math.Min(1, left) : left;
+        }
+
+        private static int GetCertainDamage(GameState state, AttackingCreature attack, CardInstance blocker)
+        {
+            var attacker = state.GetCard(attack.CardId);
+            if (!DealsDamageNow(state, attacker)) return 0;
+            if (attack.Assignment != null) return attack.Assignment.Where(p => p.Target == GameTarget.Card(blocker.InstanceId)).Sum(p => p.Amount);
+            // All of it, when it can go nowhere else.
+            return attack.BlockerIds.Count == 1 && !CanGoBeyondBlockers(state, attack) ? GetCombatDamage(state, attacker) : 0;
+        }
+
+        /// <summary>Whether some of an attacker's damage may go to what it attacks although it is blocked.</summary>
+        internal static bool CanGoBeyondBlockers(GameState state, AttackingCreature attack) =>
+            state.GetCard(attack.CardId).HasKeyword(Keyword.Trample) || TramplesOverPlaneswalker(state, attack) || DamagesAsUnblocked(state, attack);
 
         /// <summary>How much marked damage is lethal: as much as the toughness, unless a card says otherwise.</summary>
         internal static int GetDamageToDie(CardInstance creature) =>

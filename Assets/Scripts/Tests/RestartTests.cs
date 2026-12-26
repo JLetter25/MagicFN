@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace Commander.Tests
 {
-    /// <summary>"Restart the game" (727), which only Karn Liberated says.</summary>
+    /// <summary>"Restart the game" (728), which only Karn Liberated says.</summary>
     public sealed class RestartTests
     {
         private static CardDefinition Bear => TestGame.Bear;

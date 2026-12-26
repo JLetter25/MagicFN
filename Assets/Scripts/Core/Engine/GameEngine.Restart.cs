@@ -6,7 +6,7 @@ using Commander.Core.State;
 
 namespace Commander.Core.Engine
 {
-    // "Restart the game" (727).
+    // "Restart the game" (728).
     public sealed partial class GameEngine
     {
         // The restart that an effect has ordered. It ends the game that is running, so whatever that effect still says is left out.
@@ -58,7 +58,7 @@ namespace Commander.Core.Engine
             (effects.AsItEnters, effects.IsEnteringWithoutAbilities, effects.EntersEnchanting) = (null, false, null);
         }
 
-        /// <summary>The effect that restarted the game goes on just before the first turn (727.4).</summary>
+        /// <summary>The effect that restarted the game goes on just before the first turn (728.4).</summary>
         private IEnumerable<ChoiceRequest> ReturnKeptCards(int playerId, IReadOnlyList<int> cardIds)
         {
             var entered = new List<CardInstance>();

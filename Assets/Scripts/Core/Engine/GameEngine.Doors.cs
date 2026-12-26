@@ -41,7 +41,11 @@ namespace Commander.Core.Engine
 
         CardInstance IGameEffects.CopyCard(int cardId, int playerId, ZoneType zone) => AddCopy(State.GetCard(cardId).Definition, playerId, zone);
 
-        CardInstance IGameEffects.CopyCardByName(CardDefinition card, int playerId) => AddCopy(card, playerId, ZoneType.Outside);
+        CardInstance IGameEffects.CopyCardByName(CardDefinition card, int playerId)
+        {
+            AddPicture(card);
+            return AddCopy(card, playerId, ZoneType.Outside);
+        }
 
         /// <summary>The creature is not prepared any more once the copy has been cast.</summary>
         private void ForgetPreparedCopy(CardInstance copy)

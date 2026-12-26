@@ -198,11 +198,18 @@ namespace Commander.Core.Engine
         /// <summary>
         /// Lets the attacking player divide the damage of every creature that is blocked by several others. After that the defending
         /// players do it for creatures that block several attackers. Trample over planeswalkers comes last of the attackers, because it
-        /// counts what the others deal to the same planeswalker.
+        /// counts what the others deal to the same planeswalker. In the same way a creature with trample counts what the others deal to a
+        /// blocker that they share, so those are worked out one after the other.
         /// </summary>
         /// <returns>False when the player has to decide first.</returns>
         private bool AssignCombatDamage()
         {
+            foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && a.BlockerIds.Count == 1 && DealsDamageNow(State.GetCard(a.CardId)) &&
+                State.GetCard(a.CardId).HasKeyword(Keyword.Trample) && !ActionRules.DamagesAsUnblocked(State, a) && !ActionRules.TramplesOverPlaneswalker(State, a) &&
+                State.Combat.FindBlockedBy(a.BlockerIds[0]).Skip(1).Any()))
+            {
+                attack.Assignment = LegalActionGenerator.GetDefaultAssignment(State, attack);
+            }
             foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && (a.BlockerIds.Count > 1 || ActionRules.DamagesAsUnblocked(State, a) || ActionRules.TramplesOverPlaneswalker(State, a)))
                 .OrderBy(a => ActionRules.TramplesOverPlaneswalker(State, a) ? 1 : 0).ToList())
             {

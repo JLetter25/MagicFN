@@ -452,7 +452,8 @@ namespace Commander.Core.Cards
                 {
                     // "A green Lizard creature" is not about the legend that is called Lizard.
                     var isType = _typeLine.Contains("Creature") && _typeLine.Split(' ').Contains(shortName);
-                    line = Regex.Replace(line, $@"\b{Regex.Escape(shortName)}\b{(isType ? "(?! (?:creature|card|spell))" : "")}", "~", RegexOptions.CultureInvariant);
+                    // To empower Jace is what every card calls it (701.71), also one that is a Jace itself.
+                    line = Regex.Replace(line, $@"(?<!mpower )\b{Regex.Escape(shortName)}\b{(isType ? "(?! (?:creature|card|spell))" : "")}", "~", RegexOptions.CultureInvariant);
                 }
                 line = line.Replace("\u0001", _name);
             }

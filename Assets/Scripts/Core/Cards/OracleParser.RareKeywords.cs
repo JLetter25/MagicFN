@@ -82,7 +82,7 @@ namespace Commander.Core.Cards
         /// <summary>Two creatures that each share a color with the spell are tapped for a copy of it. Several of these are paid one by one (702.78b).</summary>
         private void AddConspire(string text)
         {
-            var helpers = new CardFilter("untapped creature you control that shares a color with it", "Creature")
+            var helpers = new CardFilter("untapped creatures you control that share a color with it", "Creature")
             {
                 Side = Side.You, Where = (card, c) => c.SpellColors.Intersect(card.Effective.Colors).Any()
             };

@@ -209,6 +209,8 @@ namespace Commander.Core.Engine
             {
                 foreach (var request in ChooseNewTargets(copy, controllerId)) yield return request;
             }
+            // Whoever has left the game in the meantime gets no copy (800.4b).
+            if (State.GetPlayer(controllerId).HasLost) yield break;
             State.MutableStack.Add(copy);
             State.Touch();
             WriteLog($"{State.GetPlayer(controllerId).Name} copies {copy.Describe()}{DescribeTargets(copy)}.");

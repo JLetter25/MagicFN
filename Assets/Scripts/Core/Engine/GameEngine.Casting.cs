@@ -290,7 +290,7 @@ namespace Commander.Core.Engine
                 card.Given = item.Given = FindGivenAbilities(card, spell.Option, left);
             }
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +
-                (isFromCommandZone ? $" from the command zone (tax {spell.Tax})" : "") + (gifted == null ? "." : $", with a gift for {gifted.Name}."));
+                (isFromCommandZone ? $" from the command zone (tax {spell.Tax})" : "") + (gifted == null ? "" : $", with a gift for {gifted.Name}") + TellModes(item));
             State.SpellsCast.Add((player.PlayerId, card.Name));
             if (card.OnlyFace != null) ForgetPreparedCopy(card);
             player.SpellsCastThisGame++;
@@ -299,6 +299,13 @@ namespace Commander.Core.Engine
             TriggerTargets(item);
             ReportDeeds(item);
             outcome.IsSuccess = true;
+        }
+
+        /// <summary>The end of the line about a spell: which modes were chosen for it, and by whom if it was an opponent.</summary>
+        private string TellModes(StackItem item)
+        {
+            var modes = item.DescribeModes();
+            return modes.Length == 0 ? "." : (item.ModeChooserId is int id && id != item.ControllerId ? $". {State.GetPlayer(id).Name} has chosen: " : ": ") + modes;
         }
 
         /// <summary>For "When that mana is spent to cast a creature spell, scry 1." It happens once for each such mana.</summary>

@@ -314,7 +314,7 @@ namespace Commander.Tests
             game.ResolveStack("red");
             game.AssertRejected(new CastSpell(0, InHand(game, LightningBolt).InstanceId, targets: new[] { On(all[1]) }), "");
             game.GiveMana(0, "RR");
-            foreach (var card in new[] { all[0], all[1], all[2] }) Assert.That(Targeting.GetLegalTargets(TargetSpec.AnyTarget, new EffectContext(game.State, InHand(game, LightningBolt), 0)), Does.Not.Contain(On(card)), card.Name);
+            foreach (var card in new[] { all[0], all[1], all[2] }) Assert.That(Targeting.GetLegalTargets(TargetSpec.AnyTarget, new EffectContext(game.State, InHand(game, LightningBolt), 0)).Contains(On(card)), Is.False, card.Name);
             game.Resolve(0, LightningBolt, "R", On(all[3]));
             Assert.That(all[3].Zone, Is.EqualTo(ZoneType.Graveyard));
         }

@@ -285,7 +285,7 @@ namespace Commander.Client
         private string DescribeStackItem(StackItem item)
         {
             var targets = item.Targets.Where(t => !t.IsNone).Select(NameOf).ToList();
-            return $"{State.GetPlayer(item.ControllerId).Name}: {item.Describe()}" + (targets.Count == 0 ? "" : $" (targets {string.Join(", ", targets)})");
+            return $"{State.GetPlayer(item.ControllerId).Name}: {item.Describe()} {item.DescribeModes()}".TrimEnd() + (targets.Count == 0 ? "" : $" (targets {string.Join(", ", targets)})");
         }
 
         private string GetPrompt()

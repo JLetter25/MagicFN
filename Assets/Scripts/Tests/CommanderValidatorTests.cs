@@ -201,7 +201,9 @@ namespace Commander.Tests
         private void LeadWith(string name, string identity)
         {
             var commander = _cards.Values.First();
-            (commander.OracleText, commander.ColorIdentity) = (RealCards.Real(name).OracleText, identity.Select(c => c.ToString()).ToArray());
+            // The rest of her text is not understood yet, so she is not among the finished cards.
+            var text = name == "The Unluckiest Planeswalker" ? "Rulebreaker — A deck with this commander can have Aura cards of any color identity and any basic land cards." : RealCards.Real(name).OracleText;
+            (commander.OracleText, commander.ColorIdentity) = (text, identity.Select(c => c.ToString()).ToArray());
             _deck.Mainboard[0].Quantity = 99;
         }
 

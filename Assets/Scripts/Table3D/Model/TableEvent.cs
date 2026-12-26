@@ -178,7 +178,7 @@ namespace Commander.Table3D
                     yield return new TableEvent(TableEventKind.TokenMade, token.PlayerId) { Card = Show(token.CardId), ToZone = ZoneType.Battlefield };
                     break;
                 case SpellCast cast:
-                    yield return Aim(new TableEvent(TableEventKind.SpellCast, cast.Item.ControllerId) { Card = Show(cast.Item.SourceCardId) }, cast.Item.Targets);
+                    yield return Aim(new TableEvent(TableEventKind.SpellCast, cast.Item.ControllerId) { Card = Show(cast.Item.SourceCardId), Text = cast.Item.DescribeModes() }, cast.Item.Targets);
                     break;
                 case AbilityActivated used: yield return FromAbility(TableEventKind.AbilityUsed, used.Item); break;
                 case AbilityTriggered triggered: yield return FromAbility(TableEventKind.AbilityTriggered, triggered.Item); break;

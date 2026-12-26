@@ -14,7 +14,7 @@ namespace Commander.Table3D
         private PlayerStyle _yourStyle = PlayerStyle.Automatic;
 
         /// <summary>The commanders as they lay on the table when the game began. They decide what fits a deck.</summary>
-        private readonly Dictionary<int, TableCard> _commanderCards = new Dictionary<int, TableCard>();
+        private readonly Dictionary<int, IReadOnlyList<TableCard>> _commanderCards = new Dictionary<int, IReadOnlyList<TableCard>>();
 
         private void LoadStyles()
         {
@@ -45,16 +45,15 @@ namespace Commander.Table3D
         private StylePicture? FindPicture(StyleKind kind, int player)
         {
             var style = player == TableGame.You ? _yourStyle : IsOnlineGame ? _online.GetStyle(player) : null;
-            return _stylePictures.Find(kind, style ?? PlayerStyle.Automatic, _commanderCards.TryGetValue(player, out var card) ? card : null);
+            return _stylePictures.Find(kind, style ?? PlayerStyle.Automatic, _commanderCards.TryGetValue(player, out var cards) ? cards : new TableCard[0]);
         }
 
         /// <summary>What you get without choosing anything: for the game at the table, or else for the deck you play next.</summary>
         private Texture2D FindFitting(StyleKind kind)
         {
-            var next = _match.FindCommanders(_match.YourDeck).FirstOrDefault();
-            var ready = _isAtTable && _commanderCards.TryGetValue(TableGame.You, out var card) ? TableStyles.FindAutomatic(kind, card)
-                : next == null ? null : TableStyles.FindAutomatic(kind, next);
-            return ready == null ? null : _stylePictures.Get(ready);
+            if (_isAtTable && _commanderCards.TryGetValue(TableGame.You, out var cards)) return _stylePictures.Get(TableStyles.FindAutomatic(kind, cards))?.Texture;
+            var next = _match.FindCommanders(_match.YourDeck);
+            return next.Count == 0 ? null : _stylePictures.Get(TableStyles.FindAutomatic(kind, next))?.Texture;
         }
 
         /// <returns>Null when it cannot be loaded. Then the back is drawn without a picture.</returns>

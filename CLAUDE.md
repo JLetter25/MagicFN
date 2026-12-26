@@ -72,8 +72,9 @@ Bots take the free places, and are there to test against. They only have to play
 - **The board of a player who has lost stays on the table** (the same test game). With one player left nothing leaves the game (104.2a). Otherwise the cards are gone for the engine, and `TableGame` keeps the last
   `SeatView` of that player (`GameEngine.PlayersLeaving`), over which `GameTable.ShowVeils` lays gray glass. The pictures themselves are not changed.
 - **Mats and card backs** (Javon, 2026-12-26: some that come with the game, own pictures, and everybody online sees them). `TableStyles` lists them, and their ids are saved and sent, so they never change. Javon's six mats
-  are in `Resources/Mats`. The backs in `Resources/Backs` are our own drawings, because the official back of the cards must not be used. Without a choice, `FindAutomatic` takes what fits the commander, from what
-  guests know as well. Every mat is darkened by its brightness (`MatShape.FindShade`), so that cards can be read on all of them.
+  are in `Resources/Mats`. The backs in `Resources/Backs` are our own drawings, because the official back of the cards must not be used. Without a choice, `FindAutomatic` takes what fits the commanders, from what
+  guests know as well: one back, and the mats of all their colors, which `MatBlend` lays side by side and `MatBlender` draws as one picture. So there are no extra mats for combinations of colors, which would
+  fill the choice (Javon left that to us, 2026-12-26). Every mat is darkened by its brightness (`MatShape.FindShade`), so that cards can be read on all of them.
 - **Pictures of other players are not trusted.** `PictureFile.Check` accepts only a small, plain JPEG file with one picture in it, before Unity reads any of it, and `PictureExchange` gets it in small parts
   that the receiver asks for. The host passes them on. The own pictures of others can be hidden, and then guests do not even fetch them. `OnlineTests.Styles.cs` tries what a changed app could send.
 - **A face-down card shows its owner's back** (`TableCard.IsTurned`), also to its controller, who reads the name on it.
@@ -366,6 +367,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.18.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
 - Pull request 110 builds assist, banding and effects that change blocks (`AssistTests`, `BandingTests`). New on the screen are only questions, the note "in a band with" and lines of `WordHelp`, and guests are sent
   nothing of a new kind, so `Protocol.Version` stays 14. Bands were looked at with the skill `run-manafn`. Not compiled in Unity yet.
+- The default mat blends the mats of all colors of a deck (`MatBlend`, `MatBlender`, `TableStyleTests`). It is worked out on every computer from the commanders, and guests are sent nothing new, so `Protocol.Version` stays
+  14. Looked at with the skill `run-manafn` with one to five colors and without any, in the settings and with four players. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

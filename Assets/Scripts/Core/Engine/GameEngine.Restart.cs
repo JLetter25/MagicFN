@@ -51,7 +51,8 @@ namespace Commander.Core.Engine
         /// <summary>Forgets what was going on, such as a spell that is being cast or an ability that resolves.</summary>
         private void StopEverything()
         {
-            (_restart, _process, _request, _resolving, _entersAttacking, _tapping, _lostTogether, _payment) = (null, null, null, null, null, null, null, null);
+            StopProcess();
+            (_restart, _resolving, _entersAttacking, _tapping, _lostTogether, _payment) = (null, null, null, null, null, null);
             _convoked.Clear();
             IGameEffects effects = this;
             (effects.AsItEnters, effects.IsEnteringWithoutAbilities, effects.EntersEnchanting) = (null, false, null);

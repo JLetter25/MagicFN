@@ -367,6 +367,8 @@ namespace Commander.Core.Effects
                 foreach (var request in mode.Effect.Run(context)) yield return request;
                 paid = context.ChosenNumber;
             }
+            // All of it happens before the spell or ability is over.
+            if (game.State.IsMoveOpen) yield return null;
         }
     }
 }

@@ -60,6 +60,32 @@ namespace Commander.Core.Effects
             }
         }
 
+        /// <summary>"It gains this card's other abilities": all that are printed on it, except for the one that says so. Without an end.</summary>
+        public static void HandOnAbilities(EffectContext c, CardSet to)
+        {
+            var others = new CardBehavior();
+            others.Include(c.Source.Face.Behavior);
+            others.Activated.RemoveAll(a => a.Text == c.Item?.Ability?.Text);
+            foreach (var _ in new GainForGood(to, others).Run(c)) { }
+        }
+
+        /// <summary>
+        /// "For as long as it remains exiled, it has "You may cast this card from exile as long as ..."." The card says that itself, so "you" is
+        /// its owner, and it does not end when what exiled it leaves the battlefield.
+        /// </summary>
+        public static void LetOwnersCast(EffectContext c, CardSet cards, Condition condition)
+        {
+            foreach (var card in cards.Find(c).Where(o => o.Zone == ZoneType.Exile).ToList())
+            {
+                var own = new EffectContext(c.State, card, card.OwnerId);
+                c.Game.AllowPlaying(new PlayPermission
+                {
+                    PlayerId = card.OwnerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = false, Duration = Duration.Permanent,
+                    IsUsable = condition == null ? null : (Func<bool>)(() => condition.IsMet(own))
+                });
+            }
+        }
+
         /// <summary>"Lock or unlock a door of target Room you control."</summary>
         public static IEnumerable<ChoiceRequest> TurnKey(EffectContext c, CardSet rooms)
         {

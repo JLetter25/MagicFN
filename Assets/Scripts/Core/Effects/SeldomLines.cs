@@ -458,15 +458,24 @@ namespace Commander.Core.Effects
             if (!(who.Find(c).FirstOrDefault() is PlayerState player) || player.Hand.Count == 0) yield break;
             var card = player.Hand[c.State.Random.Next(player.Hand.Count)];
             c.Game.Write($"{player.Name} reveals {card.Name}.");
-            if (card.GetFace(0).IsLand)
-            {
-                foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false)) yield return request;
-                yield break;
-            }
-            // They have to cast it if they can, so there is no question whether they want to.
-            var permission = new PlayPermission { PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = true, IsAnyTime = true, ForLands = false };
-            if (!c.Game.CanCast(player.PlayerId, card.InstanceId, permission, null)) yield break;
-            foreach (var request in c.Game.Cast(player.PlayerId, card.InstanceId, permission, null, new Outcome())) yield return request;
+            foreach (var request in MakePlay(c, player, card)) yield return request;
+        }
+
+        /// <summary>For Omen Machine.</summary>
+        public static IEnumerable<ChoiceRequest> PlayFromTop(EffectContext c, PlayerSet who)
+        {
+            if (!(who.Find(c).FirstOrDefault() is PlayerState player) || !(player.Library.FirstOrDefault() is CardInstance card)) yield break;
+            c.Game.MoveCard(card.InstanceId, ZoneType.Exile);
+            c.Game.LinkExiledCards(c.Item, new[] { card.InstanceId }, false);
+            if (card.Zone == ZoneType.Exile) foreach (var request in MakePlay(c, player, card)) yield return request;
+        }
+
+        /// <summary>"If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able."</summary>
+        private static IEnumerable<ChoiceRequest> MakePlay(EffectContext c, PlayerState player, CardInstance card)
+        {
+            if (card.GetFace(0).IsLand) return c.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false);
+            var permission = new PlayPermission { PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = true, IsAnyTime = true, IsForced = true, ForLands = false };
+            return c.Game.Cast(player.PlayerId, card.InstanceId, permission, null, new Outcome());
         }
 
         /// <summary>For Mirrorwing Dragon: the copies belong to whoever cast the spell.</summary>

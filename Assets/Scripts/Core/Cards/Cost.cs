@@ -202,8 +202,11 @@ namespace Commander.Core.Cards
         /// <summary>For "put a card from your hand on top of your library".</summary>
         internal int LibraryCount { get; set; }
 
-        /// <summary>For an ability that an Equipment gives, "unattach Toralf's Hammer": the name of what is attached to the source. Null for none.</summary>
-        internal string UnattachesNamed { get; set; }
+        /// <summary>For an ability that an Equipment gives, "unattach Toralf's Hammer" or "exile The Dominion Bracelet": the name of what is attached to the source. Null for none.</summary>
+        internal string UsesGiver { get; set; }
+
+        /// <summary>What happens to <see cref="UsesGiver"/>: it is unattached or exiled.</summary>
+        internal CostKind GiverKind { get; set; }
 
         /// <summary>For "put this creature on the bottom of its owner's library".</summary>
         internal bool PutsSourceOnBottom { get; set; }
@@ -282,7 +285,7 @@ namespace Commander.Core.Cards
                 if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
                 if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {RevealCount} {Reveal.Text}");
                 if (UnattachesSource) parts.Add("unattach this");
-                if (UnattachesNamed != null) parts.Add("unattach " + UnattachesNamed);
+                if (UsesGiver != null) parts.Add((GiverKind == CostKind.Unattach ? "unattach " : "exile ") + UsesGiver);
                 if (Also != null) parts.Add(Also.Text);
                 if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");
                 return string.Join(", ", parts);

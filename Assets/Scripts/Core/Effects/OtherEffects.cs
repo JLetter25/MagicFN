@@ -103,20 +103,32 @@ namespace Commander.Core.Effects
     /// </summary>
     internal static class Draws
     {
-        private static IEnumerable<ActiveStatic> FindOthers(GameState state, PlayerState player, ICollection<RuleChange> used) =>
-            state.FindRules(RuleType.DrawsOtherwise, player).Where(r => !used.Contains(r.Ability.Rule) && (!r.Ability.Rule.OnlyWithoutLibrary || player.Library.Count == 0));
+        private static IEnumerable<ActiveStatic> FindOthers(GameState state, PlayerState player, DrawHistory history, bool isFirst) => state.FindRules(RuleType.DrawsOtherwise, player)
+            .Where(r => history?.Used.Contains((r.Source, r.Ability.Rule)) != true && (!r.Ability.Rule.OnlyWithoutLibrary || player.Library.Count == 0) && (!r.Ability.Rule.OnlyFirstDraw || isFirst));
 
-        public static bool CanBeReplaced(GameState state, PlayerState player, ICollection<RuleChange> used) => state.CanDraw(player) && (Dredge.IsPossible(player) || FindOthers(state, player, used).Any());
+        /// <summary>Whether the player would draw for the first time in this turn.</summary>
+        private static bool IsFirst(GameState state, PlayerState player, DrawHistory history) => history?.IsFirst == true || player.LastDrawTurn != state.TurnNumber;
 
-        public static IEnumerable<ChoiceRequest> Draw(GameState state, IGameEffects game, PlayerState player, int count, ICollection<RuleChange> used)
+        public static bool CanBeReplaced(GameState state, PlayerState player, DrawHistory history = null) =>
+            state.CanDraw(player) && (Dredge.IsPossible(player) || FindOthers(state, player, history, IsFirst(state, player, history)).Any());
+
+        /// <param name="state">The game.</param>
+        /// <param name="game">Does it.</param>
+        /// <param name="player">Who draws.</param>
+        /// <param name="count">How many cards.</param>
+        /// <param name="history">For a draw that is part of what happens instead of another one. Otherwise null.</param>
+        public static IEnumerable<ChoiceRequest> Draw(GameState state, IGameEffects game, PlayerState player, int count, DrawHistory history = null)
         {
+            history = history ?? new DrawHistory();
             // A draw that is not possible cannot be replaced either (rule 614.17c).
             for (; count > 0 && state.CanDraw(player); count--)
             {
-                var others = FindOthers(state, player, used).ToList();
+                var isFirst = IsFirst(state, player, history);
+                (history.IsFirst, player.LastDrawTurn) = (false, state.TurnNumber);
+                var others = FindOthers(state, player, history, isFirst).ToList();
                 if (others.Count == 0)
                 {
-                    foreach (var request in Dredge.Draw(state, game, player, 1)) yield return request;
+                    foreach (var request in Dredge.Draw(state, game, player, history)) yield return request;
                     continue;
                 }
                 var isForced = others.Any(o => !o.Ability.Rule.IsChoice);
@@ -132,17 +144,19 @@ namespace Commander.Core.Effects
                 }
                 if (choice < 0)
                 {
-                    foreach (var request in Dredge.Draw(state, game, player, 1)) yield return request;
+                    foreach (var request in Dredge.Draw(state, game, player, history)) yield return request;
                     continue;
                 }
                 var (source, ability) = others[choice];
                 game.Write($"{source.Name} changes how {player.Name} draws.");
                 var item = new StackItem(state.NextId++, StackItemKind.Ability, player.PlayerId, source) { SourceSnapshot = new CardSnapshot(source) };
                 var context = new EffectContext(game, item, Array.Empty<GameTarget>());
-                context.UsedDraws.AddRange(used);
-                context.UsedDraws.Add(ability.Rule);
+                context.DrawHistory = new DrawHistory { Thieves = history.Thieves, IsFirst = isFirst };
+                context.DrawHistory.Used.AddRange(history.Used);
+                context.DrawHistory.Used.Add((source, ability.Rule));
                 if (ability.Rule.IsOnlyNext) state.RuleEffects.RemoveAll(e => e.Ability == ability);
                 foreach (var request in ability.Rule.Instead.Run(context)) yield return request;
+                if (state.IsMoveOpen) yield return null;
             }
         }
     }

@@ -102,6 +102,7 @@ namespace Commander.Core.Effects
                 var count = _count.Evaluate(context);
                 foreach (var _ in context.State.FindRules(RuleType.DrawsBeforeConniving, player).ToList()) context.Game.DrawCards(player.PlayerId, 1);
                 context.Game.DrawCards(player.PlayerId, count);
+                if (context.State.IsMoveOpen) yield return null;
                 var discarded = new List<CardInstance>();
                 while (discarded.Count < count && player.Hand.Count > discarded.Count)
                 {

@@ -7100,6 +7100,8 @@ namespace Commander.Tests
             Card("Kutzil, Malamet Exemplar", "{1}{G}{W}", "Legendary Creature — Cat Warrior",
                 "Your opponents can't cast spells during your turn.\nWhenever one or more creatures you control each with power greater than its base power deals " +
                 "combat damage to a player, draw a card.", "3", "3"),
+            Card("Kwain, Itinerant Meddler", "{W}{U}", "Legendary Creature — Rabbit Wizard",
+                "{T}: Each player may draw a card, then each player who drew a card this way gains 1 life.", "1", "3"),
             Card("Kyler, Sigardian Emissary", "{3}{G}{W}", "Legendary Creature — Human Cleric",
                 "Whenever another Human you control enters, put a +1/+1 counter on Kyler.\nOther Humans you control get +1/+1 for each counter on Kyler.", "2", "2"),
             Card("Kynaios and Tiro of Meletis", "{R}{G}{W}{U}", "Legendary Creature — Human Soldier",
@@ -8262,6 +8264,11 @@ namespace Commander.Tests
             Card("Momo, Friendly Flier", "{W}", "Legendary Creature — Lemur Bat Ally",
                 "Flying\nThe first non-Lemur creature spell with flying you cast during each of your turns costs {1} less to cast.\nWhenever another creature you " +
                 "control with flying enters, Momo gets +1/+1 until end of turn.", "1", "1"),
+            Card("Monk Class", "{W}{U}", "Enchantment — Class",
+                "(Gain the next level as a sorcery to add its ability.)\nThe second spell you cast each turn costs {1} less to cast.\n{W}{U}: Level " +
+                "2\nWhen this Class becomes level 2, return up to one target nonland permanent to its owner's hand.\n{1}{W}{U}: Level 3\nAt the beginning " +
+                "of your upkeep, exile the top card of your library. For as long as it remains exiled, it has \"You may cast this card from exile as long " +
+                "as you've cast another spell this turn.\""),
             Card("Monologue Tax", "{2}{W}", "Enchantment",
                 "Whenever an opponent casts their second spell each turn, you create a Treasure token."),
             Card("Monstrous Rage", "{R}", "Instant",
@@ -8920,6 +8927,9 @@ namespace Commander.Tests
             Card("Olivia Voldaren", "{2}{B}{R}", "Legendary Creature — Vampire",
                 "Flying\n{1}{R}: Olivia Voldaren deals 1 damage to another target creature. That creature becomes a Vampire in addition to its other types. Put " +
                 "a +1/+1 counter on Olivia Voldaren.\n{3}{B}{B}: Gain control of target Vampire for as long as you control Olivia Voldaren.", "3", "3"),
+            Card("Omen Machine", "{6}", "Artifact",
+                "Players can't draw cards.\nAt the beginning of each player's draw step, that player exiles the top card of their library. If it's a land " +
+                "card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able."),
             Card("Omenpath Journey", "{3}{G}", "Enchantment",
                 "When this enchantment enters, search your library for up to five land cards that have different names, exile them, then shuffle.\nAt the " +
                 "beginning of your end step, choose a card at random exiled with this enchantment and put it onto the battlefield tapped."),
@@ -9031,6 +9041,9 @@ namespace Commander.Tests
             Card("Scholar of the Lost Trove", "{5}{U}{U}", "Creature — Sphinx",
                 "Flying\nWhen this creature enters, you may cast target instant, sorcery, or artifact card from your graveyard without paying its mana " +
                 "cost. If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead.", "5", "5"),
+            Card("Scion of Halaster", "{1}{B}", "Legendary Enchantment — Background",
+                "Commander creatures you own have \"The first time you would draw a card each turn, instead look at the top two cards of your library. Put " +
+                "one of them into your graveyard and the other back on top of your library. Then draw a card.\""),
             Card("Scrap Welder", "{2}{R}", "Creature — Goblin Artificer",
                 "{T}, Sacrifice an artifact with mana value X: Return target artifact card with mana value less than X from your graveyard to the " +
                 "battlefield. It gains haste until end of turn.", "3", "3"),
@@ -9104,6 +9117,10 @@ namespace Commander.Tests
             Card("Superior Spider-Man", "{2}{U}{B}", "Legendary Creature — Spider Human Hero",
                 "Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his name is Superior Spider-Man and he's " +
                 "a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card.", "4", "4"),
+            Card("Symbiote Spider-Man", "{2}{U/B}", "Legendary Creature — Symbiote Spider Hero",
+                "Whenever this creature deals combat damage to a player, look at that many cards from the top of your library. Put one of them into your " +
+                "hand and the rest into your graveyard.\nFind New Host — {2}{U/B}, Exile this card from your graveyard: Put a +1/+1 counter on target " +
+                "creature you control. It gains this card's other abilities. Activate only as a sorcery.", "2", "4"),
             Card("Tablet of the Guilds", "{2}", "Artifact",
                 "As this artifact enters, choose two colors.\nWhenever you cast a spell, if it's at least one of the chosen colors, you gain 1 life for " +
                 "each of the chosen colors it is."),
@@ -9137,6 +9154,10 @@ namespace Commander.Tests
                 "Those Who Came Before — This spell costs {1} less to cast for each historic card in your graveyard. (Artifacts, legendaries, and Sagas " +
                 "are historic.)\nExile any number of historic cards from your graveyard with total mana value 30 or greater: You get an emblem with " +
                 "\"Creatures you control have base power and toughness 9/9.\"", "7", "7"),
+            Card("The Dominion Bracelet", "{2}", "Legendary Artifact — Equipment",
+                "Equipped creature gets +1/+1 and has \"{15}, Exile The Dominion Bracelet: You control target opponent during their next turn. This " +
+                "ability costs {X} less to activate, where X is this creature's power. Activate only as a sorcery.\" (You see all cards that player could " +
+                "see and make all decisions for them.)\nEquip {1}"),
             Card("The Eagles Are Coming!", "{1}{W}", "Instant",
                 "Kicker {2}{W}{W} (You may pay an additional {2}{W}{W} as you cast this spell.)\nChoose target creature you own. If this spell was kicked, " +
                 "instead choose any number of target creatures you own. Return each chosen creature to your hand. At the beginning of the next upkeep, " +

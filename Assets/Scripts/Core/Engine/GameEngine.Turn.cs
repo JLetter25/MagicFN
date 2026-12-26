@@ -332,9 +332,9 @@ namespace Commander.Core.Engine
                     if (active.HasLost || isSkipped) break;
                     // "You draw a card during each opponent's draw step" comes after that player's own draw.
                     var drawing = new[] { active }.Concat(State.FindRules(RuleType.DrawsInOtherTurns).Where(r => r.ControllerId != active.PlayerId).Select(r => State.GetPlayer(r.ControllerId))).ToList();
-                    if (drawing.Any(p => Draws.CanBeReplaced(State, p, Array.Empty<RuleChange>())))
+                    if (drawing.Any(p => Draws.CanBeReplaced(State, p)))
                     {
-                        StartProcess(active, drawing.SelectMany(p => Draws.Draw(State, this, p, 1, Array.Empty<RuleChange>())));
+                        StartProcess(active, drawing.SelectMany(p => Draws.Draw(State, this, p, 1)));
                         break;
                     }
                     foreach (var player in drawing) DrawCards(player, 1);

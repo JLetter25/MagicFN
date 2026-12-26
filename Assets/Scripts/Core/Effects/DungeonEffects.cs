@@ -60,9 +60,10 @@ namespace Commander.Core.Effects
         {
             var before = c.Controller.Hand.ToList();
             c.Game.DrawCards(c.ControllerId, 3);
+            if (c.State.IsMoveOpen) yield return null;
             var drawn = c.Controller.Hand.Except(before).ToList();
             c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", drawn.Select(o => o.Name))}.");
-            return new CastNow(new CardSet("those cards", _ => drawn.Where(o => o.Zone == ZoneType.Hand))).Run(c);
+            foreach (var request in new CastNow(new CardSet("those cards", _ => drawn.Where(o => o.Zone == ZoneType.Hand))).Run(c)) yield return request;
         }
 
         /// <summary>Throne of the Dead Three.</summary>

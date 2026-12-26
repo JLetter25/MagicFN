@@ -741,6 +741,7 @@ namespace Commander.Core.Effects
         {
             if (c.IsSourceStillThere) c.Game.AddCounters(c.Source.InstanceId, "chorus", 1);
             c.Game.DrawCards(c.ControllerId, 1);
+            if (c.State.IsMoveOpen) yield return null;
             if (c.Controller.Hand.Count == 0) yield break;
             var ask = Pick(c, c.Controller, "discard a card.", c.Controller.Hand, "Discard {0}");
             yield return ask;
@@ -818,15 +819,19 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> Kwain(EffectContext c)
         {
+            var willing = new List<PlayerState>();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
                 var ask = YesOrNo(c, player, "draw a card and gain 1 life?", "Draw a card", "Don't draw");
                 yield return ask;
-                if (!ask.IsYes) continue;
-                var before = player.Hand.Count;
-                c.Game.DrawCards(player.PlayerId, 1);
-                if (player.Hand.Count > before) c.Game.ChangeLife(player.PlayerId, 1);
+                if (ask.IsYes) willing.Add(player);
             }
+            var before = c.State.History.Count;
+            foreach (var player in willing) c.Game.DrawCards(player.PlayerId, 1);
+            if (c.State.IsMoveOpen) yield return null;
+            // Not for whoever dredged a card or did something else instead of drawing one.
+            var drew = c.State.History.Skip(before).Where(e => e.Type == TriggerType.DrawsCard).Select(e => e.PlayerId).ToList();
+            foreach (var player in willing.Where(p => drew.Contains(p.PlayerId))) c.Game.ChangeLife(player.PlayerId, 1);
         }
 
         public static IEnumerable<ChoiceRequest> SeizeTheSpotlight(EffectContext c)

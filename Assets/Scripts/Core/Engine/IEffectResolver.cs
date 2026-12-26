@@ -50,7 +50,15 @@ namespace Commander.Core.Engine
         /// <summary>Deals a different amount to each of them at the same time.</summary>
         void DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
-        void DrawCards(int playerId, int count);
+
+        /// <summary>
+        /// Draws. When something else may happen instead, such as dredge, that is asked as soon as the effect pauses. An effect that goes on with
+        /// what was drawn has to pause for it (<see cref="GameState.IsMoveOpen"/>).
+        /// </summary>
+        /// <param name="playerId">Who draws.</param>
+        /// <param name="count">How many cards.</param>
+        /// <param name="history">Given when that has been decided already.</param>
+        void DrawCards(int playerId, int count, DrawHistory history = null);
 
         /// <summary>Discards cards without a question, as a cost does. What an effect says uses <see cref="DiscardByEffect"/>.</summary>
         void Discard(int playerId, IReadOnlyList<int> cardIds);

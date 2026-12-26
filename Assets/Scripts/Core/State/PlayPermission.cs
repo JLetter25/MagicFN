@@ -19,6 +19,9 @@ namespace Commander.Core.State
         public bool ForSpells { get; set; } = true;
         public bool IsFree { get; set; }
 
+        /// <summary>For "casts it if able": there is no way to take it back.</summary>
+        internal bool IsForced { get; set; }
+
         /// <summary>"As though it had flash."</summary>
         public bool IsAnyTime { get; set; }
 

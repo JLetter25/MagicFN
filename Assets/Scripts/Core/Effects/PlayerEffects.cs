@@ -34,8 +34,8 @@ namespace Commander.Core.Effects
             {
                 context.CurrentPlayerId = player.PlayerId;
                 var count = Math.Max(0, _count.Evaluate(context));
-                if (Draws.CanBeReplaced(context.State, player, context.UsedDraws)) foreach (var request in Draws.Draw(context.State, context.Game, player, count, context.UsedDraws)) yield return request;
-                else context.Game.DrawCards(player.PlayerId, count);
+                if (Draws.CanBeReplaced(context.State, player, context.DrawHistory)) foreach (var request in Draws.Draw(context.State, context.Game, player, count, context.DrawHistory)) yield return request;
+                else context.Game.DrawCards(player.PlayerId, count, context.DrawHistory);
                 total += count;
             }
             // "For each card drawn this way" is about what these players drew.

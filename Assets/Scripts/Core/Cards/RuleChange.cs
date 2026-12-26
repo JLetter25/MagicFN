@@ -421,6 +421,9 @@ namespace Commander.Core.Cards
         /// <summary>For "while your library has no cards in it".</summary>
         internal bool OnlyWithoutLibrary { get; set; }
 
+        /// <summary>For DrawsOtherwise: "The first time you would draw a card each turn".</summary>
+        internal bool OnlyFirstDraw { get; set; }
+
         /// <summary>For PlayFromZone: only cards exiled with the permanent, whoever owns them.</summary>
         internal bool OnlyExiledWithIt { get; set; }
 

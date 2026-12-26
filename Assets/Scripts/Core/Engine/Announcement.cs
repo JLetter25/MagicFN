@@ -386,8 +386,8 @@ namespace Commander.Core.Engine
             return available < price ? $"{name} costs {price} mana, and you have {available} left." : $"Your mana is not of the right kind for {name}.";
         }
 
-        /// <summary>The Equipment that gave the ability and is unattached for it.</summary>
-        internal CardInstance FindUnattached(Cost cost) => State.Battlefield.FirstOrDefault(o => o.AttachedToId == Card.InstanceId && o.Name == cost.UnattachesNamed);
+        /// <summary>The Equipment that gave the ability and is unattached or exiled for it.</summary>
+        internal CardInstance FindGiver(Cost cost) => State.Battlefield.FirstOrDefault(o => o.AttachedToId == Card.InstanceId && o.Name == cost.UsesGiver);
 
         /// <summary>Checks everything about the costs except mana.</summary>
         public string FindCostProblem()
@@ -397,7 +397,7 @@ namespace Commander.Core.Engine
                 if (cost.TapsSource && Card.IsTapped) return $"{Card.Name} is already tapped.";
                 if (cost.TapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.UnattachesSource && Card.AttachedToId == null) return $"{Card.Name} is not attached to anything.";
-                if (cost.UnattachesNamed != null && FindUnattached(cost) == null) return $"{cost.UnattachesNamed} is not attached to {Card.Name}.";
+                if (cost.UsesGiver != null && FindGiver(cost) == null) return $"{cost.UsesGiver} is not attached to {Card.Name}.";
                 if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
@@ -645,6 +645,12 @@ namespace Commander.Core.Engine
         /// <summary>The mana to spend with the current choices, or null.</summary>
         public IReadOnlyList<ManaUnit> FindPayment() =>
             Mana != null && Mana.TryPay(Player.ManaPool, GetTerms(X, PhyrexianPaidWithLife), out var payment) ? payment : null;
+
+        /// <summary>
+        /// For "casts it if able": whether the player has to cast it this way. Nobody has to tap anything for mana, or to show that a hidden
+        /// card fits (118.8c).
+        /// </summary>
+        internal bool IsOwed => (Mana == null || FindPayment() != null) && Costs.All(c => new[] { c.Discard, c.Exile, c.Reveal }.All(f => f == null || f.IsAnyCard));
 
         /// <summary>"Each spell that would cost less than three mana to cast costs three mana to cast": what is missing is generic mana.</summary>
         private int FindExtraGeneric(int x, int phyrexianPaidWithLife)

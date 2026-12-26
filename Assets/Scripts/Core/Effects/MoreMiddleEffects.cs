@@ -275,6 +275,17 @@ namespace Commander.Core.Effects
             c.Game.Attach(ask.CardId.Value, host.InstanceId);
         }
 
+        /// <summary>"Draw a card and reveal it." Nothing is revealed when something else happens instead of the draw.</summary>
+        public static IEnumerable<ChoiceRequest> DrawAndReveal(EffectContext c)
+        {
+            var before = c.State.Moves.Count;
+            c.Game.DrawCards(c.ControllerId, 1);
+            if (c.State.IsMoveOpen) yield return null;
+            c.Selected.Clear();
+            c.Selected.AddRange(c.State.Moves.Skip(before).Where(o => o.From == ZoneType.Library && o.To == ZoneType.Hand && o.Card.OwnerId == c.ControllerId).Select(o => o.Card.CardId).Take(1));
+            foreach (var id in c.Selected) c.Game.Write($"{c.Controller.Name} reveals {c.State.GetCard(id).Name}.");
+        }
+
         /// <summary>For Danitha: an Aura or Equipment card from the hand or the graveyard.</summary>
         public static IEnumerable<ChoiceRequest> PutAttachedToSource(EffectContext c, CardFilter filter)
         {

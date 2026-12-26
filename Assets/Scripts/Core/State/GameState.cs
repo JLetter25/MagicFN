@@ -135,8 +135,11 @@ namespace Commander.Core.State
         internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
         internal List<HeldMove> HeldMoves { get; } = new List<HeldMove>();
 
-        /// <summary>Whether somebody still has to decide where a card goes.</summary>
-        internal bool IsMoveOpen => CommanderMoves.Count > 0 || HeldMoves.Count > 0;
+        /// <summary>Draws that somebody still has to be asked about, because something else may happen instead.</summary>
+        internal List<HeldDraw> HeldDraws { get; } = new List<HeldDraw>();
+
+        /// <summary>Whether somebody still has to decide where a card goes, or what happens instead of drawing one.</summary>
+        internal bool IsMoveOpen => CommanderMoves.Count > 0 || HeldMoves.Count > 0 || HeldDraws.Count > 0;
 
         /// <summary>
         /// Cards that have just been drawn and have an ability for being revealed: their own, which is miracle, or one of a permanent.
@@ -272,7 +275,7 @@ namespace Commander.Core.State
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
             {
-                _stack, CommanderMoves, HeldMoves, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, TemporaryCopies, LastingCopies,
+                _stack, CommanderMoves, HeldMoves, HeldDraws, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, TemporaryCopies, LastingCopies,
                 DelayedTriggers, History, PastTurns, Moves, ExtraPhases, RuleEffects, PlayPermissions, StrayTokens
             }) list.Clear();
             CombatDamageThisGame.Clear();
@@ -498,6 +501,35 @@ namespace Commander.Core.State
 
         /// <summary>What goes on top of a library, the topmost card last.</summary>
         public List<CardInstance> ToLibrary { get; } = new List<CardInstance>();
+    }
+
+    /// <summary>Draws in the middle of an effect that wait until their player has decided what happens instead.</summary>
+    internal sealed class HeldDraw
+    {
+        public HeldDraw(int playerId, int count, IReadOnlyCollection<CardInstance> thieves)
+        {
+            PlayerId = playerId;
+            Count = count;
+            Thieves = thieves;
+        }
+
+        public int PlayerId { get; }
+        public int Count { get; }
+
+        /// <summary>What has already changed who draws, or null.</summary>
+        public IReadOnlyCollection<CardInstance> Thieves { get; }
+    }
+
+    /// <summary>What has already been done to a draw by effects that replace it. None of them does that twice (614.5).</summary>
+    public sealed class DrawHistory
+    {
+        internal List<(CardInstance Source, RuleChange Rule)> Used { get; } = new List<(CardInstance, RuleChange)>();
+
+        /// <summary>What has already changed who draws, or null.</summary>
+        internal IReadOnlyCollection<CardInstance> Thieves { get; set; }
+
+        /// <summary>For what happens instead of the first draw of a turn: the next draw that is part of it is still the first.</summary>
+        internal bool IsFirst { get; set; }
     }
 
     /// <summary>For a spell: "exile it instead of putting it into its owner's graveyard" and what else is said so.</summary>

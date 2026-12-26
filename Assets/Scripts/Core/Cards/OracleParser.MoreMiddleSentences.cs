@@ -392,14 +392,7 @@ namespace Commander.Core.Cards
             new Rule("draw a card and reveal it", (p, m) =>
             {
                 p._scope.Mention(CardSet.Selected);
-                return new Act(c =>
-                {
-                    var before = c.State.Moves.Count;
-                    c.Game.DrawCards(c.ControllerId, 1);
-                    c.Selected.Clear();
-                    c.Selected.AddRange(c.State.Moves.Skip(before).Where(o => o.From == ZoneType.Library && o.To == ZoneType.Hand && o.Card.OwnerId == c.ControllerId).Select(o => o.Card.CardId).Take(1));
-                    foreach (var id in c.Selected) c.Game.Write($"{c.Controller.Name} reveals {c.State.GetCard(id).Name}.");
-                });
+                return new Script(MiddleScripts.DrawAndReveal);
             }),
             new Rule("remove a number of loyalty counters equal to (?<x>[^.]+?) from ~", (p, m) => p.ParseExpression(m.Groups["x"].Value) is Amount much
                 ? new Act(c => c.Game.AddCounters(c.Source.InstanceId, CounterType.Loyalty, -Math.Min(c.Source.GetCounters(CounterType.Loyalty), much.Evaluate(c)))) : null),

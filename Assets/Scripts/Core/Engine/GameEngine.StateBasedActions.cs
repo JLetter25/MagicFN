@@ -277,11 +277,7 @@ namespace Commander.Core.Engine
             PassOnInitiative();
 
             // Nobody is left to finish what one of them was doing.
-            if (_process != null && State.GetPlayer(_processOwnerId).HasLost)
-            {
-                _process = null;
-                _request = null;
-            }
+            if (_process != null && State.GetPlayer(_processOwnerId).HasLost) StopProcess();
 
             var living = State.LivingPlayers.ToList();
             if (living.Count > 1) return;

@@ -23,6 +23,9 @@ namespace Commander.Core.Effects
 
         public string Text { get; }
 
+        /// <summary>Whether it asks for "a card" and nothing else.</summary>
+        internal bool IsAnyCard => Text == "card" || Text == "cards";
+
         /// <summary>One of them, for a question to the player who controls them: "a creature", "another artifact".</summary>
         internal string One
         {

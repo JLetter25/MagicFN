@@ -599,6 +599,7 @@ namespace Commander.Core.Effects
             yield return may;
             if (!may.IsYes) yield break;
             context.Game.DrawCards(player.PlayerId, 2);
+            if (context.State.IsMoveOpen) yield return null;
             var chosen = new List<CardInstance>();
             while (chosen.Count < 2)
             {

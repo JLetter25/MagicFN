@@ -225,8 +225,8 @@ namespace Commander.Core.Effects
         /// <summary>The value chosen for {X}.</summary>
         public int X => Item?.X ?? AnnouncedX;
 
-        /// <summary>What already took the place of the draw that this is about. It does not do so again (614.5).</summary>
-        internal List<RuleChange> UsedDraws { get; } = new List<RuleChange>();
+        /// <summary>For what happens instead of a draw: what is known about that draw. Otherwise null.</summary>
+        internal DrawHistory DrawHistory { get; set; }
 
         /// <summary>For "choose an opponent": who that is.</summary>
         internal int? ChosenPlayerId { get; set; }

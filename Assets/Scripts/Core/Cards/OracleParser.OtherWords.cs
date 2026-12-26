@@ -44,7 +44,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Whole lines
 
-        private static readonly Regex DrawsOtherwise = new Regex(@"^If you would draw a card(?<empty> while your library has no cards in it)?, (?:(?<may>you may )?instead (?<does>.+)|(?<does>[^.]+?) instead\.(?<rest>.*))$", Options);
+        private static readonly Regex DrawsOtherwise = new Regex(@"^(?:If you would draw a card(?<empty> while your library has no cards in it)?|(?<first>The first time you would draw a card each turn)), (?:(?<may>you may )?instead (?<does>.+)|(?<does>[^.]+?) instead\.(?<rest>.*))$", Options);
         private static readonly Regex ActivateOnlyIt = new Regex(@"^(?<start>.+ Activate only if )it(?<rest> has .+)$", Options);
 
         private static readonly Regex FromExileToo = new Regex(@"^You may cast ~ from (?<grave>your graveyard or from )?exile\.$", Options);
@@ -60,7 +60,7 @@ namespace Commander.Core.Cards
                 var isUsable = does != null && _scope.Targets.Count == 0 && !_scope.UsesX;
                 _scope = scope;
                 if (!isUsable) return false;
-                var rule = new RuleChange(RuleType.DrawsOtherwise) { Player = Side.You, Instead = does, IsChoice = match.Groups["may"].Success, OnlyWithoutLibrary = match.Groups["empty"].Success };
+                var rule = new RuleChange(RuleType.DrawsOtherwise) { Player = Side.You, Instead = does, IsChoice = match.Groups["may"].Success, OnlyWithoutLibrary = match.Groups["empty"].Success, OnlyFirstDraw = match.Groups["first"].Success };
                 _behavior.Statics.Add(new StaticAbility(line) { Rule = rule });
                 return true;
             }

@@ -27,6 +27,12 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OddSentences =
         {
+            new Rule("(?<cards>it|that creature) gains ~'s other abilities", (p, m) => p.On(m, cards => new Act(c => SeldomRare.HandOnAbilities(c, cards)))),
+            new Rule("for as long as (?:it|that card) remains exiled, (?<cards>it|that card) has \"You may cast (?:~|this card) from exile(?: as long as (?<if>[^\"]+?))?\\.\"", (p, m) =>
+            {
+                var condition = m.Groups["if"].Success ? p.ParseCondition(m.Groups["if"].Value) : null;
+                return m.Groups["if"].Success && condition == null ? null : p.On(m, cards => new Act(c => SeldomRare.LetOwnersCast(c, cards, condition)));
+            }),
             // Mana abilities are activated abilities as well.
             new Rule("(?<first>this turn, )?(?<who>that player|target player|target opponent) can't cast spells or activate abilities(?<open> and plays with their hand revealed)?(?<last> this turn)?", (p, m) =>
                 m.Groups["first"].Success == m.Groups["last"].Success || !(p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who) ? null
@@ -75,6 +81,8 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OddPassages =
         {
+            new Rule(@"That player exiles the top card of their library\. If it's a land card, the player puts it onto the battlefield\. Otherwise, the player casts it without paying its mana cost if able\.",
+                (p, m) => p._scope.ThatPlayer is PlayerSet who ? new Script(c => SeldomLine.PlayFromTop(c, who)) : null),
             // Bronzehide Lion, Harold and Bob
             new Rule("Return (?:it|~) to the battlefield\\. It's an Aura enchantment with enchant (?<what>[^\"]+?) and \"(?<quote>.+?)[,.]?\"(?:,? and it| ~) loses all other abilities\\.", (p, m) =>
             {

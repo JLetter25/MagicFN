@@ -17,13 +17,14 @@ namespace Commander.Core.Engine
         private void DrawCards(PlayerState player, int count, IReadOnlyCollection<CardInstance> thieves = null)
         {
             if (player.HasLost || count <= 0) return;
+            if (State.Step != TurnStep.Setup) player.LastDrawTurn = State.TurnNumber;
             if (State.Step != TurnStep.Setup && State.FindRules(RuleType.StealsDraws, player).FirstOrDefault(r => thieves?.Contains(r.Source) != true) is ActiveStatic thief && thief.Source != null)
             {
                 var own = IsFirstDrawInDrawStep(player) ? 1 : 0;
                 if (count > own)
                 {
                     WriteLog($"{thief.Source.Name} draws for {State.GetPlayer(thief.ControllerId).Name} instead of {player.Name}.");
-                    DrawCards(State.GetPlayer(thief.ControllerId), count - own, (thieves ?? Array.Empty<CardInstance>()).Concat(new[] { thief.Source }).ToList());
+                    DrawOrHold(State.GetPlayer(thief.ControllerId), count - own, (thieves ?? Array.Empty<CardInstance>()).Concat(new[] { thief.Source }).ToList());
                 }
                 count = Math.Min(own, count);
                 if (count == 0) return;
@@ -31,7 +32,7 @@ namespace Commander.Core.Engine
             if (State.Step != TurnStep.Setup && count > 1 && State.FindRules(RuleType.SharesDraws, player).Select(r => (ActiveStatic?)r).FirstOrDefault() is ActiveStatic sharer)
             {
                 WriteLog($"{sharer.Source.Name}: {State.GetPlayer(sharer.ControllerId).Name} and {player.Name} each draw a card instead.");
-                DrawCards(State.GetPlayer(sharer.ControllerId), 1, thieves);
+                DrawOrHold(State.GetPlayer(sharer.ControllerId), 1, thieves);
                 count = 1;
             }
             if (State.Step != TurnStep.Setup)
@@ -715,7 +716,28 @@ namespace Commander.Core.Engine
 
         void IGameEffects.ChangeLife(int playerId, int change) => ChangeLife(State.GetPlayer(playerId), change);
 
-        void IGameEffects.DrawCards(int playerId, int count) => DrawCards(State.GetPlayer(playerId), count);
+        void IGameEffects.DrawCards(int playerId, int count, DrawHistory history)
+        {
+            if (history == null) DrawOrHold(State.GetPlayer(playerId), count);
+            else DrawCards(State.GetPlayer(playerId), count, history.Thieves);
+        }
+
+        /// <summary>Whoever can do something else instead of drawing is asked first.</summary>
+        private void DrawOrHold(PlayerState player, int count, IReadOnlyCollection<CardInstance> thieves = null)
+        {
+            if (count > 0 && !player.HasLost && (State.HeldDraws.Count > 0 || Draws.CanBeReplaced(State, player))) State.HeldDraws.Add(new HeldDraw(player.PlayerId, count, thieves));
+            else DrawCards(player, count, thieves);
+        }
+
+        /// <summary>What an effect is in the middle of waits until these draws are done.</summary>
+        private void StartHeldDraws()
+        {
+            var held = State.HeldDraws.ToList();
+            State.HeldDraws.Clear();
+            _interrupted.Push((_process, _request));
+            _request = null;
+            _process = held.SelectMany(d => Draws.Draw(State, this, State.GetPlayer(d.PlayerId), d.Count, new DrawHistory { Thieves = d.Thieves })).GetEnumerator();
+        }
 
         void IGameEffects.Discard(int playerId, IReadOnlyList<int> cardIds) => DiscardCards(State.GetPlayer(playerId), FindCards(cardIds));
 

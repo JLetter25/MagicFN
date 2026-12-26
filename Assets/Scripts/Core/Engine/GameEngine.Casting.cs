@@ -146,9 +146,17 @@ namespace Commander.Core.Engine
         {
             if (ways.Count == 0) yield break;
             var spell = ways[0];
+            var isForced = spell.Permission?.IsForced == true;
+            if (isForced && !ways.Any(w => w.IsOwed))
+            {
+                var may = ChoiceRequest.YesOrNo(player.PlayerId, $"You do not have to cast {spell.Face.Name}, because it still costs something. Cast it?", card.InstanceId, $"Cast {spell.Face.Name}", "Don't cast it");
+                yield return may;
+                if (!may.IsYes) yield break;
+            }
+            var cancel = isForced ? Array.Empty<ChoiceOption>() : new[] { CreateCancel() };
             if (ways.Count > 1)
             {
-                var options = ways.Select((w, i) => new ChoiceOption((ways.Any(o => o.Face != w.Face) ? w.Face.Name + ": " : "") + DescribeWay(w), value: i)).Concat(new[] { CreateCancel() });
+                var options = ways.Select((w, i) => new ChoiceOption((ways.Any(o => o.Face != w.Face) ? w.Face.Name + ": " : "") + DescribeWay(w), value: i)).Concat(cancel);
                 var ask = new ChoiceRequest(ChoiceType.CastingOption, player.PlayerId, $"How do you want to cast {spell.Face.Name}?", options, card.InstanceId);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
@@ -156,7 +164,7 @@ namespace Commander.Core.Engine
             }
 
             var choices = new Outcome();
-            foreach (var request in MakeChoices(spell, action?.Modes ?? Array.Empty<int>(), action?.X, action?.Targets ?? Array.Empty<GameTarget>(), action?.PhyrexianPaidWithLife, true, choices)) yield return request;
+            foreach (var request in MakeChoices(spell, action?.Modes ?? Array.Empty<int>(), action?.X, action?.Targets ?? Array.Empty<GameTarget>(), action?.PhyrexianPaidWithLife, !isForced, choices)) yield return request;
             if (!choices.IsSuccess) yield break;
             PlayerState gifted = null;
             if (spell.Option?.IsGift == true)
@@ -165,7 +173,7 @@ namespace Commander.Core.Engine
                 gifted = opponents[0];
                 if (opponents.Count > 1)
                 {
-                    var ask = new ChoiceRequest(ChoiceType.Player, player.PlayerId, $"{spell.Face.Name}: who gets the gift?", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)).Concat(new[] { CreateCancel() }), card.InstanceId);
+                    var ask = new ChoiceRequest(ChoiceType.Player, player.PlayerId, $"{spell.Face.Name}: who gets the gift?", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)).Concat(cancel), card.InstanceId);
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break;
                     gifted = State.GetPlayer(ask.Value);
@@ -786,7 +794,7 @@ namespace Commander.Core.Engine
             if (a.Costs.Any(c => c.SacrificesSource)) a.CostCards.Add((CostKind.Sacrifice, a.Card.InstanceId));
             if (a.Costs.Any(c => c.DiscardsSource)) a.CostCards.Add((CostKind.Discard, a.Card.InstanceId));
             if (a.Costs.Any(c => c.DiscardsHand)) a.CostCards.AddRange(a.Player.Hand.Where(c => c != a.Card).Select(c => (CostKind.Discard, c.InstanceId)));
-            a.CostCards.AddRange(a.Costs.Where(c => c.UnattachesNamed != null).Select(c => (CostKind.Unattach, a.FindUnattached(c).InstanceId)));
+            a.CostCards.AddRange(a.Costs.Where(c => c.UsesGiver != null).Select(c => (c.GiverKind, a.FindGiver(c).InstanceId)));
             var paid = a.CostCards.Select(c => (c.Kind, new CardSnapshot(State.GetCard(c.CardId)))).ToList();
             if (item != null) item.PaidCards = paid;
             if (outcome != null) outcome.PaidCards = paid;

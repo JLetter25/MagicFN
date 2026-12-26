@@ -63,7 +63,7 @@ namespace Commander.Core.Engine
         void IGameEffects.TurnFaceDown(int cardId)
         {
             var card = State.GetCard(cardId);
-            // Double-faced and meld cards cannot be turned face down (712.16, 713.7).
+            // Double-faced and meld cards cannot be turned face down (712.13).
             if (card.Zone != ZoneType.Battlefield || card.IsFaceDown || card.Definition.Layout == "transform" || card.Definition.Layout == "modal_dfc" || card.Definition.Layout == "meld") return;
             var name = card.Name;
             card.FaceWhenUp = card.CurrentFaceIndex;

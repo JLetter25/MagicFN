@@ -258,12 +258,12 @@ namespace Commander.Tests
             game.GiveMana(0, "C");
             game.Use(0, bracelet, "Equip", At(bear));
             game.ResolveStack();
-            Assert.That(bear.Effective.Power, Is.EqualTo((int?)3));
+            Assert.That(bear.Effective.Power, Is.EqualTo(3));
             game.GiveMana(0, "CCCCCCCCCCC");
             Assert.That(CanUse(game, 0, bear, "You control target opponent"), Is.False, "It costs 12 with 3 power.");
             game.GiveMana(0, "C");
             game.Use(0, bear, "You control target opponent", At(2));
-            Assert.That((bracelet.Zone, game.Player(0).ManaPool.Total, bear.Effective.Power), Is.EqualTo((ZoneType.Exile, 0, (int?)2)));
+            Assert.That((bracelet.Zone, game.Player(0).ManaPool.Total, bear.Effective.Power), Is.EqualTo((ZoneType.Exile, 0, 2)));
             game.ResolveStack();
             game.AdvanceTo(TurnStep.PrecombatMain, 1);
             Assert.That(game.Player(1).ControlledById, Is.Null);

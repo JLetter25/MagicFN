@@ -204,7 +204,7 @@ namespace Commander.Tests
             game.ResolveStack();
             Assert.That((game.State.PendingChoice.PlayerId, string.Join("|", game.Options)), Is.EqualTo((1, "Attack P2|Attack P3|Change nothing")));
             game.Say("Attack P2");
-            Assert.That((goat.AttackTarget.PlayerId, Counters(goat), game.Player(0).Life), Is.EqualTo((2, 3, 41)), "Nothing triggers because of an attack.");
+            Assert.That((goat.AttackTarget.PlayerId, Counters(goat), game.Player(0).Life), Is.EqualTo(((int?)2, 3, 41)), "Nothing triggers because of an attack.");
 
             // The one it attacks now may send it back.
             PassTo(game, 2);
@@ -212,7 +212,7 @@ namespace Commander.Tests
             game.Use(2, goat, "reselect");
             game.ResolveStack();
             game.Say("Attack P1");
-            Assert.That((goat.AttackTarget.PlayerId, Counters(goat)), Is.EqualTo((1, 4)));
+            Assert.That((goat.AttackTarget.PlayerId, Counters(goat)), Is.EqualTo(((int?)1, 4)));
             game.AdvanceTo(TurnStep.DeclareBlockers, 0);
             game.GiveMana(1, "CC");
             PassTo(game, 1);
@@ -475,7 +475,7 @@ namespace Commander.Tests
             var game = StartToDivide();
             var (thrasta, walker) = (game.Put(0, Real("Thrasta, Tempest's Roar")), game.Put(1, Walker()));
             game.Put(1, MockDecks.Card("March", "{U}", "Enchantment", "Planeswalkers you control are 2/6 creatures in addition to their other types."));
-            Assert.That((walker.IsCreature, walker.Effective.Toughness), Is.EqualTo((true, (int?)6)), "This test needs a planeswalker that fights.");
+            Assert.That((walker.IsCreature, walker.Effective.Toughness), Is.EqualTo((true, 6)), "This test needs a planeswalker that fights.");
             game.Fight(thrasta, At(walker));
             game.PassAround();
             Assert.That(Offers(game), Is.EqualTo("4 Walker+3 P1 or 7 Walker"));
@@ -522,7 +522,7 @@ namespace Commander.Tests
             test.Fight(thrasta, At(walker));
             var game = new TableGame(test.Engine);
             for (var i = 0; i < 2000 && game.YourDecision != DecisionType.AssignDamage && !game.IsOver; i++) game.Tick(0.1f);
-            Assert.That((game.YourDecision, game.Prompt.Contains("tramples over a planeswalker"), game.Explanation.Contains("the planeswalker as much as its loyalty")), Is.EqualTo(((DecisionType?)DecisionType.AssignDamage, true, true)));
+            Assert.That((game.YourDecision, game.Prompt.Contains("tramples over a planeswalker"), game.Explanation.Contains("the planeswalker as much as its loyalty")), Is.EqualTo((DecisionType.AssignDamage, true, true)));
         }
 
         // ---------------------------------------------------------------- Enduring Angel: not dead yet
@@ -540,7 +540,7 @@ namespace Commander.Tests
             game.Resolve(0, Drain(9), "B", At(0));
             game.ResolveStack();
             Assert.That((game.Player(0).Life, game.Player(0).HasLost, angel.CurrentFaceIndex, angel.Name, game.Player(1).Life), Is.EqualTo((3, false, 1, "Angelic Enforcer", 40)), "The life total goes up by one.");
-            Assert.That((angel.Effective.Power, angel.Effective.Toughness), Is.EqualTo(((int?)3, (int?)3)));
+            Assert.That((angel.Effective.Power, angel.Effective.Toughness), Is.EqualTo((3, 3)));
 
             // The other side does not do that again.
             game.Resolve(0, Drain(3), "B", At(0));

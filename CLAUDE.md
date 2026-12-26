@@ -181,6 +181,8 @@ cards that need something of their own.
 | Awaken, gravestorm, enlist, X as a loyalty cost, abilities of emblems, and about 400 more wordings of seldom played cards | Done, in `SeldomSentencesTests`, read by the newer `OracleParser.Seldom*.cs` (Deeds, Twists, Steps, Lines, Offers, Rest, Ends). Like the older ones, they are only used for lines that nothing else explains. |
 | "You may X. If you do, Y" when X is impossible | Done, in `ImpossibleChoiceTests`. `Effect.IsPossible` says it, and `IfYouDo` is the cost with what follows. A new effect that can be impossible needs its own `IsPossible`, and an `Act` or `Script` its `Needs`. |
 | Loyalty abilities, two-faced cards, Classes and Sagas of less played cards, revealed hands, attacks and blocks that need everybody, spells from piles of several players | Done, in `MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`, read by `OracleParser.LateMiddle*.cs`, `OracleParser.LateWordings.cs` and `OracleParser.LateMechanics.cs`. The rules in `LateMiddle` are only used for lines that nothing else explains. |
+| What was left of the seldom played cards: restarting the game, copies of cards that are not in the game, trample over planeswalkers, targets that somebody else chooses, colors and types of cards in every zone, piles that lie face down, what goes on top of a library instead of into a graveyard | Done, in `SeldomSentencesTests.Own*.cs`, `.Odd*.cs` and `RestartTests`, read by `OracleParser.SeldomOwn*.cs` and `OracleParser.SeldomRare*.cs`. `GameState.HeldDraws` and `HeldMoves` are draws and moves in the middle of an effect that a player may replace, `CopiesForAWhile` copies that end, and `Origin` which card an ability came from. |
+| Hands and top cards of opponents that you may see | Done. They lie on the table as a pile or an open card (`TableCard.IsPile`, `SeatView.FindPile`). `CardNotes` writes on a card what it has noted. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
 | Card image preview on the rules screen | Missing there. The card table, the main menu and the import screen have one. The last two share `CardPreview`, which can be used here too. |
 | Clipped card labels on the rules screen ("3 x Island") | Not changed yet |
@@ -193,11 +195,12 @@ cards that need something of their own.
 | First 2,000 | 1,678 | 2,000 | 0 | 0 |
 | First 3,500 | 2,531 | 3,499 | 1 | 0 |
 | First 7,000 | not measured | 6,927 | 56 | 17 |
-| First 10,500 | not measured | 10,304 | 146 | 50 |
+| First 10,500 | not measured | 10,426 | 56 | 18 |
 
-What each of the last 3,391 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
-in random games. That and the tests found about a hundred and eighty errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
-cards. Of the first 3,500 only Karn, the Great Creator is left, which needs cards from outside the game. The rest are mostly cards with a wording of their own.
+What each of the last 3,513 new Full cards did was printed with `Commander.Tools watch` and read next to its text, and they were played
+in random games. That and the tests found about two hundred errors, which are fixed. Of the older ones 84 were picked at random and read the same way, with one error. "Full" alone only means that the text was understood, so do this for new
+cards. Of the first 3,500 only Karn, the Great Creator is left, and of places 7,001 to 10,500 only Mastermind's Acquisition. Both need cards from outside the game, which a Commander game does not
+have (rule 903.11), so they were left out on purpose. The other 72 lie between places 3,501 and 7,000.
 
 ### How the card table (PR 3) fits step 4
 
@@ -208,7 +211,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 80 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 82 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -249,6 +252,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   sets off triggered abilities that no test game had set off before (`QuietTriggerTests`). It changes only `Core` and tests, and nothing on the screen or in the messages. Not compiled in Unity yet.
 - Pull request 80 makes 155 more cards Full, nearly all of them between places 3,501 and 7,000 (`MoreMiddleWordsTests.Sixth.cs` to `.Ninth.cs`), and asks nobody about something impossible
   (`ImpossibleChoiceTests`). On the screen only a revealed hand is new, in the details of its player (`SeatView.Details`). The messages are the same, so `Protocol.Version` stays 10. Not compiled in Unity yet.
+- Pull request 81 is the skill in `.claude/skills/run-magicfn`, which runs the real app without Unity.
+- Pull request 82 makes 122 more cards Full, all but one that were left of places 7,001 to 10,500, with the rules that they need and corrections for cards that worked before (`CHANGELOG.md` lists them).
+  `Protocol.Version` is 11, because a guest is asked new questions and is shown open hands and top cards. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, and
@@ -296,7 +302,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 4,860 cards and `RealTwoFacedCards.cs` that of about 215 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 4,970 cards and `RealTwoFacedCards.cs` that of about 220 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.

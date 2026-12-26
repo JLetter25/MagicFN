@@ -31,12 +31,12 @@ namespace Commander.Tests
             game.GiveMana(0, "CCCC");
             game.Use(0, aegis, "Equip", At(bear));
             game.ResolveStack();
-            Assert.That((bear.Name, bear.Effective.Power, bear.HasKeyword(Keyword.Flying), Counters(bear), bear.ControllerId), Is.EqualTo(("Giant", (int?)6, true, 1, 0)), "Its own counter stays, and that of the exiled one is gone.");
+            Assert.That((bear.Name, bear.Effective.Power, bear.HasKeyword(Keyword.Flying), Counters(bear), bear.ControllerId), Is.EqualTo(("Giant", 6, true, 1, 0)), "Its own counter stays, and that of the exiled one is gone.");
             Assert.That(game.State.PendingTriggers, Is.Empty);
 
             game.Use(0, aegis, "Equip", At(elf));
             game.ResolveStack();
-            Assert.That((bear.Name, bear.Effective.Power, elf.Name, elf.Effective.Power), Is.EqualTo(("Bear", (int?)3, "Giant", (int?)5)));
+            Assert.That((bear.Name, bear.Effective.Power, elf.Name, elf.Effective.Power), Is.EqualTo(("Bear", 3, "Giant", 5)));
 
             game.Resolve(0, MockDecks.Card("Smash", "{R}", "Instant", "Destroy target artifact."), "R", At(aegis));
             Assert.That((elf.Name, giant.Zone, giant.ControllerId, Counters(giant)), Is.EqualTo(("Elf", ZoneType.Battlefield, 1, 0)));
@@ -91,7 +91,7 @@ namespace Commander.Tests
             game.GiveMana(0, "CCCC");
             game.Use(0, aegis, "Equip", At(bear));
             game.ResolveStack("Copy Dwarf");
-            Assert.That((bear.Name, bear.Effective.Toughness), Is.EqualTo(("Dwarf", (int?)2)));
+            Assert.That((bear.Name, bear.Effective.Toughness), Is.EqualTo(("Dwarf", 2)));
             game.Use(0, aegis, "Equip", At(elf));
             game.ResolveStack("Copy Giant");
             Assert.That((bear.Name, elf.Name), Is.EqualTo(("Bear", "Giant")));
@@ -143,9 +143,9 @@ namespace Commander.Tests
             game.Use(0, koh, "Choose a creature card");
             game.ResolveStack();
             Assert.That((life - game.Player(0).Life, koh.Effective.ManaOptions.Count, koh.Effective.Activated.Count), Is.EqualTo((1, 1, 2)));
-            Assert.That((koh.HasKeyword(Keyword.Flying), bear.Effective.Power, koh.Effective.Keywords.Count(k => k.StartsWith("Ward"))), Is.EqualTo((false, (int?)2, 1)), "Neither flying nor the bonus is an activated or triggered ability.");
+            Assert.That((koh.HasKeyword(Keyword.Flying), bear.Effective.Power, koh.Effective.Keywords.Count(k => k.StartsWith("Ward"))), Is.EqualTo((false, 2, 1)), "Neither flying nor the bonus is an activated or triggered ability.");
             game.Resolve(0, Hymn, "W");
-            Assert.That(koh.Effective.Power, Is.EqualTo((int?)7), "Prowess");
+            Assert.That(koh.Effective.Power, Is.EqualTo(7), "Prowess");
 
             game.Resolve(0, Murder, "B", At(fan));
             Finish(game, "Yes", "Exile");

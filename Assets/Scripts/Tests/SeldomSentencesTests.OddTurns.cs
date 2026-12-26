@@ -94,7 +94,7 @@ namespace Commander.Tests
             var arlinn = game.Resolve(0, TwoFaced("Arlinn, the Pack's Hope"), "RGCC");
             // The second player casts nothing in their own turn.
             game.AdvanceTo(TurnStep.Upkeep, 2);
-            Assert.That((game.State.IsNight, arlinn.Name), Is.EqualTo((true, "Arlinn, the Moon's Fury")));
+            Assert.That((game.State.IsNight, arlinn.Name), Is.EqualTo(((bool?)true, "Arlinn, the Moon's Fury")));
             game.AdvanceTo(TurnStep.PrecombatMain, 0);
             game.Use(0, arlinn, "becomes a 5/5 Werewolf");
             game.ResolveStack();

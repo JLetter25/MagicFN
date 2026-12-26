@@ -303,8 +303,7 @@ namespace Commander.Core.Cards
             if (tapped.Success)
             {
                 var isPower = tapped.Groups["stat"].Value.Equals("power", StringComparison.OrdinalIgnoreCase);
-                return new Amount(text, c => c.Paid.Where(p => p.Kind == CostKind.Tap).Select(p => p.Card).Take(1).Select(old => c.State.GetCard(old.CardId) is var now && now.ZoneChangeCount == old.ZoneChangeCount
-                    ? isPower ? now.Power : now.Toughness : isPower ? old.Power : old.Toughness).Sum());
+                return new Amount(text, c => c.Paid.Where(p => p.Kind == CostKind.Tap).Take(1).Select(p => c.Update(p.Card)).Sum(o => isPower ? o.Power : o.Toughness));
             }
             if (CursesOnThem.IsMatch(text) && _scope.ThatPlayer is PlayerSet cursed)
             {

@@ -648,6 +648,13 @@ namespace Commander.Tests
                 Card("Defiant Thundermaw", "", "Creature — Dragon",
                     "Flying, trample\nWhenever a Dragon you control attacks, it deals 2 damage to any target.", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Invasion of Theros", "{2}{W}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\n" +
+                    "When this Siege enters, search your library for an Aura, God, or Demigod card, reveal it, put it into your hand, then shuffle.", defense: "4"),
+                Card("Ephara, Ever-Sheltering", "", "Legendary Enchantment Creature — God",
+                    "Ephara has lifelink and indestructible as long as you control at least three other enchantments.\nWhenever another enchantment you control " +
+                    "enters, draw a card.", "4", "4")),
+            TestCards.TwoFaced("transform",
                 Card("Invasion of Zendikar", "{3}{G}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
                     "transformed.)\nWhen this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.", defense: "3"),

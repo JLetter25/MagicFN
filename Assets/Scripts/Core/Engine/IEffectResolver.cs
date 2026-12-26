@@ -184,6 +184,9 @@ namespace Commander.Core.Engine
         /// <summary>The permanent stays tapped in its controller's next untap step.</summary>
         void SkipNextUntap(int cardId);
 
+        /// <summary>For "creatures target player controls don't untap during that player's next untap step", whichever they are by then.</summary>
+        void SkipNextUntap(int playerId, Func<CardInstance, bool> which);
+
         /// <summary>For "You have no maximum hand size for the rest of the game."</summary>
         void RemoveMaximumHandSize(int playerId);
         void CreateEmblem(int playerId, CardDefinition emblem);

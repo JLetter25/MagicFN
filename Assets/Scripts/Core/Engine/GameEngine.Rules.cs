@@ -58,6 +58,8 @@ namespace Commander.Core.Engine
             if (State.TryGetCard(cardId, out var card) && card.Zone == ZoneType.Battlefield) card.SkipsNextUntap = true;
         }
 
+        void IGameEffects.SkipNextUntap(int playerId, Func<CardInstance, bool> which) => State.GetPlayer(playerId).StayTapped.Add(which);
+
         void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).NoMaximumHandSizeSince = State.NextId++;
 
         void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem)

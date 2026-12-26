@@ -87,6 +87,9 @@ namespace Commander.Core.State
         /// <summary>For "skip your next untap step": one entry for each time.</summary>
         internal List<TurnStep> StepsToSkip { get; } = new List<TurnStep>();
 
+        /// <summary>For "creatures you control don't untap during your next untap step": what stays tapped then.</summary>
+        internal List<Func<CardInstance, bool>> StayTapped { get; } = new List<Func<CardInstance, bool>>();
+
         /// <summary>One in the player's own turn, plus what their permanents allow.</summary>
         public int LandPlaysRemaining => Game.ActivePlayerId != PlayerId ? 0
             : Math.Max(0, 1 + Game.FindStatics(this, s => s.ExtraLandPlays > 0 && !s.IsForEveryone).Concat(Game.FindStatics(s => s.ExtraLandPlays > 0 && s.IsForEveryone).Select(s => s.Ability))

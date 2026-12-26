@@ -332,6 +332,13 @@ namespace Commander.Core.Effects
                 : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
         }
 
+        /// <summary>A card that a cost was about, such as the creature that was tapped: as it is by now, or as it was when it left (608.2h).</summary>
+        internal CardSnapshot Update(CardSnapshot paid)
+        {
+            var card = State.GetCard(paid.CardId);
+            return card.ZoneChangeCount == paid.ZoneChangeCount ? new CardSnapshot(card) : card.LastKnown?.ZoneChangeCount == paid.ZoneChangeCount ? card.LastKnown : paid;
+        }
+
         /// <summary>How much mana was spent on spells that are gone, for an effect that happens later. By the number of the card.</summary>
         internal Dictionary<int, int> SpentBefore { get; } = new Dictionary<int, int>();
 

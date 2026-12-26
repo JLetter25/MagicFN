@@ -302,6 +302,8 @@ namespace Commander.Core.Engine
                 case TurnStep.Untap:
                     PhaseIn(active);
                     CheckDayAndNight();
+                    foreach (var card in active.Battlefield.Where(c => active.StayTapped.Any(fits => fits(c)))) card.SkipsNextUntap = true;
+                    active.StayTapped.Clear();
                     var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap).ToList();
                     var limited = FindUntapLimits(active);
                     choosable.RemoveAll(c => limited.Any(l => l.Cards.Contains(c)));

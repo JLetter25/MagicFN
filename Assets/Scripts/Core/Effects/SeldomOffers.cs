@@ -494,7 +494,7 @@ namespace Commander.Core.Effects
         /// <summary>For Cryptic Gateway.</summary>
         public static IEnumerable<ChoiceRequest> PutThroughGateway(EffectContext c)
         {
-            var tapped = c.Item.PaidCards.Where(o => o.Kind == CostKind.Tap).Select(o => o.Card.Looks).ToList();
+            var tapped = c.Item.PaidCards.Where(o => o.Kind == CostKind.Tap).Select(o => c.Update(o.Card).Looks).ToList();
             if (tapped.Count == 0) yield break;
             var options = c.Controller.Hand.Where(o => o.GetFace(0).HasType("Creature") && tapped.All(t => Subtypes.ShareCreatureType(t, o.Effective))).ToList();
             if (options.Count == 0) yield break;

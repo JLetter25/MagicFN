@@ -253,7 +253,7 @@ namespace Commander.Core.Cards
         private static readonly Regex HurtsItself = new Regex("^each (?<what>[^,]*?creature[^,]*?) deals damage to itself equal to its power$", Options);
         private static readonly Regex GraveyardOf = new Regex("^exile (?<who>target opponent|that player|defending player)'s graveyard$", Options);
         private static readonly Regex AttachAll = new Regex("^attach any number of (?<what>Equipment you control|Auras and Equipment you control) to (?<cards>.+)$", Options);
-        private static readonly Regex TheirsStayTapped = new Regex("^(?<cards>[^,]+? target (?:opponent|player) controls) don't untap during (?:that player's|their controller's) next untap step$", Options);
+        private static readonly Regex TheirsStayTapped = new Regex("^(?<cards>[^,]+?) (?<who>target (?:opponent|player)) controls don't untap during (?:that player's|their controller's) next untap step$", Options);
         private static readonly Regex ThatDeals = new Regex("^that creature (?<deals>deals .+)$", Options);
 
         private Effect ParseNearSentence(string text)
@@ -287,7 +287,16 @@ namespace Commander.Core.Cards
                 return filter == null ? null : On(other, c => new Script(x => NearScripts.AttachAny(x, filter, c)));
             }
             other = TheirsStayTapped.Match(text);
-            if (other.Success) return ParseCards(other.Groups["cards"].Value) is CardSet tapped ? new SkipUntap(tapped) : null;
+            if (other.Success)
+            {
+                // It changes the rules and not these permanents, so it is also about the ones that come later (611.2c).
+                var filter = ParsePermanents(other.Groups["cards"].Value);
+                var who = filter == null ? null : ParsePlayers(other.Groups["who"].Value);
+                return who == null ? null : new Act(c =>
+                {
+                    foreach (var player in who.Find(c).ToList()) c.Game.SkipNextUntap(player.PlayerId, card => filter.Matches(card, c));
+                });
+            }
             other = ThatDeals.Match(text);
             if (other.Success && _scope.That != null && _scope.That.Text == _scope.It?.Text) return ParseClause("it " + other.Groups["deals"].Value);
             if (text.Equals("double your life total", StringComparison.OrdinalIgnoreCase)) return new Act(c => c.Game.ChangeLife(c.ControllerId, c.Controller.Life));

@@ -223,6 +223,8 @@ namespace Commander.Core.Cards
                     if (targets == null || targets.Count == 0) return false;
                     return isOnly ? targets.All(t => IsIt(t, c)) && (!isSingle || targets.Count == 1) : targets.Any(t => IsIt(t, c));
                 });
+                // Heroic: "Whenever you cast a spell that targets this creature, put a +1/+1 counter on it."
+                if (isSource) _scope.It = _scope.This;
                 // "Gain control of those permanents" is about what the spell targets, and not about the spell.
                 if (what.StartsWith("one or more ", StringComparison.OrdinalIgnoreCase)) _scope.Those = new CardSet("those permanents", c => MiddleScripts.FindTargetsOf(c).Where(o => filter.Matches(o, c)).ToList());
                 return found;

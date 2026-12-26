@@ -1784,6 +1784,13 @@ namespace Commander.Tests
                     "Exile target creature card from your graveyard. Until the end of your next turn, you may cast that card. (Then exile this card. You may cast the " +
                     "creature later from exile.)")),
             TestCards.TwoFaced("modal_dfc",
+                Card("Tony Stark", "{1}{U}", "Legendary Creature — Human Artificer Hero",
+                    "{1}, {T}: Look at the top four cards of your library. You may reveal an artifact card from among them and put it into your hand. Put the rest " +
+                    "on the bottom of your library in a random order.\n{4}{U}{R}: Transform Tony Stark. Activate only as a sorcery.", "1", "3"),
+                Card("The Invincible Iron Man", "{4}{U}{R}", "Legendary Artifact Creature — Human Hero",
+                    "Flying, haste\nAt the beginning of combat on your turn, you may put an artifact card from your hand onto the battlefield. If it's an " +
+                    "Equipment, attach it to The Invincible Iron Man.", "5", "5")),
+            TestCards.TwoFaced("modal_dfc",
                 Card("Toralf, God of Fury", "{2}{R}{R}", "Legendary Creature — God",
                     "Trample\nWhenever a creature or planeswalker an opponent controls is dealt excess noncombat damage, Toralf deals damage equal to the excess to " +
                     "any target other than that permanent.", "5", "4"),

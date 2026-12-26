@@ -823,6 +823,7 @@ namespace Commander.Core.Engine
                 Spends = rule.Spends,
                 Gift = rule.Gift,
                 Extra = rule.Extra,
+                Name = rule.WayToCast,
                 OnceFrom = rule.IsOncePerTurn ? active.Source : null,
                 As = rule.IsOneOfEachType ? rule.Cards.Text : null,
                 From = active.Source.Name,
@@ -848,7 +849,7 @@ namespace Commander.Core.Engine
             {
                 ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, action.TapsForMana)
                     .Where(w => isTime || permission.IsAnyTime || w.Option?.IsAnyTime == true)
-                    .Where(w => action.Option == null || action.Option == (permission.Name ?? w.Option?.Name ?? CastSpell.Normally)));
+                    .Where(w => action.Option == null || action.Option == permission.Name || action.Option == (w.Option?.Name ?? permission.Name ?? CastSpell.Normally)));
             }
             return ways;
         }

@@ -960,6 +960,8 @@ namespace Commander.Core.Cards
             {
                 var abilities = ParseQuoted(m.Groups["quoted"].Value);
                 if (abilities == null) return null;
+                var pile = Regex.Match(m.Groups["cards"].Value, "^each (?<what>[a-z ]+? card) in your graveyard$", Options);
+                if (pile.Success) return !m.Groups["p"].Success && p.ParsePileCards(pile.Groups["what"].Value) is CardFilter filter ? GiveInGraveyard(m.Value, filter, abilities) : null;
                 return p.On(m, c =>
                 {
                     var (power, toughness) = m.Groups["p"].Success ? (p.ParseBonus(m.Groups["p"].Value), p.ParseBonus(m.Groups["t"].Value)) : (null, null);

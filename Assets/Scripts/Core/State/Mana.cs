@@ -110,6 +110,9 @@ namespace Commander.Core.State
         /// <summary>The kind of counter that the permanent enters with, or null.</summary>
         public string Counter { get; set; }
 
+        /// <summary>For "that artifact enters tapped".</summary>
+        public bool EntersTapped { get; set; }
+
         /// <summary>For "If you do, it gains ...": what else the permanent gets, or null.</summary>
         public Cards.Modification Change { get; set; }
 

@@ -107,6 +107,7 @@ namespace Commander.Core.Cards
         /// </summary>
         private ManaRestriction ParsePurposes(string text)
         {
+            if (_isSeldom && ParseLineRestriction(text) is ManaRestriction seldom) return seldom;
             var allowed = new List<Func<ManaPurpose, bool>>();
             var verb = "";
             foreach (var part in NextPurpose.Split(text.Replace(", or to ", " or to ")))

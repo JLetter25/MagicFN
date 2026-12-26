@@ -138,6 +138,10 @@ namespace Commander.Core.State
             string Whom(string prefix) => int.TryParse(keyword.Substring(prefix.Length), out var id) ? id == viewerId ? "you" : state.GetPlayer(id).Name : "somebody";
             if (keyword.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal)) return $"goaded by {Whom(Keyword.GoadedBy)}, so it has to attack";
             if (keyword.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal)) return $"it has to attack {Whom(Keyword.MustAttackPlayer)}";
+            if (keyword.StartsWith(Keyword.MustBlockCard, StringComparison.Ordinal))
+            {
+                return $"it has to block {(int.TryParse(keyword.Substring(Keyword.MustBlockCard.Length), out var id) && state.TryGetCard(id, out var attacker) ? attacker.Name : "a creature")}";
+            }
             if (keyword.StartsWith(Keyword.BlocksMore, StringComparison.Ordinal))
             {
                 var more = keyword.Substring(Keyword.BlocksMore.Length);

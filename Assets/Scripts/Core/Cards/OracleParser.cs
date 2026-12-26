@@ -51,6 +51,7 @@ namespace Commander.Core.Cards
 
         // What ParseModes found out about how many modes can be chosen, besides the numbers.
         private Condition _moreModesIf;
+        private bool _needsMoreModes;
         private bool _onlyNewModes;
         private bool _onlyNewModesForGood;
         private bool _hasOwnPlayers;
@@ -59,7 +60,7 @@ namespace Commander.Core.Cards
         /// <summary>Gives an ability what <see cref="ParseModes"/> has found out about the choice of its modes.</summary>
         private T WithModes<T>(T ability, int minimum, int maximum) where T : Ability
         {
-            (ability.MinimumModes, ability.MaximumModes, ability.MoreModesIf) = (minimum, maximum, _moreModesIf);
+            (ability.MinimumModes, ability.MaximumModes, ability.MoreModesIf, ability.NeedsMoreModes) = (minimum, maximum, _moreModesIf, _needsMoreModes);
             (ability.OnlyNewModes, ability.OnlyNewModesForGood, ability.HasOwnPlayerForEachMode, ability.MayChooseNoMode) = (_onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode);
             return ability;
         }
@@ -144,6 +145,9 @@ namespace Commander.Core.Cards
             /// <summary>"Those creatures" after "for each creature you control".</summary>
             public CardSet Those;
 
+            /// <summary>For "among those cards": the cards that an ability triggered for together, also after other cards were named.</summary>
+            public CardSet TriggeredTogether;
+
             /// <summary>What "destroyed this way" and "it can't be regenerated" are about.</summary>
             public DestroyPermanent Destroyed;
 
@@ -219,7 +223,9 @@ namespace Commander.Core.Cards
             // Only the lines that nothing else explains are read once more with the wordings of seldom played cards, so those can never
             // change what the lines of other cards mean.
             var again = Read(name, manaCost ?? "", typeLine, oracleText, missed, out var stillMissed);
-            return stillMissed.Count < missed.Count ? again : behavior;
+            // One long line can hold more than two short ones that were missed before.
+            int CountMissing(CardBehavior read) => read.UnimplementedLines.Sum(line => line.Length);
+            return stillMissed.Count < missed.Count && CountMissing(again) < CountMissing(behavior) ? again : behavior;
         }
 
         private static CardBehavior Read(string name, string manaCost, string typeLine, string oracleText, HashSet<string> seldomLines, out HashSet<string> missed)
@@ -236,9 +242,11 @@ namespace Commander.Core.Cards
             // The brackets only matter for cleave.
             var isCleave = oracleText?.StartsWith("Cleave ", StringComparison.Ordinal) == true;
             var text = isCleave ? oracleText.Replace("[", "").Replace("]", "") : oracleText;
+            if (seldomLines != null) text = RewordWhole(text, seldomLines);
             foreach (var line in SplitLines(text)) parser.ParseLine(line);
             if (isCleave) parser.AddCleave(oracleText);
             parser.AddBackup(oracleText);
+            parser.AddAwaken(oracleText);
             return parser.Finish();
         }
 
@@ -461,7 +469,20 @@ namespace Commander.Core.Cards
             if (_behavior.Spell != null) return false;
             if (line.StartsWith("When you cast ~, ", StringComparison.OrdinalIgnoreCase)) return TryTrigger(line);
             if (TryKickedInstead(line)) return true;
-            var modes = ParseModes(line, out var minimum, out var maximum);
+            var (minimum, maximum) = (1, 1);
+            // "Permanents destroyed this way" can be about the line before it, so they are read together first.
+            if (_spellModes.Count > 0 && line.IndexOf("this way", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                _scope = new Scope();
+                var both = ParseModes(_spellModes[_spellModes.Count - 1].Text + " " + line, out minimum, out maximum);
+                if (both?.Count == 1 && (!_scope.UsesX || _hasX || _scope.X != null))
+                {
+                    _spellModes[_spellModes.Count - 1] = both[0];
+                    return true;
+                }
+                _scope = new Scope();
+            }
+            var modes = ParseModes(line, out minimum, out maximum);
             if (modes == null && _spellModes.Count > 0)
             {
                 // "If you control three or more artifacts, exile that creature" is about the line before it.
@@ -484,7 +505,7 @@ namespace Commander.Core.Cards
         private bool TryChapter(Match match)
         {
             // Some chapters have a name.
-            var modes = ParseModes(Regex.Replace(match.Groups["text"].Value, @"^(?!Choose)[A-Z][^.\n]{1,40}? — ", ""), out var minimum, out var maximum);
+            var modes = ParseModes(Regex.Replace(match.Groups["text"].Value, @"^(?!Choose|[^—\n]*faces a villainous choice)[A-Z][^.\n]{1,40}? — ", ""), out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && _scope.X == null)) return false;
             foreach (var numeral in match.Groups["numbers"].Value.Split(new[] { ", " }, StringSplitOptions.None))
             {
@@ -564,6 +585,8 @@ namespace Commander.Core.Cards
                 less = (cheaper.Groups["turn"].Success ? new Amount("your turn", c => c.State.ActivePlayerId == c.ControllerId ? 1 : 0) : ParseCount(cheaper.Groups["each"].Value))?.Times(int.Parse(cheaper.Groups["n"].Value));
                 if (less == null) return false;
             }
+            Func<CardInstance, EffectContext, int> lessForTarget = null;
+            if (_isSeldom && Take(CostsAmountLess, out var cheaperBy) && (less = ParseAbilityReduction(cheaperBy, out lessForTarget)) == null && lessForTarget == null) return false;
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
@@ -577,6 +600,7 @@ namespace Commander.Core.Cards
                 OnlyChosenColor = isOneColor,
                 Condition = condition,
                 CostsLess = less,
+                CostsLessForTarget = lessForTarget,
                 MinimumX = cannotBeZero ? 1 : 0,
                 CannotBeCopied = cannotBeCopied,
                 Zone = only != null && OnlyInExile.IsMatch(only.Groups["condition"].Value) ? ZoneType.Exile : FindZoneOfEffect(text) ?? FindZone(cost, costText)
@@ -588,13 +612,13 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Modes
 
-        private static readonly Regex Choose = new Regex(@"^(?<may>You may )?Choose (?<count>one|two|three|up to one|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)(?<own> Each mode must target a different player\.)?|\. If (?<if>[^,.]+), (?:you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Choose = new Regex(@"^(?<may>You may )?Choose (?<count>one|two|three|up to one|up to two|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)(?<own> Each mode must target a different player\.)?|\. If (?<if>[^,.]+), (?<free>you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
         /// <summary>One mode for normal text, or several for "choose one".</summary>
         private List<Mode> ParseModes(string text, out int minimum, out int maximum)
         {
             minimum = maximum = 1;
-            (_moreModesIf, _onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode) = (null, false, false, false, false);
+            (_moreModesIf, _needsMoreModes, _onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode) = (null, false, false, false, false, false);
             var choose = Choose.Match(text);
             if (!choose.Success)
             {
@@ -628,6 +652,7 @@ namespace Commander.Core.Cards
                 case "two": minimum = maximum = 2; break;
                 case "three": minimum = maximum = 3; break;
                 case "up to one": minimum = 0; break;
+                case "up to two": minimum = 0; maximum = 2; break;
                 case "one or both": maximum = 2; break;
                 case "one or more": maximum = modes.Count; break;
                 case "any number": minimum = 0; maximum = modes.Count; break;
@@ -637,6 +662,7 @@ namespace Commander.Core.Cards
                 if (maximum != 1) return null;
                 maximum = choose.Groups["more"].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase) || choose.Groups["more"].Value.StartsWith("one", StringComparison.OrdinalIgnoreCase) ? modes.Count : 2;
             }
+            _needsMoreModes = moreIf != null && !choose.Groups["free"].Success && choose.Groups["more"].Value.Equals("both", StringComparison.OrdinalIgnoreCase);
             (_hasOwnPlayers, _mayChooseNoMode) = (choose.Groups["own"].Success, choose.Groups["may"].Success);
             (_moreModesIf, _onlyNewModes, _onlyNewModesForGood) = (moreIf, choose.Groups["new"].Success, choose.Groups["new"].Success && !choose.Groups["turn"].Success);
             return modes;

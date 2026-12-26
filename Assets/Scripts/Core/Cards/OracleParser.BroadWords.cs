@@ -58,7 +58,7 @@ namespace Commander.Core.Cards
         private static readonly Regex UpkeepOtherwise = new Regex("^Cumulative upkeep(?:—| )(?<what>[^.]+)\\.$", Options);
         private static readonly Regex OnlyFromGraveyard = new Regex("^You may cast ~ from your graveyard, but not from anywhere else\\.$", Options);
         private static readonly Regex BargainedCostsLess = new Regex(@"^~ costs \{(?<n>\d+)\} less to cast if it was bargained\.$", Options);
-        private static readonly Regex ColoredCostsLess = new Regex(@"^~ costs (?<cost>\{[WUBRG]\}) less to cast if (?<if>[^.]+)\.$", Options);
+        private static readonly Regex ColoredCostsLess = new Regex(@"^~ costs (?<cost>(?:\{[WUBRG]\})+) less to cast if (?<if>[^.]+)\.$", Options);
         private static readonly Regex TurnedByTurn = new Regex(@"^(?<who>Equipped creature|Enchanted creature|~) (?<one>has [a-z ]+?) during your turn\. Otherwise, (?:it|~) (?<two>has [a-z ]+)\.$", Options);
         private static readonly Regex TwoLooks = new Regex(@"^(?<who>Equipped creature|Enchanted creature) (?<one>gets [^,]+, has [a-z ]+), and (?<two>is an? [a-z]+ [A-Z][a-z]+)\.$", Options);
         private static readonly Regex BeholdsToEnter = new Regex(@"^As ~ enters, you may behold an? (?<type>[A-Z][a-z]+)\. If you don't, ~ enters tapped\.$", Options);

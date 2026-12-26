@@ -29,16 +29,16 @@ namespace Commander.Core.Cards
             (@"^You may play lands and cast spells from among cards exiled with ~\. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it\.$",
                 "You may play lands and cast spells from among cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells."),
             (@"^As an additional cost to cast ~, forage or pay (\{[^}]+\})\.$", "As an additional cost to cast ~, exile three cards from your graveyard, sacrifice a Food, or pay $1."),
-            (@"^Reconfigure—Pay (\{\d+\}) or ((?:\{E\})+)\.$", "Reconfigure $1\nReconfigure—Pay $2."),
             (@"^As long as another player controls enchanted creature, it can't attack or block\. Otherwise, ~ has umbra armor\.$",
                 "As long as another player controls enchanted creature, it can't attack or block.\nAs long as you control enchanted creature, ~ has umbra armor.")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         /// <summary>Keywords that would otherwise be taken for ones that do nothing yet.</summary>
-        private static readonly Regex SeldomKeyword = new Regex(@"^(?:Bloodthirst|Gravestorm|Enlist|Teamwork|Crew \d+\. Activate|Kicker .+ and/or )", Options);
+        private static readonly Regex SeldomKeyword = new Regex(@"^(?:Bloodthirst|Gravestorm|Enlist|Teamwork|Crew \d+\. Activate|Ward—Discard a card at random|Warp \{X\}|Reconfigure—Pay|Exhaust — [^:]+: Add |Kicker .+ and/or )", Options);
         private static readonly Regex NotesSomething = new Regex(@"^As ~ enters, (?:(?<life>note your life total)|(?<pay>pay any amount of life)|choose another creature you control)\.$", Options);
         private static readonly Regex OftenLimitedCrew = new Regex(@"^(?<crew>Crew \d+)\. Activate only once each turn\.$", Options);
         private static readonly Regex KickerAndOr = new Regex($@"^Kicker (?<one>{Mana}) and/or (?<two>{Mana})$", Options);
+        private static readonly Regex FlashByTapping = new Regex(@"^You may cast ~ as though it had flash by tapping (?<what>[^.]+) in addition to paying its other costs\.$", Options);
         private static readonly Regex TapsATeam = new Regex(@"^Teamwork (?<n>\d+)$", Options);
         private static readonly Regex HasIfYouControl = new Regex("^(?<who>Equipped creature|Enchanted creature) has (?<list>[a-z ]+ if you control an? [A-Za-z]+(?:, [a-z ]+ if you control an? [A-Za-z]+)+), and (?<last>[a-z ]+ if you control an? [A-Za-z]+)\\.$", Options);
         private static readonly Regex EntersWithMany = new Regex(@"^~ enters with (?<list>an? [a-z0-9+/-]+ counter(?:, an? [a-z0-9+/-]+ counter)+), and (?<last>an? [a-z0-9+/-]+ counter) on it\.$", Options);
@@ -47,6 +47,9 @@ namespace Commander.Core.Cards
 
         private bool TrySeldomLine(string line)
         {
+            if (TryGraveyardTrigger(line) || TryRestLine(line) || TryEndLine(line)) return true;
+            // An ability that triggers as the spell is cast, and is put onto the stack above it.
+            if (_isSpell && line.StartsWith("When you cast ~, ", StringComparison.OrdinalIgnoreCase)) return TryTrigger(line);
             foreach (var (from, to) in SeldomLines)
             {
                 if (from.IsMatch(line)) return from.Replace(line, to).Split('\n').All(TryLine);
@@ -60,7 +63,7 @@ namespace Commander.Core.Cards
             match = OftenLimitedCrew.Match(line);
             if (match.Success)
             {
-                if (!TryLine(match.Groups["crew"].Value)) return false;
+                if (!TryKeywordLine(match.Groups["crew"].Value, line) && !TryLine(match.Groups["crew"].Value)) return false;
                 _behavior.Activated.Last().IsOncePerTurn = true;
                 return true;
             }
@@ -73,6 +76,14 @@ namespace Commander.Core.Cards
                     if (!ManaCost.Parse(mana).IsSupported) return false;
                     _behavior.CastingOptions.Add(new CastingOption(KickedWith + name) { Extra = Cost.OfMana(mana) });
                 }
+                return true;
+            }
+            match = FlashByTapping.Match(line);
+            if (match.Success)
+            {
+                var tapping = ParseCost("Tap " + match.Groups["what"].Value);
+                if (tapping == null) return false;
+                _behavior.CastingOptions.Add(new CastingOption("With flash") { Extra = tapping, IsAnyTime = true });
                 return true;
             }
             match = TapsATeam.Match(line);
@@ -172,6 +183,7 @@ namespace Commander.Core.Cards
 
         private List<TriggerCondition> ParseSeldomEvent(string text)
         {
+            if ((ParseRestEvent(text) ?? ParseEndEvent(text)) is List<TriggerCondition> rest) return rest;
             var match = HurtsAttached.Match(text);
             if (match.Success && match.Groups["it"].Success != match.Groups["walker"].Success)
             {

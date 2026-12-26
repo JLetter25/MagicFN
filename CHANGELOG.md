@@ -20,8 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
-- **260 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,765, and of the first 10,500
-  it is 9,737. Among them are Najeela, Kefka, Yuffie, Tymna, Alesha, Kalitas, Orvar, Rakdos the Muscle, Trinisphere, Static Orb, Metalworker, Angel of Jubilation, and
+- **260 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,774.
+  Among them are Najeela, Kefka, Yuffie, Tymna, Alesha, Kalitas, Orvar, Rakdos the Muscle, Trinisphere, Static Orb, Metalworker, Angel of Jubilation, and
   many planeswalkers and Backgrounds. Each one has a test from its official text and rulings.
 - **Cards that worked before, but not quite right,** are corrected with them:
   - Clackbridge Troll and Desecration Demon ask every opponent, and not only until one of them sacrifices a creature.
@@ -38,6 +38,13 @@ Changes are first listed under Unreleased. To make a version:
   - Permanents that enter together do not change how each other enter (Manglehorn, Conclave Mentor).
   - Ocelot Pride, Redoubled Stormsinger, Hazel of the Rootbloom and Abyssal Harvester copy and keep the right tokens.
   - Ulvenwald Tracker can choose itself as the second creature. Spider-Sense counters sorceries. Emiel, Zurgo Stormrender and Semester's End count correctly.
+- **412 more cards work fully,** nearly all of them seldom played ones. Of the 10,500 most played cards 10,149 are Full now. Among the new ones are Warp World, Tangle Wire, Thieves' Auction, Uba Mask,
+  Progenitor Mimic, Vendilion Clique, Nicol Bolas, Planeswalker, The Horus Heresy, Hazezon, Shaper of Sand, Jared Carthalion and Skullbriar.
+- Awaken, gravestorm and enlist are new, and so are planeswalkers with a loyalty cost of X, and emblems with abilities that you activate.
+- Parts that many cards share are fixed:
+  - What was exiled "until" a permanent leaves goes back to where it came from, also to a hand or a graveyard.
+  - "Choose both instead" gives both modes, and is no longer something you may do.
+  - Abilities remember what their own card looked like when they moved it away.
 
 ## 0.13.0 - 2026-12-25
 

@@ -66,7 +66,7 @@ namespace Commander.Core.Effects
                 if (cost != null)
                 {
                     var payment = new Outcome();
-                    foreach (var request in c.Game.Pay(player.PlayerId, cost, question, c.Source, payment)) yield return request;
+                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), question, c.Source, payment)) yield return request;
                     does = payment.IsSuccess;
                 }
                 else
@@ -157,7 +157,7 @@ namespace Commander.Core.Effects
                 var payment = new Outcome();
                 foreach (var (text, cost) in ways)
                 {
-                    foreach (var request in c.Game.Pay(player.PlayerId, cost, text + "?", c.Source, payment)) yield return request;
+                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), text + "?", c.Source, payment)) yield return request;
                     if (payment.IsSuccess) break;
                 }
                 if (!payment.IsSuccess) refused.Add(player.PlayerId);

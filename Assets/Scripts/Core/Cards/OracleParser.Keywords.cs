@@ -113,7 +113,7 @@ namespace Commander.Core.Cards
             var cost = ParseCost(costText);
             if (cost == null) return false;
             // These costs pay for a spell, or for an ability in another zone, where the card is no permanent.
-            if (name != "outlast" && name != "cumulative upkeep" && (cost.TapsSource || cost.SacrificesSource || cost.RemovesCounterType != null || cost.HasX)) return false;
+            if (name != "outlast" && name != "cumulative upkeep" && (cost.TapsSource || cost.SacrificesSource || cost.RemovesCounterType != null || (cost.HasX && !(_isSeldom && name == "warp")))) return false;
             var isPermanent = !_isSpell;
             switch (name)
             {

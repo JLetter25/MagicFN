@@ -34,7 +34,8 @@ These situations can come up with cards that count as Full, and the engine then 
 - Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
 - **Order of replacement effects** (616.1): the affected player is not asked. For damage the engine tries every order and takes the one that is best
   for whoever is dealt it. For counters and tokens it adds before it multiplies, which is almost always the better order.
-- **Exert** (701.43): you are asked when the attack trigger resolves (Glorybringer, Combat Celebrant), and not while you declare the attackers.
+- **Exert and enlist** (701.43, 702.154): you are asked when the attack trigger resolves (Glorybringer, Combat Celebrant), and not while you declare the attackers.
+- **Mana of exhaust abilities** (605.1a, 702.177): such an ability that makes mana uses the stack, so it cannot be used while you pay a cost.
 - **Copies of double-faced cards** (707.8a): a token that is a copy with an exception, such as "except it's 1/1", cannot transform.
 - **The legend rule** (704.5j) is asked after all other state-based actions of the same check, not together with them.
 - **Trample over a single blocker** (702.19b): the blocker always gets just lethal damage. You cannot give it more.
@@ -67,7 +68,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 107.6 | The untap symbol | Tested | `TailFamilyTests.TheUntapSymbolNeedsATappedPermanent` |
 | 107.14 | Energy | Tested | `RulesMechanicTests.EnergyIsKeptAndPaid` |
 | 111 | Tokens | Tested | `PermanentTests.TokensHaveAllCharacteristics`, `PermanentTests.AnExiledTokenDoesNotComeBack`, `RulesInteractionTests.ATokenThatLeavesIsNoticedAndThenCeasesToExist` |
-| 114 | Emblems | Tested | `RealEffectTests.AnEmblemKeepsWorking` |
+| 114 | Emblems, also with abilities that you activate | Tested | `RealEffectTests.AnEmblemKeepsWorking`, `SeldomSentencesTests.AnEmblemHasItsOwnAbility`, `SeldomSentencesTests.ObNixilisHasAnEmblemThatCostsCreatures` |
 | 115 | Targets | Tested | `TriggerTests.OnlyWhatTheTextAllowsCanBeTargeted`, `RulesSpellTests.TwoTargetsHaveToBeDifferent`, `RulingTests3001To3500.UlvenwaldTrackerNeedsTwoCreatures`, `RulingTests3001To3500.AnotherIsOtherThanTheCardItselfWhenTheFirstTargetIsSomethingElse` |
 | 115.7 | Changing targets | Tested | `SpellCopyTests.DeflectingSwatChangesTheTarget`, `RealEffectTests.SpellskiteTakesTheSpell` |
 | 116 | Special actions | Tested | `RulesSpellTests.PlayingALandDoesNotUseTheStack`, `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `FaceDownTests.TurningItFaceUpUsesNoStackAndTriggers` |
@@ -111,7 +112,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 305.2 | One land each turn, and more with effects | Tested | `TurnAndPriorityTests.OneLandPerTurnAndOnlyInYourOwnMainPhase`, `RulesSpellTests.AnExtraLandDropAddsToTheNormalOne` |
 | 305.6 | Basic land types make mana | Tested | `RulesInteractionTests.ALandWithAnotherBasicTypeAlsoMakesThatMana`, `RulingTests3001To3500.MachineGodsEffigyIsAnArtifactAndNoCreature` |
 | 305.7 | Lands that become another basic land type (Blood Moon) | Tested | `CardInteractionTests.BloodMoonMakesNonbasicLandsMountainsAndNothingElse`, `CardInteractionTests.SongOfTheDryadsLeavesNothingOfACreature`, `RealEffectTests.ExtraLandTypesAlsoMakeMana` |
-| 306, 606 | Planeswalkers and loyalty abilities | Tested | `TriggerTests.PlaneswalkersActOncePerTurnAtSorcerySpeed`, `LastStaplesTests.TheChainVeilLetsPlaneswalkersActAgain` |
+| 306, 606 | Planeswalkers and loyalty abilities | Tested | `TriggerTests.PlaneswalkersActOncePerTurnAtSorcerySpeed`, `LastStaplesTests.TheChainVeilLetsPlaneswalkersActAgain`, `SeldomSentencesTests.NissaStewardOfElementsPutsALandOrASmallCreatureOntoTheBattlefield`, `SeldomSentencesTests.KaitoActsTwiceAfterReturningACreature` |
 | 309, 701.49 | Dungeons and venturing into them | Tested. Baldur's Gate Wilderness, which no card enters, is left out | `DungeonTests.YouChooseADungeonAndThenThePath`, `DungeonTests.TheLastRoomCompletesTheDungeon`, `DungeonTests.EveryRoomOfEveryDungeonIsUnderstood` |
 | 310 | Battles | Tested | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
 | 310.12b | A defeated Siege is cast with its other side up | Tested | `RulesGapTests.ADefeatedSiegeIsCastWithItsOtherSideUp`, `RulesGapTests.TheOtherSideOfASiegeCanBeCountered`, `RulesGapTests.ADefeatedSiegeThatIsNotCastStaysInExile`, `RulesGapTests.TheOtherSideOfASiegeCanBeASorcery` |
@@ -182,9 +183,10 @@ These situations can come up with cards that count as Full, and the engine then 
 | 605 | Mana abilities do not use the stack, also when another player gets the mana | Tested | `RareRulesTests.VictoryChimesPaysForYourOwnSpellByItself`, `RareRulesTests.VictoryChimesGivesManaToAnotherPlayerWithoutTheStack`, `RareRulesTests.WhoeverGetsManaFromSpectralSearchlightChoosesTheColor`, `RulesSpellTests.ManaAbilitiesDoNotUseTheStack` |
 | 605.3 | What a mana ability does besides mana happens right away, too | Tested | `SmallFamilyTests.ChromaticSphereDrawsWithoutTheStack`, `SmallFamilyTests.GlitteringStockpileGrowsWhenItMakesMana` |
 | 605.4 | Triggered mana abilities ("whenever you tap a land for mana") | Tested | `RealEffectTests.MirarisWakeAddsManaOfTheSameType`, `RealEffectTests.WildGrowthCountsWhenPayingAutomatically`, `RealZoneTests.CagedSunOnlyAddsManaOfItsColor` |
-| 607 | Linked abilities ("the exiled card") | Tested | `LinkedExileTests.TheCardComesBackWhenThePermanentLeaves`, `LinkedExileTests.ThePermanentMayLeaveInResponse`, `LateFamilyTests.ValakutExplorationEmptiesItselfAtTheEndOfYourTurn` |
+| 607 | Linked abilities ("the exiled card") | Tested | `LinkedExileTests.TheCardComesBackWhenThePermanentLeaves`, `LinkedExileTests.ThePermanentMayLeaveInResponse`, `LateFamilyTests.ValakutExplorationEmptiesItselfAtTheEndOfYourTurn`, `SeldomSentencesTests.TheAesirEscapeValhallaRemembersTheExiledCard` |
+| 610.3 | What was exiled "until" something leaves goes back to where it was, also to a hand | Tested | `SeldomSentencesTests.DeepCavernBatGivesTheCardBackToTheHand` |
 | 608.2b | Illegal targets | Tested | `RulesSpellTests.NoPartOfASpellWithoutLegalTargetsHappens`, `TriggerTests.ASpellStillAffectsItsOtherLegalTargets`, `RulesSpellTests.ATargetThatGainsHexproofIsIllegalWhenTheSpellResolves` |
-| 608.2h | What an object last looked like | Tested | `RulesSpellTests.ASpellUsesWhatItsTargetLastLookedLike`, `RulesCombatTests.LifelinkIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.DeathtouchIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.LifelinkOfABorrowedSourceGoesToItsLastController`, `LastCardRulingTests.JaradUsesThePowerItHadLast`, `RulingTests3001To3500.TrostaniAndTheRidersUseTheToughnessItHadLast` |
+| 608.2h | What an object last looked like | Tested | `RulesSpellTests.ASpellUsesWhatItsTargetLastLookedLike`, `RulesCombatTests.LifelinkIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.DeathtouchIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.LifelinkOfABorrowedSourceGoesToItsLastController`, `LastCardRulingTests.JaradUsesThePowerItHadLast`, `RulingTests3001To3500.TrostaniAndTheRidersUseTheToughnessItHadLast`, `SeldomSentencesTests.RidersOfTheMarkBecomeSoldiers` |
 | 608.2c | What was done "this way" | Tested | `ConditionFamilyTests.KayasWrathCountsOnlyYourOwnCreatures`, `ConditionFamilyTests.SiblingEffectsDoNotCountForEachOther`, `ConditionFamilyTests.ComeBackWrongDoesNotReturnAToken` |
 | 608.3 | A permanent spell becomes a permanent, and a countered one never does | Tested | `RulesSpellTests.ACounteredPermanentSpellNeverEnters` |
 | 611.2c, 611.2d | What a spell affects, and how much, is fixed when it resolves | Tested | `RulesObjectTests.ASpellOnlyAffectsWhatWasThereWhenItResolved`, `RulesObjectTests.ANumberIsFixedWhenTheSpellResolves` |
@@ -216,7 +218,7 @@ These situations can come up with cards that count as Full, and the engine then 
 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
-| 700.2 | Modes, also with a cost or more than once | Tested | `TriggerTests.ModesAreChosenWhileCasting`, `TriggerTests.ModesWithoutATargetAreNotOffered`, `RulesMechanicTests.AConfluenceCanUseOneModeThreeTimes`, `LateFamilyTests.ASeasonHasFivePawprints`, `LateFamilyTests.AModeThatWasChosenIsGoneForGood` |
+| 700.2 | Modes, also with a cost or more than once | Tested | `TriggerTests.ModesAreChosenWhileCasting`, `TriggerTests.ModesWithoutATargetAreNotOffered`, `RulesMechanicTests.AConfluenceCanUseOneModeThreeTimes`, `LateFamilyTests.ASeasonHasFivePawprints`, `LateFamilyTests.AModeThatWasChosenIsGoneForGood`, `SeldomSentencesTests.HulkSmashWithTeamwork` |
 | 701.3 | Attaching | Tested | `RulesObjectTests.AttachingToTheSameCreatureAgainDoesNothing` |
 | 701.3d | What becomes unattached, also by leaving the battlefield | Tested | `ThirdSharedWordsTests.GraftedWargearSacrificesTheCreatureItComesOff`, `ThirdSharedWordsTests.GraftedExoskeletonAlsoDoesThatWhenItIsDestroyed` |
 | 701.30 | Clash | Tested | `SeldomWordsTests.MarvoDrawsWhenHisCardIsWorthMore`, `SeldomWordsTests.HoardersGreedGoesOnWhileYouWin` |
@@ -279,6 +281,9 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.41, 702.86, 702.101, 702.108, 702.135 | Affinity for artifacts, annihilator, extort, prowess, afterlife | Tested | `RulesInteractionTests.AffinityCountsYourArtifacts`, `RulesInteractionTests.AnnihilatorMakesTheAttackedPlayerSacrifice`, `RulesInteractionTests.ExtortTakesOneLifeFromEachOpponent`, `RulesInteractionTests.ProwessTriggersForNoncreatureSpellsOnly`, `RulesInteractionTests.AfterlifeLeavesFlyingSpirits` |
 | 702.51, 702.66, 702.126 | Convoke, delve and improvise | Tested | `RealCostTests.ConvokeTapsCreaturesForTheirColorOrGenericMana`, `RealCostTests.DelvePaysGenericManaWithTheGraveyard`, `RealKeywordTests.ImproviseTapsArtifacts`, `RemainingWordsTests.LethalSchemeLetsTheHelpersConnive` |
 | 702.40, 702.85 | Storm and cascade | Tested | `SpellCopyTests.StormCountsTheSpellsBeforeIt`, `SpellCopyTests.CascadeCastsACheaperCardAndBottomsTheRest`, `WordingFamilyTests.MaelstromNexusGivesCascadeToTheFirstSpell`, `RemainingWordsTests.ZhulodokCascadesTwiceForLargeColorlessSpells` |
+| 702.69 | Gravestorm | Tested | `SeldomSentencesTests.OminousHarvestHasGravestorm` |
+| 702.113 | Awaken | Tested | `SeldomSentencesTests.PartTheWaterveilAlsoWakesALand` |
+| 702.154 | Enlist, asked when the trigger resolves | Tested | `SeldomSentencesTests.EnlistAddsThePowerOfTheTappedCreature` |
 | 702.61 | Split second | Tested | `WordingFamilyTests.SamutGivesSplitSecond`, `MoreMiddleWordsTests.ShadowGivesSplitSecondForArtifactMana` |
 | 702.26 | Phasing out | Tested | `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn`, `RealEffectTests.PhasingOutDoesNotTriggerAnything`, `MoreMiddleWordsTests.KaitoHidesInHisFirstTurn` |
 | 702.24, 702.30, 702.88 | Cumulative upkeep, echo and rebound | Tested | `RealKeywordTests.CumulativeUpkeepGrows`, `RealKeywordTests.EchoIsPaidOnce`, `RealKeywordTests.ReboundCastsTheSpellAgainInTheNextUpkeep` |

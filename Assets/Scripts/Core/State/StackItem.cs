@@ -136,6 +136,9 @@ namespace Commander.Core.State
         /// <summary>For a delayed triggered ability: what the effect that set it up was about. Otherwise null.</summary>
         internal EffectMemory Memory { get; set; }
 
+        /// <summary>What <see cref="CardBehavior.AsCast"/> was when this spell was cast. A copy was not cast.</summary>
+        internal IReadOnlyList<int> AsCast { get; set; } = Array.Empty<int>();
+
         /// <summary>What was sacrificed, discarded, exiled and so on to pay for it, as it was before that.</summary>
         internal IReadOnlyList<(CostKind Kind, CardSnapshot Card)> PaidCards { get; set; } = Array.Empty<(CostKind, CardSnapshot)>();
 
@@ -188,8 +191,14 @@ namespace Commander.Core.State
         /// <summary>For cards put into a graveyard, lands that were played, and permanents that entered: where they were.</summary>
         internal ZoneType? CameFrom { get; set; }
 
+        /// <summary>For a card that was drawn. It is not <see cref="Card"/>, because the others may not know which one it is.</summary>
+        internal CardInstance Drawn { get; set; }
+
         /// <summary>For a permanent that is dealt damage: what dealt it. Other events say what it is for them.</summary>
         internal CardInstance Source { get; set; }
+
+        /// <summary>For a permanent that is dealt damage outside of combat: the spell or ability that did it.</summary>
+        internal StackItem SourceItem { get; set; }
 
         /// <summary>For counters: who put them there, which need not be the controller of the permanent.</summary>
         internal int? DoneBy { get; set; }

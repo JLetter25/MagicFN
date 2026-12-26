@@ -58,8 +58,8 @@ namespace Commander.Core.Cards
         private static readonly Regex Renowns = new Regex(@"^Renown (?<n>\d+)\.?$", Options);
         private static readonly Regex Poisons = new Regex(@"^Poisonous (?<n>\d+)\.?$", Options);
         private static readonly Regex Flanks = new Regex(@"^Flanking\.?$", Options);
-        private const string GivenNames = "prowl|evoke|replicate|emerge|blitz|dash|spectacle|buyback|offspring|warp|flashback|mayhem|ninjutsu|foretell|miracle|encore";
-        private static readonly Regex GivenToSpells = new Regex($@"^(?:Each )?(?<what>[A-Za-z ,-]*?spells?) you cast(?<from> from your hand)? (?:has|have|gains?) (?<name>{GivenNames})(?: (?<cost>\{{[^. ]+\}}))?(?: as you cast (?:it|them))?\." +
+        private const string GivenNames = "prowl|evoke|replicate|emerge|blitz|dash|spectacle|buyback|offspring|warp|flashback|mayhem|ninjutsu|foretell|miracle|encore|freerunning";
+        private static readonly Regex GivenToSpells = new Regex($@"^(?:Each )?(?<what>[A-Za-z ,-]*?spells?(?: with mana value \d+ or (?:greater|less))?) you cast(?<from> from your hand)? (?:has|have|gains?) (?<name>{GivenNames})(?: (?<cost>\{{[^. ]+\}}))?(?: as you cast (?:it|them))?\." +
             @"(?<equal> (?:The|Its) \k<name> cost is equal to (?:its|that card's) mana cost(?: reduced by \{(?<less>\d+)\})?\.)?$", Options);
         private static readonly Regex GivenToCards = new Regex($@"^(?<turn>During your turn, )?(?:each )?(?<what>[A-Za-z ,-]+? cards?)(?: and (?<other>[A-Za-z ,-]+? cards?))? in your (?<where>hand|graveyard)(?: without (?<without>[a-z]+))? (?:has|have) (?<name>{GivenNames})" +
             @"(?: (?<cost>\{[^., ]+\}))?(?<value>, where X is its mana value)?\.(?<equal> (?:The|Its) \k<name> cost is equal to (?:its|that card's) mana cost(?: reduced by \{(?<less>\d+)\})?\.)?$", Options);

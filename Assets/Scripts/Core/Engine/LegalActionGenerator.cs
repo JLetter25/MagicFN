@@ -293,7 +293,7 @@ namespace Commander.Core.Engine
         }
 
         private static IEnumerable<GameAction> GetAbilities(GameState state, PlayerState player, bool tapsForMana) =>
-            player.Battlefield.Concat(player.Hand).Concat(player.Graveyard).Concat(player.CommandZone.Where(c => c.IsCommander || c.IsCompanion)).Concat(player.Exile.Where(c => c.IsSuspended)).SelectMany(card => card.Effective.Activated.Select((_, i) =>
+            player.Battlefield.Concat(player.Hand).Concat(player.Graveyard).Concat(player.CommandZone.Where(c => c.IsCommander || c.IsCompanion || c.IsEmblem)).Concat(player.Exile.Where(c => c.IsSuspended)).SelectMany(card => card.Effective.Activated.Select((_, i) =>
                 new ActivateAbility(player.PlayerId, card.InstanceId, i) { TapsForMana = tapsForMana }))
                 // "Any player may activate this ability."
                 .Concat(state.Battlefield.Where(c => c.ControllerId != player.PlayerId).SelectMany(card => card.Effective.Activated.Select((ability, i) => (ability, i)).Where(a => a.ability.IsForOthers).Select(a =>

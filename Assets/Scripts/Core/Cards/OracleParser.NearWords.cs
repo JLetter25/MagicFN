@@ -89,7 +89,7 @@ namespace Commander.Core.Cards
             // Instants and sorceries can have abilities that work while the card is somewhere else.
             if (!_isSpell) return false;
             if (Regex.IsMatch(line, "^(?:When|Whenever|At) ", Options)) return OfThisSpell.IsMatch(line) && TryAbilityOfCard(() => TryTrigger(line), ZoneType.Graveyard);
-            if (Regex.IsMatch(line, @"^You may cast ~ from your graveyard\.$", Options)) return TryStatic(line);
+            if (Regex.IsMatch(line, @"^You may cast ~ from your graveyard\.$", Options)) return TryRareEntersLine(line);
             var activated = ActivatedLine.Match(line);
             return activated.Success && OwnCost.IsMatch(activated.Groups["cost"].Value) && TryActivated(activated.Groups["cost"].Value, activated.Groups["text"].Value, line);
         }

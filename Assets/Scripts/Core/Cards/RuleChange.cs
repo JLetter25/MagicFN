@@ -214,6 +214,21 @@ namespace Commander.Core.Cards
         /// <summary>The first coins that a player flips each turn come up heads.</summary>
         WinsFirstFlips,
 
+        /// <summary>"If a creature you control would connive, instead you draw a card, then that creature connives."</summary>
+        DrawsBeforeConniving,
+
+        /// <summary>"As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped."</summary>
+        TakesLandWhileCascading,
+
+        /// <summary>"A player losing unspent mana causes that player to lose that much life."</summary>
+        UnspentManaHurts,
+
+        /// <summary>"Blitz costs you pay cost {1} less ...": the way to cast is the <see cref="RuleChange.Keyword"/>.</summary>
+        OptionCostsLess,
+
+        /// <summary>"Sagas you control have read ahead."</summary>
+        SagasReadAhead,
+
         /// <summary>What opponents control can't make the player discard cards or sacrifice permanents, as the Keyword says.</summary>
         OpponentsCannotMakeYou,
 
@@ -334,11 +349,17 @@ namespace Commander.Core.Cards
         /// <summary>For CannotBeTargeted and SpellsCannotBeCountered: only what spells do counts, and not what abilities do.</summary>
         internal bool OnlyBySpells { get; set; }
 
+        /// <summary>For DiscardsOntoLibrary: only what opponents control.</summary>
+        internal bool OnlyByOpponents { get; set; }
+
         /// <summary>For "Target player can't cast spells this turn": the players it is about, or null.</summary>
         internal System.Collections.Generic.IReadOnlyList<int> OnlyPlayerIds { get; set; }
 
         /// <summary>For "each opponent who attacked with a creature this turn". The number is the id of the player.</summary>
         internal System.Func<State.GameState, int, bool> OnlyPlayersWho { get; set; }
+
+        /// <summary>For "Each opponent who attacked you or a planeswalker you control this turn can't cast spells."</summary>
+        internal bool OnlyWhoAttackedYou { get; set; }
 
         /// <summary>For PaysLifeForOneSymbol, such as "{G}". For AttackTax, what has to be paid for each creature in place of <see cref="Amount"/>.</summary>
         internal string ManaSymbol { get; set; }
@@ -513,7 +534,13 @@ namespace Commander.Core.Cards
 
         public void Deconstruct(out CardInstance source, out StaticAbility ability) => (source, ability) = (Source, Ability);
 
-        public bool IsAbout(PlayerState player) => !(Ability.Rule.CanBeIgnored && Source.WasUsedThisTurn(RuleChange.IgnoreKey(player.PlayerId))) && Ability.Rule.OnlyPlayersWho?.Invoke(Source.Game, player.PlayerId) != false && IsAboutAnyway(player);
+        public bool IsAbout(PlayerState player) => !(Ability.Rule.CanBeIgnored && Source.WasUsedThisTurn(RuleChange.IgnoreKey(player.PlayerId))) && Ability.Rule.OnlyPlayersWho?.Invoke(Source.Game, player.PlayerId) != false && (!Ability.Rule.OnlyWhoAttackedYou || HasAttacked(player.PlayerId)) && IsAboutAnyway(player);
+
+        private bool HasAttacked(int playerId)
+        {
+            var you = ControllerId;
+            return Source.Game.History.Any(e => e.Type == TriggerType.Attacks && e.Snapshot?.ControllerId == playerId && e.DoneTo == you);
+        }
 
         private bool IsAboutAnyway(PlayerState player) => Ability.Rule.OnlyPlayerIds != null ? Ability.Rule.OnlyPlayerIds.Contains(player.PlayerId) : Ability.Rule.IsOnlyForEnchanted ? Source.AttachedToPlayerId == player.PlayerId : RuleChange.IsAbout(Ability.Rule.Player, ControllerId, player.PlayerId);
 

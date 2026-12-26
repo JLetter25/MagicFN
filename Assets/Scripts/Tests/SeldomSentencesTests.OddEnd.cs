@@ -210,7 +210,9 @@ namespace Commander.Tests
             game.Say("Draw a card");
             game.ResolveStack();
             game.Say("Draw two cards", "Dredge Imp");
-            Assert.That((imp.Zone, game.Player(0).Hand.Count, game.State.PendingChoice.Prompt.Contains("drew this turn"), game.Options.Any(o => o.Contains("Imp"))), Is.EqualTo((ZoneType.Hand, 3, true, false)));
+            Assert.That((imp.Zone, game.Player(0).Hand.Count, game.State.PendingChoice.Prompt.Contains("pay 4 life")), Is.EqualTo((ZoneType.Hand, 3, true)));
+            Finish(game, "Put it on top of your library");
+            Assert.That(game.Player(0).Hand, Is.EqualTo(new[] { imp }), "the two cards that were drawn go back");
 
             // Kwain gives life only for cards that were really drawn.
             game = Start();

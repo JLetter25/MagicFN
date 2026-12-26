@@ -27,7 +27,7 @@ namespace Commander.Core.Engine
             FireDelayedTriggers(happened);
             var sources = State.Battlefield.Concat(State.Emblems).ToList();
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
-            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && (c.HasGainedSuspend || c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Exile))));
+            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && (c.HasGainedSuspend || c.Face.Behavior.Triggers.Concat(c.Given?.Triggers ?? Enumerable.Empty<TriggeredAbility>()).Any(t => t.Zone == ZoneType.Exile))));
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.CommandZone).Where(c => c != happened.Card && !c.IsEmblem && c.Face.Behavior.Triggers.Any(t => t.IsAlsoInCommandZone)));
             // A spell can trigger when it is cast itself, and a card when it is discarded.
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield && !happened.Card.IsEmblem) sources.Add(happened.Card);
@@ -178,13 +178,15 @@ namespace Commander.Core.Engine
 
         private static bool FitsSubject(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)
         {
+            // What deals damage can be gone by then, for example because it was sacrificed for the ability that deals it. Its own abilities are gone with it.
+            var isGone = (happened.Type == TriggerType.DealsDamage || happened.Type == TriggerType.DealsCombatDamage) && !happened.IsCardStillThere;
             switch (when.Subject)
             {
-                case TriggerSubject.Source: return happened.Card == source;
-                case TriggerSubject.Attached: return happened.Card != null && happened.Card.InstanceId == source.AttachedToId;
+                case TriggerSubject.Source: return happened.Card == source && !isGone;
+                case TriggerSubject.Attached: return happened.Card != null && happened.Card.InstanceId == source.AttachedToId && !isGone;
                 // What left a graveyard may be anywhere now, and look like something else there.
                 // A creature whose own ability triggered as it entered may be gone by the time that ability is put on the stack.
-                case TriggerSubject.Matching: return happened.Card != null && !happened.IsUnknown && (when.Type == TriggerType.LeavesGraveyard || when.Type == TriggerType.CausesTrigger
+                case TriggerSubject.Matching: return happened.Card != null && !happened.IsUnknown && (isGone || when.Type == TriggerType.LeavesGraveyard || when.Type == TriggerType.CausesTrigger
                     ? when.Cards.MatchesSnapshot(happened.Snapshot, context) : when.Cards.Matches(happened.Card, context));
                 // "Whenever you attack" happens once per combat, and has no card.
                 default: return when.Type != TriggerType.Attacks || happened.Card == null;

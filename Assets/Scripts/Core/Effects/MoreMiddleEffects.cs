@@ -13,20 +13,15 @@ namespace Commander.Core.Effects
     internal static partial class MiddleScripts
     {
         /// <summary>One token for each of the players, which attacks that player.</summary>
+        /// <param name="c">Selects the tokens.</param>
+        /// <param name="who">Whom they attack.</param>
+        /// <param name="createTapped">Creates as many tokens as there are players, all of them together. What creates more creates as many more for each player.</param>
         public static IEnumerable<ChoiceRequest> AttackEach(EffectContext c, PlayerSet who, Effect createTapped)
         {
-            var all = new List<int>();
-            foreach (var player in who.Find(c).ToList())
-            {
-                foreach (var request in createTapped.Run(c)) yield return request;
-                foreach (var id in c.Selected.Where(id => !all.Contains(id)).ToList())
-                {
-                    all.Add(id);
-                    if (c.State.Combat != null && c.State.ActivePlayerId == c.ControllerId) c.Game.PutIntoAttack(id, GameTarget.Player(player.PlayerId));
-                }
-            }
-            c.Selected.Clear();
-            c.Selected.AddRange(all);
+            var players = who.Find(c).ToList();
+            foreach (var request in createTapped.Run(c)) yield return request;
+            if (c.State.Combat == null || c.State.ActivePlayerId != c.ControllerId) yield break;
+            for (var i = 0; i < c.Selected.Count; i++) c.Game.PutIntoAttack(c.Selected[i], GameTarget.Player(players[i % players.Count].PlayerId));
         }
 
         /// <summary>For Reins of Power.</summary>
@@ -45,33 +40,24 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> GatherCounters(EffectContext c, CardSet to)
         {
             var target = to.Find(c).FirstOrDefault(o => o.Zone == ZoneType.Battlefield);
-            while (target != null)
-            {
-                var options = c.Controller.Battlefield.Where(o => o.IsCreature && o != target).SelectMany(o => o.Counters.Where(p => p.Value > 0 && c.Game.CanGetCounters(target.InstanceId, p.Key)).Select(p => (Card: o, Kind: p.Key, Count: p.Value))).ToList();
-                if (options.Count == 0) yield break;
-                var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: move a counter onto {target.Name}?",
-                    options.Select((o, i) => new ChoiceOption($"{o.Kind} counter from {o.Card.Name} ({o.Count} there)", o.Card.InstanceId, value: i)).Append(new ChoiceOption("Nothing more", value: -1)), target.InstanceId);
-                yield return ask;
-                if (ask.Value < 0) yield break;
-                c.Game.MoveCounters(options[ask.Value].Card.InstanceId, target.InstanceId, options[ask.Value].Kind);
-            }
+            if (target == null) yield break;
+            foreach (var request in CounterMoves.Choose(c, c.Controller.Battlefield.Where(o => o.IsCreature && o != target).ToList(), new[] { target })) yield return request;
         }
 
         /// <summary>"Starting with you, each player may pay any amount of mana."</summary>
         public static IEnumerable<ChoiceRequest> JoinForces(EffectContext c, string total)
         {
-            const int most = 30;
             var sum = 0;
             foreach (var player in c.State.TurnOrderFrom(c.ControllerId).ToList())
             {
-                var possible = Enumerable.Range(1, most).TakeWhile(n => c.Game.CouldPay(player.PlayerId, Cost.OfMana($"{{{n}}}"), c.Source)).ToList();
+                var possible = PayAnyX.FindPayable(c, player.PlayerId, n => Cost.OfMana($"{{{n}}}"));
                 if (possible.Count == 0) continue;
                 var ask = new ChoiceRequest(ChoiceType.X, player.PlayerId, $"{c.Source.Name}: how much mana do you add? So far it is {sum}.",
                     new[] { new ChoiceOption("Pay nothing", value: 0) }.Concat(possible.Select(n => new ChoiceOption($"Pay {n}", value: n))), c.Source.InstanceId);
                 yield return ask;
                 if (ask.Value == 0) continue;
                 var payment = new Outcome();
-                foreach (var request in c.Game.Pay(player.PlayerId, Cost.OfMana($"{{{ask.Value}}}"), $"Pay {ask.Value}?", c.Source, payment)) yield return request;
+                foreach (var request in c.Game.Pay(player.PlayerId, Cost.OfMana($"{{{ask.Value}}}"), $"Pay {{{ask.Value}}}?", c.Source, payment)) yield return request;
                 if (payment.IsSuccess) sum += ask.Value;
             }
             c.RememberAs(total, new[] { sum });
@@ -144,7 +130,7 @@ namespace Commander.Core.Effects
             var count = 0;
             while (options.Count > 0)
             {
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: remove a {type} counter?", options, "Remove one from {0}", count == 0 ? "Remove none" : "No more");
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: remove {Wording.AddArticle(type)} counter?", options, "Remove one from {0}", count == 0 ? "Remove none" : "No more");
                 yield return ask;
                 if (!(ask.CardId is int id)) break;
                 c.Game.AddCounters(id, type, -1);
@@ -159,13 +145,13 @@ namespace Commander.Core.Effects
         /// follows happens only once, however many do it.
         /// </summary>
         /// <param name="cost">What it costs, or null for half of the player's life.</param>
-        public static IEnumerable<ChoiceRequest> AskWhoPays(EffectContext c, PlayerSet who, Cost cost, string question, Effect then)
+        public static IEnumerable<ChoiceRequest> AskWhoPays(EffectContext c, PlayerSet who, Cost cost, Question question, Effect then)
         {
             var (players, payments) = (who.Find(c).ToList(), new List<Outcome>());
             foreach (var player in players)
             {
                 var payment = new Outcome { IsHeld = players.Count > 1 };
-                foreach (var request in c.Game.Pay(player.PlayerId, cost?.For(c) ?? new Cost { Life = (player.Life + 1) / 2 }, question, c.Source, payment)) yield return request;
+                foreach (var request in c.Game.Pay(player.PlayerId, cost?.For(c) ?? new Cost { Life = (player.Life + 1) / 2 }, question.For(c, player), c.Source, payment)) yield return request;
                 if (payment.IsSuccess) payments.Add(payment);
             }
             c.Game.PayTogether(payments);
@@ -191,23 +177,10 @@ namespace Commander.Core.Effects
         /// <summary>Selects the permanents whose coin came up tails.</summary>
         public static IEnumerable<ChoiceRequest> FlipForEach(EffectContext c, CardFilter filter)
         {
-            var cards = filter.FindIn(ZoneType.Battlefield, c).ToList();
-            var coins = new CoinFlips(c, isCalled: false);
-            foreach (var request in coins.Call(cards.Count)) yield return request;
-            var tails = cards.Where(o => !coins.Flip(o)).Select(o => o.InstanceId).ToList();
+            var coins = filter.FindIn(ZoneType.Battlefield, c).Select(o => new Coin(c.Controller, GameTarget.Card(o.InstanceId))).ToList();
+            foreach (var request in new CoinFlips(c, isCalled: false).Flip(coins)) yield return request;
             c.Selected.Clear();
-            c.Selected.AddRange(tails);
-        }
-
-        /// <summary>"Put a creature card from your graveyard onto the battlefield with a finality counter on it."</summary>
-        public static IEnumerable<ChoiceRequest> PutWithCounters(EffectContext c, Effect put, string type, int count)
-        {
-            var moves = c.State.Moves.Count;
-            foreach (var request in put.Run(c)) yield return request;
-            foreach (var card in c.State.Moves.Skip(moves).Where(o => o.To == ZoneType.Battlefield).Select(o => c.State.GetCard(o.Card.CardId)).Distinct().Where(o => o.Zone == ZoneType.Battlefield).ToList())
-            {
-                c.Game.AddCounters(card.InstanceId, type, count);
-            }
+            c.Selected.AddRange(coins.Where(o => !o.IsGood).Select(o => o.For.CardId.Value));
         }
 
         /// <summary>For Inferno of the Star Mounts.</summary>
@@ -237,10 +210,9 @@ namespace Commander.Core.Effects
             var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card does {c.Controller.Name} get back?", options, "Return {0}");
             yield return ask;
             var card = c.State.GetCard(ask.CardId.Value);
-            foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
-            if (card.Zone != ZoneType.Battlefield) yield break;
-            c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
-            c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = new[] { type } }, Duration.Permanent, c.ControllerId));
+            var enters = EnterWith.Create(new Script(_ => c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)), CounterType.PlusOnePlusOne, 1);
+            c.Selected.Clear();
+            foreach (var request in EnterAs.Create(enters, new ChangeUntilEot(CardSet.Selected, _ => new Modification { AddTypes = new[] { type } }) { Duration = Duration.Permanent }).Run(c)) yield return request;
         }
 
         /// <summary>The permanents that the spell of the event had as targets then, for "that permanent".</summary>
@@ -574,7 +546,7 @@ namespace Commander.Core.Effects
             var player = who.Find(c).FirstOrDefault();
             if (player == null) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in Searching.Run(c, player, c.Controller, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, player, c.Controller, Wording.One(filter.Text), o => filter.Matches(o, c), 1, found)) yield return request;
             c.Game.MoveCards(found.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             c.Game.Shuffle(player.PlayerId);
             foreach (var card in found.Where(o => o.Zone == ZoneType.Exile)) c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount });
@@ -603,7 +575,7 @@ namespace Commander.Core.Effects
             yield return wants;
             if (!wants.IsYes) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in Searching.Run(c, c.Controller, c.Controller, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, Wording.One(filter.Text), o => filter.Matches(o, c), 1, found)) yield return request;
             foreach (var card in found) c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
             c.Game.Shuffle(c.ControllerId);
             if (found.Count == 0) yield break;
@@ -637,26 +609,12 @@ namespace Commander.Core.Effects
             var card = c.State.GetCard(id);
             foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, true)) yield return request;
             if (card.Zone != ZoneType.Battlefield) yield break;
-            foreach (var request in AttackPlayerOrWalker(c, card, player)) yield return request;
+            foreach (var request in JoinAttack.PlayerOrWalker(c, card, player)) yield return request;
             var count = card.ZoneChangeCount;
             foreach (var request in new SetUpTrigger("Return it to its owner's hand.", new TriggerCondition(TriggerType.EndStep), new Act(later =>
             {
                 if (card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == count) later.Game.MoveCard(id, ZoneType.Hand);
             })).Run(c)) yield return request;
-        }
-
-        private static IEnumerable<ChoiceRequest> AttackPlayerOrWalker(EffectContext c, CardInstance card, PlayerState player)
-        {
-            if (c.State.Combat == null || !card.IsCreature || c.State.ActivePlayerId != c.ControllerId) yield break;
-            var target = GameTarget.Player(player.PlayerId);
-            var walkers = player.Battlefield.Where(o => o.Effective.HasType("Planeswalker")).ToList();
-            if (walkers.Count > 0)
-            {
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: whom does {card.Name} attack?", walkers, "{0}", player.Name);
-                yield return ask;
-                if (ask.CardId is int id) target = GameTarget.Card(id);
-            }
-            c.Game.PutIntoAttack(card.InstanceId, target);
         }
 
         /// <summary>For Arcum Dagsson.</summary>
@@ -666,11 +624,11 @@ namespace Commander.Core.Effects
             if (card == null) yield break;
             var player = c.State.GetPlayer(card.ControllerId);
             c.Game.Sacrifice(new[] { card.InstanceId });
-            var wants = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: search your library for a {filter.Text}?", c.Source.InstanceId, "Search", "Don't search");
+            var wants = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: search your library for {Wording.One(filter.Text)}?", c.Source.InstanceId, "Search", "Don't search");
             yield return wants;
             if (!wants.IsYes) yield break;
             var found = new List<CardInstance>();
-            foreach (var request in Searching.Run(c, player, player, filter.Text, o => filter.Matches(o, c), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, player, player, Wording.One(filter.Text), o => filter.Matches(o, c), 1, found)) yield return request;
             foreach (var one in found) foreach (var request in c.Game.PutOntoBattlefield(one.InstanceId, player.PlayerId, false)) yield return request;
             c.Game.Shuffle(player.PlayerId);
         }
@@ -680,9 +638,7 @@ namespace Commander.Core.Effects
         {
             var players = c.Targets.Where(t => t.PlayerId != null).Select(t => c.State.GetPlayer(t.PlayerId.Value)).ToList();
             if (players.Count < 2) yield break;
-            var difference = players[0].Life - players[1].Life;
-            c.Game.ChangeLife(players[0].PlayerId, -difference);
-            c.Game.ChangeLife(players[1].PlayerId, difference);
+            NearScripts.TradeLife(c, players[0], players[1]);
             c.LastAmount = Math.Abs(players[0].Life - players[1].Life);
             foreach (var request in c.CreateTokens(c.ControllerId, token(c), 1)) yield return request;
         }
@@ -719,14 +675,7 @@ namespace Commander.Core.Effects
             if (!ask.IsYes) yield break;
             var created = new List<int>();
             foreach (var request in c.CreateTokens(player.PlayerId, definition, 1, isTapped: true, created)) yield return request;
-            if (c.State.Combat == null || c.State.ActivePlayerId != player.PlayerId) yield break;
-            foreach (var id in created)
-            {
-                var targets = c.State.LivingPlayers.Where(o => o != player).Select(o => GameTarget.Player(o.PlayerId)).ToList();
-                var choose = new ChoiceRequest(ChoiceType.Player, player.PlayerId, $"{c.Source.Name}: whom does the token attack?", targets.Select(t => new ChoiceOption(c.State.GetPlayer(t.PlayerId.Value).Name, value: t.PlayerId.Value)), id);
-                yield return choose;
-                c.Game.PutIntoAttack(id, GameTarget.Player(choose.Value));
-            }
+            foreach (var request in new JoinAttack(new CardSet("the token", x => created.Select(x.State.GetCard))).Run(c)) yield return request;
         }
 
         /// <summary>For Vastwood Hydra: which creatures, and then how many for each.</summary>

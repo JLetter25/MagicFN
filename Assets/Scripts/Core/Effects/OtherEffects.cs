@@ -69,15 +69,17 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> EachMayGrow(EffectContext c, PlayerSet who, CardFilter filter, string type, int count)
         {
             c.Selected.Clear();
+            var chosen = new List<(int CardId, int PlayerId)>();
             foreach (var player in who.Find(c).ToList())
             {
                 var options = player.Battlefield.Where(o => filter.Matches(o, c)).ToList();
                 if (options.Count == 0) continue;
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: what gets {type} counters?", options, "Choose {0}", "Nothing");
+                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: put {Wording.Count(count, type + " counter")} on which of yours?", options, "Choose {0}", "Nothing");
                 yield return ask;
-                if (ask.CardId != null) c.Selected.Add(ask.CardId.Value);
+                if (ask.CardId != null) chosen.Add((ask.CardId.Value, player.PlayerId));
             }
-            foreach (var id in c.Selected.ToList()) c.Game.AddCounters(id, type, count);
+            c.Selected.AddRange(chosen.Select(o => o.CardId));
+            foreach (var (id, player) in chosen) c.Game.AddCounters(id, type, count, player);
         }
 
         /// <summary>Each of the players returns something of their own. All of them choose first.</summary>

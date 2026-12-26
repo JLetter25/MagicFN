@@ -184,7 +184,7 @@ namespace Commander.Core.Cards
                 var then = isWhen ? p.ParseWhenYouDo(m.Groups["then"].Value) : p.ParseEffect(m.Groups["then"].Value);
                 var usesX = p._scope.UsesX || (!isWhen && Regex.IsMatch(m.Groups["then"].Value, @"\bX\b"));
                 (p._scope.X, p._scope.UsesX) = before;
-                return then == null || !usesX ? null : new PayAnyX(m.Groups["cost"].Value, then);
+                return then == null || !usesX ? null : new PayAnyX(m.Groups["cost"].Value, then) { AllowsZero = Regex.IsMatch(m.Groups["then"].Value, @"\bmana value X\b") };
             }),
             new Rule(@"Scry X, where X is (?<x>[^.,]+), then (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {

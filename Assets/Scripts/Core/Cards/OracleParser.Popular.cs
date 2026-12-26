@@ -90,7 +90,7 @@ namespace Commander.Core.Cards
                 if (!TryLine(match.Groups["rest"].Value) || _behavior.Activated.Count != before + 1) return false;
                 var boast = _behavior.Activated[before];
                 boast.IsOncePerTurn = boast.IsBoast = true;
-                boast.Condition = And(new Condition("it attacked this turn", c => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == c.Source && e.Snapshot.ZoneChangeCount == c.Source.ZoneChangeCount)), boast.Condition);
+                boast.Condition = And(new Condition("it attacked this turn", c => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.IsAbout(c.Source))), boast.Condition);
                 return true;
             }
             match = EscapesWith.Match(line);
@@ -417,7 +417,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var (n, filter) = (ParseWord(match.Groups["n"].Value.ToLowerInvariant()), ParsePermanents(match.Groups["what"].Value));
-                if (filter != null) _scope.ThatMuch = new Amount("that many", c => c.State.Combat?.Attackers.Count(a => filter.Matches(c.State.GetCard(a.CardId), c)) ?? 0);
+                if (filter != null) _scope.ThatMuch = CountTogether(TriggerType.Attacks, filter);
                 return filter == null ? null : One(new TriggerCondition(TriggerType.Attacks) { Player = Side.You, Fits = (_, c) => c.State.Combat?.Attackers.Count(a => filter.Matches(c.State.GetCard(a.CardId), c)) >= n });
             }
             if (Regex.IsMatch(text, "^you cast a spell from your hand$", Options))

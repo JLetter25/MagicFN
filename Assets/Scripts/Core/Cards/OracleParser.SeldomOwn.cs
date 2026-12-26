@@ -272,7 +272,7 @@ namespace Commander.Core.Cards
             new Reading<Condition>("you put an? (?<type>[a-z]+) counter on ~ this turn", (p, m) =>
             {
                 var type = m.Groups["type"].Value.ToLowerInvariant();
-                return new Condition(m.Value, c => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && e.Card == c.Source && e.CounterType == type && (e.DoneBy ?? e.PlayerId) == c.ControllerId));
+                return new Condition(m.Value, c => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && c.HappenedToSource(e) && e.CounterType == type && (e.DoneBy ?? e.PlayerId) == c.ControllerId));
             }),
             new Reading<Condition>("there were (?<n>[a-z]+) or more card types among the sacrificed permanents", (p, m) =>
             {

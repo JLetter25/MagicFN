@@ -3486,10 +3486,10 @@ namespace Commander.Tests
             Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<CastSpell>().Any(a => a.CardId == denial.InstanceId), Is.False);
         }
 
-        [TestCase("stays", ZoneType.Library)]
-        [TestCase("graveyard", ZoneType.Graveyard)]
-        [TestCase("hand", ZoneType.Hand)]
-        public void TerritoryCullerNeedsNotShowTheCreature(string how, ZoneType zone)
+        [TestCase("Leave it on top", ZoneType.Library)]
+        [TestCase("Put it into your graveyard", ZoneType.Graveyard)]
+        [TestCase("Reveal it and put it into your hand", ZoneType.Hand)]
+        public void TerritoryCullerNeedsNotShowTheCreature(string answer, ZoneType zone)
         {
             var game = new TestGame().Main();
             game.Put(0, Real("Territory Culler"));
@@ -3497,9 +3497,8 @@ namespace Commander.Tests
             game.Submit(new PlayLand(0, game.Put(0, Forest, ZoneType.Hand).InstanceId));
             game.Notice();
             game.PassAround();
-            Assert.That(game.Options.Count, Is.EqualTo(2), string.Join(" | ", game.Options));
-            game.Choose(how == "hand" ? 0 : 1);
-            if (how != "hand") game.Choose(how == "graveyard" ? 0 : 1);
+            Assert.That(game.Options.Count, Is.EqualTo(3), string.Join(" | ", game.Options));
+            game.Say(answer);
             Assert.That((top.Zone, game.State.PendingChoice == null), Is.EqualTo((zone, true)));
         }
 

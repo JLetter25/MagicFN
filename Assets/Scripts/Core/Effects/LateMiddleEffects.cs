@@ -76,7 +76,7 @@ namespace Commander.Core.Effects
             var direction = c.ChosenType;
             c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text)
             {
-                Rule = new RuleChange(RuleType.AttackBan) { Player = Side.Any, Forbids = (state, attacker, _, defenderId) => defenderId != Directions.FindNearest(state, attacker.ControllerId, direction) }
+                Rule = new RuleChange(RuleType.AttackBan) { Player = Side.Any, Forbids = (state, attacker, target, _) => !ActionRules.IsAttackOn(state, target, Directions.FindNearest(state, attacker.ControllerId, direction)) }
             }, Duration.UntilYourNextTurn);
         }
 
@@ -90,11 +90,14 @@ namespace Commander.Core.Effects
                 results[player.PlayerId] = c.DieResult;
             }
             var barred = results.Where(r => r.Key != c.ControllerId && r.Value == results.Values.Max()).Select(r => r.Key).ToList();
-            var (cardId, moves) = (c.Source.InstanceId, c.Source.ZoneChangeCount);
-            if (barred.Count == 0) yield break;
+            var (cardId, moves, combat) = (c.Source.InstanceId, c.Source.ZoneChangeCount, c.State.CombatsThisTurn);
+            if (barred.Count == 0 || !c.IsSourceStillThere) yield break;
             c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text)
             {
-                Rule = new RuleChange(RuleType.AttackBan) { Player = Side.Any, Forbids = (_, attacker, __, defenderId) => attacker.InstanceId == cardId && attacker.ZoneChangeCount == moves && barred.Contains(defenderId) }
+                Rule = new RuleChange(RuleType.AttackBan)
+                {
+                    Player = Side.Any, Forbids = (state, attacker, target, _) => attacker.InstanceId == cardId && attacker.ZoneChangeCount == moves && state.CombatsThisTurn == combat && barred.Any(id => ActionRules.IsAttackOn(state, target, id))
+                }
             }, Duration.EndOfTurn);
         }
 
@@ -131,7 +134,7 @@ namespace Commander.Core.Effects
             {
                 Rule = new RuleChange(RuleType.AttackBan)
                 {
-                    Player = Side.Any, Forbids = (state, attacker, _, defenderId) => defenderId == you && state.CombatsThisTurn == number && moves.TryGetValue(attacker.InstanceId, out var n) && n == attacker.ZoneChangeCount
+                    Player = Side.Any, Forbids = (state, attacker, target, _) => ActionRules.IsAttackOn(state, target, you) && state.CombatsThisTurn == number && moves.TryGetValue(attacker.InstanceId, out var n) && n == attacker.ZoneChangeCount
                 }
             }, Duration.EndOfTurn);
             c.Game.AddContinuousEffect(new ContinuousEffect(attackers, new Modification { Keywords = new[] { Keyword.MustAttack } }, Duration.EndOfTurn, you) { IsOver = () => c.State.CombatsThisTurn > number });
@@ -253,12 +256,8 @@ namespace Commander.Core.Effects
             var won = 0;
             var flips = new FlipCoins(ask.Value, new Act(_ => won++), null);
             foreach (var request in flips.Run(c)) yield return request;
-            for (var i = 0; i < won; i++) foreach (var request in new DrawCards(PlayerSet.You, 1).Run(c)) yield return request;
-            for (var i = won; i < ask.Value; i++)
-            {
-                c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(c.ControllerId), 2);
-                if (c.State.IsMoveOpen) yield return null;
-            }
+            if (won > 0) foreach (var request in new DrawCards(PlayerSet.You, won).Run(c)) yield return request;
+            if (won < ask.Value) c.Game.DealDamage(c.Source.InstanceId, Enumerable.Repeat((GameTarget.Player(c.ControllerId), 2), ask.Value - won).ToList());
             if (won < 5) yield break;
             foreach (var request in new ChangeRules(freeSpells, Duration.EndOfTurn).Run(c)) yield return request;
         }
@@ -272,8 +271,7 @@ namespace Commander.Core.Effects
             c.IsFriend.Clear();
             foreach (var player in c.State.TurnOrderFrom(c.ControllerId).ToList())
             {
-                var name = player.PlayerId == c.ControllerId ? "you" : player.Name;
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: friend or foe for {name}?", c.Source.InstanceId, "Friend", "Foe");
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: {(player.PlayerId == c.ControllerId ? "are you" : $"is {player.Name}")} a friend or a foe?", c.Source.InstanceId, "Friend", "Foe");
                 yield return ask;
                 c.IsFriend[player.PlayerId] = ask.IsYes;
             }
@@ -363,7 +361,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SearchToExile(EffectContext c, CardFilter filter, int count)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Searching.Run(c, c.Controller, c.Controller, filter.Text, o => filter.Matches(o, c), count, found, true)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, Wording.One(filter.Text), o => filter.Matches(o, c), count, found, true)) yield return request;
             var ids = found.Select(o => o.InstanceId).ToList();
             c.Selected.Clear();
             if (ids.Count > 0)
@@ -478,9 +476,9 @@ namespace Commander.Core.Effects
             if (c.Item?.CastFrom != ZoneType.Graveyard || c.Item.IsCopy) yield break;
             var card = c.Source;
             c.Game.TakeFromStack(card.InstanceId, ZoneType.Exile);
-            if (card.Zone != ZoneType.Exile || card.Definition.CardFaces.Length < 2) yield break;
+            if (card.Zone != ZoneType.Exile || !card.IsDoubleFaced) yield break;
             var put = new Script(_ => c.Game.PutOntoBattlefield(card.InstanceId, card.OwnerId, false, 1));
-            foreach (var request in EnterAs.Create(put, new AddCounters(CardSet.Selected, counter, 1)).Run(c)) yield return request;
+            foreach (var request in EnterWith.Create(put, counter, 1).Run(c)) yield return request;
         }
 
         // ---------------------------------------------------------------- Other things
@@ -488,7 +486,7 @@ namespace Commander.Core.Effects
         /// <summary>Ochre Jelly</summary>
         public static void SplitLater(EffectContext c, CardSet it, int counters, string text)
         {
-            var split = EnterAs.Create(new CreateTokenCopy(it, 1), new AddCounters(CardSet.Selected, CounterType.PlusOnePlusOne, counters));
+            var split = EnterWith.Create(new CreateTokenCopy(it, 1), CounterType.PlusOnePlusOne, counters);
             foreach (var _ in new SetUpTrigger(text, new TriggerCondition(TriggerType.EndStep), split).Run(c)) { }
         }
 

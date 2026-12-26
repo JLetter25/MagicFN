@@ -30,7 +30,7 @@ namespace Commander.Core.Cards
             (@"\byou may convert ~\. When you do\b", "you may transform ~. When you do"),
             (@"\byou may pay life equal to its power\. If you do, put that many \+1/\+1 counters on it\.", "you may pay life equal to its power. If you do, put a number of +1/+1 counters on it equal to its power."),
             (@"^(At the beginning of your upkeep, if ~ has one or more \+1/\+1 counters on it, you may remove) all of them\.", "$1 all +1/+1 counters from ~."),
-            (@"\b(creature card with mana value) X or less (from your graveyard to the battlefield), where X is the amount of damage ~ dealt to that player\b", "$1 less than or equal to that damage $2"),
+            (@"\b(creature card with mana value X or less from your graveyard to the battlefield, where X is) the amount of damage ~ dealt to that player\b", "$1 that damage"),
             (@"\bif one or more creatures died this turn, you gain that much life and distribute that many \+1/\+1 counters among any number of creatures you control\b",
                 "if one or more creatures died this turn, you gain X life and distribute X +1/+1 counters among any number of creatures you control, where X is the number of creatures that died this turn"),
             (@"\ba copy of that (?:Wizard|Dragon|Elf|Goblin|Zombie|Vampire|Human)\b", "a copy of that creature"),
@@ -123,7 +123,8 @@ namespace Commander.Core.Cards
             {
                 var isMany = Regex.IsMatch(m.Groups["who"].Value, "^(?:other|all|each of|any number|up to|creatures|attacking|those|them)\\b", Options);
                 var plain = m.Groups["who"].Value + " " + m.Groups["verb"].Value + (isMany ? "" : "s") + m.Groups["rest"].Value;
-                return p.ParseClause(plain) is Effect effect ? new OptionalMay(Wording.Capitalize(plain) + "?", effect) : null;
+                var question = m.Value.Contains("become forced to block ~") ? new Question("Have target creature block <0> this turn?", ("it", (c, _) => c.Trigger?.Card?.Name)) : p.AskWhether(PlayerSet.You, m.Value.Substring("you may ".Length));
+                return p.ParseClause(plain) is Effect effect ? new OptionalMay(question, effect) : null;
             }),
             new Rule(@"(?<cards>target creature|that creature) becomes forced to block ~ this turn", (p, m) => p.On(m, cards => new Act(c =>
             {
@@ -136,7 +137,8 @@ namespace Commander.Core.Cards
                 var (power, toughness) = (c.Remember(c.Source).Power, c.Remember(c.Source).Toughness);
                 c.Game.AddContinuousEffect(new ContinuousEffect(cards.Find(c), new Modification { SetPower = power, SetToughness = toughness }, Duration.EndOfTurn, c.ControllerId));
             }), allowGroups: true)),
-            new Rule(@"you may have ~'s base power become equal to that creature's power until end of turn", (p, m) => p._scope.That is CardSet that ? new OptionalMay("Change its base power?", new Act(c =>
+            new Rule(@"you may have ~'s base power become equal to that creature's power until end of turn", (p, m) => p._scope.That is CardSet that ? new OptionalMay(new Question("Have ~'s base power become <0>?",
+                ("that creature's power", (c, _) => that.Recall(c).FirstOrDefault() is CardInstance one ? c.Remember(one).Power.ToString() : null)), new Act(c =>
             {
                 if (!(that.Recall(c).FirstOrDefault() is CardInstance one)) return;
                 c.Game.AddContinuousEffect(new ContinuousEffect(CardSet.Source.Find(c), new Modification { SetPower = c.Remember(one).Power }, Duration.EndOfTurn, c.ControllerId));
@@ -148,7 +150,7 @@ namespace Commander.Core.Cards
                 return new Sequence(new Script(c => SeldomDeed.Choose(c, filter, 1)), new AddCounters(CardSet.Selected, m.Groups["type"].Value.ToLowerInvariant(), n));
             })),
             new Rule(@"you may put (?<n>an?|one|two|three|X) (?<type>[+-]1/[+-]1|[a-z]+) counters? on a (?<what>creature|permanent|planeswalker)", (p, m) =>
-                p.ParseClause(m.Value.Substring("you may ".Length)) is Effect put ? new OptionalMay(Wording.Capitalize(m.Value.Substring("you may ".Length)) + "?", put) : null),
+                p.ParseClause(m.Value.Substring("you may ".Length)) is Effect put ? new OptionalMay(PutAsQuestion(PlayerSet.You, m.Value.Substring("you may ".Length)), put) : null),
             new Rule(@"until your next turn, ~ becomes a copy of up to one target creature on the battlefield or creature card in a graveyard, except (?<except>.+)|~ becomes a copy of up to one target creature on the battlefield or creature card in a graveyard, except (?<except>.+) until your next turn", (p, m) =>
             {
                 var changes = ParseCopyChanges(m.Groups["except"].Value);
@@ -218,7 +220,7 @@ namespace Commander.Core.Cards
                 if (!p._scope.IsAboutCastSpell) return null;
                 var copy = new CopyOnStack(StackTargets.OfTrigger) { Changes = new CopyChanges() };
                 copy.Changes.AddTypes.Add("Artifact");
-                return m.Groups["may"].Success ? new OptionalMay("Copy it?", copy) : (Effect)copy;
+                return m.Groups["may"].Success ? MayCopy(copy) : copy;
             }),
             new Rule(@"you may exchange control of (?<one>target [^.]+? you control) and (?<two>target [^.]+? an opponent controls) with equal or lesser mana value", (p, m) =>
             {
@@ -229,7 +231,7 @@ namespace Commander.Core.Cards
                 var last = p._scope.Targets.Count - 1;
                 p._scope.Targets[last].FitsAfter = (target, before, state) =>
                     target.CardId is int theirs && before.Count > first && before[first].CardId is int mine && state.GetCard(theirs).ManaValue <= state.GetCard(mine).ManaValue;
-                return new OptionalMay("Exchange control of them?", new ExchangeControl(one, two));
+                return new OptionalMay($"Exchange control of {m.Groups["one"].Value} and {m.Groups["two"].Value}?", new ExchangeControl(one, two));
             }),
             new Rule(@"you may put an Aura card from your hand onto the battlefield attached to (?<cards>it|that creature|~)", (p, m) => p.On(m, cards => new Script(c => SeldomOffer.PutAura(c, cards)))),
             new Rule(@"(?<may>you may )?return ~ from your graveyard to the battlefield attached to (?<cards>that creature)", (p, m) => p._scope.That is CardSet that ? new Script(c => SeldomOffer.ReturnOnto(c, that, m.Groups["may"].Success)) : null),
@@ -237,11 +239,9 @@ namespace Commander.Core.Cards
             new Rule(@"(?<may>you may )?return that card to the battlefield at the beginning of the next end step if ~ is still on the battlefield", (p, m) =>
                 p._scope.That is CardSet that ? new Script(c => SeldomOffer.ReturnIfStillThere(c, that, m.Groups["may"].Success)) : null),
             new Rule(@"you may attach ~ to that player", (p, m) => p._scope.ThatPlayer is PlayerSet who ? new Script(c => SeldomOffer.AttachToPlayer(c, who)) : null),
-            new Rule(@"you may move an? (?<type>[a-z]+) counter from ~ onto (?<to>that [a-z]+)", (p, m) => p._scope.That is CardSet that ? new OptionalMay("Move a counter?", new Act(c =>
-            {
-                var type = m.Groups["type"].Value.ToLowerInvariant();
-                if (c.IsSourceStillThere && that.Find(c).FirstOrDefault() is CardInstance to) c.Game.MoveCounters(c.Source.InstanceId, to.InstanceId, type);
-            })) : null),
+            new Rule(@"you may move an? (?<type>[a-z]+) counter from ~ onto (?<to>that [a-z]+)", (p, m) => 
+                p._scope.That is CardSet that && m.Groups["type"].Value.ToLowerInvariant() is string type ? new OptionalMay(p.AskWhether(PlayerSet.You, m.Value.Substring("you may ".Length)),
+                    new Act(c => c.Game.MoveCounters(c.Source.InstanceId, that.Find(c)[0].InstanceId, type)) { Needs = c => c.IsSourceStillThere && c.Source.GetCounters(type) > 0 && that.Find(c).Count > 0 }) : null),
             new Rule(@"you may activate loyalty abilities of ~ twice this turn rather than only once", (p, m) => new Act(c =>
                 c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.LoyaltyTwice) { Player = Side.You, Cards = Fixed(CardSet.Source.Find(c), "it") } }, Duration.EndOfTurn))),
             new Rule(@"you may search your library for an? (?<what>[^,]+? card), put it onto the battlefield tapped under target player's control, then shuffle", (p, m) =>
@@ -256,7 +256,7 @@ namespace Commander.Core.Cards
             {
                 p._scope.Targets.Add(new TargetSpec("target player other than its controller", null) { Players = Side.Any, PlayersWho = (player, c) => c.Trigger?.Card is CardInstance token && c.Remember(token).ControllerId != player.PlayerId });
                 var who = PlayerSet.Target(p._scope.Targets.Count - 1);
-                return new OptionalMay("Let them create a copy of it?", new Script(c => SeldomOffer.ShareToken(c, who)));
+                return new OptionalMay(new Question("Have target player other than its controller create a copy of <0>?", ("it", (c, _) => c.Trigger?.Card.Name)), new Script(c => SeldomOffer.ShareToken(c, who)));
             }),
             new Rule(@"until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell|that player gets two rad counters whenever they cast a spell until the end of defending player's next turn", (p, m) => new Act(SeldomOffer.Irradiate)),
             new Rule(@"you may cast a spell with lesser mana value that shares a card type with it from your hand without paying its mana cost", (p, m) => p._scope.IsAboutCastSpell ? new Script(c => SeldomOffer.CastLesser(c, null)) : null),
@@ -274,7 +274,7 @@ namespace Commander.Core.Cards
         {
             // Of two things joined by "then", only both together can be chosen.
             new Rule(@"You may (?<all>[^.]+, then [^.]+)\. Do this only once each turn\.", (p, m) =>
-                p.ParseEffect(Wording.Capitalize(m.Groups["all"].Value) + ".") is Effect all ? p.DoOnce(new OptionalMay(Wording.Capitalize(m.Groups["all"].Value) + "?", all)) : null),
+                p.AskWhether(PlayerSet.You, m.Groups["all"].Value) is var question && p.ParseEffect(Wording.Capitalize(m.Groups["all"].Value) + ".") is Effect all ? p.DoOnce(new OptionalMay(question, all)) : null),
             new Rule(@"You may exile ~ from your graveyard\. If you do, (?<then>.+)", (p, m) =>
                 p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value)) is Effect then ? new Script(c => SeldomOffer.ExileItself(c, then)) : null),
             new Rule(@"You may pay (?<cost>(?:\{[^}]+\})+) if (?<if>[^.]+)\. (?<then>When you do, .+)", (p, m) =>
@@ -296,7 +296,7 @@ namespace Commander.Core.Cards
             {
                 var cost = p.ParseCost("Sacrifice a " + m.Groups["what"].Value);
                 var then = cost == null ? null : p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value));
-                return then == null ? null : new Script(c => SeldomDeed.PayOr(c, cost, $"Sacrifice a {m.Groups["what"].Value}?", then, null));
+                return then == null ? null : new Script(c => SeldomDeed.PayOr(c, cost, $"Sacrifice {Wording.One(m.Groups["what"].Value)}?", then, null));
             }),
             new Rule(@"(?:You )?mill (?<n>#|that many|X) cards\. You may put an? (?<a>[A-Za-z ]+?) card and/or an? (?<b>[A-Za-z ]+?) card from among them (?<to>into your hand|onto the battlefield)\.", (p, m) =>
             {
@@ -403,7 +403,7 @@ namespace Commander.Core.Cards
             {
                 var give = p.ParseSentence("target opponent gains control of target permanent you control");
                 var when = give == null ? null : p.ParseWhenYouDo(m.Groups["then"].Value, null);
-                return when == null ? null : new OptionalMay("Give it to them?", new IfYouDo(give, when));
+                return when == null ? null : new OptionalMay(PutAsQuestion(PlayerSet.You, "have " + m.Groups["do"].Value), new IfYouDo(give, when));
             }),
             new Rule(@"Until end of turn, you may play that card and you may spend mana as though it were mana of any color to cast it\. When you cast a spell this way, its owner loses life equal to its mana value\.", (p, m) =>
                 (p._scope.That ?? p._scope.It ?? CardSet.Selected) is CardSet cards ? new Act(c => SeldomOffer.PlayWithPain(c, cards)) : null),

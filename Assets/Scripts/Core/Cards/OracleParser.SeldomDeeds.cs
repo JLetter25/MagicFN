@@ -22,7 +22,6 @@ namespace Commander.Core.Cards
             (@"\bgets an additional ([+-]\d+/[+-]\d+)", "gets $1"),
             (@"\bget an additional ([+-]\d+/[+-]\d+)", "get $1"),
             (@"\bput another (\+1/\+1|[a-z]+) counter on\b", "put a $1 counter on"),
-            (@"\bThe token enters with (X|[a-z]+) (\+1/\+1 counters?) on it\b", "Put $1 $2 on it"),
             (@"\bexile the top ([a-z]+) cards instead\.", "exile the top $1 cards of your library instead."),
             (@"\b(put target [^.]+? from an opponent's graveyard onto the battlefield[^.]*)\. Then that player (mills)\b", "$1. Then its owner $2"),
             (@"\b(Bolster \d+)\. The chosen creature\b", "$1. That creature"),
@@ -150,8 +149,9 @@ namespace Commander.Core.Cards
             new Rule(@"you may reveal (?:it|that card) and (?<then>.+)", (p, m) =>
             {
                 var card = p._scope.It ?? p._scope.That;
+                var question = p.AskWhether(PlayerSet.You, m.Value.Substring("you may ".Length));
                 var then = card == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay(m.Value.Substring("you may ".Length) + "?", new Sequence(new Act(c => c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", card.Find(c).Select(o => o.Name))}.")), then));
+                return then == null ? null : new OptionalMay(question, new Sequence(new Act(c => c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", card.Find(c).Select(o => o.Name))}.")), then));
             }),
             new Rule(@"(?<does>.+?) unless its controller pays \{X\}\{X\}", (p, m) =>
             {

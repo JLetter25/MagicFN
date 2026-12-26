@@ -41,7 +41,6 @@ namespace Commander.Core.Cards
             (@"\b([Ss]acrifice ~) and (thirteen [A-Z][a-z]+ tokens)(?=:)", "$1, sacrifice $2"),
             (@"^Creature cards you own that aren't on the battlefield have flash\.$", "You may cast creature spells as though they had flash."),
             (@"(?<=\. )Return the exiled cards to the battlefield under\b", "Return those cards to the battlefield under"),
-            (@"\b((?:Put|Return) target [^.]+? (?:onto|to) the battlefield[^.]*?) with (?:(an) additional|(two|three) additional) (\+1/\+1 counters?) on it\.", "$1. Put $2$3 $4 on it."),
             (@"\badd (six|seven|eight) (\{[WUBRGC]\})\. ", "add $1 $2. ")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
@@ -151,7 +150,10 @@ namespace Commander.Core.Cards
                 var may = p.ParseSentence(m.Groups["may"].Value);
                 var before = p._scope.Targets.Count;
                 var then = may == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null || p._scope.Targets.Count != before ? null : p.Then(m, new Script(c => PlainScripts.OrElse(c, may, then)));
+                if (then == null || p._scope.Targets.Count != before) return null;
+                // Nothing moves when it is only about counters, so the answer counts.
+                var isAboutCounters = Regex.IsMatch(m.Groups["may"].Value, "^You may put [^.]+? counters? on ", Options);
+                return p.Then(m, isAboutCounters ? new Script(c => LateMiddleScripts.IfYouDoNot(c, may, then)) : new Script(c => PlainScripts.OrElse(c, may, then)));
             }),
             new Rule(@"You may (?<one>(?:discard|sacrifice|exile|pay) [^.,]+?) or (?<two>(?:discard|sacrifice|exile|pay) [^.,]+)\. If you do, (?<then>.+)", (p, m) =>
             {
@@ -237,6 +239,7 @@ namespace Commander.Core.Cards
             if (!match.Success) return null;
             var isMay = match.Groups["may"].Success;
             var first = match.Groups["first"].Value;
+            var question = AskWhether(PlayerSet.You, first);
             // "You may sacrifice it" can be about another creature than this one, which no cost can say.
             var isAboutAnother = isMay && Regex.IsMatch(first, @"\b(?:it|that creature)$", Options) && _scope.It?.Text != CardSet.Source.Text;
             var cost = isMay && !isAboutAnother ? ParseCost(first) : null;
@@ -247,8 +250,8 @@ namespace Commander.Core.Cards
             var modes = ParseModesOfAnother(UpperFirst(match.Groups["modes"].Value), _scope.Targets.Count > 0, out var number);
             if (modes == null) return null;
             var then = new WhenYouDo("When you do, " + match.Groups["modes"].Value, modes) { Number = number };
-            if (isAboutAnother) return new OptionalMay(UpperFirst(first) + "?", new Script(c => PlainScripts.IfMoved(c, does, then)));
-            return !isMay ? WhenDone(does, then) : new OptionalMay(UpperFirst(first) + "?", WhenDone(does, then)) { Cost = cost };
+            if (isAboutAnother) return new OptionalMay(question, new Script(c => PlainScripts.IfMoved(c, does, then)));
+            return !isMay ? WhenDone(does, then) : new OptionalMay(question, WhenDone(does, then)) { Cost = cost };
         }
 
         /// <summary>The modes of an ability that triggers later. Its targets are its own.</summary>
@@ -271,7 +274,7 @@ namespace Commander.Core.Cards
         private static readonly Regex Turned = new Regex("^return (?<cards>it|~|that card) to the battlefield (?<tapped>tapped and )?transformed under (?:its owner's|your) control$", Options);
         private static readonly Regex EachOfTwo = new Regex(@"^(?<from>~|it) deals (?<n>\d+) damage to each of (?<many>up to|one or) two targets$", Options);
         private static readonly Regex ChoosesFromPile = new Regex(
-            @"^(?:you may )?put an? (?<what>[a-z ,]+?) card from (?<from>a graveyard|your hand or graveyard|your graveyard) onto the battlefield(?<tapped> tapped)?(?: under your control)?$", Options);
+            @"^(?:you may )?put an? (?<what>[a-z ,]+?) card from (?<from>a graveyard|your hand or graveyard|your graveyard) onto the battlefield(?<tapped> tapped)?(?: under your control)?(?: with (?<n>an?|two|three) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it)?$", Options);
         private static readonly Regex LosesCounters = new Regex(@"^remove (?<n>an?|two|three) (?<type>[+-]1/[+-]1|[a-z]+) counters? from (?<cards>~|it|that creature|that permanent|equipped creature|enchanted creature)$", Options);
         private static readonly Regex OutOfCombat = new Regex("^remove (?<cards>enchanted creature|equipped creature) from combat$", Options);
         private static readonly Regex GraveyardPart = new Regex("^exile all (?<what>[a-z ]*?cards) from (?<who>target player|target opponent|that player)'s graveyard$", Options);
@@ -315,7 +318,9 @@ namespace Commander.Core.Cards
                 var from = match.Groups["from"].Value.ToLowerInvariant();
                 var (isTapped, isMay) = (match.Groups["tapped"].Success, text.StartsWith("you may", StringComparison.OrdinalIgnoreCase));
                 _scope.Mention(CardSet.Selected);
-                return new Script(c => PlainScripts.PutFromPiles(c, filter, from.Contains("hand"), from == "a graveyard", isTapped, isMay));
+                var puts = new Script(c => PlainScripts.PutFromPiles(c, filter, from.Contains("hand"), from == "a graveyard", isTapped, isMay));
+                if (!match.Groups["type"].Success) return puts;
+                return EnterWith.Create(puts, match.Groups["type"].Value.ToLowerInvariant(), ParseWord(match.Groups["n"].Value.ToLowerInvariant()));
             }
             match = LosesCounters.Match(text);
             if (match.Success)
@@ -340,7 +345,7 @@ namespace Commander.Core.Cards
                     var (what, to) = (aura.Find(c).FirstOrDefault(), CardSet.Selected.Find(c).FirstOrDefault());
                     if (what != null && to != null) c.Game.Attach(what.InstanceId, to.InstanceId);
                 });
-                return text.StartsWith("you may", StringComparison.OrdinalIgnoreCase) ? new OptionalMay("Attach it to the token?", attach) : (Effect)attach;
+                return text.StartsWith("you may", StringComparison.OrdinalIgnoreCase) ? new OptionalMay(new Question("Attach <0> to <1>?", ("it", (c, _) => NameAll(aura, c)), ("the token", (c, _) => NameAll(CardSet.Selected, c))), attach) : (Effect)attach;
             }
             return null;
         }

@@ -63,7 +63,9 @@ namespace Commander.Core.Effects
             if (!(who.Find(c).FirstOrDefault() is PlayerState other)) yield break;
             for (var round = 0; round < 100; round++)
             {
-                var tails = new[] { c.Controller, other }.Where(p => !new CoinFlips(c, p, isCalled: false).Flip()).ToList();
+                var coins = new[] { new Coin(c.Controller), new Coin(other) };
+                foreach (var request in new CoinFlips(c, isCalled: false).Flip(coins)) yield return request;
+                var tails = coins.Where(o => !o.IsGood).Select(o => o.Player).ToList();
                 if (tails.Count == 0) yield break;
                 c.Game.DealDamage(c.Source.InstanceId, tails.Select(p => GameTarget.Player(p.PlayerId)).ToList(), 1);
                 if (c.State.IsMoveOpen) yield return null;
@@ -111,14 +113,19 @@ namespace Commander.Core.Effects
             c.Game.MoveCards(Ids(seen), ZoneType.Exile);
             var last = seen.LastOrDefault();
             if (last == null || last.Zone != ZoneType.Exile || last.Face.IsLand) yield break;
-            var permission = new PlayPermission
-            {
-                PlayerId = c.ControllerId, CardId = last.InstanceId, ZoneChanges = last.ZoneChangeCount, IsFree = true, IsAnyTime = true, ForLands = false, Extra = new Cost { Energy = last.ManaValue }
-            };
-            if (!c.Game.CanCast(c.ControllerId, last.InstanceId, permission, null)) yield break;
-            var ask = AskWhether(c, $"cast {last.Name} for {last.ManaValue} of your {c.Controller.GetCounters(CounterType.Energy)} energy?", "Cast it", "Don't cast it").Showing(new[] { last });
+            var permission = new PlayPermission { PlayerId = c.ControllerId, CardId = last.InstanceId, ZoneChanges = last.ZoneChangeCount, PaysEnergyInstead = true, IsAnyTime = true, ForLands = false };
+            foreach (var request in OfferForValue(c, last, permission, "energy")) yield return request;
+        }
+
+        /// <summary>Asks about a spell that costs as much of something as its mana value is. A card with two sides has two of them.</summary>
+        private static IEnumerable<ChoiceRequest> OfferForValue(EffectContext c, CardInstance card, PlayPermission permission, string of)
+        {
+            var sides = c.Game.FindSidesToCast(c.ControllerId, card.InstanceId, permission, null);
+            if (sides.Count == 0) yield break;
+            var prices = string.Join(" or ", sides.Select(i => $"{card.NameSide(i)} for {card.GetFace(i).ManaCost?.ManaValue ?? 0} {of}"));
+            var ask = AskWhether(c, $"cast {prices}?", "Cast it", "Don't cast it").Showing(new[] { card });
             yield return ask;
-            if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, last.InstanceId, permission, null, new Outcome())) yield return request;
+            if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, card.InstanceId, permission, null, new Outcome())) yield return request;
         }
 
         /// <summary>"You may cast that card by paying life equal to the spell's mana value rather than paying its mana cost."</summary>
@@ -127,10 +134,7 @@ namespace Commander.Core.Effects
             foreach (var card in cards.Find(c).ToList())
             {
                 var permission = new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, PaysLifeInstead = true, IsAnyTime = true, ForLands = false };
-                if (card.Face.IsLand || !c.Game.CanCast(c.ControllerId, card.InstanceId, permission, null)) continue;
-                var ask = AskWhether(c, $"cast {card.Name} for {card.ManaValue} life?", "Cast it", "Don't cast it").Showing(new[] { card });
-                yield return ask;
-                if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, card.InstanceId, permission, null, new Outcome())) yield return request;
+                foreach (var request in OfferForValue(c, card, permission, "life")) yield return request;
             }
         }
 
@@ -217,7 +221,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> DiscardToReturn(EffectContext c, CardFilter filter, CardFilter buried)
         {
             var chosen = new List<CardInstance>();
-            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which cards do you discard?", "Discard {0}", picked => c.Controller.Hand.Where(o => filter.Matches(o, c)).Except(picked), chosen)) yield return request;
+            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, "which cards do you discard", "Discard {0}", picked => c.Controller.Hand.Where(o => filter.Matches(o, c)).Except(picked), chosen)) yield return request;
             if (chosen.Count == 0) yield break;
             foreach (var request in c.Game.DiscardByEffect(c.ControllerId, Ids(chosen))) yield return request;
             var yours = new CardFilter(buried.Text + " from your graveyard") { Where = (card, x) => card.OwnerId == x.ControllerId && buried.Matches(card, x) };
@@ -310,13 +314,13 @@ namespace Commander.Core.Effects
             var put = Ask(c, "which card do you put onto the battlefield?", permanents, "{0}");
             yield return put;
             var card = c.State.GetCard(put.CardId.Value);
-            foreach (var request in SeldomPlays.ReturnWithCounter(c, new CardSet("it", _ => new[] { card }), counter, true)) yield return request;
+            foreach (var request in EnterWith.Create(new MoveToZone(new CardSet("it", _ => new[] { card }), ZoneType.Battlefield) { UnderYourControl = true }, counter, 1).Run(c)) yield return request;
         }
 
         public static IEnumerable<ChoiceRequest> ExileItself(EffectContext c, Effect then)
         {
             var card = c.Source;
-            if (card.Zone != ZoneType.Graveyard) yield break;
+            if (card.Zone != ZoneType.Graveyard || !c.IsSourceStillThere) yield break;
             var ask = AskWhether(c, "exile it from your graveyard?", "Exile it", "Leave it");
             yield return ask;
             if (!ask.IsYes) yield break;
@@ -365,7 +369,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SacrificeSome(EffectContext c, CardFilter filter, int most, Effect then)
         {
             var chosen = new List<CardInstance>();
-            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which {filter.Text} do you sacrifice?", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => o.CanBeSacrificed && filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
+            foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"which {Wording.Several(filter.Text)} do you sacrifice", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => o.CanBeSacrificed && filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
             if (chosen.Count == 0) yield break;
             c.Game.Sacrifice(Ids(chosen));
             if (c.State.IsMoveOpen) yield return null;
@@ -387,7 +391,7 @@ namespace Commander.Core.Effects
             IEnumerable<ChoiceRequest> Stun(EffectContext x)
             {
                 var chosen = new List<CardInstance>();
-                foreach (var request in SeldomPlays.PickAny(x, x.ControllerId, $"{x.Source.Name}: which creatures get a stun counter?", "Stun {0}", picked => tapped.Except(picked), chosen, x.ChosenNumber)) yield return request;
+                foreach (var request in SeldomPlays.PickAny(x, x.ControllerId, "which creatures get a stun counter", "Stun {0}", picked => tapped.Except(picked), chosen, x.ChosenNumber)) yield return request;
                 foreach (var card in chosen) x.Game.AddCounters(card.InstanceId, "stun", 1);
             }
         }
@@ -396,7 +400,7 @@ namespace Commander.Core.Effects
         {
             List<CardInstance> Find() => c.Controller.Battlefield.Where(o => o.IsCreature && o.GetCounters(type) > 0).ToList();
             if (Find().Count < 2) yield break;
-            var ask = AskWhether(c, $"remove a {type} counter from each of two creatures you control?", "Remove them", "Don't");
+            var ask = AskWhether(c, $"remove {Wording.AddArticle(type)} counter from each of two creatures you control?", "Remove them", "Don't");
             yield return ask;
             if (!ask.IsYes) yield break;
             var chosen = new List<CardInstance>();
@@ -488,7 +492,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ReturnOnto(EffectContext c, CardSet hosts, bool isMay)
         {
             var card = c.Source;
-            if (card.Zone != ZoneType.Graveyard || !(hosts.Find(c).FirstOrDefault() is CardInstance host) || !SceneScripts.CanBeAttached(card, host, c)) yield break;
+            if (card.Zone != ZoneType.Graveyard || !c.IsSourceStillThere || !(hosts.Find(c).FirstOrDefault() is CardInstance host) || !SceneScripts.CanBeAttached(card, host, c)) yield break;
             if (isMay)
             {
                 var ask = AskWhether(c, $"return it to the battlefield attached to {host.Name}?", "Return it", "Leave it");
@@ -547,7 +551,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SearchFor(EffectContext c, PlayerSet who, CardFilter filter)
         {
             if (!(who.Find(c).FirstOrDefault() is PlayerState player)) yield break;
-            var ask = AskWhether(c, $"search your library for a {filter.Text} for {player.Name}?", "Search", "Don't search");
+            var ask = AskWhether(c, $"search your library for {Wording.One(filter.Text)} for {player.Name}?", "Search", "Don't search");
             yield return ask;
             if (!ask.IsYes) yield break;
             var found = new List<CardInstance>();
@@ -619,7 +623,7 @@ namespace Commander.Core.Effects
         /// <summary>For Guidelight Pathmaker.</summary>
         public static IEnumerable<ChoiceRequest> SearchAndPlace(EffectContext c, CardFilter filter, int most)
         {
-            var ask = AskWhether(c, $"search your library for a {filter.Text}?", "Search", "Don't search");
+            var ask = AskWhether(c, $"search your library for {Wording.One(filter.Text)}?", "Search", "Don't search");
             yield return ask;
             if (!ask.IsYes) yield break;
             var found = new List<CardInstance>();

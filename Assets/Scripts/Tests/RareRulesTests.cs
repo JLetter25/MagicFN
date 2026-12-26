@@ -62,7 +62,7 @@ namespace Commander.Tests
             game.Fight(prophets, At(1));
             game.AdvanceTo(TurnStep.CombatDamage);
             game.ResolveStack();
-            game.Say("Sacrifice 1 Merfolk");
+            game.Say("Sacrifice a Merfolk");
             if (game.State.PendingChoice != null) game.Choose(game.Options.FindIndex(o => o.EndsWith("Merfolk")));
             game.ResolveStack();
             Assert.That((merfolk.Zone, game.State.ExtraTurns.Count), Is.EqualTo((ZoneType.Graveyard, 1)));

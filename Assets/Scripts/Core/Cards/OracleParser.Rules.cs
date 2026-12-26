@@ -446,7 +446,7 @@ namespace Commander.Core.Cards
             {
                 var activated = what.Contains("activated") || what.Contains("or ability");
                 var triggered = what.Contains("triggered") || what.Contains("or ability");
-                spec.Abilities = (item, context) => (from == null || from.MatchesSnapshot(item.SourceSnapshot, context)) && (side == Side.Any || (item.ControllerId == context.ControllerId) == (side == Side.You)) && (!isSingle || StackTargets.HasSingleTarget(item)) &&
+                spec.Abilities = (item, context) => (from == null || from.MatchesSnapshot(item.FindSource(context.State), context)) && (side == Side.Any || (item.ControllerId == context.ControllerId) == (side == Side.You)) && (!isSingle || StackTargets.HasSingleTarget(item)) &&
                     (item.Ability is ActivatedAbility ? activated : triggered);
             }
             _scope.Targets.Add(spec);
@@ -477,27 +477,27 @@ namespace Commander.Core.Cards
                 var target = p.AddStackTarget(m.Groups["what"].Value);
                 if (target < 0 || (!m.Groups["what"].Value.EndsWith("single target", StringComparison.OrdinalIgnoreCase))) return null;
                 var effect = new Retarget(target) { To = m.Groups["to"].Success ? p._scope.This : null, MustChange = !m.Groups["to"].Success && !m.Groups["may"].Success };
-                return m.Groups["to"].Success && m.Groups["may"].Success ? new OptionalMay("Change the target?", effect) : (Effect)effect;
+                return m.Groups["to"].Success && m.Groups["may"].Success ? new OptionalMay(PutAsQuestion(PlayerSet.You, m.Value.Substring("you may ".Length)), effect) : (Effect)effect;
             }),
             new Rule(@"(?<may>you may )?copy (?<what>target .+)", (p, m) =>
             {
                 var target = p.AddStackTarget(m.Groups["what"].Value);
                 if (target < 0) return null;
                 p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, target));
-                return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
+                return m.Groups["may"].Success ? MayCopy(p._scope.Copied) : p._scope.Copied;
             }),
             new Rule(@"(?<may>you may )?copy (?<what>that spell|it)(?:, except (?:the copy isn't|it isn't) (?<legend>legendary))?", (p, m) =>
             {
                 if (!p.IsSpellThatWasCast(m.Groups["what"].Value)) return null;
                 p._scope.Copied = new CopyOnStack(StackTargets.OfTrigger) { Changes = m.Groups["legend"].Success ? new CopyChanges { IsNotLegendary = true } : null };
-                return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
+                return m.Groups["may"].Success ? MayCopy(p._scope.Copied) : p._scope.Copied;
             }),
             new Rule(@"(?<may>you may )?copy ~(?<new> and (?:you )?may choose (?:a new target|new targets) for (?:the|that) copy)?", (p, m) =>
             {
                 if (!p._isSpell) return null;
                 // "When you cast this spell, copy it" is about the spell, and not about that ability.
                 p._scope.Copied = new CopyOnStack(c => c.Item?.Kind == StackItemKind.Ability && c.Trigger?.Type == TriggerType.CastSpell ? c.Trigger.Item : c.Item) { MayChooseTargets = m.Groups["new"].Success };
-                return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
+                return m.Groups["may"].Success ? MayCopy(p._scope.Copied) : p._scope.Copied;
             }),
             new Rule(@"you may choose (?:a )?new targets? for (?:the|that|those|each) cop(?:y|ies)", (p, m) =>
             {

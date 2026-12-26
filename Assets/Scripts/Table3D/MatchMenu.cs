@@ -125,8 +125,9 @@ namespace Commander.Table3D
             }) { text = "Copy", name = "copy-code" }, "plain-button");
             _notice = _onlineBar.Add(new Label { name = "online-notice" }, "note");
             _notice.AddToClassList("menu-notice");
-            _leaveButton = _onlineBar.Add(new Button(Leave) { name = "leave-online" }, "quiet-button");
+            _leaveButton = _onlineBar.Add(new Button(Leave) { name = "leave-online" }, "plain-button");
             _leaveButton.AddToClassList("danger");
+            _leaveButton.AddToClassList("menu-leave");
 
             var middle = this.Add(new VisualElement(), "menu-middle");
             var left = middle.Add(new VisualElement(), "menu-decks");
@@ -210,7 +211,7 @@ namespace Commander.Table3D
         {
             _isForDecks = isForDecks;
             if (isForDecks) _setup.SelectPlayer(TableGame.You); // Otherwise the deck could go to a bot that is not shown.
-            _isSureToLeave = false;
+            ForgetLeaving();
             _isSureToStart = false;
             ShowSetup();
             style.display = DisplayStyle.Flex;
@@ -690,11 +691,17 @@ namespace Commander.Table3D
             _onlineStatus.text = _online.Status;
             _code.style.display = _copyButton.style.display = _online.IsHost ? DisplayStyle.Flex : DisplayStyle.None;
             _code.text = _online.Code ?? "";
-            _leaveButton.text = _isSureToLeave ? "Really?" : _online.IsHost ? "Stop Hosting" : "Leave Game";
+            _leaveButton.text = LeaveText;
         }
 
-        /// <summary>It takes a second click when others are in the game.</summary>
-        private void Leave()
+        /// <summary>What a click on the button that ends the online game does now.</summary>
+        public string LeaveText => _online.IsHost ? _isSureToLeave ? "Really Stop?" : "Stop Hosting" : _isSureToLeave ? "Really Leave?" : "Leave Game";
+
+        /// <summary>The next click is the first one again.</summary>
+        public void ForgetLeaving() => _isSureToLeave = false;
+
+        /// <summary>Ends the online game for you. It takes a second click when others are in the game.</summary>
+        public void Leave()
         {
             if (!_isSureToLeave && (_online.IsGameRunning || _setup.Guests.Count > 0))
             {

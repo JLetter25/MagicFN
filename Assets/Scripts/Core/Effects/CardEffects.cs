@@ -65,7 +65,7 @@ namespace Commander.Core.Effects
                     var options = FindFor(player, context, among).Where(c => !context.Selected.Contains(c.InstanceId))
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
-                    var number = count == 1 ? "" : count == int.MaxValue ? $" ({i - 1} so far)" : $" ({i} of {(IsUpTo ? "up to " : "")}{count})";
+                    var number = count == 1 ? "" : count >= Numbers.Highest ? $" ({i - 1} so far)" : $" ({i} of {(IsUpTo ? "up to " : "")}{count})";
                     var what = Sentence == null ? "choose" : Wording.Capitalize(Sentence.Replace("~", context.Source.Name).TrimEnd('.')) + ". Choose";
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: {what} {Wording.One(_filter.Text)}{number}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
                     yield return ask;
@@ -267,6 +267,9 @@ namespace Commander.Core.Effects
             return this;
         }
 
+        /// <summary>The same tokens, but as often as the number says for whoever creates them.</summary>
+        internal CreateToken Times(Amount number) => new CreateToken(_token, _count.Times(number), _who) { Also = Also?.Times(number), IsInAddition = IsInAddition, IsTapped = IsTapped };
+
         /// <summary>For tokens that count as "those cards" together with what was selected before.</summary>
         internal bool IsInAddition { get; set; }
 
@@ -300,28 +303,6 @@ namespace Commander.Core.Effects
             foreach (var request in context.Game.CreateTokens(tokens, context.Selected)) yield return request;
             var created = context.Selected.Skip(before).Select(context.State.GetCard).ToList();
             foreach (var card in created) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
-            foreach (var card in created.Where(o => o.Face.Behavior.Enters?.Devours > 0))
-            {
-                foreach (var request in Devour(context, card, created)) yield return request;
-            }
-        }
-
-        /// <summary>Devour of a token. Tokens that are created together cannot devour each other.</summary>
-        private static IEnumerable<ChoiceRequest> Devour(EffectContext context, CardInstance token, IReadOnlyList<CardInstance> created)
-        {
-            var (rule, devoured) = (token.Face.Behavior.Enters, new List<int>());
-            while (true)
-            {
-                var prey = context.State.GetPlayer(token.ControllerId).Battlefield.Where(o => (rule.DevoursOnly == null ? o.IsCreature : rule.DevoursOnly.Matches(o, context)) && !devoured.Contains(o.InstanceId) && !created.Contains(o) && !o.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
-                if (prey.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(token.ControllerId, $"{token.Name}: sacrifice {(rule.DevoursOnly == null ? "a creature" : Wording.One(rule.DevoursOnly.Text))} to devour it? It gets {Wording.Count(rule.Devours, "+1/+1 counter")} for each.", prey, "Devour {0}", "Devour nothing more");
-                yield return ask;
-                if (ask.CardId == null) break;
-                devoured.Add(ask.CardId.Value);
-            }
-            if (devoured.Count == 0) yield break;
-            context.Game.Sacrifice(devoured, isByEffect: false);
-            context.Game.AddCounters(token.InstanceId, CounterType.PlusOnePlusOne, devoured.Count * rule.Devours);
         }
     }
 
@@ -604,7 +585,7 @@ namespace Commander.Core.Effects
         {
             if (_cards != null) return FindCertain(context).Any();
             var count = _count.Evaluate(context);
-            return count <= 0 || count == int.MaxValue ||
+            return count <= 0 || count >= Numbers.Highest ||
                 _who.Find(context).Any(p => p.Battlefield.Count(c => c.CanBeSacrificed && _filter.Matches(c, context)) >= count);
         }
 
@@ -635,7 +616,7 @@ namespace Commander.Core.Effects
                             context.AmountByPlayer[player.PlayerId] += options.Count;
                             break;
                         }
-                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < int.MaxValue ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
+                        var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: sacrifice {_filter.One}{(count > 1 && count < Numbers.Highest ? $" ({i + 1} of {count})" : "")}.", options, "Sacrifice {0}");
                         yield return ask;
                         chosen.Add(ask.CardId.Value);
                         context.AmountByPlayer[player.PlayerId]++;
@@ -719,16 +700,20 @@ namespace Commander.Core.Effects
 
         internal bool IsTapped { get; set; }
 
-        /// <summary>For a card that has just died: it returns from there, and to its owner.</summary>
+        /// <summary>For a card that has just died: it returns from there.</summary>
         internal bool FromGraveyard { get; set; }
+
+        /// <summary>For "under your control". Otherwise it returns under its owner's control.</summary>
+        internal bool UnderYourControl { get; set; }
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
                 if (!FromGraveyard) context.Game.MoveCard(card.InstanceId, ZoneType.Exile);
-                if (card.Zone != (FromGraveyard ? ZoneType.Graveyard : ZoneType.Exile) || card.Definition.CardFaces.Length < 2) continue;
-                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, FromGraveyard ? card.OwnerId : context.ControllerId, IsTapped, faceIndex: 1)) yield return request;
+                // Something without another side stays where it is (712.11a), such as a Clone that was a copy of such a card.
+                if (card.Zone != (FromGraveyard ? ZoneType.Graveyard : ZoneType.Exile) || !card.IsDoubleFaced) continue;
+                foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, UnderYourControl ? context.ControllerId : card.OwnerId, IsTapped, faceIndex: 1)) yield return request;
             }
         }
     }

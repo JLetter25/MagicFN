@@ -359,7 +359,7 @@ namespace Commander.Core.Cards
                 var bottom = ParseClause("put it on the bottom of its owner's library");
                 if (top == null || bottom == null) return null;
                 return match.Groups["top"].Success ? top : match.Groups["bottom"].Success ? bottom
-                    : new AskPlayer(PlayerSet.OwnerOf(one), "Where in the library does it go?", top, bottom) { Answers = ("On top", "On the bottom") };
+                    : new AskPlayer(PlayerSet.OwnerOf(one), new Question("Where in your library does <0> go?", ("it", (c, _) => NameAll(one, c))), top, bottom) { Answers = ("On top", "On the bottom") };
             }
             match = GainBasics.Match(text);
             if (match.Success) return On(match, c => new ChangeUntilEot(c, _ => new Modification { AddTypes = BasicLandTypes }), allowGroups: true);

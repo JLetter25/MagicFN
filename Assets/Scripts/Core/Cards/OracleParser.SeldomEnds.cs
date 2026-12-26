@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
             (@"(?<=^(equipped|enchanted) creature (?:gets|has) [^""]+)\. As long as it's ([a-z]+), it (gets|has) ", ". As long as $1 creature is $2, $1 creature $3 "),
             (@"\bcreate ((?:[A-Z][a-z]+, )?an? (?:legendary )?\d+/\d+) ([A-Z][a-z]+ (?:artifact )?creature token(?: with [a-z, ]+?)?) (?:that's all colors|that's white, blue, black, red, and green|and it's all colors)", "create $1 white, blue, black, red, and green $2"),
             (@"\ban? ([a-z]+), ([a-z]+), ([a-z]+), or ([a-z]+) you control(?=:)", "a permanent that's one of $1/$2/$3/$4 you control"),
-            (@"\breturn them to the battlefield\. They're an artifact\.", "return ~ to the battlefield under its owner's control. It's an artifact."),
+            (@"\breturn them to the battlefield\. They're an artifact\.", "return it to the battlefield. It's an artifact."),
             (@"\bat the beginning of the next end step, target land deals (\d+) damage to that creature\.", "it is dealt $1 damage by target land at the beginning of the next end step."),
             (@"\bcreate ([A-Z~][^,.""]+), a ((?:legendary )?colorless (?:[A-Z][a-z]+ )?artifact token) with ", "create a $2 named $1 with "),
             (@"\bThat player or that planeswalker's controller discards\b", "The player who was dealt damage discards"),
@@ -468,7 +468,6 @@ namespace Commander.Core.Cards
                 p._scope.ThatPlayer = player;
                 return then == null ? null : new Sequence(new ReturnToHand(CardSet.Target()), then);
             }),
-            new Rule(@"Return ~ to the battlefield under its owner's control\. It's an (?<type>artifact|enchantment)\.", (p, m) => new Script(c => SeldomEnds.ReturnAs(c, Wording.Capitalize(m.Groups["type"].Value)))),
             new Rule(@"Put up to one target creature card from that player's graveyard onto the battlefield under your control\. It enters tapped and attacking that player\.", (p, m) =>
             {
                 if (!(p._scope.ThatPlayer is PlayerSet harmed)) return null;
@@ -476,13 +475,6 @@ namespace Commander.Core.Cards
                 return new Script(c => SeldomEnds.EnterAttacking(c, harmed));
             }),
             new Rule(@"(?:Until end of turn, )?whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value)),
-            new Rule(@"Look at the top card of your library\. If it's an? (?<what>[^.]+? card), you may put it onto the battlefield\. If you don't put the card onto the battlefield, you may put it on the bottom of your library\.", (p, m) =>
-                p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => SeldomEnds.EnterOrSink(c, filter)) : null),
-            new Rule(@"You may look at the top card of your library\. If it's an? (?<what>[^.]+? card), you may reveal it(?: and|\. If you do,) (?<then>[^.]+)\.", (p, m) =>
-            {
-                var (filter, then) = (p.ParsePileCards(m.Groups["what"].Value), p.ParseSentence(m.Groups["then"].Value));
-                return filter == null || then == null ? null : new OptionalMay("Look at the top card of your library?", new Script(c => SeldomEnds.RevealFor(c, filter, then)));
-            }),
             new Rule(@"If (?<one>[a-z]+) gets more votes, (?<first>[^.]+)\. If (?<two>[a-z]+) gets more votes or the vote is tied, (?<second>copy the spell)\. You may choose new targets for the copy\.", (p, m) =>
             {
                 var words = p._scope.Votes;

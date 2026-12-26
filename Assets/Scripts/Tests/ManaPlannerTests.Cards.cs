@@ -406,7 +406,7 @@ namespace Commander.Tests
             Mine("Everflowing Chalice").AddCounters("charge", 2);
             Assert.That(new[] { "Cabal Coffers", "Skycloud Expanse", "Azorius Signet", "Everflowing Chalice", "Cascading Cataracts", "Bloom Tender", "Selvala, Heart of the Wilds" }.Select(DescribeLast), Is.EqualTo(new[]
             {
-                "Tap Cabal Coffers for {B} x 3 (pay {2})", "Tap Skycloud Expanse for {W}{U} (pay {1})", "Tap Azorius Signet for {W}{U} (pay {1})", "Tap Everflowing Chalice for {C} x 2",
+                "Tap Cabal Coffers for {B}{B}{B} (pay {2})", "Tap Skycloud Expanse for {W}{U} (pay {1})", "Tap Azorius Signet for {W}{U} (pay {1})", "Tap Everflowing Chalice for {C}{C}",
                 "Tap Cascading Cataracts for 5 mana in any colors (pay {5})", "Tap Bloom Tender for {G}", "Tap Selvala, Heart of the Wilds for 2 mana in any colors (pay {G})"
             }));
 
@@ -414,7 +414,7 @@ namespace Commander.Tests
             PutCards("Blossoming Tortoise; " + Tezzeret);
             Assert.That(new[] { "Cabal Coffers", "Skycloud Expanse", "Azorius Signet" }.Select(DescribeLast), Is.EqualTo(new[]
             {
-                "Tap Cabal Coffers for {B} x 3 (pay {1})", "Tap Skycloud Expanse for {W}{U}", "Tap Azorius Signet for {W}{U}"
+                "Tap Cabal Coffers for {B}{B}{B} (pay {1})", "Tap Skycloud Expanse for {W}{U}", "Tap Azorius Signet for {W}{U}"
             }));
         }
 

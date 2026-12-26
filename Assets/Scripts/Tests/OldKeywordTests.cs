@@ -220,6 +220,7 @@ namespace Commander.Tests
             game.Put(0, Real("Thrumming Stone"));
             Stack(game, RealTwoFacedCards.Real("Wear"));
             var (fire, rock) = (InHand(game, RealTwoFacedCards.Real("Wear")), game.Put(1, MockDecks.Card("Rock", "{2}", "Artifact", "")));
+            game.Put(1, MockDecks.Card("Oath", "{W}", "Enchantment", ""));
             game.GiveMana(0, "RR");
             game.Submit(new CastSpell(0, fire.InstanceId, targets: new[] { On(rock) }));
             while (game.State.PendingChoice != null && !game.Options.Any(o => o.Contains("Reveal them"))) game.Choose(0);

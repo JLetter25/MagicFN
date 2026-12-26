@@ -51,7 +51,7 @@ namespace Commander.Core.Cards
             var match = CrewedOrSaddledIt.Match(text);
             if (match.Success)
             {
-                conditions.Add((card, c) => MiddleScripts.FindCrew(c, c.Source).Contains(card));
+                conditions.Add((card, c) => FindCrewOf(c).Any(o => o.CardId == card.InstanceId && o.ZoneChangeCount == card.ZoneChangeCount));
                 text = match.Groups["noun"].Value;
                 return true;
             }
@@ -308,7 +308,7 @@ namespace Commander.Core.Cards
             var (ids, you) = (who.Find(c).Select(o => o.PlayerId).ToList(), c.ControllerId);
             c.Game.AddRule(c.Source, you, new StaticAbility("They can't attack you" + (alsoPlaneswalkers ? " or planeswalkers you control" : "") + " this turn.")
             {
-                Rule = new RuleChange(RuleType.AttackBan) { Cards = new CardFilter("creatures", "Creature"), Forbids = (_, card, target, defenderId) => ids.Contains(card.ControllerId) && defenderId == you && (alsoPlaneswalkers || target.PlayerId != null) }
+                Rule = new RuleChange(RuleType.AttackBan) { Cards = new CardFilter("creatures", "Creature"), Forbids = (state, card, target, _) => ids.Contains(card.ControllerId) && (alsoPlaneswalkers ? ActionRules.IsAttackOn(state, target, you) : target.PlayerId == you) }
             }, Duration.EndOfTurn);
         });
 
@@ -327,9 +327,9 @@ namespace Commander.Core.Cards
             }))),
             new Rule(@"(?<first>.+? milled this way|.+?) onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) =>
                 Regex.Match(m.Groups["first"].Value, @"^(?<mill>.+\. )?Put all (?<what>[a-z]+) cards milled this way$", Options) is Match put && put.Success && p.ParseEffect(put.Groups["mill"].Value.Trim()) is Effect mill && p.ParsePileCards(put.Groups["what"].Value + " card") is CardFilter filter && FaceDown.FindFace(m.Groups["look"].Value) is int face
-                    ? new Sequence(mill, new Script(c => SeldomLine.EnterAsStrangers(c, c.FindMilled().Where(o => filter.Matches(o, c)).ToList(), face, false))) : null),
+                    ? new Sequence(mill, new Script(c => SeldomLine.EnterAsStrangers(c, c.FindMilled().Where(o => filter.Matches(o, c)).ToList(), face))) : null),
             new Rule(@"return it to the battlefield under your control face down(?<tapped> and tapped)?\. It's a (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creature)\.", (p, m) =>
-                p._scope.It is CardSet it && FaceDown.FindFace(m.Groups["look"].Value) is int face ? new Script(c => SeldomLine.EnterAsStrangers(c, it.Find(c).ToList(), face, m.Groups["tapped"].Success)) : null),
+                p._scope.It is CardSet it && FaceDown.FindFace(m.Groups["look"].Value) is int face ? new Script(c => it.Find(c).ToList().SelectMany(card => c.Game.PutFaceDownAs(card.InstanceId, c.ControllerId, face, m.Groups["tapped"].Success))) : null),
             new Rule(@"turn any number of target tapped nontoken creatures face down\. They're (?<look>2/2 [A-Z][a-z]+ creatures)\.", (p, m) =>
                 FaceDown.FindFace(m.Groups["look"].Value) is int face && p.ParseCards("any number of target tapped nontoken creatures") is CardSet cards ? new Act(c =>
                 {

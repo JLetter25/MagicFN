@@ -25,38 +25,55 @@ namespace Commander.Core.Effects
         // ---------------------------------------------------------------- What is attached to what
 
         /// <summary>Whether an Aura, Equipment or Fortification could be on this permanent. (303.4, 301.5, 301.6)</summary>
-        public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c)
+        /// <param name="card">The Aura, Equipment or Fortification.</param>
+        /// <param name="host">The permanent.</param>
+        /// <param name="c">Who asks.</param>
+        /// <param name="controllerId">Who will control what is attached, or null for the controller of the effect.</param>
+        public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c, int? controllerId = null)
         {
             if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card) || IsNoLongerAttachable(card)) return false;
-            if (IsAura(card)) return card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true;
-            return (card.IsFortification && !card.IsEquipment ? host.Effective.HasType("Land") : host.IsCreature) && GameEngine.MayAttachTo(card, host);
+            if (IsAura(card)) return card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, controllerId ?? c.ControllerId)) == true;
+            return (Is(card, "Equipment") ? host.IsCreature : Is(card, "Fortification") && host.Effective.HasType("Land")) && GameEngine.MayAttachTo(card, host);
         }
 
         /// <summary>Whether this is an Aura that could be on this player.</summary>
         public static bool CanEnchant(CardInstance card, PlayerState player) => IsAura(card) && !IsNoLongerAttachable(card) && !player.HasLost && !player.IsProtectedFrom(card) &&
             card.Face.Behavior.Enchant is TargetSpec enchant && enchant.Cards == null && (enchant.Players == Side.Any || (enchant.Players == Side.Opponent && player.PlayerId != card.ControllerId));
 
-        private static bool IsAura(CardInstance card) => card.Zone == ZoneType.Battlefield ? card.Effective.HasType("Aura") : card.Face.HasType("Aura");
+        private static bool IsAura(CardInstance card) => Is(card, "Aura");
+        private static bool Is(CardInstance card, string type) => card.Zone == ZoneType.Battlefield ? card.Effective.HasType(type) : card.Face.HasType(type);
 
         /// <summary>An Aura or Equipment that is a creature as well cannot be attached to anything, except with reconfigure. (301.5c, 303.4d)</summary>
         private static bool IsNoLongerAttachable(CardInstance card) => card.Zone == ZoneType.Battlefield && card.IsCreature && !card.Face.Behavior.IsReconfigurable;
 
-        /// <summary>Puts cards onto the battlefield attached to a permanent. An Aura that cannot be there stays where it is. (303.4i)</summary>
+        /// <summary>Puts cards onto the battlefield together, attached to a permanent.</summary>
         public static IEnumerable<ChoiceRequest> PutAttached(EffectContext c, IReadOnlyList<CardInstance> cards, CardSet to)
         {
             var host = to.Find(c).FirstOrDefault();
-            foreach (var card in cards)
+            return PutAttached(c, cards.Select(card => (card, host)).ToList());
+        }
+
+        /// <summary>
+        /// The same with a permanent for each of them, or null for none. An Aura that cannot be there stays where it is, and an Equipment enters without
+        /// being attached to anything (303.4i, 301.5e).
+        /// </summary>
+        /// <param name="c">The effect.</param>
+        /// <param name="cards">The cards, with what they are attached to.</param>
+        /// <param name="who">Who controls them, or null for the controller of the effect.</param>
+        public static IEnumerable<ChoiceRequest> PutAttached(EffectContext c, IReadOnlyList<(CardInstance Card, CardInstance Host)> cards, Func<CardInstance, int> who = null)
+        {
+            who ??= _ => c.ControllerId;
+            var hosts = cards.Where(o => o.Host != null && CanBeAttached(o.Card, o.Host, c, who(o.Card))).ToDictionary(o => o.Card, o => o.Host);
+            var entering = cards.Select(o => o.Card).Where(o => hosts.ContainsKey(o) || !o.Face.HasType("Aura")).Select(o => o.InstanceId).ToList();
+            var before = c.Game.EntersAttachedTo;
+            c.Game.EntersAttachedTo = card => hosts.TryGetValue(card, out var host) ? host : before?.Invoke(card);
+            try
             {
-                var fits = host != null && CanBeAttached(card, host, c);
-                if (!fits && card.Face.HasType("Aura")) continue;
-                foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false))
-                {
-                    // What it enchants is not a choice here.
-                    var there = fits && card.Zone != ZoneType.Battlefield && request?.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
-                    if (there != null) request.Answer = there;
-                    else yield return request;
-                }
-                if (fits && card.Zone == ZoneType.Battlefield && card.AttachedToId != host.InstanceId) c.Game.Attach(card.InstanceId, host.InstanceId);
+                foreach (var request in c.Game.PutOntoBattlefieldTogether(entering, who, false)) yield return request;
+            }
+            finally
+            {
+                c.Game.EntersAttachedTo = before;
             }
         }
 
@@ -158,11 +175,7 @@ namespace Commander.Core.Effects
             var mine = cards.Find(c).Select(o => (Card: o, o.ZoneChangeCount)).ToList();
             foreach (var (land, count) in mine)
             {
-                if (land.ZoneChangeCount != count || !c.Game.CanPlayLand(c.ControllerId, land.InstanceId)) continue;
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: play {land.Name}?", land.InstanceId, "Play " + land.Name, "Don't play it");
-                yield return ask;
-                if (!ask.IsYes) continue;
-                foreach (var request in c.Game.PlayLand(c.ControllerId, land.InstanceId)) yield return request;
+                if (land.ZoneChangeCount == count) foreach (var request in c.Game.OfferLand(c.ControllerId, land.InstanceId, c.Source.Name, new Outcome())) yield return request;
             }
             var left = new CardSet("those cards", _ => mine.Where(o => o.Card.ZoneChangeCount == o.ZoneChangeCount && !o.Card.Face.IsLand).Select(o => o.Card).ToList());
             foreach (var request in new CastNow(left) { IsAnyNumber = true }.Run(c)) yield return request;
@@ -200,7 +213,7 @@ namespace Commander.Core.Effects
                 while (true)
                 {
                     // Nobody knows what a face-down card is.
-                    var options = player.Exile.Where(o => o.Face.IsLand && !o.IsFaceDown && !taken.Contains(o.InstanceId)).ToList();
+                    var options = player.Exile.Where(o => o.Face.IsLand && !o.IsHidden && !taken.Contains(o.InstanceId)).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which lands do you put onto the battlefield ({taken.Count} so far)?", options, "Take {0}", "Nothing more");
                     yield return ask;
@@ -286,10 +299,9 @@ namespace Commander.Core.Effects
         /// <summary>For Ghost Vacuum.</summary>
         public static IEnumerable<ChoiceRequest> ReleaseGhosts(EffectContext c, IReadOnlyList<CardInstance> cards)
         {
-            foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), _ => c.ControllerId, false)) yield return request;
-            var there = cards.Where(o => o.Zone == ZoneType.Battlefield).ToList();
-            foreach (var card in there) c.Game.AddCounters(card.InstanceId, "flying", 1);
-            if (there.Count > 0) c.Game.AddContinuousEffect(new ContinuousEffect(there, new Modification { SetPower = 1, SetToughness = 1, AddTypes = new[] { "Spirit" } }, Duration.Permanent, c.ControllerId));
+            c.Selected.Clear();
+            var put = EnterWith.Create(new Script(_ => c.Game.PutOntoBattlefieldTogether(cards.Select(o => o.InstanceId).ToList(), card => c.ControllerId, false)), "flying", 1);
+            return EnterAs.Create(put, new ChangeUntilEot(CardSet.Selected, _ => new Modification { SetPower = 1, SetToughness = 1, AddTypes = new[] { "Spirit" } }) { Duration = Duration.Permanent }).Run(c);
         }
 
         // ---------------------------------------------------------------- Everybody gets something
@@ -309,7 +321,7 @@ namespace Commander.Core.Effects
             {
                 var ask = ChoiceRequest.ForCards(first.Value, $"{c.Source.Name}: which creature gets two +1/+1 counters?", creatures, "Choose {0}");
                 yield return ask;
-                c.Game.AddCounters(ask.CardId.Value, CounterType.PlusOnePlusOne, 2);
+                c.Game.AddCounters(ask.CardId.Value, CounterType.PlusOnePlusOne, 2, first.Value);
             }
             if (left.Count == 0) yield break;
             var second = WhichPlayer(c, left, "who draws a card?");
@@ -405,13 +417,15 @@ namespace Commander.Core.Effects
             yield return ask;
             if (!ask.IsYes) yield break;
             c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
-            if (card.ManaValue != c.Remember(c.Trigger.Card).ManaValue) yield break;
+            var value = c.Remember(c.Trigger.Card).ManaValue;
             if (!isCast)
             {
-                if (c.State.Stack.Contains(spell)) c.Game.CounterSpell(spell.SourceCardId);
+                if (card.ManaValue == value && c.State.Stack.Contains(spell)) c.Game.CounterSpell(spell.SourceCardId);
                 yield break;
             }
-            foreach (var request in new CastNow(new CardSet("the revealed card", _ => card.Zone == ZoneType.Library ? new[] { card } : Array.Empty<CardInstance>())).Run(c)) yield return request;
+            // The two spells are compared, so the half of a split card counts that is cast.
+            var revealed = new CardSet("the revealed card", _ => card.Zone == ZoneType.Library ? new[] { card } : Array.Empty<CardInstance>());
+            foreach (var request in new CastNow(revealed, new CardFilter("a spell with the same mana value") { Where = (o, _) => o.ManaValue == value }).Run(c)) yield return request;
         }
 
         /// <summary>For Repulsive Mutation: what it costs is only known after the counters.</summary>

@@ -85,6 +85,9 @@ namespace Commander.Core.Effects
         /// <summary>For "of the chosen type", or false for "that aren't of the chosen type". Null does not matter.</summary>
         public bool? IsOfChosenType { get; internal set; }
 
+        /// <summary>For "each land card put into a graveyard this way": the card that lies there counts, and not the permanent that it was (400.7).</summary>
+        internal bool IsAboutCard { get; set; }
+
         /// <summary>For anything the other properties cannot say.</summary>
         internal Func<CardInstance, EffectContext, bool> Where { get; set; }
 
@@ -126,6 +129,7 @@ namespace Commander.Core.Effects
         {
             if (card == null || (ExcludesSource && context.Source.InstanceId == card.CardId)) return false;
             if (Side != Side.Any && (card.ControllerId == context.ControllerId) != (Side == Side.You)) return false;
+            if (IsAboutCard && context.State.TryGetCard(card.CardId, out var moved) && moved.ZoneChangeCount == card.ZoneChangeCount + 1 && moved.Zone != ZoneType.Battlefield && !moved.IsHidden && !moved.IsFaceDown) return Matches(moved, context);
             var looks = card.Looks;
             if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
             if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType) || !FitsChosenType(looks.HasType, context.ChosenType)) return false;
@@ -233,6 +237,11 @@ namespace Commander.Core.Effects
             c => c.IsTriggerCardStillThere ? new[] { c.Trigger.Card } : Array.Empty<CardInstance>(),
             c => c.Trigger?.Card != null ? new[] { c.Trigger.Card } : Array.Empty<CardInstance>());
 
+        /// <summary>What did something to the card that set off the trigger: the blocker, or what dealt the damage.</summary>
+        public static CardSet TriggerSource => new CardSet("that creature",
+            c => c.Trigger?.IsSourceStillThere == true && c.Trigger.Source.Zone == ZoneType.Battlefield ? new[] { c.Trigger.Source } : Array.Empty<CardInstance>(),
+            c => c.Trigger?.Source != null ? new[] { c.Trigger.Source } : Array.Empty<CardInstance>());
+
         /// <summary>The permanent that this Aura or Equipment is attached to, or was attached to when it left the battlefield.</summary>
         public static CardSet Attached => new CardSet("the attached permanent", c => FindHost(c, false), c => FindHost(c, true));
 
@@ -281,7 +290,12 @@ namespace Commander.Core.Effects
 
         public string Text { get; }
 
-        public List<PlayerState> Find(EffectContext context) => _find(context).Where(p => !p.HasLost).ToList();
+        /// <summary>In turn order, beginning with the active player, because that is how several players choose and act (101.4).</summary>
+        public List<PlayerState> Find(EffectContext context)
+        {
+            var (first, all) = (context.State.ActivePlayerId, context.State.Players.Count);
+            return _find(context).Where(p => !p.HasLost).OrderBy(p => (p.PlayerId - first + all) % all).ToList();
+        }
 
         public static PlayerSet You => new PlayerSet("you", c => new[] { c.Controller });
 
@@ -309,7 +323,7 @@ namespace Commander.Core.Effects
         internal static PlayerSet Assistant => new PlayerSet("the player who helped to pay for it", c =>
             c.Trigger?.Item?.AssistantId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 
-        /// <summary>The opponent who has chosen the modes of the spell (700.2e).</summary>
+        /// <summary>For "an opponent chooses one": "that player" in the modes.</summary>
         internal static PlayerSet ModeChooser => new PlayerSet("the opponent who has chosen", c =>
             c.ModeChooserId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 

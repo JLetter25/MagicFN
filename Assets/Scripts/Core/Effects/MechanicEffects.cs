@@ -143,19 +143,15 @@ namespace Commander.Core.Effects
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var original = context.Remember(context.Source);
-            var all = new List<int>();
-            foreach (var opponent in PlayerSet.Opponents.Find(context).ToList())
-            {
-                var created = new List<int>();
-                foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, new[] { original }, 1, false, null, created)) yield return request;
-                var tokens = created.Select(context.State.GetCard).ToList();
-                context.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, context.ControllerId));
-                context.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.MustAttackPlayer + opponent.PlayerId } }, Duration.EndOfTurn, context.ControllerId));
-                all.AddRange(created);
-            }
+            var opponents = PlayerSet.Opponents.Find(context).ToList();
+            // All of them are created together, so they also see each other enter.
+            var created = new List<int>();
+            foreach (var request in context.Game.CreateTokenCopies(context.ControllerId, opponents.Select(_ => original).ToList(), 1, false, null, created)) yield return request;
             context.Selected.Clear();
-            context.Selected.AddRange(all);
-            if (all.Count == 0) yield break;
+            context.Selected.AddRange(created);
+            if (created.Count == 0) yield break;
+            context.Game.AddContinuousEffect(new ContinuousEffect(created.Select(context.State.GetCard).ToList(), new Modification { Keywords = new[] { Keyword.Haste } }, Duration.Permanent, context.ControllerId));
+            SharedTokens.LetAttack(context, created, opponents);
             foreach (var request in new SetUpTrigger("Sacrifice them.", new TriggerCondition(TriggerType.EndStep), new Sacrifice(CardSet.Selected)).Run(context)) yield return request;
         }
     }
@@ -174,15 +170,12 @@ namespace Commander.Core.Effects
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            foreach (var host in _host.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList())
-            {
-                // An Aura token that could not be on this permanent is not created at all (303.4g).
-                var trial = new CardInstance(context.State, 0, _role, context.ControllerId, false, true);
-                if (host.IsProtectedFrom(trial) || trial.Enchant?.Cards?.Matches(host, context) == false) continue;
-                var created = new List<int>();
-                foreach (var request in context.CreateTokens(context.ControllerId, _role, 1, created: created)) yield return request;
-                foreach (var id in created) context.Game.Attach(id, host.InstanceId);
-            }
+            // An Aura token that could not be on a permanent is not created at all (303.4g).
+            var trial = new CardInstance(context.State, 0, _role, context.ControllerId, false, true);
+            var hosts = _host.Find(context).Where(c => c.Zone == ZoneType.Battlefield && !c.IsProtectedFrom(trial) && trial.Enchant?.Cards?.Matches(c, context) != false).ToList();
+            var created = new List<int>();
+            foreach (var request in context.CreateTokens(context.ControllerId, _role, hosts.Count, created: created)) yield return request;
+            foreach (var (token, host) in SharedTokens.Among(context, created, hosts)) context.Game.Attach(token.InstanceId, host.InstanceId);
         }
     }
 

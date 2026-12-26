@@ -171,6 +171,8 @@ namespace Commander.Core.Cards
                 var (subject, cards) = ParseSubject(part);
                 if (subject == TriggerSubject.Anything) return null;
                 if (match.Groups["under"].Success && cards != null) cards.Side = Side.You;
+                // "Enchanted creature or another modified creature": the enchanted one is not another one, whatever modifies it.
+                var isOther = subject == TriggerSubject.Matching && results.Any(r => r.Subject == TriggerSubject.Attached);
                 foreach (var one in Regex.Split(match.Groups["events"].Value, " or (?=attacks|dies|blocks|is put|leaves|deals|becomes)", Options))
                 {
                     // "Dies or is put into exile" needs an event that this engine does not have.
@@ -181,7 +183,8 @@ namespace Commander.Core.Cards
                         OnlyToPlayers = match.Groups["player"].Success && one.StartsWith("deals", StringComparison.OrdinalIgnoreCase),
                         OrToPlaneswalkers = match.Groups["player"].Value == "a player or planeswalker",
                         OrToBattles = match.Groups["player"].Value == "a player or battle",
-                        Player = match.Groups["player"].Value == "an opponent" || one.EndsWith("an opponent controls", StringComparison.OrdinalIgnoreCase) ? Side.Opponent : Side.Any
+                        Player = match.Groups["player"].Value == "an opponent" || one.EndsWith("an opponent controls", StringComparison.OrdinalIgnoreCase) ? Side.Opponent : Side.Any,
+                        Fits = isOther ? (e, c) => e.Card?.InstanceId != c.Source.AttachedToId : (Func<TriggerEvent, EffectContext, bool>)null
                     });
                 }
             }

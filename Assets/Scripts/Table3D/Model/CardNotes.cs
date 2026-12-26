@@ -23,6 +23,9 @@ namespace Commander.Table3D
         /// <summary>A damaged creature counts as weaker, whatever makes it stronger.</summary>
         public static int GetStatsTrend(CardInstance card) => card.Zone == ZoneType.Battlefield && card.IsCreature && card.DamageMarked > 0 ? -1 : CardReasons.GetStatsTrend(card);
 
+        /// <summary>Whether a note is about a fight, which is over for whoever is out of the game.</summary>
+        public static bool IsAboutCombat(string note) => new[] { "attacks ", "blocks ", "next damage " }.Any(n => note.StartsWith(n, System.StringComparison.Ordinal));
+
         public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
             var notes = new List<string>();
@@ -35,6 +38,7 @@ namespace Commander.Table3D
             if (attack != null) notes.Add($"attacks {NameOf(state, attack.Target, viewerId)}");
             var blocked = state.Combat?.FindBlockedBy(card.InstanceId).Select(a => state.GetCard(a.CardId).Name).ToList();
             if (blocked?.Count > 0) notes.Add($"blocks {string.Join(" and ", blocked)}");
+            if (state.FindNextDamage(card) is int times) notes.Add($"next damage {(times == 0 ? "prevented" : times == 2 ? "doubled" : times == 3 ? "tripled" : "x" + times)}");
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.NotedWords.Count > 0) notes.Add($"{(card.HasNotedTypes ? "noted" : "already chose")} {string.Join(", ", card.NotedWords)}");
             if (card.ChosenPlayerId is int chosen) notes.Add($"chose {state.GetPlayer(chosen).Name}");

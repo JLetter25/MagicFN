@@ -64,6 +64,7 @@ namespace Commander.Table3D
             _story = new TableStory(TableGame.You, NameOf);
             _shownStory = -1;
             _bannerUntil = 0;
+            _chanceUntil = 0;
             _damageShownUntil.Clear();
         }
 
@@ -72,6 +73,7 @@ namespace Commander.Table3D
         {
             var events = _game.TakeEvents();
             _story.Add(events);
+            TakeChance(events);
             var look = (_tableWidth, _view.Seat);
             _motion.Speed = _local.AnimationSpeed;
             if (_motion.Speed > 0)
@@ -84,10 +86,12 @@ namespace Commander.Table3D
             ShowEffects();
 
             var turn = events.LastOrDefault(e => e.Kind == TableEventKind.TurnBegins);
-            if (turn == null) return;
+            // With only two players the game is over, and the window at its end tells it.
+            var gone = _shownView.Seats.Count(s => !s.HasLost) > 1 ? events.Where(e => e.Kind == TableEventKind.PlayerOut && e.PlayerId != TableGame.You).Select(e => NameOf(e.PlayerId)).ToList() : new List<string>();
+            if (turn == null && gone.Count == 0) return;
             _banner.BringToFront(); // The labels of cards are added later.
-            _banner.text = turn.PlayerId == TableGame.You ? "Your turn" : $"{NameOf(turn.PlayerId)}'s turn";
-            _banner.EnableInClassList("turn-banner--yours", turn.PlayerId == TableGame.You);
+            _banner.text = gone.Count > 0 ? $"{string.Join(" and ", gone)} {(gone.Count == 1 ? "is" : "are")} out" : turn.PlayerId == TableGame.You ? "Your turn" : $"{NameOf(turn.PlayerId)}'s turn";
+            _banner.EnableInClassList("turn-banner--yours", gone.Count == 0 && turn.PlayerId == TableGame.You);
             // Only a look back at the turn, so nothing waits for it.
             var summary = events.LastOrDefault(e => e.Kind == TableEventKind.TurnEnds);
             _turnSummary.style.display = summary == null ? DisplayStyle.None : DisplayStyle.Flex;
@@ -99,7 +103,8 @@ namespace Commander.Table3D
         private void Animate(float seconds)
         {
             // Spells lie in the same row, and are more important.
-            _banner.style.opacity = _shownView.Stack.Count > 0 ? 0 : Mathf.Clamp01((_bannerUntil - Time.unscaledTime) * 3);
+            ShowChance();
+            _banner.style.opacity = _shownView.Stack.Count > 0 || _chance != null ? 0 : Mathf.Clamp01((_bannerUntil - Time.unscaledTime) * 3);
             var before = (_motion.IsBusy, _motion.IsBeforeHit);
             if (!_motion.Tick(seconds)) return;
             if (before != (_motion.IsBusy, _motion.IsBeforeHit))
@@ -124,6 +129,7 @@ namespace Commander.Table3D
                 var isShot = flash.Text == null;
                 label.text = flash.Text ?? "";
                 label.EnableInClassList("flash--shot", isShot);
+                label.EnableInClassList("flash--good", flash.IsGood);
                 var place = isShot ? ToTableArea(Mathf.Lerp(flash.FromX, flash.X, part), Mathf.Lerp(flash.FromZ, flash.Z, part)) : ToTableArea(flash.X, flash.Z + FlashRise * part);
                 if (float.IsNaN(place.x)) continue;
                 label.style.left = place.x;

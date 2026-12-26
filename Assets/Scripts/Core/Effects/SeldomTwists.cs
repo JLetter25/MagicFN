@@ -21,7 +21,9 @@ namespace Commander.Core.Effects
         {
             var ask = AskForNumber(c, c.ControllerId, "how many coins do you want to flip? You have to win all of them.", 0, 20);
             yield return ask;
-            for (var i = 0; i < ask.Value; i++) if (!FlipCoin.Flip(c)) yield break;
+            var flips = new CoinFlips(c);
+            foreach (var request in flips.Call(ask.Value)) yield return request;
+            for (var i = 0; i < ask.Value; i++) if (!flips.Flip()) yield break;
             foreach (var request in new DrawCards(PlayerSet.You, 2 * ask.Value).Run(c)) yield return request;
         }
 

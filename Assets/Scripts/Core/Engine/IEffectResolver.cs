@@ -431,6 +431,9 @@ namespace Commander.Core.Engine
         /// <summary>Adds a line to the game log.</summary>
         void Write(string text);
 
+        /// <summary>Tells everybody about something that the table shows, with a line in the log.</summary>
+        void Show(GameEvent happened, string text);
+
         /// <summary>
         /// A player looks at these cards, which are hidden from others. The next question to that player shows them. When there is nothing to ask,
         /// they are shown at the end of the spell or ability.

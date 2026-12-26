@@ -191,14 +191,14 @@ namespace Commander.Core.Effects
         /// <summary>Selects the permanents whose coin came up tails.</summary>
         public static IEnumerable<ChoiceRequest> FlipForEach(EffectContext c, CardFilter filter)
         {
-            var tails = new List<int>();
-            foreach (var card in filter.FindIn(ZoneType.Battlefield, c).ToList())
-            {
-                foreach (var request in new FlipCoin(new Act(_ => { }), new Act(_ => tails.Add(card.InstanceId))).Run(c)) yield return request;
-            }
+            var cards = filter.FindIn(ZoneType.Battlefield, c).ToList();
+            var coins = new CoinFlips(c, isCalled: false);
+            foreach (var request in coins.Call(cards.Count)) yield return request;
+            var tails = cards.Where(o => !coins.Flip(o)).Select(o => o.InstanceId).ToList();
             c.Selected.Clear();
             c.Selected.AddRange(tails);
         }
+
         /// <summary>"Put a creature card from your graveyard onto the battlefield with a finality counter on it."</summary>
         public static IEnumerable<ChoiceRequest> PutWithCounters(EffectContext c, Effect put, string type, int count)
         {

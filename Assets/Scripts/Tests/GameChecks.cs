@@ -37,8 +37,8 @@ namespace Commander.Tests
                         if (card.Zone != zone || card.HasLeftGame) return $"{card} is listed in {zone} but says {card.Zone}.";
                         if (!seen.Add(card.InstanceId)) return $"{card} is in two places.";
                         if ((zone == ZoneType.Battlefield ? card.ControllerId : card.OwnerId) != player.PlayerId) return $"{card} is with the wrong player.";
-                        if (player.HasLost) return $"{card} is still there although {player.Name} has left.";
-                        if (state.GetPlayer(card.OwnerId).HasLost) return $"{card} is still there although its owner has left.";
+                        if (player.HasLost && !state.IsGameOver) return $"{card} is still there although {player.Name} has left.";
+                        if (state.GetPlayer(card.OwnerId).HasLost && !state.IsGameOver) return $"{card} is still there although its owner has left.";
                     }
                 }
             }

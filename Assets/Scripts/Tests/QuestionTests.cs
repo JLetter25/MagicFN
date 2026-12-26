@@ -139,7 +139,7 @@ namespace Commander.Tests
             Assert.That(question.Cards.Select(a => a.CardId), Is.EqualTo(new int?[] { bolt.InstanceId, bear.InstanceId }), "The spell of an opponent comes first.");
             Assert.That(question.Others.Select(a => a.Text), Is.EqualTo(new[] { "Choose Bomb, which is gone but has an ability that is still to come" }));
             Assert.That((game.Prompt, game.Explanation), Is.EqualTo(("Pay No Heed: Prevent all damage a source of your choice would deal this turn. Choose the source of the damage.",
-                "Only damage from what you choose is changed. That is a permanent, a spell, or something that is gone but has an ability that is still to come. It is no target.")));
+                "Only damage from the card that you choose is changed. It is not a target, so hexproof does not matter.")));
         }
 
         [Test]

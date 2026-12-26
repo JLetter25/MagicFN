@@ -45,6 +45,7 @@ Changes are first listed under Unreleased. To make a version:
     choose the source of the damage, what is most likely to hurt you comes first.
   - "The damage can't be prevented" also works as a part of a spell (Combust, Banefire, Demonfire, Urza's Rage).
   - Gatta and Luzzu prevents only the damage to the creature that you choose. Before, it prevented all damage to everybody.
+- **Bots no longer aim something harmful at their own side** just because nobody else is left: Inferno Titan leaves its third target out, and Murder stays in the hand.
   - Dredge mills, and so does the cost of Millikin, so "whenever you mill" and Bruvac count for them.
   - What Banisher Priest and similar cards have exiled is back at once when they die of damage, before anybody can do anything.
   - What you put on top of your library with Library of Leng is not named in the log, and does not count as a discarded creature or land card.

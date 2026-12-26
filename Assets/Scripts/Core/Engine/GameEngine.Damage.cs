@@ -39,6 +39,9 @@ namespace Commander.Core.Engine
             /// <summary>What else happens then, in the words of the card. Null for nothing.</summary>
             public string Then { get; set; }
 
+            /// <summary>That happens to whoever would be dealt the damage: "put that many +1/+1 counters on it".</summary>
+            public bool IsAboutTarget => Then != null && Regex.IsMatch(Then, @"\b(its?|that (creature|permanent|player))\b", RegexOptions.IgnoreCase);
+
             /// <summary>Greater than zero when that is good for whoever is dealt the damage, less than zero when it is bad, and zero when that depends.</summary>
             public int Worth { get; set; }
 
@@ -302,6 +305,7 @@ namespace Commander.Core.Engine
                 var (mine, theirs) = (Find(one), Find(other));
                 var worth = kind.First().Change.To != null ? 0 : kind.First().Change.Worth;
                 if (worth > 0 ? mine < theirs : worth < 0 ? mine > theirs : mine != theirs) return false;
+                if (kind.Any(s => s.Change.IsAboutTarget) && kind.Select(s => s.Target).Distinct().Count() > 1) return false;
 
                 // Nothing is less than even an amount of zero.
                 int Find(DamageOutcome outcome) => outcome.Extras.Where(s => s.Change.Kind.Equals(kind.Key)).Select(s => s.Much).DefaultIfEmpty(-1).First();
@@ -423,8 +427,8 @@ namespace Commander.Core.Engine
             // It can only be different for each source when an effect counts for each of them.
             var isOneByOne = choices.Any(c => c.Steps.Any(s => s.Change.IsForEachSource && choices.Any(o => !Kinds(o).Contains(s.Change.Kind))));
             var together = isOneByOne ? new List<OpenDamage> { open[0] } : alike.Where(o => o.Part.Target.Equals(part.Target)).ToList();
-            // When only the permanent matters that is dealt the damage, it can be chosen on the table.
-            var takers = choices.Where(c => c.Amount > 0 && c.Target.CardId != null).Select(c => c.Target).Distinct().ToList();
+            // When only the permanent matters that is dealt the damage, or would be, it can be chosen on the table.
+            var takers = choices.Where(c => (c.Amount > 0 || c.Extras.Any(s => s.Change.IsAboutTarget)) && c.Target.CardId != null).Select(c => c.Target).Distinct().ToList();
             var isAboutTakers = alike.Count == together.Count && takers.Count == choices.Count;
             List<string> Find(List<OpenDamage> those) => choices.Select((_, i) => Describe(those.Select(o => o.Choices[i]).ToList(), player, choices.Select(c => c.Amount).Distinct().Count() > 1)).ToList();
             var options = Find(together).Select((t, i) => new ChoiceOption(Wording.Capitalize(t), isAboutTakers ? takers[i].CardId : null, i)).ToList();

@@ -38,6 +38,7 @@ namespace Commander.Core.Engine
             @"\bcan't (attack|block)|\bdoesn't untap|\bloses?\b|\bdiscards?\b|\bsacrifices?\b|\bcounter target|-1/-1 counter|\bfights?\b|\bmills?\b", Options);
         private static readonly Regex Condition = new Regex(@"\bwhen(ever)? [^,.]*,", Options);
         private static readonly Regex Damage = new Regex(@"\bdeals (\d+) damage", Options);
+        private static readonly Regex OwnSide = new Regex(@"\byou (control|own)\b|\byours?\b", Options);
         private static readonly Regex SweepsCreatures = new Regex(@"\b(destroy|exile) all (other )?creatures|\bdamage to each (other )?creature|\ball creatures get -", Options);
 
         private static readonly Regex BetterWay = new Regex(@"\b(without paying|kicker|offspring|overload)\b", Options);
@@ -187,7 +188,7 @@ namespace Commander.Core.Engine
             var chosen = new List<GameTarget>();
             foreach (var spec in specs)
             {
-                var target = ChooseTarget(context.State, Targeting.GetLegalTargets(spec, context, chosen).ToList(), GetTextAbout(text, spec.Text));
+                var target = ChooseTarget(context.State, Targeting.GetLegalTargets(spec, context, chosen).ToList(), text, spec.Text);
                 if (target == null && !spec.IsOptional) return null;
                 chosen.Add(target ?? GameTarget.None);
             }
@@ -202,17 +203,23 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>Something good goes to its own side, and something bad to an opponent.</summary>
-        private GameTarget? ChooseTarget(GameState state, IReadOnlyList<GameTarget> targets, string text)
+        /// <param name="text">What the whole card or ability says.</param>
+        /// <param name="wanted">What the target has to be, such as "target creature you control".</param>
+        /// <returns>Null when nothing is a sensible target.</returns>
+        private GameTarget? ChooseTarget(GameState state, IReadOnlyList<GameTarget> targets, string text, string wanted)
         {
             // "Whenever enchanted creature deals damage" does no harm to that creature.
-            text = Condition.Replace(text, "");
+            text = Condition.Replace(GetTextAbout(text, wanted), "");
             // Losing life to draw cards is usually a good deal.
             var isHarmful = Harm.IsMatch(text) && text.IndexOf("draws", StringComparison.OrdinalIgnoreCase) < 0;
             var damage = Damage.Match(text) is Match match && match.Success ? int.Parse(match.Groups[1].Value) : (int?)null;
             var cards = targets.Where(t => t.CardId != null).Select(t => state.GetCard(t.CardId.Value)).ToList();
             var players = targets.Where(t => t.PlayerId != null).Select(t => state.GetPlayer(t.PlayerId.Value)).ToList();
 
-            if (!isHarmful || (cards.Count + players.Count > 0 && cards.All(IsMine) && players.All(IsMine)))
+            var isAllMine = cards.Count + players.Count > 0 && cards.All(IsMine) && players.All(IsMine);
+            // "Target creature you control fights ..." is meant for its own side. Anything else that is harmful only gets there when nobody else is left.
+            if (isHarmful && isAllMine && !OwnSide.IsMatch(wanted) && cards.All(c => c.Zone == ZoneType.Battlefield)) return null;
+            if (!isHarmful || isAllMine)
             {
                 var best = cards.Where(c => IsMine(c) || c.Zone == ZoneType.Graveyard).OrderByDescending(GetValue).FirstOrDefault();
                 if (best != null) return GameTarget.Card(best.InstanceId);
@@ -466,8 +473,11 @@ namespace Commander.Core.Engine
                 case ChoiceType.Target:
                     var source = choice.CardId is int id && state.TryGetCard(id, out var found) ? found : null;
                     var spec = choice.Prompt.Substring(choice.Prompt.IndexOf("choose ", StringComparison.Ordinal) + "choose ".Length).TrimEnd('.');
-                    var target = ChooseTarget(state, options.Select(o => o.Target).Where(t => !t.IsNone).ToList(), GetTextAbout(source?.Face.OracleText ?? "", spec));
-                    return target == null ? options.FirstOrDefault(o => o.Target.IsNone && o.AllTargets == null) : options.First(o => o.Target == target);
+                    var target = ChooseTarget(state, options.Select(o => o.Target).Where(t => !t.IsNone).ToList(), source?.Face.OracleText ?? "", spec);
+                    if (target != null) return options.First(o => o.Target == target);
+                    // When it has to be somebody, then what it would miss the least.
+                    return options.FirstOrDefault(o => o.Target.IsNone && o.AllTargets == null) ??
+                           options.Where(o => o.Target.CardId != null).OrderBy(o => GetValue(state.GetCard(o.Target.CardId.Value))).FirstOrDefault();
 
                 case ChoiceType.Card:
                     return ChooseCard(state, player, options);

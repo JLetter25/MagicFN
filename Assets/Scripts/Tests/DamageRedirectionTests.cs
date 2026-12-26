@@ -640,6 +640,24 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void OneOfTwoGiantsGetsTheCountersOfVigor()
+        {
+            // 616.1: nothing is dealt in either case, but where the damage goes first decides who gets the counters.
+            var game = new TestGame().Main(1);
+            var (one, two) = (game.Put(0, Real("Palisade Giant")), game.Put(0, Real("Palisade Giant")));
+            game.Put(0, Real("Vigor"));
+            var attackers = Enumerable.Range(1, 3).Select(i => game.Put(1, Named("Attacker " + i, i, i))).ToList();
+            game.Attack(attackers.Select(a => (a, At(0))).ToArray());
+            game.PassAround();
+            if (game.State.Decision == DecisionType.DeclareBlockers) game.Submit(new DeclareBlockers(0));
+            Damage(game);
+            Assert.That((game.State.PendingChoice.Type, game.State.PendingChoice.PlayerId), Is.EqualTo((ChoiceType.InsteadOfDamage, 0)));
+            Assert.That(game.State.PendingChoice.Options.Select(o => o.CardId.Value), Is.EquivalentTo(new[] { one.InstanceId, two.InstanceId }), "It is chosen on the table.");
+            game.Choose(game.State.PendingChoice.Options.ToList().FindIndex(o => o.CardId == two.InstanceId));
+            Assert.That((game.State.PendingChoice, one.Power, two.Power, game.Player(0).Life), Is.EqualTo(((PendingChoice)null, 2, 8, 40)), "One answer counts for all three.");
+        }
+
+        [Test]
         public void NobodyIsAskedWhenAllDamageIsPreventedAnyway()
         {
             var game = new TestGame().Main();

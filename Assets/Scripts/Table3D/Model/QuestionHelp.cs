@@ -78,9 +78,11 @@ namespace Commander.Table3D
                 case ChoiceType.LibraryInstead: return "On top of the library it is the next card that you draw, instead of a new one. The last one that you choose is the first to be drawn.";
                 case ChoiceType.InsteadOfGraveyard: return "Several effects say where it goes instead of a graveyard, and only one of them can happen. Whoever controls the card chooses, or its owner.";
                 case ChoiceType.InsteadOfDestruction: return "Several things can save it. Only the one that you choose is used up, and the others can still save it later.";
-                case ChoiceType.InsteadOfDamage: return "Several effects change this damage. Whoever would be dealt it chooses their order, and what comes first can make a difference.";
+                case ChoiceType.InsteadOfDamage:
+                    return (choice.Options.All(o => o.CardId != null) ? "Click the card that it goes to. " : "") +
+                           "Several effects change this damage. Whoever would be dealt it chooses their order, and what comes first can make a difference.";
                 case ChoiceType.ShieldedDamage: return "The effect counts only for a certain amount of damage, and several sources deal more than that at the same time.";
-                case ChoiceType.DamageSource: return "Only damage from what you choose is changed. That is a permanent, a spell, or something that is gone but has an ability that is still to come. It is no target.";
+                case ChoiceType.DamageSource: return "Only damage from the card that you choose is changed. It is not a target, so hexproof does not matter.";
                 case ChoiceType.Miracle: return "This only works for the first card that you draw in a turn, and only right now. The others see the card if you reveal it.";
                 case ChoiceType.TriggerOrder: return "It hardly ever matters. Press Any Order to leave it to the game.";
                 case ChoiceType.PhyrexianPayment: return "Each of these symbols costs one mana or 2 life.";

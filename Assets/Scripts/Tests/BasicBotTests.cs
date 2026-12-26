@@ -100,6 +100,49 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void NothingBadIsAimedAtItsOwnSideJustBecauseTheOthersHaveNothing()
+        {
+            var game = CreateMain(4);
+            game.Put(0, Giant);
+            game.Put(0, Kavu, ZoneType.Hand);
+            game.Put(0, TestCards.Sorcery("Destroy target creature.", "{R}"), ZoneType.Hand);
+            Assert.That(Choose(game), Is.InstanceOf<PassPriority>());
+
+            // It has no choice when the card is already there.
+            game = CreateMain();
+            var (big, small) = (game.Put(0, Giant), game.Put(0, TestGame.Bear));
+            game.Cast(0, Kavu, "RRRR");
+            game.PassAround();
+            Assert.That(game.State.PendingChoice.Type, Is.EqualTo(ChoiceType.Target));
+            game.Submit(Choose(game));
+            game.ResolveStack();
+            Assert.That((big.Zone, small.Zone), Is.EqualTo((ZoneType.Battlefield, ZoneType.Graveyard)));
+        }
+
+        [Test]
+        public void AFurtherTargetIsLeftOutBeforeItHurtsItself()
+        {
+            var game = CreateMain();
+            game.Put(0, Giant);
+            var victim = game.Put(1, TestGame.Bear);
+            game.Cast(0, RulesText.Creature(6, 6, "When this creature enters, it deals 3 damage divided as you choose among one, two, or three targets."), "{G}");
+            game.PassAround();
+            for (var i = 0; i < 10 && game.State.PendingChoice?.PlayerId == 0; i++) game.Submit(Choose(game));
+            var chosen = game.State.Stack.Last().Targets.Where(t => !t.IsNone).ToList();
+            Assert.That(chosen.All(t => t.PlayerId > 0 || t.CardId == victim.InstanceId), Is.True, string.Join(", ", chosen));
+            Assert.That(chosen.Count, Is.EqualTo(3), "The Bear and both opponents.");
+        }
+
+        [Test]
+        public void WhatIsMeantForItsOwnSideStillGoesThere()
+        {
+            var game = CreateMain(1);
+            var giant = game.Put(0, Giant);
+            game.Put(0, TestCards.Sorcery("Exile target creature you control, then return it to the battlefield under its owner's control.", "{R}"), ZoneType.Hand);
+            Assert.That(((CastSpell)Choose(game)).Targets, Is.EqualTo(new[] { TestGame.On(giant) }));
+        }
+
+        [Test]
         public void GoodThingsGoToItsOwnCreatures()
         {
             var game = CreateMain(1);

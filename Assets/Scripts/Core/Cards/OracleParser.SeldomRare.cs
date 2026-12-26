@@ -46,6 +46,18 @@ namespace Commander.Core.Cards
                 p._behavior.Statics.Add(new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.TransformsAtNoLife) { Player = Side.You, Number = int.Parse(m.Groups["n"].Value) } });
                 return true;
             }),
+            // Night Shift of the Living Dead
+            new Reading<object>(@"After you roll a die, you may pay (?<n>\d+) life\. If you do, increase or decrease the result by 1\. Do this only once each turn\.", (p, m) =>
+            {
+                p._behavior.Statics.Add(new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.ShiftsDie) { Player = Side.You, Number = int.Parse(m.Groups["n"].Value) } });
+                return true;
+            }),
+            new Reading<object>(@"As ~ enters, choose a planeswalker type\.", (p, m) =>
+            {
+                if (p._behavior.ChoosesTypeFrom != null) return null;
+                p._behavior.ChoosesTypeFrom = Subtypes.AllPlaneswalkerTypes;
+                return true;
+            }),
             new Reading<object>(@"As ~ enters, choose two colors\.", (p, m) =>
             {
                 if (p._behavior.ChoosesTypeFrom != null) return null;
@@ -94,6 +106,14 @@ namespace Commander.Core.Cards
 
         private static readonly StaticRule[] OddStatics =
         {
+            // Deification. The damage is dealt all the same.
+            new StaticRule("if damage dealt to an? (?<what>[^,]+?) would result in all loyalty counters on it being removed, instead all but one of those counters are removed", (p, m) =>
+                p.ParsePermanents(m.Groups["what"].Value) is CardFilter what ? Only(m, new RuleChange(RuleType.KeepsLastLoyalty) { Player = Side.Any, Cards = what }) : null),
+            // Koh, the Face Stealer
+            new StaticRule("~ has all activated and triggered abilities of the last chosen card", (p, m) => new[]
+            {
+                new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Source, Change = new Modification { ActivatedOf = SeldomLast.FindLastChosen, AlsoTriggeredOf = true } }
+            }),
             new StaticRule(@"creatures can't attack you(?<walkers> or planeswalkers you control)? unless their controller pays (?<n>\d+) life for each (?:of those creatures|creature they control that's attacking you)", (p, m) =>
                 Only(m, new RuleChange(RuleType.AttackTax) { Player = Side.You, PaysLifeInstead = true, Number = int.Parse(m.Groups["n"].Value), OnlyToPlayers = !m.Groups["walkers"].Success })),
             // The line by itself is known already. This is for "Until your next turn, ...".

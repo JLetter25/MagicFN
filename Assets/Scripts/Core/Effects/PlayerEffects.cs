@@ -477,7 +477,8 @@ namespace Commander.Core.Effects
         internal static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, IEnumerable<string> types)
         {
             if (types.First().StartsWith(ChooseCardName.Prefix, StringComparison.Ordinal)) return ChooseCardName.CreateRequest(state, playerId, card, name, types.First().Substring(ChooseCardName.Prefix.Length));
-            if (!types.All(Subtypes.IsCreatureType))
+            var isWalker = types.All(Subtypes.AllPlaneswalkerTypes.Contains);
+            if (!isWalker && !types.All(Subtypes.IsCreatureType))
             {
                 // Colors and card types. The colors of the deck come first.
                 var isPair = types.All(t => ColorPair.Split(t).Count > 0);
@@ -494,11 +495,11 @@ namespace Commander.Core.Effects
             var others = CountTypes(state.Battlefield);
             int In(Dictionary<string, int> counts, string type) => counts.TryGetValue(type, out var count) ? count : 0;
             var sorted = types.OrderByDescending(t => In(own, t)).ThenByDescending(t => In(others, t)).ThenBy(t => t, StringComparer.Ordinal);
-            return new ChoiceRequest(ChoiceType.CreatureType, playerId, $"{name}: choose a creature type.", sorted.Select(t => new ChoiceOption(t)), card.InstanceId);
+            return new ChoiceRequest(ChoiceType.CreatureType, playerId, $"{name}: choose a {(isWalker ? "planeswalker" : "creature")} type.", sorted.Select(t => new ChoiceOption(t)), card.InstanceId);
         }
 
         private static Dictionary<string, int> CountTypes(IEnumerable<CardInstance> cards) =>
-            cards.SelectMany(c => c.Face.Types).Where(Subtypes.IsCreatureType).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
+            cards.SelectMany(c => c.Face.Types).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
     }
 
     /// <summary>"Look at the top card of your library. If it's a creature card, you may reveal it and put it into your hand."</summary>

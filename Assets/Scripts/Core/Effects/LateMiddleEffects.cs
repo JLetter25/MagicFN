@@ -81,17 +81,17 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Each player rolls a d20. If one or more opponents had the highest result, this can't attack those players this combat."</summary>
-        public static void RollToAttack(EffectContext c, int sides, string text)
+        public static IEnumerable<ChoiceRequest> RollToAttack(EffectContext c, int sides, string text)
         {
             var results = new Dictionary<int, int>();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                RollDice.Roll(c, 1, sides, player);
+                foreach (var request in RollDice.Roll(c, 1, sides, player)) yield return request;
                 results[player.PlayerId] = c.DieResult;
             }
             var barred = results.Where(r => r.Key != c.ControllerId && r.Value == results.Values.Max()).Select(r => r.Key).ToList();
             var (cardId, moves) = (c.Source.InstanceId, c.Source.ZoneChangeCount);
-            if (barred.Count == 0) return;
+            if (barred.Count == 0) yield break;
             c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text)
             {
                 Rule = new RuleChange(RuleType.AttackBan) { Player = Side.Any, Forbids = (_, attacker, __, defenderId) => attacker.InstanceId == cardId && attacker.ZoneChangeCount == moves && barred.Contains(defenderId) }

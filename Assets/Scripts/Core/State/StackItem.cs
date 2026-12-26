@@ -69,6 +69,9 @@ namespace Commander.Core.State
         /// <summary>What it does. Null for permanent spells and for cards the engine does not know.</summary>
         public Ability Ability { get; }
 
+        /// <summary>For an ability that its source only has because of another card: that card.</summary>
+        internal (int CardId, int ZoneChanges)? Origin => Memory?.Origin ?? SourceSnapshot?.Looks.FindOrigin(Ability);
+
         /// <summary>One per target in the chosen modes, in order.</summary>
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = Array.Empty<GameTarget>();
 
@@ -237,8 +240,8 @@ namespace Commander.Core.State
         /// <summary>For CounterPlaced: the creature's own evolve ability did it.</summary>
         internal bool IsByEvolve { get; set; }
 
-        /// <summary>For RollsDice: what each die showed, and how many sides it has.</summary>
-        internal (IReadOnlyList<int> Results, int Sides)? Dice { get; set; }
+        /// <summary>For RollsDie.</summary>
+        internal Effects.DieRoll Die { get; set; }
 
         /// <summary>For LeavesBattlefield: who is activating a craft ability at that moment, or null.</summary>
         internal int? CrafterId { get; set; }

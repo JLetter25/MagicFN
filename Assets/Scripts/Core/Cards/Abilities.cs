@@ -205,6 +205,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "whenever this creature evolves": the keyword's own ability.</summary>
         internal bool IsEvolve { get; set; }
+
+        /// <summary>For "You may exert this as it attacks", which is no triggered ability (701.43d). Without it, "when you do" never happens.</summary>
+        internal bool IsExert { get; set; }
     }
 
     public enum TriggerType
@@ -356,6 +359,9 @@ namespace Commander.Core.Cards
 
         /// <summary>A player rolled one or more dice. The amount is their total.</summary>
         RollsDice,
+
+        /// <summary>The same for each of those dice, for "whenever you roll a 6".</summary>
+        RollsDie,
 
         /// <summary>A creature with exploit sacrificed another creature with it, or itself.</summary>
         Exploits,
@@ -720,6 +726,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "has all activated abilities of ...": the cards that have them. It is looked up when the abilities are worked out.</summary>
         internal Func<EffectContext, IEnumerable<CardInstance>> ActivatedOf { get; set; }
+
+        /// <summary>For "has all activated and triggered abilities of ...".</summary>
+        internal bool AlsoTriggeredOf { get; set; }
 
         /// <summary>For "you may activate each of those abilities only once each turn".</summary>
         internal bool OnceEachOf { get; set; }

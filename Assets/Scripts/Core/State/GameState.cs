@@ -172,11 +172,8 @@ namespace Commander.Core.State
         /// <summary>Every spell that was cast this game, by the player who cast it.</summary>
         internal List<(int PlayerId, string Name)> SpellsCast { get; } = new List<(int, string)>();
 
-        /// <summary>Permanents that are a copy of something else until the end of the turn, with what they were before.</summary>
-        internal List<(CardInstance Card, int ZoneChanges, CardCharacteristics Before)> TemporaryCopies { get; } = new List<(CardInstance, int, CardCharacteristics)>();
-
-        /// <summary>The same for copies that last until somebody's next turn or end step.</summary>
-        internal List<(CardInstance Card, int ZoneChanges, CardCharacteristics Before, CardCharacteristics Face, Duration Lasts, int PlayerId)> LastingCopies { get; } = new List<(CardInstance, int, CardCharacteristics, CardCharacteristics, Duration, int)>();
+        /// <summary>Permanents that are a copy of something else for a while, in the order in which that began.</summary>
+        internal List<CopyForAWhile> CopiesForAWhile { get; } = new List<CopyForAWhile>();
 
         internal List<DelayedTrigger> DelayedTriggers { get; } = new List<DelayedTrigger>();
 
@@ -275,7 +272,7 @@ namespace Commander.Core.State
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
             {
-                _stack, CommanderMoves, HeldMoves, HeldDraws, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, TemporaryCopies, LastingCopies,
+                _stack, CommanderMoves, HeldMoves, HeldDraws, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, CopiesForAWhile,
                 DelayedTriggers, History, PastTurns, Moves, ExtraPhases, RuleEffects, PlayPermissions, StrayTokens
             }) list.Clear();
             CombatDamageThisGame.Clear();
@@ -457,6 +454,9 @@ namespace Commander.Core.State
 
         /// <summary>The same card, exiled with the same permanent.</summary>
         public bool IsSameAs(LinkedExile other) => (SourceId, SourceZoneChanges, CardId, CardZoneChanges) == (other.SourceId, other.SourceZoneChanges, other.CardId, other.CardZoneChanges);
+
+        /// <summary>The card whose ability exiled it, when the permanent only had that ability because of the card. See <see cref="Characteristics.FindOrigin"/>.</summary>
+        internal (int CardId, int ZoneChanges)? Origin { get; set; }
 
         /// <summary>For "until an opponent becomes the monarch", or null.</summary>
         internal System.Func<GameState, bool> IsOver { get; set; }

@@ -833,7 +833,7 @@ namespace Commander.Tests
                 game.Cast(0, Real("Berserker's Frenzy"), "CCR");
                 game.PassAround();
                 var roll = game.State.History.Last(e => e.Type == TriggerType.RollsDice);
-                Assert.That(roll.Dice.Value.Results.Count, Is.EqualTo(1), "The ignored roll never happened.");
+                Assert.That(game.State.History.Count(e => e.Type == TriggerType.RollsDie), Is.EqualTo(1), "The ignored roll never happened.");
                 var isHigh = roll.Amount >= 15;
                 if (!seen.Add(isHigh)) continue;
                 if (!isHigh) game.Say("Choose Wolf", "Done");
@@ -869,7 +869,7 @@ namespace Commander.Tests
                 var celebr = game.Put(0, Real("Celebr-8000"));
                 game.AdvanceTo(TurnStep.BeginningOfCombat, 0);
                 Finish(game);
-                var results = game.State.History.Last(e => e.Type == TriggerType.RollsDice).Dice.Value.Results;
+                var results = game.State.History.Where(e => e.Type == TriggerType.RollsDie).Select(e => e.Die.Result).ToList();
                 Assert.That(results.Count, Is.EqualTo(2));
                 Assert.That(celebr.Power, Is.EqualTo(3 + results.Count(r => r == 1)));
                 foreach (var pair in keywords) Assert.That(celebr.HasKeyword(pair.Value), Is.EqualTo(results.Contains(pair.Key)), pair.Value);

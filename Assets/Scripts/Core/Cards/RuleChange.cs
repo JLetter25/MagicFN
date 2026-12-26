@@ -102,6 +102,9 @@ namespace Commander.Core.Cards
         /// <summary>One die more is rolled, and the lowest result does not count.</summary>
         RollsOneMore,
 
+        /// <summary>"After you roll a die, you may pay 1 life. If you do, increase or decrease the result by 1. Do this only once each turn." The number is the life.</summary>
+        ShiftsDie,
+
         /// <summary>"Combat damage can't be prevented."</summary>
         DamageCannotBePrevented,
 
@@ -164,6 +167,12 @@ namespace Commander.Core.Cards
         /// creature didn't transform this way, you lose the game." The number is the new life total.
         /// </summary>
         TransformsAtNoLife,
+
+        /// <summary>
+        /// "If damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters on it being removed, instead all but one of those
+        /// counters are removed."
+        /// </summary>
+        KeepsLastLoyalty,
 
         /// <summary>"Damage that would reduce your life total to less than 1 reduces it to 1 instead."</summary>
         DamageLeavesOneLife,

@@ -587,7 +587,11 @@ namespace Commander.Core.Engine
                 else card.DamageMarked += amount;
                 if (Has(Keyword.Deathtouch)) card.HasDeathtouchDamage = true;
             }
-            if (isPlaneswalker) ChangeCounters(card, CounterType.Loyalty, -amount);
+            if (isPlaneswalker)
+            {
+                var keepsOne = amount >= card.Loyalty && card.Loyalty > 0 && State.FindRules(RuleType.KeepsLastLoyalty).Any(r => r.Fits(r.Ability.Rule.Cards, card));
+                ChangeCounters(card, CounterType.Loyalty, keepsOne ? 1 - card.Loyalty : -amount);
+            }
             if (isBattle) ChangeCounters(card, CounterType.Defense, -amount);
             return true;
         }
@@ -627,6 +631,7 @@ namespace Commander.Core.Engine
         private void UpdateControl()
         {
             if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
+            EndCopies(o => o.IsOver?.Invoke() == true);
             var abandoned = new List<CardInstance>();
             // Looked at before anything changes, because abilities of these permanents trigger for whoever controlled them until now.
             foreach (var card in State.Battlefield.ToList())
@@ -860,7 +865,7 @@ namespace Commander.Core.Engine
         void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver)
         {
             if (ability.SourceSnapshot == null) return; // A spell is gone afterwards, so nothing can ask what was exiled with it.
-            foreach (var link in FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver }).ToList())
+            foreach (var link in FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver, Origin = ability.Origin }).ToList())
             {
                 var already = State.LinkedExiles.FindIndex(link.IsSameAs);
                 if (already < 0) State.LinkedExiles.Add(link);

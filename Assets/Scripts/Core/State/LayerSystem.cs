@@ -261,11 +261,7 @@ namespace Commander.Core.State
                     foreach (var keyword in change.RemoveKeywords) looks.RemoveKeyword(keyword, change.RemovesForGood);
                     foreach (var keyword in change.Keywords.Where(k => !Keyword.IsRestriction(k) && effect.Lasting?.NeverGives(card, k) != true)) looks.AddKeyword(keyword);
                     if (change.Abilities != null) looks.AddAbilities(change.Abilities, effect.Timestamp);
-                    if (change.ActivatedOf != null)
-                    {
-                        // They only work on the battlefield, so abilities for the hand or the graveyard are of no use there.
-                        foreach (var other in change.ActivatedOf(context).ToList()) looks.AddActivated(other.Zone == ZoneType.Battlefield ? other.Effective : new Characteristics(other.Face), change.OnlyLoyaltyOf, change.OnceEachOf);
-                    }
+                    if (change.ActivatedOf != null) foreach (var other in change.ActivatedOf(context).ToList()) looks.AddActivated(other, change.OnlyLoyaltyOf, change.OnceEachOf, change.AlsoTriggeredOf);
                     if (change.KeywordsOf != null) foreach (var keyword in change.KeywordsOf(context).Distinct().ToList()) looks.AddKeyword(keyword);
                     break;
                 case Layer.SetStats:

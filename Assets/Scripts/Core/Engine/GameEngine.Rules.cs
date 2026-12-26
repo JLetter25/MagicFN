@@ -17,7 +17,7 @@ namespace Commander.Core.Engine
         private void EndTemporaryRules(Func<Duration, int, int, bool> isOver)
         {
             State.PlayPermissions.RemoveAll(p => isOver(p.Duration, p.PlayerId, p.Turn));
-            EndLastingCopies(isOver);
+            EndCopies(o => isOver(o.Lasts, o.PlayerId, 0));
             if (State.RuleEffects.RemoveAll(e => isOver(e.Duration, e.ControllerId, e.Turn)) > 0) State.Touch();
             EndEffects(e => isOver(e.Duration, e.ControllerId, e.Turn));
         }
@@ -207,6 +207,7 @@ namespace Commander.Core.Engine
             // How a spell was cast can decide how many targets it has, as with "if it was kicked, instead choose any number of targets".
             if (item.Kind == StackItemKind.Spell) context.AnnouncedOption = () => item.CastingOption;
             item.Memory?.RestoreAmounts(context);
+            context.Origin = item.Origin;
             context.Pay(item.PaidCards);
             return context;
         }

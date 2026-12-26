@@ -75,7 +75,7 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Roll a d20.", and "Roll two d10" with their total. "The result" is <see cref="EffectContext.DieResult"/>. (706)</summary>
-    internal sealed class RollDice : SimpleEffect
+    internal sealed class RollDice : Effect
     {
         private readonly Amount _count;
         private readonly int _sides;
@@ -89,39 +89,82 @@ namespace Commander.Core.Effects
         /// <summary>For "ignore the lower roll".</summary>
         internal bool OnlyHighest { get; set; }
 
-        protected override void Apply(EffectContext context)
-        {
-            Roll(context, _count.Evaluate(context), _sides, onlyHighest: OnlyHighest);
-        }
+        /// <summary>For "and add the number of cards in your hand", which belongs to the result.</summary>
+        internal Amount Plus { get; set; } = 0;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context) => Roll(context, _count.Evaluate(context), _sides, null, OnlyHighest, Plus.Evaluate(context));
 
         /// <param name="context">Gets the results.</param>
         /// <param name="wanted">How many dice.</param>
         /// <param name="sides">What kind of dice.</param>
         /// <param name="player">Who rolls them. Null for the player whose effect it is.</param>
         /// <param name="onlyHighest">All other rolls are ignored, as if they had never happened.</param>
-        internal static void Roll(EffectContext context, int wanted, int sides, PlayerState player = null, bool onlyHighest = false)
+        /// <param name="plus">What the instruction adds to the number on the die.</param>
+        internal static IEnumerable<ChoiceRequest> Roll(EffectContext context, int wanted, int sides, PlayerState player = null, bool onlyHighest = false, int plus = 0)
         {
             player = player ?? context.Controller;
             var count = System.Math.Min(100, System.Math.Max(0, wanted));
             var more = count == 0 ? 0 : System.Math.Min(100, context.State.FindRules(RuleType.RollsOneMore, player).Count());
-            var results = Enumerable.Range(0, count + more).Select(_ => context.State.Random.Next(sides) + 1).ToList();
-            context.DieResults = results;
-            if (context.DieResults.Count == 0) return;
+            var naturals = Enumerable.Range(0, count + more).Select(_ => context.State.Random.Next(sides) + 1).ToList();
+            context.DieResults = System.Array.Empty<int>();
+            if (count == 0) yield break;
             for (; more > 0; more--)
             {
-                var lowest = results.Min();
+                var lowest = naturals.Min();
                 context.Game.Write($"{player.Name} rolls one die more and ignores a {lowest}.");
-                results.Remove(lowest);
+                naturals.Remove(lowest);
             }
-            while (onlyHighest && results.Count > 1)
+            while (onlyHighest && naturals.Count > 1)
             {
-                var lowest = results.Min();
+                var lowest = naturals.Min();
                 context.Game.Write($"{player.Name} ignores a {lowest}.");
-                results.Remove(lowest);
+                naturals.Remove(lowest);
             }
-            context.Game.Write($"{player.Name} rolls {string.Join(", ", context.DieResults)} on a die with {sides} sides.");
-            context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = player.PlayerId, Amount = context.DieResults.Sum(), Dice = (context.DieResults, sides) });
+            context.Game.Write($"{player.Name} rolls {string.Join(", ", naturals)} on a die with {sides} sides.");
+            var results = naturals.ToList();
+            results[0] += plus;
+            if (plus != 0) context.Game.Write($"With {plus} added, the result is {results[0]}.");
+            foreach (var request in Shift(context, player, results)) yield return request;
+            context.DieResults = results;
+            context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = player.PlayerId, Amount = results.Sum() });
+            // "Whenever you roll a 6" looks at each die by itself.
+            for (var i = 0; i < results.Count; i++)
+            {
+                context.Game.Report(new TriggerEvent(TriggerType.RollsDie) { PlayerId = player.PlayerId, Amount = results[i], Die = new DieRoll(naturals[i], results[i], sides) });
+            }
         }
+
+        /// <summary>"After you roll a die, you may pay 1 life. If you do, increase or decrease the result by 1." By then the player has seen all results (706.2a).</summary>
+        private static IEnumerable<ChoiceRequest> Shift(EffectContext context, PlayerState player, List<int> results)
+        {
+            foreach (var rule in context.State.FindRules(RuleType.ShiftsDie, player).Where(r => !r.Source.WasUsedThisTurn(r.Ability)).ToList())
+            {
+                var (source, life, payment) = (rule.Source, rule.Ability.Rule.Number, new Outcome());
+                var question = $"you rolled {string.Join(", ", results)}. Pay {life} life to increase or decrease {(results.Count == 1 ? "that" : "one result")} by 1?";
+                foreach (var request in context.Game.Pay(player.PlayerId, new Cost { Life = life }, question, source, payment)) yield return request;
+                if (!payment.IsSuccess) continue;
+                source.UseOncePerTurn(rule.Ability);
+                var changes = results.Distinct().OrderByDescending(r => r).SelectMany(r => new[] { (From: r, To: r + 1), (From: r, To: r - 1) }).ToList();
+                var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{source.Name}: how do you change the result?", changes.Select((o, i) => new ChoiceOption($"{o.From} becomes {o.To}", value: i)), source.InstanceId);
+                yield return ask;
+                var (from, to) = changes[ask.Value];
+                results[results.IndexOf(from)] = to;
+                context.Game.Write($"{player.Name} changes the {from} to {to}.");
+            }
+        }
+    }
+
+    /// <summary>One die that somebody rolled (706.2).</summary>
+    internal sealed class DieRoll
+    {
+        public DieRoll(int natural, int result, int sides) => (Natural, Result, Sides) = (natural, result, sides);
+
+        /// <summary>What the die showed.</summary>
+        public int Natural { get; }
+
+        /// <summary>What that became after everything that was added or changed.</summary>
+        public int Result { get; }
+        public int Sides { get; }
     }
 
     /// <summary>The table of results below "Roll a d20": "1—9 | Draw a card."</summary>
@@ -131,13 +174,10 @@ namespace Commander.Core.Effects
 
         public DieTable(IReadOnlyList<(int From, int To, Effect Effect)> rows) => _rows = rows;
 
-        /// <summary>For "and add the number of cards in your hand".</summary>
-        internal Amount Plus { get; set; } = 0;
-
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             if (context.DieResults.Count == 0) return Enumerable.Empty<ChoiceRequest>();
-            var result = context.DieResult + Plus.Evaluate(context);
+            var result = context.DieResult;
             return _rows.FirstOrDefault(r => result >= r.From && result <= r.To).Effect?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
         }
     }

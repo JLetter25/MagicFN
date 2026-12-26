@@ -400,10 +400,11 @@ namespace Commander.Core.Cards
 
         /// <summary>An ability on the stack is still about the permanent that it came from, even when that has left.</summary>
         internal static IEnumerable<CardInstance> FindExiledWith(EffectContext context) => context.Item?.SourceSnapshot is CardSnapshot source
-            ? FindExiledWith(context.State, source.CardId, source.ZoneChangeCount) : FindExiledWith(context.State, context.Source);
+            ? FindExiledWith(context.State, source.CardId, source.ZoneChangeCount, context.Origin) : FindExiledWith(context.State, context.Source.InstanceId, context.Source.ZoneChangeCount, context.Origin);
 
-        private static IEnumerable<CardInstance> FindExiledWith(GameState state, int sourceId, int zoneChanges) => state.LinkedExiles
-            .Where(l => l.SourceId == sourceId && l.SourceZoneChanges == zoneChanges).Select(l => l.Find(state)).Where(card => card != null);
+        /// <param name="origin">For an ability that the permanent only has because of another card. It means what abilities from that card have exiled, and no others.</param>
+        private static IEnumerable<CardInstance> FindExiledWith(GameState state, int sourceId, int zoneChanges, (int, int)? origin = null) => state.LinkedExiles
+            .Where(l => l.SourceId == sourceId && l.SourceZoneChanges == zoneChanges && l.Origin.Equals(origin)).Select(l => l.Find(state)).Where(card => card != null);
 
         /// <summary>Every way to pick that many colors, regardless of order.</summary>
         private static IEnumerable<ManaType[]> FindCombinations(IReadOnlyList<ManaType> colors, int count, int start = 0)

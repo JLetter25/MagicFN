@@ -27,6 +27,10 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OddSentences =
         {
+            // Assimilation Aegis
+            new Rule("for as long as ~ remains attached to it, that creature becomes a copy of a creature card exiled with (?:~|it)", (p, m) => new Script(SeldomLast.CopyWhileAttached)),
+            // Koh, the Face Stealer
+            new Rule("choose a creature card exiled with ~", (p, m) => new Script(SeldomLast.ChooseExiled)),
             new Rule("(?<cards>it|that creature) gains ~'s other abilities", (p, m) => p.On(m, cards => new Act(c => SeldomRare.HandOnAbilities(c, cards)))),
             new Rule("for as long as (?:it|that card) remains exiled, (?<cards>it|that card) has \"You may cast (?:~|this card) from exile(?: as long as (?<if>[^\"]+?))?\\.\"", (p, m) =>
             {
@@ -81,6 +85,16 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] OddPassages =
         {
+            // Elrond of the White Council
+            new Rule("For each (?<vote>[a-z]+) vote, the voter chooses an? (?<what>[a-z]+) they control\\. You gain control of each \\k<what> chosen this way, and they gain \"(?<quote>[^\"]+)\"(?: (?<then>.+))?", (p, m) =>
+            {
+                var (vote, what, given) = (p.FindVote(m.Groups["vote"].Value), p.ParsePermanents(m.Groups["what"].Value), ParseQuoted(m.Groups["quote"].Value));
+                if (vote < 0 || what == null || given == null) return null;
+                var take = new Script(c => SeldomLast.TakeVoted(c, vote, what, given));
+                if (!m.Groups["then"].Success) return take;
+                var then = p.ParseEffect(m.Groups["then"].Value);
+                return then == null ? null : new Sequence(take, then);
+            }),
             new Rule(@"That player exiles the top card of their library\. If it's a land card, the player puts it onto the battlefield\. Otherwise, the player casts it without paying its mana cost if able\.",
                 (p, m) => p._scope.ThatPlayer is PlayerSet who ? new Script(c => SeldomLine.PlayFromTop(c, who)) : null),
             // Bronzehide Lion, Harold and Bob

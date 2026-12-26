@@ -346,7 +346,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For "until your next turn", or "until the next end step" of any player.</summary>
-        internal Duration? Lasts { get; set; }
+        internal Duration Lasts { get; set; } = Duration.Permanent;
 
         /// <summary>What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it."</summary>
         internal bool IsLastKnown { get; set; }
@@ -357,7 +357,7 @@ namespace Commander.Core.Effects
         {
             foreach (var original in (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Take(1).ToList())
             {
-                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face), _isUntilEndOfTurn, Lasts, context.ControllerId);
+                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face), _isUntilEndOfTurn ? Duration.EndOfTurn : Lasts, context.ControllerId);
             }
         }
     }
@@ -627,14 +627,14 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Roll a d20." The result is "that much" for what comes after it.</summary>
-    internal sealed class RollDie : SimpleEffect
+    internal sealed class RollDie : Effect
     {
         private readonly int _sides;
         public RollDie(int sides) => _sides = sides;
 
-        protected override void Apply(EffectContext context)
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            RollDice.Roll(context, 1, _sides);
+            foreach (var request in RollDice.Roll(context, 1, _sides)) yield return request;
             context.LastAmount = context.DieResult;
         }
     }

@@ -294,7 +294,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var n = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 0;
-                return One(new TriggerCondition(TriggerType.RollsDice) { Player = Side.You, Fits = (e, _) => e.Dice?.Results.Contains(n > 0 ? n : e.Dice.Value.Sides) == true });
+                return One(new TriggerCondition(TriggerType.RollsDie) { Player = Side.You, Fits = (e, _) => n > 0 ? e.Die.Result == n : e.Die.Natural == e.Die.Sides });
             }
             match = TransformsInto.Match(text);
             if (match.Success && ParseType(match.Groups["into"].Value) is string into)

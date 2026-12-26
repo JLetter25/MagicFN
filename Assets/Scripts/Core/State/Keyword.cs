@@ -137,6 +137,9 @@ namespace Commander.Core.State
         }
 
         internal static bool Is(string text, string keyword) => string.Equals(text, keyword, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Ward is a triggered ability (702.21a), although the engine keeps it as a word. Other such abilities are triggers here as well.</summary>
+        internal static bool IsTriggered(string keyword) => keyword.StartsWith(Ward, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>What comes after "protection from" and "hexproof from".</summary>

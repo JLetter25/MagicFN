@@ -143,6 +143,7 @@ namespace Commander.Core.Effects
             ExcessBefore = State.ExcessDamage;
             (_movesBefore, EventsBefore) = (State.Moves.Count, State.History.Count);
             Item = item;
+            Origin = item.Origin;
             Targets = targets;
             foreach (var target in targets)
             {
@@ -205,6 +206,9 @@ namespace Commander.Core.Effects
             OtherThan = null;
             return isMet;
         }
+
+        /// <summary>For an ability that the source only has because of another card: that card. See <see cref="Characteristics.FindOrigin"/>.</summary>
+        internal (int CardId, int ZoneChanges)? Origin { get; set; }
 
         /// <summary>Null outside a resolution.</summary>
         public StackItem Item { get; }

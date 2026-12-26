@@ -147,7 +147,7 @@ namespace Commander.Core.Effects
         /// <summary>Wand of Wonder. The table is only a number here: how many of the spells can be cast.</summary>
         public static IEnumerable<ChoiceRequest> WandOfWonder(EffectContext c)
         {
-            new RollDice(1, 20).Run(c).Count();
+            foreach (var request in new RollDice(1, 20).Run(c)) yield return request;
             var count = c.DieResult >= 20 ? 3 : c.DieResult >= 10 ? 2 : 1;
             var spells = new List<CardInstance>();
             foreach (var player in PlayerSet.Opponents.Find(c).ToList())
@@ -168,7 +168,7 @@ namespace Commander.Core.Effects
         {
             var creatures = c.Controller.Battlefield.Where(o => o.IsCreature && !o.IsToken).ToList();
             c.Game.MoveCards(Ids(creatures), ZoneType.Exile);
-            new RollDice(1, 20).Run(c).Count();
+            foreach (var request in new RollDice(1, 20).Run(c)) yield return request;
             var exiled = creatures.Where(o => o.Zone == ZoneType.Exile).ToList();
             if (c.DieResult >= 10)
             {
@@ -246,10 +246,9 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Reversal(EffectContext c, int target)
         {
             if (!(StackTargets.Find(c, target) is StackItem item)) yield break;
-            new RollDice(1, 20).Run(c).Count();
-            var more = c.Controller.Battlefield.Where(o => o.IsCreature).Select(o => o.Power).DefaultIfEmpty(0).Max();
-            var result = c.DieResult + Math.Max(0, more);
-            if (more > 0) c.Game.Write($"With {more} added, the result is {result}.");
+            var more = Math.Max(0, c.Controller.Battlefield.Where(o => o.IsCreature).Select(o => o.Power).DefaultIfEmpty(0).Max());
+            foreach (var request in new RollDice(1, 20) { Plus = more }.Run(c)) yield return request;
+            var result = c.DieResult;
             foreach (var request in c.Game.ChooseNewTargets(item, c.ControllerId)) yield return request;
             if (result < 15) yield break;
             foreach (var request in c.Game.CopyStackItem(item, c.ControllerId, true)) yield return request;

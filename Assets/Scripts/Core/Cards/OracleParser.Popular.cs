@@ -71,6 +71,7 @@ namespace Commander.Core.Cards
                 if (effect == null || _scope.UsesX) return false;
                 AddTrigger(line, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new OptionalMay("Exert ~, so that it doesn't untap during your next untap step?",
                     new Sequence(new SkipUntap(CardSet.Source), new WhenYouDo(Capitalize(text.Substring(0, 1)) + text.Substring(1), new Mode(text, effect, _scope.Targets.ToArray())))) { IsOncePerTurn = true });
+                _behavior.Triggers.Last().IsExert = true;
                 return true;
             }
             match = Regex.Match(line, "^Boast — (?<rest>.+)$", RegexOptions.CultureInvariant);

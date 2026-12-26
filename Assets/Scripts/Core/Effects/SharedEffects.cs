@@ -48,13 +48,11 @@ namespace Commander.Core.Effects
         /// <param name="again">The first number of each row that lets the player roll once more.</param>
         public static IEnumerable<ChoiceRequest> RollOnTable(EffectContext c, int sides, Amount plus, IReadOnlyList<(int From, int To, Effect Effect)> rows, ISet<int> again)
         {
-            var more = plus?.Evaluate(c) ?? 0;
             var selected = c.Selected.ToList();
             while (true)
             {
-                new RollDice(1, sides).Run(c).Count();
-                var result = c.DieResult + more;
-                if (more != 0) c.Game.Write($"With {more} added, the result is {result}.");
+                foreach (var request in new RollDice(1, sides) { Plus = plus ?? 0 }.Run(c)) yield return request;
+                var result = c.DieResult;
                 var row = rows.FirstOrDefault(r => result >= r.From && result <= r.To);
                 if (row.Effect == null) yield break;
                 foreach (var request in row.Effect.Run(c)) yield return request;

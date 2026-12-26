@@ -97,7 +97,7 @@ namespace Commander.Core.Effects
         /// <summary>For Celebr-8000: something for each 1, an ability for each other result, and one more for doubles.</summary>
         public static IEnumerable<ChoiceRequest> GainByDice(EffectContext c, Effect forOne, IReadOnlyDictionary<int, string[]> abilities, string[] forDoubles)
         {
-            RollDice.Roll(c, 2, 6);
+            foreach (var request in RollDice.Roll(c, 2, 6)) yield return request;
             var results = c.DieResults.ToList();
             foreach (var result in results)
             {

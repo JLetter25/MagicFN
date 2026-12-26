@@ -818,6 +818,10 @@ namespace Commander.Tests
             Card("Assemble the Players", "{1}{W}", "Enchantment",
                 "You may look at the top card of your library any time.\nOnce each turn, you may cast a creature spell with power 2 or less from the top of your " +
                 "library."),
+            Card("Assimilation Aegis", "{1}{W}{U}", "Artifact — Equipment",
+                "When this Equipment enters, exile up to one target creature until this Equipment leaves the battlefield.\nWhenever this Equipment becomes " +
+                "attached to a creature, for as long as this Equipment remains attached to it, that creature becomes a copy of a creature card exiled with " +
+                "this Equipment.\nEquip {2}"),
             Card("Astarion's Thirst", "{3}{B}", "Instant",
                 "Exile target creature. Put X +1/+1 counters on a commander creature you control, where X is the power of the creature exiled this way."),
             Card("Astelli Reclaimer", "{3}{W}{W}", "Creature — Angel Warrior",
@@ -3138,6 +3142,10 @@ namespace Commander.Tests
                 "deals that much damage to that source's controller."),
             Card("Deflecting Swat", "{2}{R}", "Instant",
                 "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability."),
+            Card("Deification", "{1}{W}", "Enchantment",
+                "As this enchantment enters, choose a planeswalker type.\nPlaneswalkers you control of the chosen type have hexproof.\nAs long as you " +
+                "control a creature, if damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters on it being " +
+                "removed, instead all but one of those counters are removed."),
             Card("Delay", "{1}{U}", "Instant",
                 "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's " +
                 "graveyard. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is " +
@@ -3842,6 +3850,10 @@ namespace Commander.Tests
                 "Whenever you scry, the next instant or sorcery spell you cast this turn costs {X} less to cast, where X is the number of cards looked at " +
                 "while scrying this way.\n+2: Draw a card, then scry 2.\n−3: Exile the top card of your library. Create a number of 1/1 blue Faerie Dragon " +
                 "creature tokens with flying equal to that card's mana value.\nElminster can be your commander.", loyalty: 5),
+            Card("Elrond of the White Council", "{3}{G}{U}", "Legendary Creature — Elf Noble",
+                "Secret council — When Elrond enters, each player secretly votes for fellowship or aid, then those votes are revealed. For each fellowship " +
+                "vote, the voter chooses a creature they control. You gain control of each creature chosen this way, and they gain \"This creature can't " +
+                "attack its owner.\" Then for each aid vote, put a +1/+1 counter on each creature you control.", "3", "3"),
             Card("Elrond, Master of Healing", "{2}{G}{U}", "Legendary Creature — Elf Noble",
                 "Whenever you scry, put a +1/+1 counter on each of up to X target creatures, where X is the number of cards looked at while scrying this " +
                 "way.\nWhenever a creature you control with a +1/+1 counter on it becomes the target of a spell or ability an opponent controls, you may " +
@@ -6831,6 +6843,9 @@ namespace Commander.Tests
             Card("Knowledge Pool", "{6}", "Artifact",
                 "Imprint — When this artifact enters, each player exiles the top three cards of their library.\nWhenever a player casts a spell from their hand, " +
                 "that player exiles it. If the player does, they may cast a spell from among other cards exiled with this artifact without paying its mana cost."),
+            Card("Koh, the Face Stealer", "{4}{B}{B}", "Legendary Creature — Shapeshifter Spirit",
+                "When Koh enters, exile up to one other target creature.\nWhenever another nontoken creature dies, you may exile it.\nPay 1 life: Choose a " +
+                "creature card exiled with Koh.\nKoh has all activated and triggered abilities of the last chosen card.", "6", "6"),
             Card("Kolodin, Triumph Caster", "{R}{W}", "Legendary Creature — Human Pilot",
                 "Mounts and Vehicles you control have haste.\nWhenever a Mount you control enters, it becomes saddled until end of turn.\nWhenever a " +
                 "Vehicle you control enters, it becomes an artifact creature until end of turn.", "2", "3"),
@@ -8701,6 +8716,9 @@ namespace Commander.Tests
             Card("Nicol Bolas, Planeswalker", "{4}{U}{B}{B}{R}", "Legendary Planeswalker — Bolas",
                 "+3: Destroy target noncreature permanent.\n−2: Gain control of target creature.\n−9: Nicol Bolas deals 7 damage to target player or " +
                 "planeswalker. That player or that planeswalker's controller discards seven cards, then sacrifices seven permanents of their choice.", loyalty: 5),
+            Card("Night Shift of the Living Dead", "{3}{B}", "Enchantment",
+                "After you roll a die, you may pay 1 life. If you do, increase or decrease the result by 1. Do this only once each turn.\nWhenever you " +
+                "roll a 6, create a 2/2 black Zombie Employee creature token."),
             Card("Night of the Sweets' Revenge", "{3}{G}", "Enchantment",
                 "When this enchantment enters, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nFoods you " +
                 "control have \"{T}: Add {G}.\"\n{5}{G}{G}, Sacrifice this enchantment: Creatures you control get +X/+X until end of turn, where X is the " +

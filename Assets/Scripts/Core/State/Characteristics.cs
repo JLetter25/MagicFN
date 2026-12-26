@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
+using Commander.Core.Models;
 
 namespace Commander.Core.State
 {
@@ -67,6 +68,7 @@ namespace Commander.Core.State
             _manaOptions = new List<ManaOption>(original._manaOptions);
             _staticTimestamps = original._staticTimestamps == null ? null : new Dictionary<StaticAbility, int>(original._staticTimestamps);
             _cannotHave = original._cannotHave?.ToList();
+            _origins = original._origins == null ? null : new Dictionary<Ability, (int, int)>(original._origins);
             _hasLostRulesText = original._hasLostRulesText;
             _isEveryCreatureType = original._isEveryCreatureType;
             _hasNewTypes = original._hasNewTypes;
@@ -217,16 +219,41 @@ namespace Commander.Core.State
         }
 
         /// <summary>For "has all activated abilities of ...". Mana abilities are activated abilities, too.</summary>
-        internal void AddActivated(Characteristics other, bool onlyLoyalty, bool onceEach = false)
+        internal void AddActivated(CardInstance from, bool onlyLoyalty, bool onceEach = false, bool alsoTriggered = false)
         {
+            // They only work on the battlefield, so abilities for the hand or the graveyard are of no use there.
+            var other = from.Zone == ZoneType.Battlefield ? from.Effective : new Characteristics(from.Face);
             var added = other._activated.Where(a => !a.IsByRules && (!onlyLoyalty || a.IsLoyalty)).ToList();
+            NoteOrigin(added, from);
             _activated.AddRange(added);
             if (onceEach) _onceEach.UnionWith(added);
+            if (alsoTriggered)
+            {
+                var triggered = other._triggers.Where(t => !t.IsExert).ToList();
+                NoteOrigin(triggered, from);
+                _triggers.AddRange(triggered);
+                _keywords.AddRange(other._keywords.Where(Keyword.IsTriggered));
+            }
             if (onlyLoyalty) return;
             // The number keeps two abilities apart that say the same.
             var before = _manaOptions.Count;
             _manaOptions.AddRange(other._manaOptions.Select((o, i) => onceEach && o.OnceFor == null ? o.OnlyOnce($"mana ability {before + i + 1}") : o).ToList());
         }
+
+        // Which card abilities come from that it does not have itself.
+        private Dictionary<Ability, (int CardId, int ZoneChanges)> _origins;
+
+        private void NoteOrigin(IEnumerable<Ability> abilities, CardInstance from)
+        {
+            _origins = _origins ?? new Dictionary<Ability, (int, int)>();
+            foreach (var ability in abilities.Where(a => !_activated.Contains(a) && !_triggers.Contains(a) && !_origins.ContainsKey(a))) _origins[ability] = (from.InstanceId, from.ZoneChangeCount);
+        }
+
+        /// <summary>
+        /// The card that an ability was taken from, or null for one of its own. Abilities about "the exiled card" only mean what abilities from the same card
+        /// have exiled (607.5).
+        /// </summary>
+        internal (int CardId, int ZoneChanges)? FindOrigin(Ability ability) => ability != null && _origins != null && _origins.TryGetValue(ability, out var origin) ? origin : ((int, int)?)null;
 
         /// <summary>Abilities that say nothing of a limit themselves, but were given with "only once each turn".</summary>
         internal bool IsOnceEachTurn(ActivatedAbility ability) => ability.IsOncePerTurn || _onceEach.Contains(ability);

@@ -147,36 +147,31 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Becoming a copy
 
-        void IGameEffects.BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn, Duration? lasts, int playerId)
+        void IGameEffects.BecomeCopy(int cardId, CardCharacteristics face, Duration lasts, int playerId, Func<bool> isOver)
         {
             var card = State.GetCard(cardId);
             if (card.Zone != ZoneType.Battlefield) return;
             WriteLog($"{card.Name} becomes a copy of {face.Name}.");
-            if (isUntilEndOfTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, card.CopiedFace));
-            if (lasts != null)
-            {
-                // "Until the next end step" is about the next one of anybody, which is this turn's as long as it has not begun.
-                var whose = lasts != Duration.UntilYourNextEndStep ? playerId : State.TurnOrderFrom(State.ActivePlayerId).Skip(State.Step < TurnStep.EndStep ? 0 : 1).FirstOrDefault()?.PlayerId ?? State.ActivePlayerId;
-                State.LastingCopies.Add((card, card.ZoneChangeCount, card.CopiedFace, face, lasts.Value, whose));
-            }
+            var before = card.CopiedFace;
             card.CopiedFace = face;
+            if (lasts == Duration.Permanent && isOver == null) return;
+            // "Until the next end step" is about the next one of anybody, which is this turn's as long as it has not begun.
+            if (lasts == Duration.UntilYourNextEndStep) playerId = State.TurnOrderFrom(State.ActivePlayerId).Skip(State.Step < TurnStep.EndStep ? 0 : 1).FirstOrDefault()?.PlayerId ?? State.ActivePlayerId;
+            State.CopiesForAWhile.Add(new CopyForAWhile(card, before, lasts, playerId) { IsOver = isOver });
         }
 
-        /// <summary>Ends copies that last longer than a turn. One that became a copy of something else since then stays that.</summary>
-        private void EndLastingCopies(Func<Duration, int, int, bool> isOver)
+        /// <summary>Ends copies that were only for a while, the last one first. A permanent that became a copy of something else since then stays that.</summary>
+        private void EndCopies(Func<CopyForAWhile, bool> isOver)
         {
-            foreach (var copy in State.LastingCopies.Where(o => isOver(o.Lasts, o.PlayerId, 0)).Reverse().ToList())
+            var copies = State.CopiesForAWhile;
+            foreach (var copy in copies.Where(o => o.IsGone || isOver(o)).Reverse().ToList())
             {
-                State.LastingCopies.Remove(copy);
-                if (copy.Card.ZoneChangeCount == copy.ZoneChanges && copy.Card.CopiedFace == copy.Face) copy.Card.CopiedFace = copy.Before;
+                var later = copies.Skip(copies.IndexOf(copy) + 1).FirstOrDefault(o => o.Card == copy.Card);
+                copies.Remove(copy);
+                if (copy.IsGone) continue;
+                if (later == null && copy.Card.CopiedFace == copy.Face) copy.Card.CopiedFace = copy.Before;
+                else if (later?.Before == copy.Face) later.Before = copy.Before;
             }
-        }
-
-        private void EndTemporaryCopies()
-        {
-            // The last change is undone first, so that several of them end up where the first one began.
-            foreach (var (card, zoneChanges, before) in Enumerable.Reverse(State.TemporaryCopies)) if (card.ZoneChangeCount == zoneChanges) card.CopiedFace = before;
-            State.TemporaryCopies.Clear();
         }
 
         private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null, object moment = null)
@@ -674,7 +669,7 @@ namespace Commander.Core.Engine
             card.ChosenType = chosenType;
             card.ChosenPlayerId = chosenPlayerId;
             (card.NotedNumber, card.NotedCard) = (notedNumber, notedCard);
-            if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, uncopied));
+            if (copiesOnlyThisTurn) State.CopiesForAWhile.Add(new CopyForAWhile(card, uncopied, Duration.EndOfTurn, controllerId));
             if (isCopyWhileFaceUp) card.CopyWhileFaceUp = (copiedFace, uncopied);
             if (whenCopied is var (then, copiedId))
             {

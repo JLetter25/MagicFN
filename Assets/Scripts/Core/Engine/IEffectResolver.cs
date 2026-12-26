@@ -250,7 +250,7 @@ namespace Commander.Core.Engine
         void PhaseOut(IReadOnlyList<int> cardIds, CardInstance until = null, bool returnsTapped = false);
 
         /// <summary>Makes a permanent a copy, without it leaving the battlefield.</summary>
-        void BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn, Duration? lasts = null, int playerId = 0);
+        void BecomeCopy(int cardId, CardCharacteristics face, Duration lasts = Duration.Permanent, int playerId = 0, Func<bool> isOver = null);
 
         /// <summary>Counters a spell and exiles it instead of putting it into a graveyard.</summary>
         void CounterAndExile(int cardId);

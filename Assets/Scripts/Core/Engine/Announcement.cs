@@ -20,7 +20,7 @@ namespace Commander.Core.Engine
             Player = player;
             Card = card;
             Ability = ability;
-            Context = new EffectContext(state, card, player.PlayerId, snapshot);
+            Context = new EffectContext(state, card, player.PlayerId, snapshot) { Origin = (snapshot?.Looks ?? card.Effective).FindOrigin(ability) };
         }
 
         /// <param name="state">The game.</param>

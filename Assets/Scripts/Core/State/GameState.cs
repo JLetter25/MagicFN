@@ -504,6 +504,8 @@ namespace Commander.Core.State
 
         private ILookup<int, AppliedChange> _appliedChanges;
         private int _appliedVersion;
+        private IReadOnlyList<(int ControllerId, int Power, int Toughness)> _statsElsewhere = Array.Empty<(int, int, int)>();
+        private int _statsElsewhereVersion = -1;
 
         internal void RefreshBattlefield()
         {
@@ -545,6 +547,18 @@ namespace Commander.Core.State
                 // Set first, because the abilities of permanents can ask for the looks of cards elsewhere.
                 (_givenVersion, _given) = (Version, new List<(CardInstance, GivenAbilities)>());
                 return _given = FindStatics(s => s.GivesElsewhere != null).Select(s => (s.Source, s.Ability.GivesElsewhere)).ToList();
+            }
+        }
+
+        /// <summary>What permanents add to the power and toughness of creature spells and creature cards that are not on the battlefield, and for whom.</summary>
+        internal IReadOnlyList<(int ControllerId, int Power, int Toughness)> StatsElsewhere
+        {
+            get
+            {
+                if (_statsElsewhereVersion == Version) return _statsElsewhere;
+                // Set first, for the same reason as above.
+                (_statsElsewhereVersion, _statsElsewhere) = (Version, Array.Empty<(int, int, int)>());
+                return _statsElsewhere = FindStatics(s => s.CreaturesElsewhereGet != null).Select(s => (s.ControllerId, s.Ability.CreaturesElsewhereGet.Value.Power, s.Ability.CreaturesElsewhereGet.Value.Toughness)).ToList();
             }
         }
 

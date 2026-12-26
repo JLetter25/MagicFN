@@ -15,6 +15,19 @@ namespace Commander.Core.Cards
     // Sentences of the newest sets. See OracleParser.NewSetsMore.cs. What they do is in Effects/MoreNewSetEffects.cs when it takes more than a few lines.
     internal sealed partial class OracleParser
     {
+        // What a player does, without the player: "Target opponent exiles ..." and "Exile ..." See ParsePredicate.
+        private static readonly Rule[] NewSetPlayerRules =
+        {
+            // When several are as great, that player chooses one of them.
+            new Rule("exile an? (?<one>[a-z]+)(?: or (?<two>[a-z]+))? (?:they|you) control with the greatest (?<stat>mana value|power) among \\k<one>s(?: and \\k<two>s)? (?:they|you) control", (p, m) =>
+            {
+                if (!(p.ParsePermanents(m.Groups["one"].Value + (m.Groups["two"].Success ? " or " + m.Groups["two"].Value : "")) is CardFilter what)) return null;
+                var isPower = m.Groups["stat"].Value.Equals("power", StringComparison.OrdinalIgnoreCase);
+                p._scope.Mention(CardSet.Selected);
+                return new SacrificeGreatest(p._who, what, card => isPower ? card.Power : card.ManaValue) { IsExile = true };
+            }),
+        };
+
         private static readonly Rule[] MoreNewSetSentences =
         {
             // ---------------------------------------------------------------- Two things in one sentence
@@ -36,6 +49,73 @@ namespace Commander.Core.Cards
                 return steps.Contains(null) ? null : new Sequence(steps);
             }),
 
+            // ---------------------------------------------------------------- Targets with words of their own
+
+            new Rule("exchange control of (?<both>two other target [^,.]+?) controlled by different players", (p, m) =>
+            {
+                var start = p._scope.Targets.Count;
+                if (!(p.ParseCards(m.Groups["both"].Value) is CardSet both) || p._scope.Targets.Count != start + 2) return null;
+                foreach (var target in p._scope.Targets.Skip(start)) target.HasOwnController = true;
+                p._scope.Exchanged = both;
+                return new ExchangeControl(both, null);
+            }),
+            new Rule("(?<does>.+? target [^.]+? card from your graveyard) chosen at random", (p, m) =>
+            {
+                var start = p._scope.Targets.Count;
+                if (!(p.ParseSentence(m.Groups["does"].Value) is Effect does) || p._scope.Targets.Count != start + 1) return null;
+                p._scope.Targets[start].IsAtRandom = true;
+                return does;
+            }),
+            new Rule("(?<exile>exile up to one target creature) other than enchanted creature (?<until>until ~ leaves the battlefield)", (p, m) =>
+            {
+                var start = p._scope.Targets.Count;
+                if (!(p.ParseSentence($"{m.Groups["exile"].Value} {m.Groups["until"].Value}") is Effect exile) || p._scope.Targets.Count != start + 1) return null;
+                p._scope.Targets[start] = p._scope.Targets[start].Narrow(new CardFilter("creature other than enchanted creature") { Where = (card, c) => c.Source.AttachedToId != card.InstanceId });
+                p._scope.Targets[start].Text = "up to one target creature other than enchanted creature";
+                return exile;
+            }),
+            new Rule("target spell or creature's owner puts it on their choice of the top or bottom of their library", (p, m) =>
+            {
+                p._scope.Targets.Add(new TargetSpec("target spell or creature", CardFilter.Creature) { AlsoSpells = new CardFilter("spell") });
+                var cards = CardSet.Target(p._scope.Targets.Count - 1);
+                return new Script(c => RemainingScripts.OwnersPutAway(c, cards.Find(c).ToList()));
+            }),
+
+            // ---------------------------------------------------------------- Rules for this turn
+
+            // It changes the rules and not the creatures, so it counts for those that come later as well (611.2c).
+            new Rule("(?<what>creatures you control with toughness greater than their power) assign combat damage equal to their toughness rather than their power (?:until end of turn|this turn)", (p, m) =>
+                p.ParsePermanents("creature you control with toughness greater than its power") is CardFilter what ? new Act(c =>
+                    c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(Wording.Capitalize(m.Value) + ".") { Rule = new RuleChange(RuleType.DamageByToughness) { Cards = what } }, Duration.EndOfTurn)) : null),
+            new Rule("(?<cards>target creature(?: with [a-z ]+?)?) can't be blocked this turn except by creatures with (?<with>[a-z ]+)", (p, m) =>
+                ParseKeywords(m.Groups["with"].Value) is string[] with && with.Length == 1 ? p.On(m, cards => new Act(c =>
+                {
+                    var those = cards.Find(c).ToList();
+                    if (those.Count > 0) c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"{those[0].Name} can't be blocked except by creatures with {m.Groups["with"].Value}.")
+                    {
+                        Rule = new RuleChange(RuleType.BlockRestriction) { Cards = Fixed(those, "that creature"), OtherCards = new CardFilter("creatures with " + with[0], "Creature") { WithKeyword = with[0] } }
+                    }, Duration.EndOfTurn);
+                })) : null),
+
+            // ---------------------------------------------------------------- Copies
+
+            // X is what was chosen for the spell, also for one that costs nothing.
+            new Rule(@"copy (?<what>it|that spell) X times(?<new>(?: and|,)(?: you)? may choose new targets for the copies)?", (p, m) =>
+            {
+                if (!(p._isSpell && p._scope.It?.Text == CardSet.Source.Text) && !p.IsSpellThatWasCast(m.Groups["what"].Value)) return null;
+                return p._scope.Copied = new CopyOnStack(StackTargets.OfTrigger, XOfTheSpell) { MayChooseTargets = m.Groups["new"].Success };
+            }),
+            new Rule("~ becomes a copy of (?<what>up to one target artifact, non-Aura enchantment, or land)(?:, except (?<except>.+?))? until your next turn", (p, m) =>
+            {
+                var changes = m.Groups["except"].Success ? ParseCopyChanges(m.Groups["except"].Value) : new CopyChanges();
+                if (changes == null) return null;
+                p._scope.Targets.Add(new TargetSpec(m.Groups["what"].Value, new CardFilter("artifact, non-Aura enchantment, or land")
+                {
+                    Where = (card, _) => card.Effective.HasType("Artifact") || card.Effective.HasType("Land") || (card.Effective.HasType("Enchantment") && !card.Effective.HasType("Aura"))
+                }) { IsOptional = true });
+                return new BecomeCopy(CardSet.Source, CardSet.Target(p._scope.Targets.Count - 1), changes, false) { Lasts = Duration.UntilYourNextTurn };
+            }),
+
             // ---------------------------------------------------------------- For a while
 
             new Rule("gain control of (?<cards>target .+?) until the end of your next turn", (p, m) => p.On(m, cards => new GainControl(cards, Duration.UntilEndOfYourNextTurn))),
@@ -52,6 +132,17 @@ namespace Commander.Core.Cards
             new Rule("(?:until end of turn, )?whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value)),
 
             // ---------------------------------------------------------------- Cards that go somewhere
+
+            new Rule("return (?<cards>it|that card) to the battlefield under (?<whose>your|its owner's) control tapped and attacking", (p, m) =>
+                p.ParseClause($"return {m.Groups["cards"].Value} to the battlefield tapped under {m.Groups["whose"].Value} control") is Effect back ? new Sequence(back, new JoinAttack(CardSet.Selected)) : null),
+            new Rule("put a random (?<what>[^.]+? card) from among them (?<to>onto the battlefield|into your hand)", (p, m) =>
+                p._scope.HasPile && p.ParsePileCards(m.Groups["what"].Value) is CardFilter what ? new TakeFromPile(ParsePlace(m.Groups["to"].Value), (what, 1)) { IsAtRandom = true } : null),
+            new Rule("you may put an? (?<what>[^.]+? card) milled this way into your hand", (p, m) =>
+            {
+                if (!(p.ParsePileCards(m.Groups["what"].Value) is CardFilter what)) return null;
+                p.MentionMilled();
+                return new Script(c => MoreNewSetScripts.TakeMilled(c, what, null));
+            }),
 
             // Names with a comma.
             new Rule(@"you may search your library for a card named (?<name>[A-Z][^.,]+, [^.,]+), reveal it, put it into your hand, then shuffle", (p, m) =>

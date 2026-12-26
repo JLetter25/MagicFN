@@ -123,7 +123,7 @@ namespace Commander.Core.Engine
             {
                 // It needs a source and a controller like any ability, but never goes on the stack (605.3b).
                 var item = new StackItem(State.NextId++, StackItemKind.Ability, player.PlayerId, card) { SourceSnapshot = new CardSnapshot(card) };
-                foreach (var request in option.After.Run(new EffectContext(this, item, Array.Empty<GameTarget>()))) yield return request;
+                foreach (var request in option.After.Run(new EffectContext(this, item, Array.Empty<GameTarget>()) { ManaMade = yield.Own.Select(u => u.Type).ToList() })) yield return request;
             }
             foreach (var request in AddMana(player, open, changes)) yield return request;
             if (option.SacrificesSource || (option.SacrificedWithout != null && card.Zone == ZoneType.Battlefield && card.GetCounters(option.SacrificedWithout) == 0)) SacrificeCards(new[] { card });
@@ -644,6 +644,12 @@ namespace Commander.Core.Engine
                 if (options.Count == 0)
                 {
                     a.Targets.Add(GameTarget.None);
+                    continue;
+                }
+                if (spec.IsAtRandom)
+                {
+                    a.Targets.Add(options[State.Random.Next(options.Count)].Target);
+                    WriteLog($"{name} targets {State.NameOf(a.Targets[a.Targets.Count - 1])} at random.");
                     continue;
                 }
                 options.AddRange(OfferAll(a, specs, options).ToList());

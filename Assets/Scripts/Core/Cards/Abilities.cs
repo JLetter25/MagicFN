@@ -717,6 +717,9 @@ namespace Commander.Core.Cards
         /// <summary>For "if you would get one or more counters", which is not about permanents.</summary>
         internal bool OnlyPlayers { get; set; }
 
+        /// <summary>For Curses: only the player that the Aura enchants.</summary>
+        internal bool IsOnlyForEnchanted { get; set; }
+
         /// <summary>For "a permanent or player": also for poison counters.</summary>
         internal bool IncludesPlayers { get; set; }
 
@@ -940,6 +943,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For AppliesInAllZones: only for spells besides the battlefield, as in "permanent spells you control are enchantments".</summary>
         internal bool OnlySpellsElsewhere { get; set; }
+
+        /// <summary>
+        /// For "Creature spells you control and creature cards you own in any zone other than the battlefield or the stack get +3/+3": how much
+        /// power and toughness they get. Null for no such ability.
+        /// </summary>
+        internal (int Power, int Toughness)? CreaturesElsewhereGet { get; set; }
 
         /// <summary>For "You control enchanted creature."</summary>
         public bool GrantsControl { get; internal set; }

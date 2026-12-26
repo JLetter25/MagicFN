@@ -49,6 +49,11 @@ namespace Commander.Core.Cards
             (@"\bPut each card exiled with ~ into its owner's graveyard, then create\b", "Put all cards exiled with ~ into their owners' graveyards. Create"),
             (@"\b(becomes a copy of that creature) until ~ leaves the battlefield\.", "$1 for as long as ~ remains on the battlefield."),
             (@"\b(mana value less than or equal to) (?:his|her) power\b", "$1 ~'s power"),
+            (@"\b(if ~ (?:didn't enter|entered) this turn, [a-z]+) it\b", "$1 ~"),
+            // Names that stand for several people.
+            (@"~ deal (?=(?:\d+|X|damage|that much|twice)\b)", "~ deals "),
+            (@"\bdraw a card for each card type among\b", "draw cards equal to the number of card types among"),
+            (@"\bThat nonland card (gains "".+"")", "That card $1"),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Conditions and numbers
@@ -90,6 +95,9 @@ namespace Commander.Core.Cards
             // Of spells that have left the stack it counts what they were as they were cast, also the one that asks.
             new Reading<Amount>("the number of colors among permanents you control and spells you've cast this turn", (p, m) => new Amount(m.Value, c => c.Controller.Battlefield.SelectMany(o => o.Effective.Colors)
                 .Concat(c.State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && e.Snapshot != null).SelectMany(e => e.Snapshot.Looks.Colors)).Distinct().Count())),
+            // All nine card types count, but no supertypes.
+            new Reading<Amount>("the number of card types among spells you've cast this turn", (p, m) => new Amount(m.Value, c => c.State.History
+                .Where(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && e.Snapshot != null).SelectMany(e => CardTypes.Where(e.Snapshot.Looks.HasType)).Distinct().Count())),
             // What cannot be found counts as 0 (107.2).
             new Reading<Amount>("the difference between that spell's mana value and that nonland card's mana value", (p, m) => new Amount(m.Value, c =>
                 c.Trigger?.Card == null ? 0 : Math.Abs(c.Remember(c.Trigger.Card).ManaValue - (c.Selected.Count == 0 ? 0 : c.State.GetCard(c.Selected[0]).ManaValue)))),
@@ -124,6 +132,17 @@ namespace Commander.Core.Cards
                     if (attack == null || (onlyThem && !(attack.Target.PlayerId is int player && player != c.ControllerId))) return false;
                     return e.Moment == null ? attack.BlockerIds.Count == least : attack.BlockerIds.Count >= least && attack.BlockerIds.Last() == e.Source.InstanceId;
                 });
+            }),
+            new Reading<List<TriggerCondition>>("the beginning of combat on each player's turn", (p, m) =>
+            {
+                var found = p.ParseEvent("the beginning of each combat");
+                p._scope.ThatPlayer = new PlayerSet("that player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
+                return found;
+            }),
+            new Reading<List<TriggerCondition>>(@"you cast a spell with power, toughness, or mana value (?<n>\d+)", (p, m) =>
+            {
+                var n = int.Parse(m.Groups["n"].Value);
+                return p.DemandOfSpell("you cast a spell", (e, _) => e.Card != null && (e.Card.ManaValue == n || (e.Card.IsCreature && (e.Card.Power == n || e.Card.Toughness == n))));
             }),
             new Reading<List<TriggerCondition>>("you discard ~", (p, m) => One(new TriggerCondition(TriggerType.Discards, TriggerSubject.Source) { Player = Side.You })),
         };

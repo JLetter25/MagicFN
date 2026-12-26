@@ -17,6 +17,68 @@ namespace Commander.Core.Cards
     {
         private static readonly Rule[] MoreNewSetPassages =
         {
+            new Rule(@"(?<exile>exile [^.]+)\. (?<back>Return (?:those cards|that card|it|them) to the battlefield [^.]+)\. If an? (?<what>[a-z]+) enters this way, it enters tapped\.", (p, m) =>
+            {
+                var exile = p.ParseSentence(m.Groups["exile"].Value);
+                var back = exile == null ? null : p.ParseSentence(m.Groups["back"].Value);
+                var what = back == null ? null : p.ParsePermanents(m.Groups["what"].Value);
+                return what == null ? null : new Sequence(exile, EnterTapped.Create(back, what));
+            }),
+            // It costs what it always does. The exile is about the whole spell, whatever becomes of it.
+            new Rule(@"You may cast (?<what>target [^.]*?cards?(?: with [^.]*?)? from your graveyard(?: with [^.]*?)?)\.(?<exile> If that spell would be put into (?:your|a) graveyard, exile it instead\.)? If you cast a spell this way, (?<then>[^.]+)\.", (p, m) =>
+            {
+                var cards = p.ParseCards(m.Groups["what"].Value);
+                var then = cards == null ? null : p.ParseSentence(m.Groups["then"].Value);
+                return then == null ? null : new Script(c => MoreNewSetScripts.CastAndThen(c, new CastNow(cards) { IsFree = false, ExilesAfterwards = m.Groups["exile"].Success }, then));
+            }),
+            // Whoever has the cards chooses what to reveal. X is worked out only once.
+            new Rule(@"(?<who>Target (?:player|opponent)) reveals (?<n>#) cards from their hand(?:, where X is (?<x>[^.]+)\.|\.| and) you choose one of (?:them|those cards)\. That player (?<does>exiles it|discards that card)\.(?<rest>.*)", (p, m) =>
+            {
+                var who = p.ParsePlayers(m.Groups["who"].Value);
+                var count = m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : p.ParseNumber(m.Groups["n"].Value);
+                if (who == null || count == null) return null;
+                p._scope.Mention(CardSet.Selected);
+                var choose = new Script(c => MoreNewSetScripts.ChooseOfRevealed(c, who, count, m.Groups["does"].Value.StartsWith("exiles", StringComparison.OrdinalIgnoreCase)));
+                return p.Then(m, choose);
+            }),
+            new Rule(@"If an? (?<what>[a-z ]+? card) is exiled this way, you may cast it for as long as you control ~(?<any>, and you may spend mana as though it were mana of any (?:color|type) to cast that spell)?\.", (p, m) =>
+                p._isSpell || !(p.ParsePileCards(m.Groups["what"].Value) is CardFilter what) ? null : new AllowPlaying(CardSet.Selected, Duration.Permanent)
+                {
+                    OnlySpells = true, AsLongAs = StillYours, Spells = what, Spends = FindManaUse(m.Groups["any"].Value)
+                }),
+            new Rule(@"That player may draw a card\. If they do, they can't attack this turn and you (?<then>[^.]+)\.", (p, m) =>
+            {
+                var who = p._scope.ThatPlayer;
+                var stay = who == null ? null : p.ParseSentence("creatures that player controls can't attack this turn");
+                var then = stay == null ? null : p.ParseSentence(m.Groups["then"].Value);
+                return then == null ? null : new OptionalMay("Draw a card? If you do, you can't attack this turn.", new IfYouDo(new DrawCards(who, 1), new Sequence(stay, then))) { Who = who };
+            }),
+            // The mana value of the card itself, in which X is 0. Creatures and artifacts can help to pay for it like for any waterbending.
+            new Rule(@"(?<mills>Target opponent mills [a-z]+ cards)\. Exile up to one (?<what>[^.]+? card) from that player's graveyard\. For as long as you control ~, you may cast the exiled card during your turn by waterbending \{X\} rather than paying its mana cost, where X is its mana value\.", (p, m) =>
+            {
+                var mills = p.ParseSentence(m.Groups["mills"].Value);
+                var (who, what) = (mills == null ? null : p.ParsePlayers("that player"), p.ParsePileCards(m.Groups["what"].Value));
+                return who == null || what == null || p._isSpell ? null : new Sequence(mills, new Script(c => MoreNewSetScripts.ChooseFromGraveyardOf(c, who, what, "exile")), new ExilePermanent(CardSet.Selected) { SelectsCards = true },
+                    new AllowPlaying(CardSet.Selected, Duration.Permanent)
+                    {
+                        OnlySpells = true, IsFree = true, Whenever = Condition.YourTurn, AsLongAs = StillYours, ExtraFor = card => new Cost { Mana = ManaCost.Parse($"{{{card.ManaValue}}}"), IsWaterbend = true }
+                    });
+            }),
+            new Rule(@"Mill (?<n>[a-z]+) cards?\. You may put an? (?<what>[^.]+? card) from among them into your hand\. If you don't, (?<else>[^.]+)\.", (p, m) =>
+            {
+                var (count, what, otherwise) = (WordIn(m, "n"), p.ParsePileCards(m.Groups["what"].Value), p.ParseSentence(m.Groups["else"].Value));
+                return count < 1 || what == null || otherwise == null ? null : new Sequence(new Mill(PlayerSet.You, count) { SelectsCards = true }, new Script(c => MoreNewSetScripts.TakeMilled(c, what, otherwise)));
+            }),
+            new Rule(@"Create a copy of ~\. You may cast the copy\.", (p, m) => new Script(MoreNewSetScripts.CastCopyOfItself)),
+            // A card is exiled for one of its colors only. All of them are chosen before any of them moves.
+            new Rule(@"(?<reveal>Reveal cards from the top of your library until you reveal X nonland cards, where X is the number of colors among permanents you control)\. For each of those colors, you may exile a card of that color from among the revealed cards\. Then shuffle\. You may cast the exiled cards this turn\.", (p, m) =>
+                p.ParseSentence(m.Groups["reveal"].Value) is Effect reveal ? new Sequence(reveal, new Script(MoreNewSetScripts.ExileOneOfEachColor), new AllowPlaying(CardSet.Selected, Duration.EndOfTurn) { OnlySpells = true }) : null),
+            new Rule(@"Create a legendary (?<color>white|blue|black|red|green) Aura Curse enchantment token named (?<name>[^.""]+?) attached to (?<who>target opponent|target player|that player)\. The token has enchant player and ""(?<quote>[^""]+)""", (p, m) =>
+            {
+                var token = Tokens.Curse(m.Groups["name"].Value.Replace("~", p._nameInTokens ?? p._name), ParseColor(m.Groups["color"].Value).Value, "Enchant player\n" + m.Groups["quote"].Value);
+                var who = CardCharacteristics.Of(token, 0).Behavior.UnimplementedLines.Count > 0 ? null : p.ParsePlayers(m.Groups["who"].Value);
+                return who == null ? null : new Script(c => MoreNewSetScripts.CreateCurse(c, token, who));
+            }),
             // The card has its counters as it enters, and it has entered before the library is shuffled.
             new Rule(@"(?<search>Search your library and/or graveyard for an? [^.]+? card(?: with [^.]+?)? and put it onto the battlefield) with (?<n>#) additional (?<type>[^ ]+) counters? on it\. (?<then>.+) (?<shuffle>If you search your library this way, shuffle\.)", (p, m) =>
             {

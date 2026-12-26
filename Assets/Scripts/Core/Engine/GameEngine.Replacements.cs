@@ -23,7 +23,7 @@ namespace Commander.Core.Engine
             state.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true || (s.Source == card && s.Ability.Replacement.Cards?.IsItself == true)).Where(s =>
             {
                 var replacement = s.Ability.Replacement;
-                if (replacement.OnlyPlayers) return false;
+                if (replacement.OnlyPlayers || (replacement.IsOnlyForEnchanted && s.Source.AttachedToPlayerId != playerId)) return false;
                 if (replacement.Player != Side.Any && (playerId == s.ControllerId) != (replacement.Player == Side.You)) return false;
                 return replacement.Cards == null || (card != null && replacement.Cards.Matches(card, new EffectContext(state, s.Source, s.ControllerId)));
             });

@@ -44,6 +44,9 @@ namespace Commander.Core.Engine
         /// <summary>For "return it to the battlefield with a +1/+1 counter on it": with which counters a card enters that an effect puts there now (122.6a). Null most of the time.</summary>
         Func<CardInstance, IEnumerable<(string Type, int Amount)>> CountersForEntering { get; set; }
 
+        /// <summary>For "If a land enters this way, it enters tapped": whether a card that an effect puts there now is tapped. Null most of the time.</summary>
+        Func<CardInstance, bool> EntersTapped { get; set; }
+
         /// <summary>While something enters that "has no abilities": they do not change how it enters (614.12). False most of the time.</summary>
         bool IsEnteringWithoutAbilities { get; set; }
 

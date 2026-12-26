@@ -102,6 +102,9 @@ namespace Commander.Core.Effects
         /// </summary>
         internal Func<EffectContext, IReadOnlyList<GameTarget>, IEnumerable<int>> ChosenBy { get; set; }
 
+        /// <summary>For "target card from your graveyard chosen at random": nobody chooses it.</summary>
+        internal bool IsAtRandom { get; set; }
+
         /// <summary>For "of an opponent's choice they control".</summary>
         internal bool OnlyOwnOfChooser { get; set; }
 

@@ -130,6 +130,13 @@ namespace Commander.Core.State
             (looks.BasePower, looks.BaseToughness) = (looks.Power, looks.Toughness);
             // Counters count in every zone in which a card has them.
             AddStatCounters(card);
+            if (card.HasLeftGame || !looks.HasType("Creature")) return;
+            // A spell belongs to whoever controls it, and a card in any other zone to its owner.
+            var whose = card.Zone == ZoneType.Stack ? card.ControllerId : card.OwnerId;
+            foreach (var (_, power, toughness) in state.StatsElsewhere.Where(s => s.ControllerId == whose))
+            {
+                (looks.Power, looks.Toughness) = (Numbers.Add(looks.Power, power), Numbers.Add(looks.Toughness, toughness));
+            }
         }
 
         private static void AddStatCounters(CardInstance card)

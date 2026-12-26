@@ -596,7 +596,8 @@ namespace Commander.Core.Cards
         {
             var before = _who;
             _who = who;
-            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text) ?? Apply(PopularPlayerRules, text) ?? Apply(InteractionPlayerRules, text) ?? Apply(FaceDownRules, text) ?? Apply(DungeonPlayerRules, text) ?? Apply(GraveyardPlayerRules, text) ?? Apply(PileRules, text) ?? Apply(WiderPlayerRules, text) ?? Apply(NearPlayerRules, text) ?? Apply(SentencePlayerRules, text);
+            var effect = Apply(PlayerRules, text) ?? Apply(RarePlayerRules, text) ?? Apply(MorePlayerRules, text) ?? Apply(MechanicPlayerRules, text) ?? Apply(PopularPlayerRules, text) ?? Apply(InteractionPlayerRules, text) ?? Apply(FaceDownRules, text) ?? Apply(DungeonPlayerRules, text) ?? Apply(GraveyardPlayerRules, text) ?? Apply(PileRules, text) ?? Apply(WiderPlayerRules, text) ?? Apply(NearPlayerRules, text) ?? Apply(SentencePlayerRules, text) ??
+                (_isLast ? Apply(NewSetPlayerRules, text) : null);
             _who = before;
             return effect;
         }

@@ -175,6 +175,9 @@ namespace Commander.Core.Effects
         /// <summary>The cards that were found, and not a choice from all of them.</summary>
         public bool TakesFound { get; set; }
 
+        /// <summary>For "put a random creature card from among them onto the battlefield": nobody chooses.</summary>
+        public bool IsAtRandom { get; set; }
+
         /// <summary>False when nothing fits, so that nobody is asked about it.</summary>
         internal override bool IsPossible(EffectContext c) => c.Pile != null && (TakesFound ? c.Selected.Any(c.Pile.IsThere) : c.Pile.Rest.Any(o => _kinds.Any(k => k.Filter.Matches(o, c))));
 
@@ -202,6 +205,12 @@ namespace Commander.Core.Effects
                     {
                         var options = pile.Rest.Except(taken).Where(o => filter.Matches(o, c) && o.ManaValue <= left).ToList();
                         if (options.Count == 0) break;
+                        if (IsAtRandom)
+                        {
+                            taken.Add(options[c.State.Random.Next(options.Count)]);
+                            c.Game.Write($"{taken[taken.Count - 1].Name} is chosen at random.");
+                            continue;
+                        }
                         var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: {_to.Describe(Wording.One(filter.Text))}. You see {pile.Names}.", options, _to == null ? "Choose {0}" : "{0}", IsOptional ? taken.Count == 0 ? "None" : "Nothing more" : null)
                             .Showing(pile.Rest, o => taken.Contains(o) ? "chosen" : null);
                         yield return ask;

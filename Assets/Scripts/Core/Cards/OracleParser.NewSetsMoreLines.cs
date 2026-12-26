@@ -27,6 +27,21 @@ namespace Commander.Core.Cards
                 }));
                 return true;
             }),
+            new Reading<object>(@"Each other creature you control gets (?<size>\+\d+/\+\d+) as long as it's not attacking or blocking\.", (p, m) =>
+            {
+                var rules = p.ParseStaticRules($"Other creatures you control get {m.Groups["size"].Value}");
+                if (rules == null || rules.Any(r => r.Change == null || r.Cards == null)) return false;
+                foreach (var rule in rules)
+                {
+                    var others = rule.Cards;
+                    rule.Cards = new CardFilter(others.Text + " that aren't attacking or blocking")
+                    {
+                        Where = (card, c) => others.Matches(card, c) && !(c.State.Combat is CombatState combat && (combat.Attackers.Any(a => a.CardId == card.InstanceId) || combat.FindBlockedBy(card.InstanceId).Any()))
+                    };
+                }
+                p._behavior.Statics.AddRange(rules);
+                return true;
+            }),
             // It keeps no other creature types.
             new Reading<object>(@"(?<who>Enchanted creature) is an? (?<what>[^.]+? with base power and toughness \d+/\d+)\. It can't attack and loses all abilities\.", (p, m) =>
                 p.TryLine($"{m.Groups["who"].Value} loses all abilities and is {Wording.AddArticle(m.Groups["what"].Value)}.") && p.TryLine(m.Groups["who"].Value + " can't attack.")),
@@ -49,6 +64,12 @@ namespace Commander.Core.Cards
 
         private static readonly StaticRule[] MoreNewSetStatics =
         {
+            new StaticRule(@"creature spells you control and creature cards you own in any zone other than the battlefield or the stack get \+(?<p>\d+)/\+(?<t>\d+)", (p, m) =>
+                new[] { new StaticAbility(m.Value) { CreaturesElsewhereGet = (int.Parse(m.Groups["p"].Value), int.Parse(m.Groups["t"].Value)) } }),
+            new StaticRule(@"once during each of your turns, you may pay \{0\} rather than pay the mana cost for a spell you cast from exile", (p, m) => Once(m, Condition.YourTurn,
+                new RuleChange(RuleType.PlayFromZone) { Zone = ZoneType.Exile, OfAnyOwner = true, ForSpells = true, IsFree = true, OnlyIfCastable = true })),
+            new StaticRule("if (?<who>enchanted (?:player|opponent)) would lose life, they lose twice that much life instead", (p, m) =>
+                Replace(m, new ReplacementEffect(ReplacementType.LoseLife) { Player = Side.Any, IsOnlyForEnchanted = true, Times = 2 })),
             new StaticRule("each creature you control with toughness greater than its power stations permanents using its toughness rather than its power", (p, m) =>
                 Only(m, new RuleChange(RuleType.StationsWithToughness) { Player = Side.You })),
             // A creature of every type has all of them.

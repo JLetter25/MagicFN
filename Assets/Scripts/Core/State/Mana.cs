@@ -404,6 +404,9 @@ namespace Commander.Core.State
             return index >= 0;
         }
 
+        /// <summary>"white" for W, and "colorless" for C.</summary>
+        internal static string NameColor(ManaType color) => color == ManaType.C ? "colorless" : ColorNames[(int)color].ToLowerInvariant();
+
         public static string Format(IEnumerable<ManaType> mana) => string.Concat(mana.Select(m => "{" + m + "}"));
 
         /// <summary>The same cost, with more kinds of mana that can pay for its symbols.</summary>

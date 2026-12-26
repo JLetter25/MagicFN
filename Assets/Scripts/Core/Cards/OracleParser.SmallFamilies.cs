@@ -130,6 +130,7 @@ namespace Commander.Core.Cards
             if (_isSeldom && Regex.IsMatch(sentence, "^When you next cast ", Options)) return ParseSentence(sentence);
             // The ability that this sets off uses the stack, even though the mana does not (603.12).
             if (_isSeldom && AfterMakingMana.Match(sentence) is { Success: true } done) return ParseWhenYouDo(Wording.Capitalize(done.Groups["then"].Value));
+            if (_isLast && Regex.IsMatch(sentence, @"^~ becomes that color until end of turn\.$", Options)) return new ChangeUntilEot(CardSet.Source, c => new Modification { SetColors = c.ManaMade.Where(t => t != ManaType.C).Distinct().ToArray() });
             if (!CounterAfterMana.IsMatch(sentence) && !OtherAfterMana.IsMatch(sentence) && !(_isSeldom && LateAfterMana.IsMatch(sentence))) return null;
             _scope.It = CardSet.Source;
             return ParseSentence(sentence);

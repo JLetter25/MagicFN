@@ -284,6 +284,38 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Return those cards to the battlefield. If a land enters this way, it enters tapped."</summary>
+    internal sealed class EnterTapped : Effect
+    {
+        private readonly Effect _enter;
+        private readonly CardFilter _which;
+
+        /// <summary>What returns only later, such as at the next end step, is also tapped only then.</summary>
+        public static Effect Create(Effect enter, CardFilter which) => enter is SetUpTrigger later ? later.With(effect => new EnterTapped(effect, which)) : (Effect)new EnterTapped(enter, which);
+
+        private EnterTapped(Effect enter, CardFilter which)
+        {
+            _enter = enter;
+            _which = which;
+        }
+
+        internal override bool IsPossible(EffectContext context) => _enter.IsPossible(context);
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        {
+            var before = context.Game.EntersTapped;
+            context.Game.EntersTapped = card => _which.Matches(card, context) || before?.Invoke(card) == true;
+            try
+            {
+                foreach (var request in _enter.Run(context)) yield return request;
+            }
+            finally
+            {
+                context.Game.EntersTapped = before;
+            }
+        }
+    }
+
     /// <summary>For "if ..., do this" and "... instead".</summary>
     public sealed class Conditional : Effect
     {

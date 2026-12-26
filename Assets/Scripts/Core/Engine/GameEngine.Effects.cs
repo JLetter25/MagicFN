@@ -513,6 +513,7 @@ namespace Commander.Core.Engine
 
         Action<CardInstance> IGameEffects.AsItEnters { get; set; }
         Func<CardInstance, IEnumerable<(string Type, int Amount)>> IGameEffects.CountersForEntering { get; set; }
+        Func<CardInstance, bool> IGameEffects.EntersTapped { get; set; }
         bool IGameEffects.IsEnteringWithoutAbilities { get; set; }
         TargetSpec IGameEffects.EntersEnchanting { get; set; }
         Func<CardInstance, CardInstance> IGameEffects.EntersAttachedTo { get; set; }

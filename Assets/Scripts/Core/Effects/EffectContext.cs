@@ -500,6 +500,9 @@ namespace Commander.Core.Effects
 
         internal bool HappenedToSource(TriggerEvent happened) => HappenedTo(Source, happened);
 
+        /// <summary>For what a mana ability does after its mana, such as "This creature becomes that color": the types of mana that it made.</summary>
+        internal IReadOnlyList<ManaType> ManaMade { get; set; } = Array.Empty<ManaType>();
+
         /// <summary>For "dealt damage by this creature this turn": whether it was this very object that did it (400.7).</summary>
         internal bool WasDoneBySource(TriggerEvent happened) => happened.Source == Source && happened.SourceThen?.ZoneChangeCount == Remember(Source).ZoneChangeCount;
 

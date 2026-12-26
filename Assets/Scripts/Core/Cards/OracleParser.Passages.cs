@@ -100,7 +100,7 @@ namespace Commander.Core.Cards
         /// <summary>"It's a 4/4 black Zombie", "it's a 2/2 black Zombie in addition to its other colors and types" and "its name is ~".</summary>
         private static bool ParseNewSelf(string part, CopyChanges changes)
         {
-            var match = Regex.Match(part, @"^it's an? (?<p>\d+)/(?<t>\d+)(?<words>(?: [A-Za-z]+)*?)(?: (?:creatures?))?(?<more> in addition to (?:its|their) other (?:colors and )?(?:creature )?types)?$", Options);
+            var match = Regex.Match(part, @"^it's an? (?<legend>legendary )?(?<p>\d+)/(?<t>\d+)(?<words>(?: [A-Za-z]+)*?)(?: (?:creatures?))?(?<more> in addition to (?:its|their) other (?:colors and )?(?:creature )?types)?$", Options);
             if (!match.Success)
             {
                 match = Regex.Match(part, @"^it's (?<p>\d+)/(?<t>\d+)(?<words>(?: [A-Za-z]+)*?)(?: (?:creatures?))?(?<more> in addition to (?:its|their) other (?:colors and )?(?:creature )?types)?$", Options);
@@ -119,6 +119,7 @@ namespace Commander.Core.Cards
             if (match.Groups["more"].Success && part.IndexOf("creature", StringComparison.OrdinalIgnoreCase) >= 0) changes.AddTypes.Add("Creature");
             if (colors.Count > 0) (changes.Colors, changes.AddsColors) = (colors, match.Groups["more"].Value.Contains("colors"));
             changes.ReplacesCreatureTypes = !match.Groups["more"].Success && types.Count > 0;
+            if (match.Groups["legend"].Success) changes.AddTypes.Add("Legendary");
             return true;
         }
 

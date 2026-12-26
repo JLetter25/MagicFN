@@ -177,13 +177,13 @@ namespace Commander.Core.Engine
             if (!HasCardsToReturn()) yield break;
             var game = (IGameEffects)this;
             // What an effect says about something else that it puts onto the battlefield is not about these.
-            var before = (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo);
-            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo) = (null, null, false, null, null);
+            var before = (game.AsItEnters, game.CountersForEntering, game.EntersTapped, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo);
+            (game.AsItEnters, game.CountersForEntering, game.EntersTapped, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo) = (null, null, null, false, null, null);
             while (HasCardsToReturn())
             {
                 foreach (var request in ReturnNextExiledCards()) yield return request;
             }
-            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo) = before;
+            (game.AsItEnters, game.CountersForEntering, game.EntersTapped, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo) = before;
         }
 
         private IEnumerable<ChoiceRequest> ReturnToBattlefield(IReadOnlyList<CardInstance> cards)
@@ -586,7 +586,8 @@ namespace Commander.Core.Engine
             // Only now does the card have the controller that other permanents look at.
             // Neither it nor what enters with it was there yet to have a say (614.12).
             var newcomers = WithItself(card, entered);
-            card.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, controllerId, card, newcomers).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card, newcomers).Any();
+            var isTappedByEffect = isTapped || ((IGameEffects)this).EntersTapped?.Invoke(card) == true;
+            card.IsTapped = (isTappedByEffect || FindReplacements(ReplacementType.EntersTapped, controllerId, card, newcomers).Any()) && !FindReplacements(ReplacementType.EntersUntapped, controllerId, card, newcomers).Any();
             rule?.Does?.Invoke(this, card);
             card.ProtectorId = protectorId;
             card.CastingOption = spell?.CastingOption;

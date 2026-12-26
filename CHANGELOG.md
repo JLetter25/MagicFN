@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-26
+
 - **You call heads or tails yourself, and everybody sees the coin.** Before, the game called for you and told the result only in the log.
   - The coin turns in the middle of the table, between the card that says so and the creature it is for, with who called what and whether the flip was won. The game waits until it can be read.
   - "Won" or "Lost" then appears on the creature, and as long as it matters, the creature says "next damage doubled" or "next damage prevented" (Impulsive Maneuvers). The side panel tells it, too.

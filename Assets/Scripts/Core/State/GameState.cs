@@ -395,7 +395,8 @@ namespace Commander.Core.State
 
         /// <summary>Players whose top card is not hidden, and who sees it. Null means everybody.</summary>
         public IEnumerable<(int PlayerId, int? ViewerId)> TopCardViews => FindRules(RuleType.SeesTopOfLibrary)
-            .Select(r => (r.Ability.Rule.ZoneOf ?? r.ControllerId, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId));
+            .SelectMany(r => (r.Ability.Rule.ZoneOf is int owner ? new[] { owner } : LivingPlayers.Where(r.IsAbout).Select(p => p.PlayerId))
+                .Select(id => (id, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId)));
 
         /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
         public bool IsHandRevealed(int playerId) => FindRules(RuleType.HandIsRevealed, GetPlayer(playerId)).Any();

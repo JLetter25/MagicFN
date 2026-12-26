@@ -40,6 +40,7 @@ Changes are first listed under Unreleased. To make a version:
   - Abilities that a permanent has from another card only know what they exiled themselves.
   - A spell that has to be cast cannot be called off.
   - Somebody who is asked to pay can use the same mana ability several times for it.
+  - "Players play with the top card of their libraries revealed" (Lantern of Insight) shows the top cards of all players. Before, only your own was shown.
   - Questions name the card, where about 16 cards showed "~".
 - **155 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,927. Among them are Slicer, Urabrask, Lolth, Kaya, Kellan, Gollum, Feather, Superior Spider-Man, Mr. House, Knowledge Pool, Possibility Storm, Telepathy,
   Master Warcraft, Thaumatic Compass, Rogue Class, The Kami War, and more planeswalkers. Each one has a test from its official text and rulings.

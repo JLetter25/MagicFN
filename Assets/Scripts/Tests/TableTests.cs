@@ -671,6 +671,16 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void TopCardsThatEverybodySeesLieOnTheTable([Range(0, 2)] int viewer)
+        {
+            var test = CreateMain(3);
+            test.Put(1, RealCards.Real("Lantern of Insight"));
+            var layout = new TableLayout(new TableView(test.State, viewer), 15);
+            Assert.That(layout.Cards.Where(c => c.Card.Zone == ZoneType.Library && c.Card.IsFaceUp).Select(c => c.Card.SeatId), Is.EquivalentTo(new[] { 0, 1, 2 }));
+            CheckRows(layout);
+        }
+
+        [Test]
         public void CardsOfOpponentsThatYouMayPlayAreOnTheTable()
         {
             var test = CreateMain(3);

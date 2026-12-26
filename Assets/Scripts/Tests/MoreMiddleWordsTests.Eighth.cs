@@ -803,9 +803,7 @@ namespace Commander.Tests
             var assassin = game.Put(0, Creature("Assassin", "{B}", 1, 1, "Assassin"), ZoneType.Hand);
             var elf = game.Put(0, Creature("Elf", "{G}", 1, 1, "Elf"), ZoneType.Hand);
             var freerunner = game.Put(0, MockDecks.Card("Leap", "{B}", "Sorcery", "Freerunning {B}\nYou gain 1 life."), ZoneType.Hand);
-            TakeMana(game, 0, land, true);
-            if (game.State.PendingChoice != null) game.Choose(game.Options.FindIndex(o => o.Contains("B")));
-            if (game.Player(0).ManaPool.Units.Single().Type != ManaType.B) Assert.Inconclusive("another color was chosen");
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<TapForMana>().Single(a => a.CardId == land.InstanceId && land.Effective.ManaOptions[a.OptionIndex].Produces.Single() == ManaType.B));
             Assert.That((CanPlay(game, 0, assassin), CanPlay(game, 0, elf), CanPlay(game, 0, freerunner)), Is.EqualTo((true, false, true)));
         }
 

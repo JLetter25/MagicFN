@@ -23,40 +23,28 @@ namespace Commander.Core.Cards
             (@"(\bcreature token with [a-z, ]+ and )'([^']+\.)'", "$1\"$2\""),
             (@"\b([a-z]+), ([a-z]+), and/or ([a-z]+) cards\b", "$1, $2, or $3 cards"),
             (@"\bput a creature card exiled with it onto\b", "put a creature card exiled with ~ onto"),
-            (@"\b(You gain \d+ life)\. Add (\{[WUBRG]\}), (\{[WUBRG]\}), or (\{[WUBRG]\})\.( Spend this mana only [^.]+\.)?", "Add $2, $3, or $4.$5 $1."),
             (@"^If ([^,]+), rather than pay ~'s mana cost, you may ([^.]+)\.$", "If $1, you may $2 rather than pay ~'s mana cost."),
-            (@"\b(mill [a-z]+ cards)\. Then put (an? [^.]+ from among the milled cards)\b", "$1. Put $2"),
             // The cost itself does not allow more than that.
             (@"\b(blight X)\. X can't be greater than the greatest toughness among creatures you control\.", "$1."),
             (@"^Untap (.+?) during each opponent's untap step\.$", "Untap $1 during each other player's untap step."),
-            (@"\bbecomes a (\d+/\d+) ([A-Z][a-z]+) artifact creature and gains ([a-z, ]+), and ""([^""]+)""", "becomes a $1 $2 artifact creature with $3 and \"$4\""),
             (@"\bfor (an? [^,.]+? card), (an? [^,.]+? card), or (an? [^,.]+? card)(?=,)", "for $1 or $2 or $3"),
-            (@"^(Whenever .+ this combat), this creature becomes prepared\.$", "$1, ~ becomes prepared."),
             (@"^Whenever (an opponent|a player) is dealt combat damage by one or more ([^,]+? you control), ", "Whenever one or more $2 deal combat damage to $1, "),
             (@"\b(it's the first [a-z]+ spell), (the first [a-z]+ spell), or (the first [a-z]+ spell(?: other than ~)? you've cast this turn)", "$1 and/or $2 and/or $3"),
             (@"\b([Cc])onvert ~", "transform ~"),
             (@"\bup to (one|two|three) ([a-z]+), ([a-z]+), or ([a-z]+ cards) with\b", "up to $1 $2 or $3 or $4 with"),
             (@"\b(Then if ~ has [^,.]+ counters on it), (transform|sacrifice|exile) it\.", "$1, $2 ~."),
             (@"\bput on a permanent your team controls\b", "put on a permanent you control"),
-            (@"\bReturn to the battlefield (target [^.]+? card) in your graveyard with ([^.]+)\.", "Return $1 from your graveyard with $2 to the battlefield."),
             (@"^If (a source you control would deal (?:noncombat |combat )?damage to a permanent or player) while ([^,]+), (it deals double that damage instead)\.$", "As long as $2, if $1, $3."),
             (@"\band all abilities your opponents control\. Create (an? [^.]+? token[^.]*?) for each spell and ability countered this way", "and all abilities your opponents control. Create $1 for each of them"),
             (@"^(Whenever an opponent attacks) with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, ", "$1 you and/or one or more planeswalkers you control with two or more creatures, "),
             (@" as you activate this ability(?=[.,])", ""),
-            (@"\b(target creatures(?: you control)?) each gain ", "$1 gain "),
             (@"\b(Until end of turn, target creature you control gets [+-]\d+/[+-]\d+), gains (""[^""]+""),? and can attack as though it didn't have defender\.", "$1 and gains $2. It can attack this turn as though it didn't have defender."),
             (@"(?<=^|: )For each ([a-z ]+? card in your graveyard), create a token that's a copy of it(?=[.,])", "Create a token that's a copy of each $1"),
             (@"\b(have [a-z, ]+), ""Ward—Pay (\d+) life\."", and ""([^""]+)""$", "$1, ward—Pay $2 life, and \"$3\""),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
-        /// <summary>What a sentence after "add that much {R}" can still say: whether that mana stays until the end of the turn. Null without such mana.</summary>
-        private bool[] _keepsLateMana;
-
         /// <summary>For "whenever you roll a 4 or higher": the 4.</summary>
         private int? _leastRoll;
-
-        /// <summary>For "the difference between those players' life totals". Null without two target players.</summary>
-        private Amount _lifeOfTwo;
 
         /// <summary>Lines that would otherwise count as a list of keywords.</summary>
         private static readonly Regex LateKeyword = new Regex(@"^(?:[A-Z][a-z]+ offering$|Equip—Pay .+ or )", Options);
@@ -182,19 +170,12 @@ namespace Commander.Core.Cards
             }),
             new StaticRule("each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled by that opponent", (p, m) => p._behavior.ChoosesTypeFrom != Directions.Both ? null
                 : Only(m, new RuleChange(RuleType.AttackBan) { Player = Side.Any, ForbidsBySource = (source, state, attacker, _, defenderId) => source.ChosenType != null && defenderId != Directions.FindNearest(state, attacker.ControllerId, source.ChosenType) })),
-            new StaticRule("as long as enchanted creature is face down, it can't be turned face up", (p, m) => Only(m, new RuleChange(RuleType.CannotTurnFaceUp) { Player = Side.Any, Cards = p.ParseRuleCards("enchanted creature") })),
             new StaticRule(@"if you would lose the game, instead exile ~ and your life total becomes (?<n>\d+)", (p, m) => Only(m, new RuleChange(RuleType.InsteadOfLosing) { Player = Side.You, Number = int.Parse(m.Groups["n"].Value) })),
             new StaticRule("you draw a card during each opponent's draw step", (p, m) => Only(m, new RuleChange(RuleType.DrawsInOtherTurns) { Player = Side.You })),
             new StaticRule("(?<what>(?:[a-z]+ )?(?:lands|creatures|permanents|artifacts) you control) enter tapped", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter
                 ? new[] { new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.EntersTapped) { Cards = filter } } } : null),
             new StaticRule("~ can't be blocked unless all creatures defending player controls block it", (p, m) =>
                 new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Source, Change = new Modification { Keywords = new[] { Keyword.NeedsAllBlockers } } } }),
-            new StaticRule("nonland permanents you control and permanent spells you control are (?<type>enchantments|artifacts) in addition to their other types", (p, m) =>
-            {
-                var kind = m.Groups["type"].Value;
-                var (permanents, spells) = (p.ParseStaticRules($"nonland permanents you control are {kind} in addition to their other types"), p.ParseStaticRules($"spells you control are {kind} in addition to their other types"));
-                return permanents == null || spells == null ? null : permanents.Concat(spells).ToArray();
-            }),
             new StaticRule("once each turn, you may pay \\{0\\} rather than pay the mana cost for an? (?<what>[a-z ]+ spell) you cast from exile", (p, m) => p.ParseSpells(m.Groups["what"].Value)?.Filter is CardFilter spells
                 ? Once(m, null, new RuleChange(RuleType.PlayFromZone) { Zone = ZoneType.Exile, OfAnyOwner = true, ForSpells = true, IsFree = true, OnlyIfCastable = true, Cards = spells }) : null),
             new StaticRule(@"you may (?:play (?<cards>cards)|cast (?<what>[A-Za-z ]*?spells)(?: from among cards)?(?<own> you own)?) exiled with ~(?<any>, and you may spend mana as though it were mana of any (?:color|type) to cast (?:those|them|that) ?(?:spells?)?)?" +
@@ -221,7 +202,6 @@ namespace Commander.Core.Cards
                 }).ToArray() : null),
             new StaticRule("you gain life rather than lose life from radiation", (p, m) => Only(m, new RuleChange(RuleType.RadiationGivesLife) { Player = Side.You })),
             new StaticRule("your opponents play with their hands revealed", (p, m) => Only(m, new RuleChange(RuleType.HandIsRevealed) { Player = Side.Opponent })),
-            new StaticRule("(?:each player plays|players play) with their hands? revealed", (p, m) => Only(m, new RuleChange(RuleType.HandIsRevealed) { Player = Side.Any })),
             new StaticRule("if a creature an opponent controls attacks, all creatures that opponent controls attack if able", (p, m) => Only(m, new RuleChange(RuleType.AttacksTogether) { Player = Side.Opponent })),
             new StaticRule(@"creatures can't attack planeswalkers you control unless their controller pays \{(?<n>\d+)\} for each creature they control that's attacking a planeswalker you control", (p, m) =>
                 Only(m, new RuleChange(RuleType.AttackTax) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyToPlaneswalkers = true })),
@@ -258,15 +238,13 @@ namespace Commander.Core.Cards
                 {
                     Player = Side.You, Cards = new CardFilter("legendary spells of one or more colors", "Legendary") { Where = (card, _) => card.Effective.Colors.Count > 0 }, Gives = card => card.Face.IsLand ? null : given
                 });
-            }),
+            })
         };
 
         // ---------------------------------------------------------------- Conditions
 
         private static readonly Reading<Condition>[] LateMiddleConditions =
         {
-            new Reading<Condition>("that creature isn't legendary", (p, m) => (p._scope.That ?? p._scope.It) is not CardSet cards ? null
-                : new Condition(m.Value, c => cards.Recall(c).Any(o => !c.Remember(o).Looks.HasType("Legendary")))),
             new Reading<Condition>("you've paid or lost (?<n>two|three|four|five|six|seven|eight) or more \\{E\\} this turn", (p, m) => new Condition(m.Value, c => c.Controller.EnergyLostThisTurn >= WordIn(m, "n"))),
             // "The first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn"
             new Reading<Condition>("it's (?<list>the first [^,.]+?spell(?: and/or the first [^,.]+?spell)+(?: other than ~)?) you've cast this turn", (p, m) =>
@@ -299,7 +277,7 @@ namespace Commander.Core.Cards
                     var not = other.Recall(c).Select(o => o.InstanceId).ToList();
                     return c.Controller.Battlefield.Any(o => o != c.Source && !not.Contains(o.InstanceId) && filter.Matches(o, c));
                 });
-            }),
+            })
         };
 
         // ---------------------------------------------------------------- Kinds of cards
@@ -319,11 +297,7 @@ namespace Commander.Core.Cards
         private static readonly Reading<Amount>[] LateMiddleAmounts =
         {
             new Reading<Amount>(@"(?:the number of )?\{S\} spent to cast (?:~|this spell)", (p, m) => new Amount(m.Value, c => c.Item?.Payment.Count(u => u.IsSnow) ?? 0)),
-            new Reading<Amount>("the amount of life you gained", (p, m) => p._scope.ThatMuch == null ? null : p._scope.ThatMuch),
-            new Reading<Amount>("the number of cards looked at while scrying this way", (p, m) => new Amount(m.Value, c => c.Trigger?.Amount ?? 0)),
-            new Reading<Amount>("equipped creature's (?<what>power|toughness)", (p, m) => new Amount(m.Value, c => CardSet.Attached.Find(c).Select(o => m.Groups["what"].Value.Equals("power", StringComparison.OrdinalIgnoreCase) ? o.Power : o.Toughness).FirstOrDefault())),
-            new Reading<Amount>("the number of rad counters? you have", (p, m) => new Amount(m.Value, c => c.Controller.GetCounters(CounterType.Rad))),
-            new Reading<Amount>("the difference between those players' life totals", (p, m) => p._lifeOfTwo),
+            new Reading<Amount>("equipped creature's (?<what>power|toughness)", (p, m) => new Amount(m.Value, c => CardSet.Attached.Find(c).Select(o => m.Groups["what"].Value.Equals("power", StringComparison.OrdinalIgnoreCase) ? o.Power : o.Toughness).FirstOrDefault()))
         };
 
         // ---------------------------------------------------------------- Events
@@ -373,14 +347,6 @@ namespace Commander.Core.Cards
         }
 
         // ---------------------------------------------------------------- Mana
-
-        /// <summary>"Until end of turn, you don't lose this mana as steps and phases end": it is about the mana of the sentence before.</summary>
-        private Effect KeepLateMana()
-        {
-            if (_keepsLateMana == null) return null;
-            _keepsLateMana[0] = true;
-            return new Sequence();
-        }
 
         /// <summary>What a mana ability makes, in words that only these cards use.</summary>
         private List<ManaOption> ParseLateMana(string text)

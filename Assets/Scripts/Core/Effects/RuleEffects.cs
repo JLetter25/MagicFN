@@ -250,8 +250,8 @@ namespace Commander.Core.Effects
         /// <summary>For "face down": nobody is told which cards they are.</summary>
         internal bool IsHidden { get; set; }
 
-        /// <summary>For "look at" before that: whoever has seen a card may go on looking at it (406.3).</summary>
-        internal bool IsKnownToYou { get; set; }
+        /// <summary>For "look at" before that, or null: whoever has seen a card may go on looking at it (406.3).</summary>
+        internal PlayerSet KnownTo { get; set; }
 
         public ExileTop(PlayerSet who, Amount count)
         {
@@ -268,7 +268,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) return;
             var names = IsHidden ? $"{cards.Count} face-down {(cards.Count == 1 ? "card" : "cards")}" : string.Join(", ", cards.Select(id => context.State.GetCard(id).Name));
             context.Game.Write($"{names} {(cards.Count == 1 ? "is" : "are")} exiled.");
-            if (IsHidden) context.Game.ExileFaceDown(cards, IsKnownToYou ? context.ControllerId : (int?)null);
+            if (IsHidden) context.Game.ExileFaceDown(cards, KnownTo?.Find(context).FirstOrDefault()?.PlayerId);
             else context.Game.MoveCards(cards, ZoneType.Exile);
             // For "cards exiled with this enchantment".
             if (context.Item?.SourceSnapshot != null) context.Game.LinkExiledCards(context.Item, cards, false);

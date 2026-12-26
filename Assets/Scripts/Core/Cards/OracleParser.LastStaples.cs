@@ -255,10 +255,10 @@ namespace Commander.Core.Cards
                 return new Sequence(exchange, new Conditional(HasExchanged, new Nothing(), then));
             }),
             new Rule(@"Choose a counter on (?<cards>target [^.]+)\. Put an additional counter of that kind on that (?:permanent|creature)\.", (p, m) => p.On(m, cards => new Script(c => LastScripts.AddOneOfAKind(c, cards)))),
-            new Rule(@"(?<who>its controller|they) exiles? the top card of (?<whose>that [a-z]+)'s library face down\. They may play that card for as long as it remains exiled\. Mana of any type can be spent to cast a spell this way\.", (p, m) =>
+            new Rule(@"(?<who>its controller|they) exiles? the top card of (?<whose>that [a-z]+)'s library face down(?<seen> after looking at them)?\. They may play that card for as long as it remains exiled\. Mana of any type can be spent to cast a spell this way\.", (p, m) =>
             {
                 var (who, whose) = (p.ParsePlayers(m.Groups["who"].Value), p.ParsePlayers("that player"));
-                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, SpendsAnyMana = true });
+                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true, KnownTo = m.Groups["seen"].Success ? who : null }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, SpendsAnyMana = true });
             }),
             new Rule(@"Search your library for (?<what>an? [^.]+?) and cast that card without paying its mana cost\. Then shuffle\.", (p, m) =>
             {

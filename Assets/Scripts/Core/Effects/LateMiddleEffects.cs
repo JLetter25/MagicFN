@@ -390,23 +390,6 @@ namespace Commander.Core.Effects
             if (cards.Count > 0) c.Game.MoveCards(cards, ZoneType.Hand);
         }
 
-        public static void GrindMinds(EffectContext c)
-        {
-            foreach (var player in PlayerSet.Opponents.Find(c).ToList())
-            {
-                var (cards, lands) = (new List<int>(), 0);
-                foreach (var card in player.Library)
-                {
-                    if (lands >= c.X) break;
-                    cards.Add(card.InstanceId);
-                    if (card.Face.IsLand) lands++;
-                }
-                if (cards.Count == 0) continue;
-                c.Game.Write($"{player.Name} reveals {Wording.Count(cards.Count, "card")}, {lands} of them lands.");
-                c.Game.MoveCards(cards, ZoneType.Graveyard);
-            }
-        }
-
         // ---------------------------------------------------------------- Spells that become something else
 
         /// <summary>Feather, the Redeemed, and River Song's Diary. Nothing happens to a spell that does not resolve.</summary>
@@ -499,30 +482,11 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- Other things
 
-        public static void ExchangeLife(EffectContext c, PlayerSet one, PlayerSet two)
-        {
-            if (!(one.Find(c).FirstOrDefault() is PlayerState a) || !(two.Find(c).FirstOrDefault() is PlayerState b)) return;
-            var difference = b.Life - a.Life;
-            c.Game.ChangeLife(a.PlayerId, difference);
-            c.Game.ChangeLife(b.PlayerId, -difference);
-        }
-
         /// <summary>Ochre Jelly</summary>
         public static void SplitLater(EffectContext c, CardSet it, int counters, string text)
         {
             var split = EnterAs.Create(new CreateTokenCopy(it, 1), new AddCounters(CardSet.Selected, CounterType.PlusOnePlusOne, counters));
             foreach (var _ in new SetUpTrigger(text, new TriggerCondition(TriggerType.EndStep), split).Run(c)) { }
-        }
-
-        /// <summary>Colfenor's Urn</summary>
-        public static IEnumerable<ChoiceRequest> OpenUrn(EffectContext c, CardSet cards)
-        {
-            var exiled = cards.Find(c).Select(o => o.InstanceId).ToList();
-            if (!c.IsSourceStillThere || c.Source.ControllerId != c.ControllerId) yield break;
-            var before = c.Source.ZoneChangeCount;
-            c.Game.Sacrifice(new[] { c.Source.InstanceId });
-            if (c.Source.ZoneChangeCount == before) yield break;
-            foreach (var request in c.Game.PutOntoBattlefieldTogether(exiled, card => card.OwnerId, false)) yield return request;
         }
 
         /// <summary>Fatespinner</summary>
@@ -534,14 +498,6 @@ namespace Commander.Core.Effects
             yield return ask;
             c.Game.Write($"{c.State.GetPlayer(id).Name} skips: {options[ask.Value].Item1}.");
             foreach (var step in options[ask.Value].Item2) c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text) { Rule = new RuleChange(RuleType.SkipsStep) { Player = Side.Any, OnlyPlayerIds = new[] { id }, Step = step } }, Duration.EndOfTurn);
-        }
-
-        public static IEnumerable<ChoiceRequest> AddForSacrificed(EffectContext c, PlayerSet who, int each)
-        {
-            var count = CardSet.Sacrificed.Recall(c).Count();
-            var ask = new ChoiceRequest(ChoiceType.Color, c.ControllerId, $"{c.Source.Name}: which color of mana?", new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G }.Select(m => new ChoiceOption(CardReasons.NameColor(m), value: (int)m)), c.Source.InstanceId);
-            yield return ask;
-            foreach (var player in who.Find(c)) c.Game.AddMana(player.PlayerId, Enumerable.Repeat((ManaType)ask.Value, count * each).ToArray(), false);
         }
     }
 

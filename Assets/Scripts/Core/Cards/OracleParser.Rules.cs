@@ -512,7 +512,7 @@ namespace Commander.Core.Cards
                 if (who == null || count == null) return null;
                 p._scope.Mention(CardSet.Selected);
                 p._scope.HasPile = true;
-                return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success, IsKnownToYou = m.Groups["seen"].Success };
+                return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success, KnownTo = m.Groups["seen"].Success ? PlayerSet.You : null };
             }),
             new Rule(@"after this (?<what>main phase|phase|one|combat phase), there is an additional combat phase(?<main> followed by an additional main phase)?", (p, m) =>
                 m.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat)),

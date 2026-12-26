@@ -34,19 +34,6 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] LateMiddleSentences =
         {
-            new Rule("shuffle your graveyard into your library", (p, m) => new Act(c =>
-            {
-                c.Game.MoveCards(c.Controller.Graveyard.Select(o => o.InstanceId).ToList(), ZoneType.Library);
-                c.Game.Shuffle(c.ControllerId);
-            })),
-            new Rule(@"add that much (?<mana>\{[WUBRGC]\})", (p, m) =>
-            {
-                if (!(p._scope.ThatMuch is Amount much) || !(ParseMana(m.Groups["mana"].Value) is { } mana)) return null;
-                var isKept = p._keepsLateMana = new bool[1];
-                return new Act(c => c.Game.AddMana(c.ControllerId, Enumerable.Repeat(mana[0], Math.Max(0, much.Evaluate(c))).ToArray(), isKept[0]));
-            }),
-            new Rule("until end of turn, you don't lose this mana as steps and phases end", (p, m) => p.KeepLateMana()),
-            new Rule("you don't lose this mana as steps and phases end until end of turn", (p, m) => p.KeepLateMana()),
             new Rule("you may play X additional lands this turn", (p, m) =>
             {
                 p._scope.UsesX = true;
@@ -55,8 +42,6 @@ namespace Commander.Core.Cards
             new Rule(@"return ~ from your graveyard to the battlefield tapped(?<attacks> and attacking)? with an? (?<type>[+-]1/[+-]1|[a-z]+) counter on it", (p, m) =>
                 p.ParseSentence($"return ~ from your graveyard to the battlefield tapped{m.Groups["attacks"].Value}") is Effect back ? EnterAs.Create(back, new AddCounters(CardSet.Selected, m.Groups["type"].Value.ToLowerInvariant(), 1)) : null),
             new Rule("incubate (?<n>#) (?<times>two|three|four|five) times", (p, m) => p.With(m, n => new Repeat(WordIn(m, "times"), new Incubate(n)))),
-            new Rule("(?<cards>target creature|that creature|it) phases out until ~ leaves the battlefield", (p, m) => p._isSpell ? null : p.On(m, cards => new PhaseOut(cards) { UntilSourceLeaves = true })),
-            new Rule("remove all attacking creatures from combat and untap them", (p, m) => new Act(LateMiddleScripts.StopAttack)),
             new Rule("copy (?<what>target [^.]*?spell) with (?<with>[^.]+?)(?<new> and (?:you )?may choose new targets for the copy)?", (p, m) =>
             {
                 var filter = p.ParseSpells($"{m.Groups["what"].Value.Substring(7)}s with {m.Groups["with"].Value}")?.Filter;
@@ -112,14 +97,6 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"(?<cards>[^.]*?target [^.]+?) phase out at the beginning of the next end step", (p, m) => p.On(m, cards => new SetUpTrigger("They phase out.", ParseLaterStep("the next end step"), new PhaseOut(cards)), allowGroups: true)),
             new Rule(@"untap (?<cards>target [^.]+?) and remove it from combat", (p, m) => p.On(m, cards => new Sequence(new UntapPermanent(cards), new RemoveFromCombat(cards)))),
-            new Rule("exile all but the bottom card of target player's library", (p, m) =>
-            {
-                var who = p.AddPlayerTarget(TargetSpec.Player);
-                return new Act(c =>
-                {
-                    foreach (var player in who.Find(c).ToList()) c.Game.MoveCards(player.Library.Take(player.Library.Count - 1).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
-                });
-            }),
             new Rule(@"~ deals (?<one>\d+ damage to target [^.]+?) and (?<two>\d+ damage to target [^.]+)", (p, m) =>
             {
                 var one = p.ParseSentence("~ deals " + m.Groups["one"].Value);
@@ -244,12 +221,6 @@ namespace Commander.Core.Cards
                 var index = p._scope.Targets.Count - 1;
                 return p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, index));
             }),
-            new Rule("two target players exchange life totals", (p, m) =>
-            {
-                var (one, two) = (p.AddPlayerTarget(TargetSpec.Player), p.AddPlayerTarget(TargetSpec.Player));
-                p._lifeOfTwo = new Amount("the difference between their life totals", c => one.Find(c).Concat(two.Find(c)).ToList() is var both && both.Count == 2 ? Math.Abs(both[0].Life - both[1].Life) : 0);
-                return new Act(c => LateMiddleScripts.ExchangeLife(c, one, two));
-            }),
             new Rule(@"(?<cards>(?:up to X )?target creatures?(?: you control)?) gains? (?<gained>[a-z ]+) until end of turn and can't be blocked this turn except by creatures with (?<with>[a-z ]+)", (p, m) =>
             {
                 var (gained, with) = (ParseKeywords(m.Groups["gained"].Value), ParseKeywords(m.Groups["with"].Value));
@@ -263,7 +234,7 @@ namespace Commander.Core.Cards
                         Rule = new RuleChange(RuleType.BlockRestriction) { Cards = Fixed(those, "those creatures"), OtherCards = new CardFilter($"creatures with {with[0]}", "Creature") { WithKeyword = with[0] } }
                     }, Duration.EndOfTurn);
                 }), true);
-            }),
+            })
         };
 
         // ---------------------------------------------------------------- Several sentences
@@ -278,7 +249,6 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"You may draw cards equal to (?<x>[^.]+)\. If you do, discard that many cards\.(?<rest>.*)", (p, m) => p.ParseExpression(m.Groups["x"].Value) is Amount count
                 ? p.Then(m, new OptionalMay("Draw cards and discard as many?", new Sequence(new DrawCards(PlayerSet.You, count), new DiscardCards(PlayerSet.You, count)))) : null),
-            new Rule(@"You may (?<cost>pay MANA)\. If you do, (?<then>create [^"".]+""[^""]+"")\.?", (p, m) => p.Paid(PlayerSet.You, m)),
             new Rule(@"You may (?<first>[^.]+)\. If you don't, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
                 var first = p.ParseSentence("you may " + m.Groups["first"].Value) ?? (m.Groups["first"].Value == "cast it" && p._scope.It != null ? new CastNow(p._scope.It) { IsFree = false } : null);
@@ -369,7 +339,6 @@ namespace Commander.Core.Cards
                 var who = p.AddPlayerTarget(TargetSpec.Player);
                 return new Script(c => LateMiddleScripts.GiveManaAndCascade(c, who, ParseWord(m.Groups["n"].Value.ToLowerInvariant())));
             }),
-            new Rule(@"If (?<if>[^.]+?), (?<then>[^.]+)\. Otherwise, (?<else>[^.]+)\. (?<rest>Then if .+)", (p, m) => p.ParseEffect($"If {m.Groups["if"].Value}, {m.Groups["then"].Value}. Otherwise, {m.Groups["else"].Value}.") is Effect either ? p.Then(m, either) : null),
             new Rule(@"You may cast an artifact, instant, or sorcery spell from your graveyard\. If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead\.", (p, m) =>
                 new CastNow(new CardSet("your graveyard", c => c.Controller.Graveyard), new CardFilter("artifact, instant, or sorcery card", "Artifact", "Instant", "Sorcery")) { IsFree = false, ExilesWhich = o => o.Face.HasType("Instant") || o.Face.HasType("Sorcery") }),
             new Rule(@"(?<exile>Exile up to one target [^.]+?)(?: and copy it|\. Copy it)\. You may cast the copy\.(?: If you do, (?<then>[^.]+)\.)?", (p, m) =>
@@ -415,7 +384,7 @@ namespace Commander.Core.Cards
                     }
                 });
             }),
-            new Rule(@"Exile the top card of (?<whose>[a-z' ]+?)'s library face down\. You may look at it for as long as it remains exiled\.", (p, m) => p.ParsePlayers(m.Groups["whose"].Value) is PlayerSet whose ? new ExileTop(whose, 1) { IsHidden = true, IsKnownToYou = true } : null),
+            new Rule(@"Exile the top card of (?<whose>[a-z' ]+?)'s library face down\. You may look at it for as long as it remains exiled\.", (p, m) => p.ParsePlayers(m.Groups["whose"].Value) is PlayerSet whose ? new ExileTop(whose, 1) { IsHidden = true, KnownTo = PlayerSet.You } : null),
             new Rule(@"Exile the bottom card of each opponent's library face down\. For as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells\.", (p, m) =>
                 new Sequence(new Act(LateMiddleScripts.ExileBottomCards), new AllowPlaying(CardSet.Selected, Duration.Permanent) { OnlySpells = true, SpendsAnyMana = true, Spells = new CardFilter("permanent card") { Where = (card, _) => card.Face.IsPermanent } })),
             new Rule(@"For each player, you choose a creature that player controls\. Then each player sacrifices all other creatures they control that don't share a creature type with the chosen creature they control\.", (p, m) => new Script(LateMiddleScripts.Winnow)),
@@ -438,7 +407,6 @@ namespace Commander.Core.Cards
                 var (it, much) = (p._scope.It, p._scope.ThatMuch);
                 return it == null || much == null ? null : new Act(c => LateMiddleScripts.SplitLater(c, it, much.Evaluate(c) / 2, m.Value));
             }),
-            new Rule(@"Sacrifice it\. If you do, return those cards to the battlefield under their owner's control\.", (p, m) => p._scope.Those is CardSet those && !p._isSpell ? new Script(c => LateMiddleScripts.OpenUrn(c, those)) : null),
             new Rule(@"Surveil (?<n>\d+)\. If you put an? (?<what>[^.]+? card) into your graveyard this way, put that card into your hand\.", (p, m) =>
             {
                 var noun = p.ParseNoun(m.Groups["what"].Value);
@@ -451,11 +419,6 @@ namespace Commander.Core.Cards
             new Rule(@"That player exiles it, then exiles cards from the top of their library until they exile a card that shares a card type with it\. That player may cast that card without paying its mana cost\. Then they put all cards exiled with ~ on the bottom of their library in a random order\.", (p, m) =>
                 p._scope.IsAboutCastSpell ? new Script(LateMiddleScripts.BrewStorm) : null),
             new Rule(@"That player exiles it\. If the player does, they may cast a spell from among other cards exiled with ~ without paying its mana cost\.", (p, m) => p._scope.IsAboutCastSpell ? new Script(LateMiddleScripts.UsePool) : null),
-            new Rule(@"Each opponent reveals cards from the top of their library until they reveal X land cards, then puts all cards revealed this way into their graveyard\.", (p, m) =>
-            {
-                p._scope.UsesX = true;
-                return new Act(LateMiddleScripts.GrindMinds);
-            }),
             new Rule(@"Counter all spells your opponents control and all abilities your opponents control\. (?<token>Create an? [^.]+? token(?: with [^.]+?)?) for each of them\.", (p, m) =>
             {
                 p._scope.Factor = new Amount("the countered ones", c => c.LastAmount);
@@ -464,11 +427,6 @@ namespace Commander.Core.Cards
                 return create == null ? null : new Script(c => LateMiddleScripts.CounterAllAndCreate(c, create));
             }),
             new Rule(@"That player chooses draw step, main phase, or combat phase\. The player skips each instance of the chosen step or phase this turn\.", (p, m) => new Script(c => LateMiddleScripts.SkipSomething(c, m.Value))),
-            new Rule(@"Choose a color\. Target player adds (?<n>#) mana of the chosen color for each (?:artifact|creature|permanent) sacrificed this way\.", (p, m) =>
-            {
-                var who = p.AddPlayerTarget(TargetSpec.Player);
-                return new Script(c => LateMiddleScripts.AddForSacrificed(c, who, ParseWord(m.Groups["n"].Value.ToLowerInvariant())));
-            }),
             new Rule(@"You may cast up to one target instant card and/or up to one target sorcery card from your graveyard each with mana value X or less without paying their mana costs\. If a spell cast this way would be put into your graveyard, exile it instead\. If X is (?<n>\d+) or more, copy each of those spells twice\. You may choose new targets for the copies\.", (p, m) =>
             {
                 p._scope.UsesX = true;
@@ -482,7 +440,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?<first>.+?) If ~ was cast from a graveyard, exile it, then put it onto the battlefield transformed under its owner's control with an? (?<type>[a-z]+) counter on it\.", (p, m) =>
                 p._isSpell && p.ParseEffect(m.Groups["first"].Value) is Effect first ? new Sequence(first, new Script(c => LateMiddleScripts.ReturnAsPermanent(c, m.Groups["type"].Value.ToLowerInvariant()))) : null),
             new Rule(@"Until end of turn, (?<rule>you may cast [a-z ]+? from your graveyard by foraging in addition to paying their other costs\. If you cast a spell this way, that creature enters with an? [a-z]+ counter on it)\.", (p, m) =>
-                p.ParseStaticRules(m.Groups["rule"].Value) is List<StaticAbility> rules ? new ChangeRules(rules, Duration.EndOfTurn) : null),
+                p.ParseStaticRules(m.Groups["rule"].Value) is List<StaticAbility> rules ? new ChangeRules(rules, Duration.EndOfTurn) : null)
         };
     }
 }

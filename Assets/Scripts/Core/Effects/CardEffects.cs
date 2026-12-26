@@ -37,6 +37,15 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
+        private IEnumerable<CardInstance> FindFor(PlayerState player, EffectContext context, List<int> among) =>
+            _filter.FindIn(_zone, context).Where(c => ((_zone != ZoneType.Hand && !IsFromOwn) || c.OwnerId == player.PlayerId) && among?.Contains(c.InstanceId) != false);
+
+        internal override bool IsPossible(EffectContext context)
+        {
+            var count = IsUpTo ? 0 : _count.Evaluate(context);
+            return count <= 0 || _who.Find(context).Any(p => FindFor(p, context, IsFromSelected ? context.Selected : null).Take(count).Count() == count);
+        }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var among = IsFromSelected ? context.Selected.ToList() : null;
@@ -45,7 +54,7 @@ namespace Commander.Core.Effects
             {
                 for (var i = _count.Evaluate(context); i > 0; i--)
                 {
-                    var options = _filter.FindIn(_zone, context).Where(c => ((_zone != ZoneType.Hand && !IsFromOwn) || c.OwnerId == player.PlayerId) && !context.Selected.Contains(c.InstanceId) && among?.Contains(c.InstanceId) != false)
+                    var options = FindFor(player, context, among).Where(c => !context.Selected.Contains(c.InstanceId))
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {Wording.One(_filter.Text)}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
@@ -67,6 +76,8 @@ namespace Commander.Core.Effects
 
         /// <summary>Whether later effects find what was really destroyed as <see cref="CardSet.Selected"/>, and how many as "that many".</summary>
         public bool SelectsCards { get; internal set; }
+
+        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Any(c => c.Zone == ZoneType.Battlefield);
 
         protected override void Apply(EffectContext context)
         {
@@ -90,6 +101,8 @@ namespace Commander.Core.Effects
         /// <summary>For "until this enchantment leaves the battlefield".</summary>
         public bool UntilSourceLeaves { get; internal set; }
 
+        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context);
+
         protected override void Apply(EffectContext context)
         {
             // When the permanent has already left, that time is over before it began.
@@ -108,6 +121,8 @@ namespace Commander.Core.Effects
     {
         private readonly CardSet _cards;
         public ReturnToHand(CardSet cards) => _cards = cards;
+        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context);
+
         protected override void Apply(EffectContext context) =>
             context.Game.MoveCards(_cards.Find(context).Select(c => c.InstanceId).ToList(), ZoneType.Hand);
     }
@@ -134,6 +149,8 @@ namespace Commander.Core.Effects
         /// <summary>Whether later effects find the permanents as <see cref="CardSet.Selected"/>. They are new objects.</summary>
         public bool SelectsCards { get; internal set; }
 
+        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context);
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var cards = _cards.Find(context);
@@ -159,6 +176,8 @@ namespace Commander.Core.Effects
         /// <summary>Who shuffles even if there is nothing to put into the library.</summary>
         internal PlayerSet AlsoShuffles { get; set; }
 
+        internal override bool IsPossible(EffectContext context) => AlsoShuffles != null || _cards.IsThere(context);
+
         protected override void Apply(EffectContext context)
         {
             var cards = _cards.Find(context);
@@ -172,6 +191,7 @@ namespace Commander.Core.Effects
     {
         private readonly CardSet _spells;
         public CounterSpell(CardSet spells) => _spells = spells;
+        internal override bool IsPossible(EffectContext context) => _spells.Find(context).Count > 0;
 
         /// <summary>"If that spell is countered this way, exile it instead."</summary>
         internal bool Exiles { get; set; }
@@ -318,6 +338,8 @@ namespace Commander.Core.Effects
             _amount = amount;
         }
 
+        internal override bool IsPossible(EffectContext context) => _cards.IsWhole || _cards.Find(context).Any(c => context.Game.CanGetCounters(c.InstanceId, _type));
+
         protected override void Apply(EffectContext context) => Put(context);
 
         /// <returns>How often this was done: twice when Doubling Season has put twice as many there.</returns>
@@ -388,6 +410,13 @@ namespace Commander.Core.Effects
             _cards = cards;
             _type = type;
             _amount = amount;
+        }
+
+        /// <summary>One counter cannot be removed when it has to be two.</summary>
+        internal override bool IsPossible(EffectContext context)
+        {
+            var amount = _amount.Evaluate(context);
+            return _cards.Find(context).Any(c => c.GetCounters(_type) >= amount);
         }
 
         protected override void Apply(EffectContext context)
@@ -481,6 +510,8 @@ namespace Commander.Core.Effects
         /// <summary>Who gains control.</summary>
         internal PlayerSet Who { get; set; } = PlayerSet.You;
 
+        internal override bool IsPossible(EffectContext context) => Who.Find(context).Count > 0 && _cards.IsThere(context);
+
         protected override void Apply(EffectContext context)
         {
             var player = Who.Find(context).FirstOrDefault();
@@ -512,13 +543,24 @@ namespace Commander.Core.Effects
             _filter = filter;
         }
 
+        /// <summary>Only the controller of a permanent can sacrifice it.</summary>
+        private IEnumerable<CardInstance> FindCertain(EffectContext context) =>
+            _cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && !c.HasKeyword(Keyword.CannotBeSacrificed));
+
+        internal override bool IsPossible(EffectContext context)
+        {
+            if (_cards != null) return FindCertain(context).Any();
+            var count = _count.Evaluate(context);
+            return count <= 0 || count == int.MaxValue ||
+                _who.Find(context).Any(p => p.Battlefield.Count(c => !c.HasKeyword(Keyword.CannotBeSacrificed) && _filter.Matches(c, context)) >= count);
+        }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var chosen = new List<int>();
             if (_cards != null)
             {
-                // Only the controller of a permanent can sacrifice it.
-                chosen.AddRange(_cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && !c.HasKeyword(Keyword.CannotBeSacrificed)).Select(c => c.InstanceId));
+                chosen.AddRange(FindCertain(context).Select(c => c.InstanceId));
             }
             else
             {
@@ -555,6 +597,9 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public TapPermanent(CardSet cards) => _cards = cards;
 
+        /// <summary>Only untapped permanents can be tapped (701.26a).</summary>
+        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Any(c => c.Zone == ZoneType.Battlefield && !c.IsTapped);
+
         protected override void Apply(EffectContext context)
         {
             foreach (var card in _cards.Find(context)) context.Game.SetTapped(card.InstanceId, true);
@@ -565,6 +610,8 @@ namespace Commander.Core.Effects
     {
         private readonly CardSet _cards;
         public UntapPermanent(CardSet cards) => _cards = cards;
+
+        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Any(c => c.Zone == ZoneType.Battlefield && c.IsTapped);
 
         protected override void Apply(EffectContext context)
         {
@@ -583,6 +630,8 @@ namespace Commander.Core.Effects
             _to = to;
         }
 
+        internal override bool IsPossible(EffectContext context) => _what.Find(context).Count > 0 && _to.Find(context).Count > 0;
+
         protected override void Apply(EffectContext context)
         {
             var to = _to.Find(context).FirstOrDefault();
@@ -595,6 +644,8 @@ namespace Commander.Core.Effects
     {
         private readonly CardSet _cards;
         public Transform(CardSet cards) => _cards = cards;
+
+        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Any(c => context.Game.CanTransform(c.InstanceId));
 
         protected override void Apply(EffectContext context)
         {
@@ -636,12 +687,14 @@ namespace Commander.Core.Effects
             _second = second;
         }
 
+        /// <summary>Nobody fights when one of them is gone or is no creature any more.</summary>
+        internal override bool IsPossible(EffectContext context) =>
+            new[] { _first, _second }.All(s => s.Find(context).FirstOrDefault() is CardInstance card && card.Zone == ZoneType.Battlefield && card.IsCreature);
+
         protected override void Apply(EffectContext context)
         {
-            var first = _first.Find(context).FirstOrDefault();
-            var second = _second.Find(context).FirstOrDefault();
-            // Nobody fights when one of them is gone or is no creature any more.
-            if (first?.Zone != ZoneType.Battlefield || second?.Zone != ZoneType.Battlefield || !first.IsCreature || !second.IsCreature) return;
+            if (!IsPossible(context)) return;
+            var (first, second) = (_first.Find(context).First(), _second.Find(context).First());
             var (firstPower, secondPower) = (first.Power, second.Power);
             context.Game.DealDamage(first.InstanceId, GameTarget.Card(second.InstanceId), firstPower);
             context.Game.DealDamage(second.InstanceId, GameTarget.Card(first.InstanceId), secondPower);

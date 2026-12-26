@@ -763,7 +763,7 @@ namespace Commander.Core.Cards
             {
                 p._scope.X = Amount.ThatMany;
                 var token = p.ParseTokenDefinition("X/X " + m.Groups["token"].Value);
-                p._scope.X = null;
+                (p._scope.X, p._scope.UsesX) = (null, false);
                 if (token == null) return null;
                 p._scope.Targets.Add(new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true });
                 p._scope.Targets.Add(new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true });
@@ -812,14 +812,6 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Choose (?<cards>target creature)\. Whenever that creature is dealt damage this turn, it deals that much damage to each other creature and each player\.", (p, m) => p.On(m, cards =>
                 new SetUpTrigger(m.Value, new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Source), new Act(MiddleScripts.ArcBack)) { Cards = cards, IsRepeated = true, IsOnlyThisTurn = true })),
-            new Rule(@"Pay any amount of mana\. Look at that many cards from the top of your library, then put one of those cards into your hand and the rest on the bottom of your library in a random order\.", (p, m) =>
-            {
-                var before = (p._scope.X, p._scope.UsesX);
-                p._scope.X = Amount.ThatMany;
-                var then = p.ParseEffect("Look at the top X cards of your library. Put one of them into your hand and the rest on the bottom of your library in a random order.");
-                (p._scope.X, p._scope.UsesX) = before;
-                return then == null ? null : new PayAnyX("{X}", then);
-            }),
             new Rule(@"(?<may>You may )?search your library and/or graveyard for (?<what>an? [^.,]+? card), put it onto the battlefield, and if you search your library this way, shuffle\.", (p, m) =>
             {
                 if (!(p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "^an? ", "")) is CardFilter filter)) return null;

@@ -383,7 +383,7 @@ namespace Commander.Core.Cards
             new Rule("exile (?:your|their) hand", (p, m) =>
             {
                 var who = p._who;
-                return new ExilePermanent(new CardSet("the hand", c => who.Find(c).SelectMany(o => o.Hand)));
+                return new ExilePermanent(new CardSet("the hand", c => who.Find(c).SelectMany(o => o.Hand)) { IsWhole = true });
             }),
             new Rule("gain control of all (?<what>[^,]+?) (?:they|you) own", (p, m) =>
             {
@@ -508,7 +508,7 @@ namespace Commander.Core.Cards
                         x.LastAmount += counter.Value;
                     }
                 }
-            }), allowGroups: true)),
+            }) { Needs = c.IsThere }, allowGroups: true)),
             new Rule("(?<cards>target .+?|that creature|it) becomes? (?<colors>white|blue|black|red|green|colorless)(?<eot> until end of turn)?", (p, m) =>
             {
                 var colors = ParseColor(m.Groups["colors"].Value) is ManaType color ? new[] { color } : new ManaType[0];
@@ -786,7 +786,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) : null)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ReadFrom(LateMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) : null)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {
@@ -1080,7 +1080,7 @@ namespace Commander.Core.Cards
             {
                 new StaticAbility(m.Value) { CostChange = new CostChange(new CardFilter("spells"), Side.Any, null, ManaCost.Parse(m.Groups["cost"].Value)) { Applies = (c, player, _) => c.State.ActivePlayerId != player.PlayerId } }
             }),
-            new StaticRule("the first (?<what>[^,]*?spell) you cast (?<when>each turn|during each of your turns) costs (?<cost>MANA) less to cast", (p, m) =>
+            new StaticRule("the first (?<what>[^,]*?spell(?: with [a-z]+)?) you cast (?<when>each turn|during each of your turns) costs (?<cost>MANA) less to cast", (p, m) =>
             {
                 var noun = p.ParseNoun(m.Groups["what"].Value);
                 var cost = ManaCost.Parse(m.Groups["cost"].Value);

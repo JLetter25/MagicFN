@@ -74,7 +74,7 @@ namespace Commander.Core.State
             Colors = changes.Colors == null ? original.Colors : changes.AddsColors ? original.Colors.Union(changes.Colors).ToArray() : changes.Colors;
             Power = changes.Power ?? original.Power;
             Toughness = changes.Toughness ?? original.Toughness;
-            Loyalty = original.Loyalty;
+            Loyalty = changes.Loyalty ?? original.Loyalty;
             HasLoyaltyX = original.HasLoyaltyX;
             Defense = original.Defense;
             HasVariableToughness = original.HasVariableToughness && changes.Toughness == null;

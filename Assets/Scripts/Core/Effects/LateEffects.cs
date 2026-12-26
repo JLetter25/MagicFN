@@ -192,14 +192,19 @@ namespace Commander.Core.Effects
             c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, isPower ? new Modification { SetPower = life } : new Modification { SetToughness = life }, Duration.Permanent, c.ControllerId));
         }
 
+        /// <summary>The Equipment on creatures that the player controls.</summary>
+        public static List<CardInstance> FindWorn(EffectContext c) =>
+            c.State.Battlefield.Where(o => o.Effective.HasType("Equipment") && o.AttachedToId is int id && c.State.GetCard(id).ControllerId == c.ControllerId && c.State.GetCard(id).IsCreature).ToList();
+
+        /// <summary>"Unattach an Equipment from a creature you control": "that creature" is found as <see cref="CardSet.Selected"/>.</summary>
         public static IEnumerable<ChoiceRequest> UnattachOwn(EffectContext c)
         {
             c.Selected.Clear();
-            var options = c.State.Battlefield.Where(o => o.Effective.HasType("Equipment") && o.AttachedToId is int id && c.State.GetCard(id).ControllerId == c.ControllerId && c.State.GetCard(id).IsCreature).ToList();
+            var options = FindWorn(c);
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which Equipment comes off?", options, "Unattach {0}");
             yield return ask;
-            c.Selected.Add(ask.CardId.Value);
+            c.Selected.Add(c.State.GetCard(ask.CardId.Value).AttachedToId.Value);
             c.Game.Unattach(ask.CardId.Value);
         }
 
@@ -278,6 +283,7 @@ namespace Commander.Core.Effects
                 }
             }
             c.Game.MoveCards(Ids(gone), ZoneType.Exile);
+            if (c.Item?.SourceSnapshot != null) c.Game.LinkExiledCards(c.Item, Ids(gone), false);
             c.Selected.Clear();
             c.Selected.AddRange(Ids(gone));
         }
@@ -302,6 +308,8 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Each opponent blights 1": they put a -1/-1 counter on a creature of their own.</summary>
+        public static bool CanBlight(EffectContext c, PlayerSet who) => who.Find(c).Any(p => p.Battlefield.Any(o => o.IsCreature));
+
         public static IEnumerable<ChoiceRequest> Blight(EffectContext c, PlayerSet who, int count)
         {
             var hurt = new List<int>();

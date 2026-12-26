@@ -102,7 +102,7 @@ namespace Commander.Core.Engine
             destroyed.RemoveAll(TryUmbraArmor);
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
             var moment = new object();
-            foreach (var card in destroyed) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, Moment = moment });
+            foreach (var card in destroyed) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, DoneBy = _resolving?.ControllerId, Moment = moment });
             MoveTogether(destroyed, ZoneType.Graveyard);
         }
 
@@ -251,15 +251,16 @@ namespace Commander.Core.Engine
             if (target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost) return 0;
             var rules = FindDamageRules(source, target, isCombatDamage).Where(r => r.Ability.Rule.RedirectsTo == null && (!r.Ability.Rule.Prevents || r.Source != null)).ToList();
             if (rules.Count == 0) return amount;
-            if (rules.Any(r => r.Ability.Rule.Prevents) && CannotBePrevented(source, isCombatDamage))
+            if (rules.Any(r => r.Ability.Rule.Prevents && !r.Ability.Rule.IsReplacement) && CannotBePrevented(source, isCombatDamage))
             {
                 prevented.AddRange(rules.Where(r => r.Ability.Rule.Prevents && r.Ability.Rule.ActsOnAllDamage).Select(r => new PreventedDamage(r, source, target, amount, 0)));
-                rules.RemoveAll(r => r.Ability.Rule.Prevents);
+                rules.RemoveAll(r => r.Ability.Rule.Prevents && !r.Ability.Rule.IsReplacement);
             }
             foreach (var rule in FindBestOrder(rules, amount))
             {
                 var after = ApplyTo(amount, rule);
-                if (rule.Ability.Rule.Prevents && after < amount)
+                if (rule.Ability.Rule.IsReplacement) prevented.Add(new PreventedDamage(rule, source, target, amount, 0));
+                else if (rule.Ability.Rule.Prevents && after < amount)
                 {
                     prevented.Add(new PreventedDamage(rule, source, target, amount - after, amount - after));
                     if (rule.Ability.Rule.Shield?.Left is int left) rule.Ability.Rule.Shield.Left = left - (amount - after);
@@ -438,6 +439,7 @@ namespace Commander.Core.Engine
                 {
                     dealtToPlayers.TryGetValue(hit.Target.PlayerId.Value, out var already);
                     dealtToPlayers[hit.Target.PlayerId.Value] = already + hit.Amount;
+                    if (isCombatDamage) State.CombatDamageThisGame.Add((lastKnown?.Name ?? card.Name, hit.Target.PlayerId.Value));
                 }
 
                 // Lifelink is part of the damage itself and does not use the stack.
@@ -900,15 +902,19 @@ namespace Commander.Core.Engine
 
         void IGameEffects.Shuffle(int playerId) => Shuffle(State.GetPlayer(playerId));
 
-        void IGameEffects.Transform(int cardId)
+        bool IGameEffects.CanTransform(int cardId)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card) || State.FindRules(RuleType.CannotTransform).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return;
+            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card) || State.FindRules(RuleType.CannotTransform).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return false;
             // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
             var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
-            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
-            if (card.HasKeyword(Keyword.Daybound) || card.HasKeyword(Keyword.Nightbound)) return; // Only day and night turn these over.
-            TurnOver(card);
+            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return false;
+            return !card.HasKeyword(Keyword.Daybound) && !card.HasKeyword(Keyword.Nightbound); // Only day and night turn these over.
+        }
+
+        void IGameEffects.Transform(int cardId)
+        {
+            if (((IGameEffects)this).CanTransform(cardId)) TurnOver(State.GetCard(cardId));
         }
 
         void IGameEffects.Flip(int cardId)

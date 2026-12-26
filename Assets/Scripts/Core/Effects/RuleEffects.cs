@@ -192,6 +192,12 @@ namespace Commander.Core.Effects
         /// <summary>For "you may cast it transformed".</summary>
         internal bool IsTransformed { get; set; }
 
+        /// <summary>For "by paying life equal to its mana value rather than paying its mana cost".</summary>
+        internal bool PaysLifeInstead { get; set; }
+
+        /// <summary>For "if an instant or sorcery spell cast this way would be put into your graveyard, exile it instead": which cards. Null for none.</summary>
+        internal Func<CardInstance, bool> ExilesWhich { get; set; }
+
         /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
         public Amount MaximumManaValue { get; set; }
 
@@ -204,7 +210,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {
@@ -244,14 +250,16 @@ namespace Commander.Core.Effects
         /// <summary>For "face down": nobody is told which cards they are.</summary>
         internal bool IsHidden { get; set; }
 
-        /// <summary>For "look at" before that: whoever has seen a card may go on looking at it (406.3).</summary>
-        internal bool IsKnownToYou { get; set; }
+        /// <summary>For "look at" before that, or null: whoever has seen a card may go on looking at it (406.3).</summary>
+        internal PlayerSet KnownTo { get; set; }
 
         public ExileTop(PlayerSet who, Amount count)
         {
             _who = who;
             _count = count;
         }
+
+        internal override bool IsPossible(EffectContext context) => _who.Find(context).Any(p => p.Library.Count > 0);
 
         protected override void Apply(EffectContext context)
         {
@@ -262,7 +270,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) return;
             var names = IsHidden ? $"{cards.Count} face-down {(cards.Count == 1 ? "card" : "cards")}" : string.Join(", ", cards.Select(id => context.State.GetCard(id).Name));
             context.Game.Write($"{names} {(cards.Count == 1 ? "is" : "are")} exiled.");
-            if (IsHidden) context.Game.ExileFaceDown(cards, IsKnownToYou ? context.ControllerId : (int?)null);
+            if (IsHidden) context.Game.ExileFaceDown(cards, KnownTo?.Find(context).FirstOrDefault()?.PlayerId);
             else context.Game.MoveCards(cards, ZoneType.Exile);
             // For "cards exiled with this enchantment".
             if (context.Item?.SourceSnapshot != null) context.Game.LinkExiledCards(context.Item, cards, false);
@@ -329,6 +337,8 @@ namespace Commander.Core.Effects
 
         /// <summary>For "If it's a permanent spell, the copy gains haste".</summary>
         internal bool OnlyPermanentsChange { get; set; }
+
+        internal override bool IsPossible(EffectContext context) => _find(context) != null;
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {

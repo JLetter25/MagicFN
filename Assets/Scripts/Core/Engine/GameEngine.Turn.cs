@@ -118,7 +118,7 @@ namespace Commander.Core.Engine
             StartControl(player, isCombat: false);
             State.IsExtraTurn = isExtraTurn;
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
-            foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
+            foreach (var other in State.Players) (other.LandsPlayedThisTurn, other.EnergyLostThisTurn) = (0, 0);
             // Wherever they are: permanents may be phased out, and some abilities work in a graveyard.
             foreach (var card in State.Cards.Concat(State.Emblems)) card.ForgetUses();
             ForgetTurn(before);
@@ -200,6 +200,7 @@ namespace Commander.Core.Engine
             if (step == TurnStep.BeginningOfCombat)
             {
                 State.CombatsThisTurn++;
+                State.ChosenAttackers = null;
                 StartControl(State.GetPlayer(State.ActivePlayerId), isCombat: true);
             }
             if (step == TurnStep.EndStep) EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextEndStep && controllerId == State.ActivePlayerId);
@@ -325,8 +326,14 @@ namespace Commander.Core.Engine
                     // Only in a two-player game does the starting player skip the first draw.
                     var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
                     if (active.HasLost || isSkipped) break;
-                    if (Draws.CanBeReplaced(State, active)) StartProcess(active, Draws.Take(State, this, active, 1, Array.Empty<object>()));
-                    else DrawCards(active, 1);
+                    // "You draw a card during each opponent's draw step" comes after that player's own draw.
+                    var drawing = new[] { active }.Concat(State.FindRules(RuleType.DrawsInOtherTurns).Where(r => r.ControllerId != active.PlayerId).Select(r => State.GetPlayer(r.ControllerId))).ToList();
+                    if (drawing.Any(p => Draws.CanBeReplaced(State, p)))
+                    {
+                        StartProcess(active, drawing.SelectMany(p => Draws.Take(State, this, p, 1, Array.Empty<object>())));
+                        break;
+                    }
+                    foreach (var player in drawing) DrawCards(player, 1);
                     break;
 
                 case TurnStep.PrecombatMain:
@@ -336,6 +343,11 @@ namespace Commander.Core.Engine
                 case TurnStep.DeclareAttackers:
                     if (!active.HasLost && LegalActionGenerator.GetPossibleAttacks(State, active.PlayerId).Count > 0)
                     {
+                        if (State.ChosenAttackers == null && State.AttacksChosenBy is int general && !State.GetPlayer(general).HasLost)
+                        {
+                            StartProcess(State.GetPlayer(general), ChooseAttackers(general, active));
+                            return;
+                        }
                         WaitFor(DecisionType.DeclareAttackers, active);
                         return;
                     }
@@ -348,7 +360,7 @@ namespace Commander.Core.Engine
                         var defender = State.GetPlayer(defenders[0]);
                         if (!defender.HasLost && LegalActionGenerator.GetPossibleBlocks(State, defender.PlayerId).Count > 0)
                         {
-                            if (State.Combat.BlocksChosenBy is int chooser && !State.GetPlayer(chooser).HasLost)
+                            if ((State.Combat.BlocksChosenBy ?? State.FindWhoChoosesBlocks(defender.PlayerId)) is int chooser && !State.GetPlayer(chooser).HasLost)
                             {
                                 StartProcess(State.GetPlayer(chooser), ChooseBlocks(chooser, defender));
                                 return;

@@ -107,6 +107,7 @@ namespace Commander.Core.Effects
                 var item = new StackItem(state.NextId++, StackItemKind.Ability, player.PlayerId, source) { SourceSnapshot = new CardSnapshot(source) };
                 var context = new EffectContext(game, item, Array.Empty<GameTarget>());
                 context.UsedDraws.AddRange(now);
+                if (ability.Rule.IsOnlyNext) state.RuleEffects.RemoveAll(e => e.Ability == ability);
                 foreach (var request in ability.Rule.Instead.Run(context)) yield return request;
             }
         }

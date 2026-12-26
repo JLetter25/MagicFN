@@ -95,21 +95,22 @@ namespace Commander.Core.Effects
             if (OnlyHighest && context.DieResults.Count > 1) context.DieResults = new[] { context.DieResults.Max() };
         }
 
-        internal static void Roll(EffectContext context, int wanted, int sides)
+        internal static void Roll(EffectContext context, int wanted, int sides, PlayerState player = null)
         {
+            player = player ?? context.Controller;
             var count = System.Math.Min(100, System.Math.Max(0, wanted));
-            var more = count == 0 ? 0 : System.Math.Min(100, context.State.FindRules(RuleType.RollsOneMore, context.Controller).Count());
+            var more = count == 0 ? 0 : System.Math.Min(100, context.State.FindRules(RuleType.RollsOneMore, player).Count());
             var results = Enumerable.Range(0, count + more).Select(_ => context.State.Random.Next(sides) + 1).ToList();
             context.DieResults = results;
             if (context.DieResults.Count == 0) return;
             for (; more > 0; more--)
             {
                 var lowest = results.Min();
-                context.Game.Write($"{context.Controller.Name} rolls one die more and ignores a {lowest}.");
+                context.Game.Write($"{player.Name} rolls one die more and ignores a {lowest}.");
                 results.Remove(lowest);
             }
-            context.Game.Write($"{context.Controller.Name} rolls {string.Join(", ", context.DieResults)} on a die with {sides} sides.");
-            context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = context.ControllerId, Amount = context.DieResults.Sum(), Dice = (context.DieResults, sides) });
+            context.Game.Write($"{player.Name} rolls {string.Join(", ", context.DieResults)} on a die with {sides} sides.");
+            context.Game.Report(new TriggerEvent(TriggerType.RollsDice) { PlayerId = player.PlayerId, Amount = context.DieResults.Sum(), Dice = (context.DieResults, sides) });
         }
     }
 

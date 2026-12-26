@@ -258,7 +258,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseNearSentence(string text)
         {
-            if ((ParseMeldClause(text) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? Try(() => ParseLastSentence(text)) ?? Try(() => ParseLastTextSentence(text)) ?? (_isSeldom ? Apply(MoreMiddleSentences, text) ?? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
+            if ((ParseMeldClause(text) ?? Try(() => ParseOwnerAndOthers(text)) ?? Try(() => ParsePlainSentence(text)) ?? Try(() => ParsePlainFamilySentence(text)) ?? Try(() => ParseBroadSentence(text)) ?? Try(() => ParseRemainingSentence(text)) ?? Try(() => ParseSceneSentence(text)) ?? Try(() => ParseSharedSentence(text)) ?? Try(() => ParseMiddleSentence(text)) ?? Try(() => ParseLastSentence(text)) ?? Try(() => ParseLastTextSentence(text)) ?? (_isSeldom ? Apply(MoreMiddleSentences, text) ?? Apply(LateMiddleSentences, text) ?? Try(() => ParseSeldomSentence(text)) : null)) is Effect early) return early;
             var other = TradesLife.Match(text);
             if (other.Success)
             {

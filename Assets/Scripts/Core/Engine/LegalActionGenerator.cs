@@ -216,14 +216,18 @@ namespace Commander.Core.Engine
         {
             var attacks = GetPossibleAttacks(state, playerId);
             // Creatures that have to attack are part of every option.
-            var forcedIds = ActionRules.GetForcedAttackers(state, playerId).Select(c => c.InstanceId).ToList();
-            var forced = attacks.Where(a => forcedIds.Contains(a.AttackerId) && a.Target.PlayerId != null)
-                .GroupBy(a => a.AttackerId).Select(g => g.First()).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
+            List<AttackDeclaration> FindForced(bool isAttacking)
+            {
+                var ids = ActionRules.GetForcedAttackers(state, playerId, isAttacking).Select(c => c.InstanceId).ToList();
+                return attacks.Where(a => ids.Contains(a.AttackerId) && a.Target.PlayerId != null).GroupBy(a => a.AttackerId).Select(g => g.First()).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
+            }
+
+            var (always, whenAttacking) = (FindForced(false), FindForced(true));
 
             DeclareAttackers WithForced(IEnumerable<AttackDeclaration> chosen)
             {
                 var list = chosen.ToList();
-                return new DeclareAttackers(playerId, forced.Where(f => list.All(a => a.AttackerId != f.AttackerId)).Concat(list).ToArray());
+                return new DeclareAttackers(playerId, (list.Count + always.Count > 0 ? whenAttacking : always).Where(f => list.All(a => a.AttackerId != f.AttackerId)).Concat(list).ToArray());
             }
 
             candidates.Add(WithForced(Enumerable.Empty<AttackDeclaration>()));

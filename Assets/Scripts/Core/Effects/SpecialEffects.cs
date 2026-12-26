@@ -118,28 +118,22 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Put a quest counter on ~. When you do, ...": not at all when it could not be done, and once for each time that it was (603.12a).</summary>
-    internal sealed class WhenDone : Effect
+    internal sealed class WhenCountersArePut : Effect
     {
-        private readonly Effect _first;
+        private readonly AddCounters _first;
         private readonly WhenYouDo _then;
 
-        public WhenDone(Effect first, WhenYouDo then)
+        public WhenCountersArePut(AddCounters first, WhenYouDo then)
         {
             _first = first;
             _then = then;
         }
 
+        internal override bool IsPossible(EffectContext context) => _first.IsPossible(context);
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var times = 1;
-            if (_first is AddCounters counters) times = counters.Put(context);
-            else
-            {
-                var before = MiddleScripts.Measure(context.State);
-                foreach (var request in _first.Run(context)) yield return request;
-                if (MiddleScripts.Measure(context.State) == before) yield break;
-            }
-            for (; times > 0; times--) foreach (var request in _then.Run(context)) yield return request;
+            for (var times = _first.Put(context); times > 0; times--) foreach (var request in _then.Run(context)) yield return request;
         }
     }
 
@@ -342,7 +336,17 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public PhaseOut(CardSet cards) => _cards = cards;
 
-        protected override void Apply(EffectContext context) => context.Game.PhaseOut(_cards.Find(context).Select(c => c.InstanceId).ToList());
+        internal bool UntilSourceLeaves { get; set; }
+
+        /// <summary>For "Tap that creature as it phases in this way."</summary>
+        internal bool EntersTapped { get; set; }
+
+        protected override void Apply(EffectContext context)
+        {
+            // Without its source nothing happens (610.3b).
+            if (UntilSourceLeaves && (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield)) return;
+            context.Game.PhaseOut(_cards.Find(context).Select(c => c.InstanceId).ToList(), UntilSourceLeaves ? context.Source : null, EntersTapped);
+        }
     }
 
     /// <summary>"This land becomes a copy of target land."</summary>
@@ -363,6 +367,8 @@ namespace Commander.Core.Effects
 
         /// <summary>For "until your next turn", or "until the next end step" of any player.</summary>
         internal Duration? Lasts { get; set; }
+
+        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Count > 0 && _original.Recall(context).Count > 0;
 
         protected override void Apply(EffectContext context)
         {

@@ -309,6 +309,11 @@ namespace Commander.Core.Engine
                 MoveCard(card, ZoneType.Library);
                 Shuffle(State.GetPlayer(card.OwnerId));
             }
+            else if (item.ExiledAsItResolves.FirstOrDefault(e => !e.OnlyOwn || card.OwnerId == item.ControllerId).Then is Action<CardInstance> then)
+            {
+                MoveCard(card, ZoneType.Exile, text: $"{card.Name} is exiled.");
+                if (card.Zone == ZoneType.Exile) then(card);
+            }
             else
             {
                 MoveCard(card, ZoneType.Graveyard);

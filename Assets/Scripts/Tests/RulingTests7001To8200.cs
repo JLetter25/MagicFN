@@ -4566,9 +4566,9 @@ namespace Commander.Tests
             Assert.That(game.State.PendingChoice, Is.Null);
             Effects(game).SetTapped(bear.InstanceId, true);
             while (game.State.PendingChoice == null) game.Pass();
-            game.Choose(System.Math.Max(0, game.Options.FindIndex(o => o.StartsWith("Tap"))));
+            Assert.That(game.Options.Any(o => o.StartsWith("Tap it")), Is.False, "It is tapped already, and nobody can choose what is impossible.");
             Finish(game);
-            Assert.That(bear.IsTapped, Is.True, "It was tapped already, and is not untapped for that.");
+            Assert.That(bear.IsTapped, Is.False);
         }
 
         [Test]

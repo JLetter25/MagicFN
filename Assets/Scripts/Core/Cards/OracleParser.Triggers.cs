@@ -61,7 +61,7 @@ namespace Commander.Core.Cards
             var modes = ParseModes(text, out var minimum, out var maximum);
             // Only "when this enters" knows the X that was paid.
             var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source);
-            if (modes == null || _moreModesIf != null || (_scope.UsesX && _scope.X == null && !knowsX)) return false;
+            if (modes == null || (_scope.UsesX && _scope.X == null && !knowsX)) return false;
             var limit = isOnce && conditions.Count > 1 ? new object() : null;
             foreach (var when in conditions)
             {

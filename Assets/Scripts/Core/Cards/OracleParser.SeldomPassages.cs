@@ -22,6 +22,7 @@ namespace Commander.Core.Cards
                 case AddMana mana: return mana.IsKept = true;
                 case ModalChoice choice: return choice.Effects.Select(KeepMana).ToList().Any(k => k);
                 case Sequence sequence: return sequence.Steps.Select(KeepMana).ToList().Any(k => k);
+                case IfYouDo both: return both.Effects.Select(KeepMana).ToList().Any(k => k);
                 default: return false;
             }
         }

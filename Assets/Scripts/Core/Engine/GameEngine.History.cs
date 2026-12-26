@@ -29,6 +29,9 @@ namespace Commander.Core.Engine
             State.Touch();
             State.Moves.Clear();
             State.CombatsThisTurn = 0;
+            State.AttacksChosenBy = null;
+            State.ChosenAttackers = null;
+            State.BlocksChosenBy.Clear();
         }
 
         private bool IsFirstDrawInDrawStep(PlayerState player) => State.Step == TurnStep.Draw && State.ActivePlayerId == player.PlayerId &&
@@ -157,7 +160,11 @@ namespace Commander.Core.Engine
                 WriteLog($"{State.GetPlayer(playerId).Name} can't win the game now, because {safe.Name} can't lose it.");
                 return;
             }
-            foreach (var player in State.LivingPlayers.Where(p => p.PlayerId != playerId)) ((IGameEffects)this).LoseGame(player.PlayerId, reason);
+            foreach (var player in State.LivingPlayers.Where(p => p.PlayerId != playerId))
+            {
+                ((IGameEffects)this).LoseGame(player.PlayerId, reason);
+                player.LosesToWinner = true;
+            }
         }
     }
 }

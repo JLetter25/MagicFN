@@ -20,6 +20,13 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
+        /// <summary>An empty library does not matter (121.3), but who can only draw one more card cannot choose to draw two (121.2b).</summary>
+        internal override bool IsPossible(EffectContext context)
+        {
+            var players = _who.Find(context);
+            return players.Count > 0 && players.All(p => context.State.CanDraw(p, Math.Max(0, _count.Evaluate(context))));
+        }
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var total = 0;
@@ -47,6 +54,8 @@ namespace Commander.Core.Effects
             _who = who;
             _count = count;
         }
+
+        internal override bool IsPossible(EffectContext context) => _count == null || _who.Find(context).Any(p => p.Hand.Count >= _count.Evaluate(context));
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
@@ -89,6 +98,13 @@ namespace Commander.Core.Effects
             _amount = amount;
         }
 
+        /// <summary>Rule 119.7.</summary>
+        internal override bool IsPossible(EffectContext context)
+        {
+            var players = _who.Find(context);
+            return players.Count > 0 && players.All(p => !context.State.FindRules(RuleType.CannotGainLife, p).Any());
+        }
+
         protected override void Apply(EffectContext context)
         {
             var amount = Math.Max(0, _amount.Evaluate(context));
@@ -105,6 +121,12 @@ namespace Commander.Core.Effects
         {
             _who = who;
             _amount = amount;
+        }
+
+        internal override bool IsPossible(EffectContext context)
+        {
+            var players = _who.Find(context);
+            return players.Count > 0 && players.All(p => !context.State.FindRules(RuleType.CannotLoseLife, p).Any());
         }
 
         protected override void Apply(EffectContext context)
@@ -230,6 +252,13 @@ namespace Commander.Core.Effects
         {
             _who = who;
             _count = count;
+        }
+
+        /// <summary>Nobody can choose to mill more cards than there are in the library (701.17b).</summary>
+        internal override bool IsPossible(EffectContext context)
+        {
+            var players = _who.Find(context);
+            return players.Count > 0 && players.All(p => p.Library.Count >= _count.Evaluate(context));
         }
 
         protected override void Apply(EffectContext context)

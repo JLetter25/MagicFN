@@ -168,7 +168,10 @@ namespace Commander.Core.Cards
                 return p.With(m, n =>
                 {
                     p._scope.Mention(CardSet.Selected);
-                    return new Script(c => WiderScripts.MoveOwn(c, who, filter, n, zones, to, m.Groups["upto"].Success));
+                    return new Script(c => WiderScripts.MoveOwn(c, who, filter, n, zones, to, m.Groups["upto"].Success))
+                    {
+                        Needs = c => m.Groups["upto"].Success || who.Find(c).Any(o => zones.SelectMany(o.GetZone).Count(card => filter.Matches(card, c)) >= n.Evaluate(c))
+                    };
                 });
             }),
             new Rule(@"exile all (?:but the bottom (?:(?<n>#) )?)?cards? (?:of|from) (?:your|their) library(?<hidden> face down)?", (p, m) =>
@@ -220,7 +223,7 @@ namespace Commander.Core.Cards
             new Rule(@"blights? (?<n>#)", (p, m) =>
             {
                 var who = p._who;
-                return p.With(m, n => new Script(c => LateScripts.Blight(c, who, n.Evaluate(c))));
+                return p.With(m, n => new Script(c => LateScripts.Blight(c, who, n.Evaluate(c))) { Needs = c => LateScripts.CanBlight(c, who) });
             })
         };
 
@@ -413,7 +416,7 @@ namespace Commander.Core.Cards
                     var one = Read(left);
                     var two = one == null ? null : Read(right);
                     if (two == null) return null;
-                    var choice = new ModalChoice(PlayerSet.Deciding, (Wording.Capitalize(left), one), (Wording.Capitalize(right), two));
+                    var choice = new ModalChoice(PlayerSet.Deciding, (Wording.Capitalize(left), one), (Wording.Capitalize(right), two)) { AllowsImpossible = true };
                     return new ForEachPlayer(who, new Script(c => SeldomScripts.FaceChoice(c, choice)));
                 });
                 if (both != null) return both;

@@ -73,9 +73,10 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Phasing
 
-        void IGameEffects.PhaseOut(IReadOnlyList<int> cardIds)
+        void IGameEffects.PhaseOut(IReadOnlyList<int> cardIds, CardInstance until, bool returnsTapped)
         {
             var leaving = FindCards(cardIds).Where(c => c.Zone == ZoneType.Battlefield).ToList();
+            if (until != null) State.LinkedPhases.AddRange(leaving.Select(c => (c, until, until.ZoneChangeCount, returnsTapped)));
             // What is attached to them goes along, and so does what is attached to that.
             for (var i = 0; i < leaving.Count; i++) leaving.AddRange(State.Battlefield.Where(c => c.AttachedToId == leaving[i].InstanceId && !leaving.Contains(c)).ToList());
             foreach (var card in leaving)
@@ -89,12 +90,19 @@ namespace Commander.Core.Engine
             if (leaving.Count > 0) WriteLog($"{string.Join(", ", leaving.Select(c => c.Name))} {(leaving.Count == 1 ? "phases" : "phase")} out.");
         }
 
+        /// <summary>Without the cards of players who have left the game, who took them along (702.26k).</summary>
+        private List<CardInstance> FindPhasedOut() => State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && !c.HasLeftGame).ToList();
+
         /// <summary>Nothing enters the battlefield by this, so no ability triggers and no counters are lost.</summary>
         private void PhaseIn(PlayerState player)
         {
-            var away = State.Cards.Where(c => c.Zone == ZoneType.PhasedOut).ToList();
+            var away = FindPhasedOut();
             // What is attached to something comes back together with it, whoever controls it.
-            var returning = away.Where(c => c.ControllerId == player.PlayerId && !away.Any(host => host.InstanceId == c.AttachedToId)).ToList();
+            PhaseIn(away, away.Where(c => c.ControllerId == player.PlayerId && !away.Any(host => host.InstanceId == c.AttachedToId) && State.LinkedPhases.All(l => l.Card != c)).ToList());
+        }
+
+        private void PhaseIn(IReadOnlyList<CardInstance> away, List<CardInstance> returning)
+        {
             for (var i = 0; i < returning.Count; i++) returning.AddRange(away.Where(c => c.AttachedToId == returning[i].InstanceId && !returning.Contains(c)).ToList());
             foreach (var card in returning)
             {
@@ -175,6 +183,13 @@ namespace Commander.Core.Engine
             bool IsOver(LinkedExile link) => link.IsUntilSourceLeaves && link.SourceId == source.InstanceId && link.SourceZoneChanges == source.ZoneChangeCount;
             State.CardsToReturn.AddRange(State.LinkedExiles.Where(IsOver));
             State.LinkedExiles.RemoveAll(IsOver);
+            // "Phases out until this leaves the battlefield"
+            var links = State.LinkedPhases.Where(l => l.Until == source && l.ZoneChanges == source.ZoneChangeCount).ToList();
+            if (links.Count == 0) return;
+            State.LinkedPhases.RemoveAll(links.Contains);
+            foreach (var link in links.Where(l => l.ReturnsTapped)) link.Card.IsTapped = true;
+            var away = FindPhasedOut();
+            PhaseIn(away, links.Select(l => l.Card).Where(away.Contains).ToList());
         }
 
         private bool HasCardsToReturn()
@@ -386,6 +401,7 @@ namespace Commander.Core.Engine
 
             // What it copies comes first, because everything after that is about what it has become.
             var copiesOnlyThisTurn = false;
+            (WhenYouDo Then, int CardId)? whenCopied = null;
             if (hasOwnRules && face.Behavior.EntersAsCopy is CopyRule copy)
             {
                 var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, controllerId)).Where(c => c != card && entered?.Contains(c) != true).ToList();
@@ -395,9 +411,10 @@ namespace Commander.Core.Engine
                     yield return ask;
                     if (ask.CardId != null)
                     {
-                        changes = copy.Changes;
-                        copiesOnlyThisTurn = copy.IsUntilEndOfTurn;
                         var original = State.GetCard(ask.CardId.Value);
+                        changes = copy.ChangesFor == null ? copy.Changes : copy.ChangesFor(face, original, controllerId);
+                        copiesOnlyThisTurn = copy.IsUntilEndOfTurn;
+                        if (copy.WhenDone != null) whenCopied = (copy.WhenDone, original.InstanceId);
                         WriteLog($"{face.Name} enters as a copy of {original.Name}.");
                         face = copiedFace = original.FaceToCopy.With(changes, face.Name);
                         isTapped |= copy.IsTapped;
@@ -588,6 +605,12 @@ namespace Commander.Core.Engine
             card.ChosenPlayerId = chosenPlayerId;
             (card.NotedNumber, card.NotedCard) = (notedNumber, notedCard);
             if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, null));
+            if (whenCopied is var (then, copiedId))
+            {
+                var context = new EffectContext(State, card, controllerId);
+                context.Selected.Add(copiedId);
+                then.SetUp(this, context);
+            }
             // Only now does the card have the controller that other permanents look at.
             // Neither it nor what enters with it was there yet to have a say (614.12).
             var newcomers = WithItself(card, entered);
@@ -746,6 +769,7 @@ namespace Commander.Core.Engine
                 if (!active.Ability.Replacement.Cards.Matches(card, context)) continue;
                 var count = active.Ability.Replacement.AmountFor?.Invoke(card) ?? active.Ability.Replacement.Amount.Evaluate(context);
                 if (count > 0) gets.Add((active.Ability.Replacement.CounterType, count));
+                if (active.Ability.Replacement.Becomes is Modification change) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, change, Duration.Permanent, active.ControllerId));
                 // "... and as a Mutant in addition to its other types."
                 if (active.Ability.Replacement.AddsTypes is IReadOnlyList<string> types)
                 {
@@ -861,7 +885,7 @@ namespace Commander.Core.Engine
         private void Attach(CardInstance card, CardInstance to)
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
-            if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature) || !MayAttachTo(card, to)) return;
+            if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature && !MakesCreature(card)) || !MayAttachTo(card, to)) return;
             if (card.IsAura && (card.Face.Behavior.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
             card.AttachedToId = to.InstanceId;
@@ -869,6 +893,9 @@ namespace Commander.Core.Engine
             card.Timestamp = State.NextId++;
             Raise(new PermanentAttached(card.InstanceId, to.InstanceId), $"{card.Name} is attached to {to.Name}.");
         }
+
+        /// <summary>For Luxior, Giada's Gift: what it is attached to is a creature because of it.</summary>
+        private static bool MakesCreature(CardInstance card) => card.Effective.Statics.Any(s => s.AppliesTo == TriggerSubject.Attached && s.Change?.AddTypes?.Contains("Creature") == true);
 
         /// <summary>"~ can be attached only to a creature with power 4 or greater."</summary>
         internal static bool MayAttachTo(CardInstance card, CardInstance to) => card.Effective.Statics.Where(s => s.Rule?.Type == RuleType.AttachesOnlyTo)

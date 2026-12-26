@@ -6,7 +6,7 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>What a player has to pick cards for.</summary>
-    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal }
+    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal, Unattach }
 
     /// <summary>
     /// What a player pays to activate an ability, as an additional or alternative cost, or to answer "unless you
@@ -168,7 +168,20 @@ namespace Commander.Core.Cards
         /// <summary>For "unattach this Equipment".</summary>
         internal bool UnattachesSource { get; set; }
 
-        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsOfValueX || IsEnergyX || Mana?.XCount > 0;
+        /// <summary>For an ability that an Equipment gives, "unattach Toralf's Hammer": the name of what is attached to the source. Null for none.</summary>
+        internal string UnattachesNamed { get; set; }
+
+        /// <summary>For "put this creature on the bottom of its owner's library".</summary>
+        internal bool PutsSourceOnBottom { get; set; }
+
+        /// <summary>For "exile X cards from your graveyard" and "blight X".</summary>
+        internal bool IsGraveyardExileX { get; set; }
+        internal bool IsBlightX { get; set; }
+
+        /// <summary>For "have an opponent gain 3 life": who gains it, and how much.</summary>
+        internal (PlayerState Player, int Life)? Gives { get; set; }
+
+        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsOfValueX || IsEnergyX || IsGraveyardExileX || IsBlightX || Mana?.XCount > 0;
 
         /// <summary>How many cards have to be picked for one part of the cost.</summary>
         internal int GetCount(CostKind kind, int x)
@@ -178,11 +191,11 @@ namespace Commander.Core.Cards
                 case CostKind.Sacrifice: return Sacrifice == null ? 0 : IsSacrificeX ? x : SacrificeCount;
                 case CostKind.Discard: return IsDiscardX ? x : DiscardCount;
                 case CostKind.Exile: return ExileCount;
-                case CostKind.ExileFromGraveyard: return GraveyardExileCount;
+                case CostKind.ExileFromGraveyard: return IsGraveyardExileX ? x : GraveyardExileCount;
                 case CostKind.Tap: return IsTapX ? x : TapCount;
                 case CostKind.ExilePermanent: return PermanentExileCount;
                 case CostKind.Untap: return UntapCount;
-                case CostKind.Blight: return Blight > 0 ? 1 : 0;
+                case CostKind.Blight: return Blight > 0 || (IsBlightX && x > 0) ? 1 : 0;
                 case CostKind.Reveal: return RevealCount;
                 default: return ReturnCount;
             }
@@ -212,7 +225,11 @@ namespace Commander.Core.Cards
                 if (PermanentExileCount > 0) parts.Add($"exile {PermanentExileCount} {PermanentExile.Text}");
                 if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X" : TapCount.ToString())} {Tap.Text}");
                 if (UntapCount > 0) parts.Add($"untap {UntapCount} {Untap.Text}");
+                if (IsGraveyardExileX) parts.Add($"exile X {GraveyardExile.Text}");
                 if (Blight > 0) parts.Add($"blight {Blight}");
+                if (IsBlightX) parts.Add("blight X");
+                if (Gives is var (player, life)) parts.Add($"{player.Name} gains {life} life");
+                if (PutsSourceOnBottom) parts.Add("put this on the bottom of its owner's library");
                 if (Evidence > 0) parts.Add($"collect evidence {Evidence}");
                 if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X counters" : Wording.Count(TakesCounterCount, (TakesCounterType + " counter").TrimStart()))} from {TakesCountersFrom.Text}");
                 if (ReturnsSource) parts.Add("return this to its owner's hand");
@@ -226,6 +243,7 @@ namespace Commander.Core.Cards
                 if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
                 if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {RevealCount} {Reveal.Text}");
                 if (UnattachesSource) parts.Add("unattach this");
+                if (UnattachesNamed != null) parts.Add("unattach " + UnattachesNamed);
                 if (Also != null) parts.Add(Also.Text);
                 if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");
                 return string.Join(", ", parts);

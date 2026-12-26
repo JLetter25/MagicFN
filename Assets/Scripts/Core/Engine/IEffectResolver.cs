@@ -240,7 +240,7 @@ namespace Commander.Core.Engine
         void AddReflexiveTrigger(DelayedTrigger trigger, TriggerEvent happened);
 
         /// <summary>Permanents and what is attached to them stop existing until their controller's next untap step.</summary>
-        void PhaseOut(IReadOnlyList<int> cardIds);
+        void PhaseOut(IReadOnlyList<int> cardIds, CardInstance until = null, bool returnsTapped = false);
 
         /// <summary>Makes a permanent a copy, without it leaving the battlefield.</summary>
         void BecomeCopy(int cardId, CardCharacteristics face, bool isUntilEndOfTurn, Duration? lasts = null, int playerId = 0);
@@ -269,6 +269,9 @@ namespace Commander.Core.Engine
         void WinGame(int playerId, string reason);
         void Shuffle(int playerId);
         void Transform(int cardId);
+
+        /// <summary>False when it has only one side, has turned over since the ability went on the stack, or something keeps it from turning over.</summary>
+        bool CanTransform(int cardId);
 
         /// <summary>For flip cards. It cannot be undone.</summary>
         void Flip(int cardId);

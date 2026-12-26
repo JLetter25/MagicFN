@@ -26,6 +26,7 @@ namespace Commander.Core.Cards
         /// </summary>
         private bool IsAboutEvent(string text)
         {
+            if (_isSeldom && text.Equals("the number of cards looked at while scrying this way", StringComparison.OrdinalIgnoreCase)) return true;
             if (!OfEvent.IsMatch(text)) return false;
             if (!text.Contains("'s ") && !text.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return text.Contains("this turn") || _scope.ThatMuch?.Text == Amount.FromTrigger.Text;
             var about = text.StartsWith("its ", StringComparison.OrdinalIgnoreCase) ? _scope.It : _scope.That;
@@ -210,7 +211,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseNearAmount(string text)
         {
-            if ((ParseSentenceAmount(text) ?? ParseSharedAmount(text) ?? ParseMiddleAmount(text) ?? ReadFrom(MoreMiddleAmounts, text) ?? ParseLastAmount(text) ?? ParseLastTextAmount(text) ?? (_isSeldom ? ParseSeldomAmount(text) : null)) is Amount amount) return amount;
+            if ((ParseSentenceAmount(text) ?? ParseSharedAmount(text) ?? ParseMiddleAmount(text) ?? ReadFrom(MoreMiddleAmounts, text) ?? ReadFrom(LateMiddleAmounts, text) ?? ParseLastAmount(text) ?? ParseLastTextAmount(text) ?? (_isSeldom ? ParseSeldomAmount(text) : null)) is Amount amount) return amount;
             if (Regex.IsMatch(text, "^the greatest number of creatures you control that have a creature type in common$", Options)) return MostOfOneType;
             return Regex.IsMatch(text, "^the number of times? .+ command zone this game$", Options) ? ParseNearCount(text.Substring("the number of ".Length)) : null;
         }

@@ -405,7 +405,7 @@ namespace Commander.Core.Cards
             {
                 var give = p.ParseSentence("target opponent gains control of target permanent you control");
                 var when = give == null ? null : p.ParseWhenYouDo(m.Groups["then"].Value, null);
-                return when == null ? null : new OptionalMay("Give it to them?", new Sequence(give, when));
+                return when == null ? null : new OptionalMay("Give it to them?", new IfYouDo(give, when));
             }),
             new Rule(@"Until end of turn, you may play that card and you may spend mana as though it were mana of any color to cast it\. When you cast a spell this way, its owner loses life equal to its mana value\.", (p, m) =>
                 (p._scope.That ?? p._scope.It ?? CardSet.Selected) is CardSet cards ? new Act(c => SeldomOffer.PlayWithPain(c, cards)) : null),

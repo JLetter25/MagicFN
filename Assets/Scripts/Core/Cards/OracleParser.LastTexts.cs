@@ -269,7 +269,7 @@ namespace Commander.Core.Cards
                 p._scope.Mention(both);
                 p._scope.Those = both;
                 var then = p.ParseSentence("Those creatures " + m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay("Have ~ become a copy?", new Sequence(copy, then));
+                return then == null ? null : new OptionalMay("Have ~ become a copy?", new IfYouDo(copy, then));
             }),
             // Ifrit, Warden of Inferno
             new Rule(@"(?<first>.+\.) If ~ has (?<n>[a-z]+) or more (?<type>[a-z]+) counters on (?:it|him|her), exile (?:it|him|her), then return (?:it|him|her) to the battlefield(?: \(front face up\)| )?\.", (p, m) =>

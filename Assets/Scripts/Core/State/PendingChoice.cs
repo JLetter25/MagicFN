@@ -52,6 +52,8 @@ namespace Commander.Core.State
         InsteadOfDamage,
         /// <summary>Which damage "the next 3 damage" is, when several sources deal damage at the same time.</summary>
         ShieldedDamage,
+        /// <summary>"A source of your choice", which can deal damage later. What is most likely to deal it comes first.</summary>
+        DamageSource,
 
         /// <summary>How much of its combat damage a creature deals to one of those that it fights.</summary>
         CombatDamage,

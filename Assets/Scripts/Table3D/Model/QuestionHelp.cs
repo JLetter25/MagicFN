@@ -80,6 +80,7 @@ namespace Commander.Table3D
                 case ChoiceType.InsteadOfDestruction: return "Several things can save it. Only the one that you choose is used up, and the others can still save it later.";
                 case ChoiceType.InsteadOfDamage: return "Several effects change this damage. Whoever would be dealt it chooses their order, and what comes first can make a difference.";
                 case ChoiceType.ShieldedDamage: return "The effect counts only for a certain amount of damage, and several sources deal more than that at the same time.";
+                case ChoiceType.DamageSource: return "Only damage from what you choose is changed. That is a permanent, a spell, or something that is gone but has an ability that is still to come. It is no target.";
                 case ChoiceType.Miracle: return "This only works for the first card that you draw in a turn, and only right now. The others see the card if you reveal it.";
                 case ChoiceType.TriggerOrder: return "It hardly ever matters. Press Any Order to leave it to the game.";
                 case ChoiceType.PhyrexianPayment: return "Each of these symbols costs one mana or 2 life.";
@@ -144,7 +145,8 @@ namespace Commander.Table3D
                 case ChoiceType.InsteadOfGraveyard: return "decides where a card goes instead of a graveyard";
                 case ChoiceType.InsteadOfDestruction: return "decides what saves a permanent from being destroyed";
                 case ChoiceType.InsteadOfDamage: return "decides what happens to damage before it is dealt";
-                case ChoiceType.ShieldedDamage: return "decides which damage is prevented";
+                case ChoiceType.ShieldedDamage: return "decides which damage is prevented or goes elsewhere";
+                case ChoiceType.DamageSource: return $"chooses a source of damage{about}";
                 case ChoiceType.CastingOption: return $"chooses how to cast {card ?? "a spell"}";
                 case ChoiceType.Target: return $"chooses a target{about}";
                 case ChoiceType.Mode: return $"chooses one of the options{about}";

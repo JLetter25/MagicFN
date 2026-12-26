@@ -356,7 +356,7 @@ namespace Commander.Core.Cards
             if (ParseLater(text) is Effect later) return later;
             if (Try(() => ParseForEachOpponentUnless(text) ?? ParseVote(text)) is Effect together) return together;
             if (text.IndexOf("your choice of ", StringComparison.OrdinalIgnoreCase) >= 0 && ParseYourChoice(text) is Effect chosen) return chosen;
-            if (Try(() => ParsePreventedThisWay(text) ?? ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
+            if (Try(() => ParsePreventedThisWay(text) ?? ParseSureDamage(text) ?? ParseTemporaryRule(text) ?? ParsePermission(text) ?? ParseFreeCast(text) ?? Apply(StackRules, text)) is Effect rule) return rule;
 
             // "Draw a card, then sacrifice ~ unless you pay {2}": only the last part depends on it.
             var match = Unless.Match(text);

@@ -76,7 +76,7 @@ namespace Commander.Core.Effects
                 var sources = DamageSources.Find(context, _rule);
                 if (sources.Count == 0) yield break;
                 var options = sources.Select((s, i) => new ChoiceOption(s.Label, s.CardId, i));
-                var ask = new ChoiceRequest(ChoiceType.Card, context.ControllerId, $"{context.Source.Name}: {_text}. Choose the source of the damage.", options);
+                var ask = new ChoiceRequest(ChoiceType.DamageSource, context.ControllerId, $"{context.Source.Name}: {_text}. Choose the source of the damage.", options);
                 yield return ask;
                 dealers = new[] { sources[ask.Value].Dealer };
                 context.Game.Write($"{context.Controller.Name} chooses {sources[ask.Value].Name} for {context.Source.Name}.");

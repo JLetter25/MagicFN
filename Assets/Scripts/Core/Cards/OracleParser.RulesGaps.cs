@@ -183,6 +183,7 @@ namespace Commander.Core.Cards
                 damage.SpillsOver = true;
                 return damage;
             }),
+            new Rule(@"(?<damage>.+\bdeals? .*damage [^.]+)\. The damage can't be prevented\.(?<rest>.*)", (p, m) => p.Then(m, SureDamage(p.ParseEffect(m.Groups["damage"].Value + ".")))),
             new Rule(@"(?<control>you gain control of target opponent during that player's next turn\. After that turn, that player takes an extra turn)\.", (p, m) =>
                 p.ParseGapClause(m.Groups["control"].Value)),
             // Exiled as a cost.

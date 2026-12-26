@@ -158,6 +158,14 @@ namespace Commander.Core.Cards
             return _scope.Targets.Count - 1;
         }
 
+        private static readonly Regex DamageIsSure = new Regex("^(?<damage>.+ deals? .*damage .+) and the damage can't be prevented$", Options);
+
+        /// <summary>"It deals 10 damage to that permanent or player and the damage can't be prevented."</summary>
+        private Effect ParseSureDamage(string text) => DamageIsSure.Match(text) is Match match && match.Success ? SureDamage(ParseClause(match.Groups["damage"].Value)) : null;
+
+        /// <summary>The damage of an effect can't be prevented, but other damage of the same spell or ability can.</summary>
+        private static Effect SureDamage(Effect damage) => damage == null ? null : new Sequence(new Act(c => c.Item.DamageIsSure = true), damage, new Act(c => c.Item.DamageIsSure = false));
+
         // ---------------------------------------------------------------- What else happens then
 
         private static readonly Regex PreventedThisWay = new Regex(@"^(?:(?:if|(?<when>when)) damage(?: from an? (?<from>[a-z ]+?) source)? is prevented this way, (?<then>.+)|(?<life>you gain life equal to the damage prevented this way)|" +

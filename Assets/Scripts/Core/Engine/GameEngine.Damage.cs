@@ -142,10 +142,10 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>"If X is 5 or more, this spell can't be countered and the damage can't be prevented."</summary>
-        private bool IsSure(StackItem item) => item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId).Face.Behavior.IsSureFromX is int least && item.X >= least;
+        private bool IsSure(StackItem item) => item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId).Face.Behavior.IsSureIf is Condition isSure && isSure.IsMet(new EffectContext(this, item, item.Targets));
 
         /// <summary>615.12</summary>
-        private bool CannotBePrevented(CardInstance source, bool isCombatDamage) => (_resolving != null && _resolving.SourceCardId == source.InstanceId && IsSure(_resolving)) || State.FindRules(RuleType.DamageCannotBePrevented).Any(r =>
+        private bool CannotBePrevented(CardInstance source, bool isCombatDamage) => (_resolving != null && _resolving.SourceCardId == source.InstanceId && (_resolving.DamageIsSure || IsSure(_resolving))) || State.FindRules(RuleType.DamageCannotBePrevented).Any(r =>
             (!r.Ability.Rule.OnlyCombat || isCombatDamage) && r.IsAbout(State.GetPlayer(source.ControllerId)) && r.Fits(r.Ability.Rule.Cards, source));
 
         private int ApplyTo(int damage, ActiveStatic active, int? left)

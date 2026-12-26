@@ -118,6 +118,9 @@ namespace Commander.Core.State
         /// <summary>Set by the mana that was spent on it, as from Cavern of Souls.</summary>
         public bool CannotBeCountered { get; internal set; }
 
+        /// <summary>For "the damage can't be prevented": the damage that its source deals because of it at the moment.</summary>
+        internal bool DamageIsSure { get; set; }
+
         /// <summary>Whether a sorcery could have been cast at that moment.</summary>
         internal bool WasSorceryTime { get; set; }
 

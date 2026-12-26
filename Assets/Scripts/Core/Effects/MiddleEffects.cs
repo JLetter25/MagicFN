@@ -118,7 +118,7 @@ namespace Commander.Core.Effects
                 c.Game.Write(spared.Count == 0 ? $"{player.Name} will not pay for any creature." : $"{player.Name} will pay {price * spared.Count} life for {string.Join(", ", spared.Select(o => o.Name))}.");
             }
             // Only when everybody has decided do they pay and sacrifice, all at the same time.
-            foreach (var (player, life) in bills.Where(b => b.Life > 0)) c.Game.ChangeLife(player.PlayerId, -life);
+            foreach (var (player, life) in bills) c.Game.PayLife(player.PlayerId, life);
             c.Game.Sacrifice(creatures.Where(o => !kept.Contains(o.InstanceId)).Select(o => o.InstanceId).ToList());
         }
 

@@ -143,10 +143,10 @@ namespace Commander.Core.Cards
                 if (subject == TriggerSubject.Anything) return null;
                 var type = match.Groups["type"].Success ? match.Groups["type"].Value : null;
                 _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
-                _scope.ThatMuch = new Amount("that many", c => c.Trigger?.Amount ?? 0);
+                _scope.ThatMuch = CountersPlaced(type);
                 Func<TriggerEvent, EffectContext, bool> isYou = (e, c) => e.DoneBy == c.ControllerId;
-                var found = One(new TriggerCondition(TriggerType.CounterPlaced, subject, cards) { CounterType = type, Fits = isYou });
-                if (match.Groups["player"].Success) found.Add(new TriggerCondition(TriggerType.GetsCounters) { Fits = (e, c) => isYou(e, c) && (type == null || e.CounterType == type) });
+                var found = One(new TriggerCondition(TriggerType.CounterPlaced, subject, cards) { CounterType = type, IsOncePerMoment = true, Fits = isYou });
+                if (match.Groups["player"].Success) found.Add(new TriggerCondition(TriggerType.GetsCounters) { IsOncePerMoment = true, Fits = (e, c) => isYou(e, c) && (type == null || e.CounterType == type) });
                 return found;
             }
             if (WithCommander.IsMatch(text))
@@ -170,6 +170,15 @@ namespace Commander.Core.Cards
             }
             return null;
         }
+
+        /// <summary>
+        /// "That many" after "one or more counters are put on ...": all that were put on the same permanent or player at the same moment, such as by proliferate or by
+        /// two creatures with toxic.
+        /// </summary>
+        /// <param name="type">Only those of this kind, or null for all.</param>
+        private static Amount CountersPlaced(string type) => new Amount("that many", c => !(c.Trigger is TriggerEvent first) ? 0 : first.Moment == null ? first.Amount
+            : c.State.History.Where(e => e.Type == first.Type && Equals(e.Moment, first.Moment) && e.PlayerId == first.PlayerId && e.DoneBy == first.DoneBy && e.IsAboutSame(first) &&
+                (type == null || string.Equals(e.CounterType, type, StringComparison.OrdinalIgnoreCase))).Sum(e => e.Amount));
 
         // ---------------------------------------------------------------- One sentence
 

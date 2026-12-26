@@ -2857,6 +2857,9 @@ namespace Commander.Tests
                 "Mutate {3}{B} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature " +
                 "on top plus all abilities from under it.)\nMenace (This creature can't be blocked except by two or more creatures.)\nWhenever this creature " +
                 "mutates, each opponent discards a card.", "4", "4"),
+            Card("Cavern-Hoard Dragon", "{7}{R}{R}", "Creature — Dragon",
+                "This spell costs {X} less to cast, where X is the greatest number of artifacts an opponent controls.\nFlying, trample, haste\nWhenever this " +
+                "creature deals combat damage to a player, you create a Treasure token for each artifact that player controls.", "6", "6"),
             Card("Caves of Chaos Adventurer", "{3}{R}", "Creature — Human Barbarian",
                 "Trample\nWhen this creature enters, you take the initiative.\nWhenever this creature attacks, exile the top card of your library. If you've " +
                 "completed a dungeon, you may play that card this turn without paying its mana cost. Otherwise, you may play that card this turn.", "5", "3"),
@@ -3206,6 +3209,10 @@ namespace Commander.Tests
                 "Trample, haste\nWhen this creature enters, target opponent creates three 0/1 white Goat creature tokens.\nAt the beginning of combat on " +
                 "your turn, any opponent may sacrifice a creature of their choice. If a player does, tap this creature, you gain 3 life, and you draw a " +
                 "card.", "8", "8"),
+            Card("Claim Jumper", "{2}{W}", "Creature — Rabbit Mercenary",
+                "Vigilance\nWhen this creature enters, if an opponent controls more lands than you, you may search your library for a Plains card and put it " +
+                "onto the battlefield tapped. Then if an opponent controls more lands than you, repeat this process once. If you search your library this way, " +
+                "shuffle.", "3", "3"),
             Card("Claim the Firstborn", "{R}", "Sorcery",
                 "Gain control of target creature with mana value 3 or less until end of turn. Untap that creature. It gains haste until end of turn."),
             Card("Claim the Kingdom", "{1}{G}", "Enchantment — Plan",
@@ -4359,6 +4366,8 @@ namespace Commander.Tests
                 "cost and put a +1/+1 counter on it.)", "3", "3"),
             Card("Death's Shadow", "{B}", "Creature — Avatar",
                 "This creature gets -X/-X, where X is your life total.", "13", "13"),
+            Card("Debt to the Deathless", "{X}{W}{W}{B}{B}", "Sorcery",
+                "Each opponent loses two times X life. You gain life equal to the life lost this way."),
             Card("Decimate", "{2}{R}{G}", "Sorcery",
                 "Destroy target artifact, target creature, target enchantment, and target land. (You can't cast this spell unless you have legal choices for all " +
                 "its targets.)"),
@@ -9825,6 +9834,10 @@ namespace Commander.Tests
             Card("Knowledge Pool", "{6}", "Artifact",
                 "Imprint — When this artifact enters, each player exiles the top three cards of their library.\nWhenever a player casts a spell from their hand, " +
                 "that player exiles it. If the player does, they may cast a spell from among other cards exiled with this artifact without paying its mana cost."),
+            Card("Kodama of the West Tree", "{2}{G}", "Legendary Creature — Spirit",
+                "Reach\nModified creatures you control have trample. (Equipment, Auras you control, and counters are modifications.)\nWhenever a modified " +
+                "creature you control deals combat damage to a player, search your library for a basic land card, put it onto the battlefield tapped, then " +
+                "shuffle.", "3", "3"),
             Card("Kogla, the Titan Ape", "{3}{G}{G}{G}", "Legendary Creature — Ape",
                 "When Kogla enters, it fights up to one target creature you don't control.\nWhenever Kogla attacks, destroy target artifact or enchantment " +
                 "defending player controls.\n{1}{G}: Return target Human you control to its owner's hand. Kogla gains indestructible until end of turn.", "7", "6"),
@@ -11082,6 +11095,10 @@ namespace Commander.Tests
                 "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's " +
                 "color.)\nLifelink\nOther Vampires you control get +1/+1.\nMadness {2}{B} (If you discard this card, discard it into exile. When you do, cast it " +
                 "for its madness cost or put it into your graveyard.)", "2", "2"),
+            Card("Markov Enforcer", "{4}{R}{R}", "Creature — Vampire Soldier",
+                "Whenever this creature or another Vampire you control enters, this creature fights up to one target creature an opponent controls.\nWhenever a " +
+                "creature dealt damage by this creature this turn dies, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this " +
+                "token: Draw a card.\")", "6", "6"),
             Card("Markov Purifier", "{1}{W}{B}", "Creature — Vampire Cleric",
                 "Lifelink\nAt the beginning of your end step, if you gained life this turn, you may pay {2}. If you do, draw a card.", "2", "3"),
             Card("Marooned", "{U}", "Enchantment — Aura",
@@ -11141,6 +11158,9 @@ namespace Commander.Tests
             Card("Massacre Girl", "{3}{B}{B}", "Legendary Creature — Human Assassin",
                 "Menace\nWhen Massacre Girl enters, each other creature gets -1/-1 until end of turn. Whenever a creature dies this turn, each creature other than " +
                 "Massacre Girl gets -1/-1 until end of turn.", "4", "4"),
+            Card("Massacre Girl, Known Killer", "{2}{B}{B}", "Legendary Creature — Human Assassin",
+                "Menace\nCreatures you control have wither. (They deal damage to creatures in the form of -1/-1 counters.)\nWhenever a creature an opponent " +
+                "controls dies, if its toughness was less than 1, draw a card.", "4", "4"),
             Card("Massacre Wurm", "{3}{B}{B}{B}", "Creature — Phyrexian Wurm",
                 "When this creature enters, creatures your opponents control get -2/-2 until end of turn.\nWhenever a creature an opponent controls dies, that " +
                 "player loses 2 life.", "6", "5"),
@@ -13001,11 +13021,16 @@ namespace Commander.Tests
                 "color.\")", "1", "4"),
             Card("Plague Stinger", "{1}{B}", "Creature — Phyrexian Insect Horror",
                 "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)", "1", "1"),
+            Card("Platinum Emperion", "{8}", "Artifact Creature — Golem",
+                "Your life total can't change. (You can't gain or lose life. You can't pay any amount of life except 0.)", "8", "8"),
             Card("Play of the Game", "{6}{W}{W}", "Sorcery",
                 "Assist (Another player can pay up to {6} of this spell's cost.)\nExile all nonland permanents."),
             Card("Poetic Ingenuity", "{2}{R}", "Enchantment",
                 "Whenever one or more Dinosaurs you control attack, create that many Treasure tokens.\nWhenever you cast an artifact spell, create a 3/1 red " +
                 "Dinosaur creature token. This ability triggers only once each turn."),
+            Card("Pollywog Prodigy", "{1}{U}", "Creature — Frog Wizard",
+                "Evolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on " +
+                "this creature.)\nWhenever an opponent casts a noncreature spell with mana value less than this creature's power, draw a card.", "1", "3"),
             Card("Polygoyf", "{2}{G}", "Creature — Lhurgoyf",
                 "Trample, myriad (Whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and " +
                 "attacking that player or a planeswalker they control. Exile the tokens at end of combat.)\nPolygoyf's power is equal to the number of card " +
@@ -13844,6 +13869,9 @@ namespace Commander.Tests
                 "if tribute wasn't paid, gain control of target creature.", "1", "1"),
             Card("Siren Stormtamer", "{U}", "Creature — Siren Pirate Wizard",
                 "Flying\n{U}, Sacrifice this creature: Counter target spell or ability that targets you or a creature you control.", "1", "1"),
+            Card("Sisay, Weatherlight Captain", "{2}{W}", "Legendary Creature — Human Soldier",
+                "Sisay gets +1/+1 for each color among other legendary permanents you control.\n{W}{U}{B}{R}{G}: Search your library for a legendary permanent " +
+                "card with mana value less than Sisay's power, put that card onto the battlefield, then shuffle.", "2", "2"),
             Card("Sivvi's Valor", "{2}{W}", "Instant",
                 "If you control a Plains, you may tap an untapped creature you control rather than pay this spell's mana cost.\nAll damage that would be " +
                 "dealt to target creature this turn is dealt to you instead."),
@@ -14844,6 +14872,8 @@ namespace Commander.Tests
             Card("Tunnel Ignus", "{1}{R}", "Creature — Elemental",
                 "Whenever a land enters under an opponent's control, if that player had another land enter the battlefield under their control this turn, " +
                 "this creature deals 3 damage to that player.", "2", "1"),
+            Card("Turbulent Springs", "", "Land — Island Mountain",
+                "({T}: Add {U} or {R}.)\nThis land enters tapped unless your opponents control eight or more lands."),
             Card("Turn Aside", "{U}", "Instant",
                 "Counter target spell that targets a permanent you control."),
             Card("Turn the Tables", "{3}{W}{W}", "Instant",
@@ -14884,6 +14914,9 @@ namespace Commander.Tests
                 "long as at least one has \"bands with other legendary creatures.\" Bands are blocked as a group. If at least two legendary creatures you " +
                 "control, one of which has \"bands with other legendary creatures,\" are blocking or being blocked by the same creature, you divide that " +
                 "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
+            Card("Unstoppable Slasher", "{2}{B}", "Creature — Zombie Assassin",
+                "Deathtouch\nWhenever this creature deals combat damage to a player, they lose half their life, rounded up.\nWhen this creature dies, if it had " +
+                "no counters on it, return it to the battlefield tapped under its owner's control with two stun counters on it.", "2", "3"),
             Card("Urza's Avenger", "{6}", "Artifact Creature — Shapeshifter",
                 "{0}: This creature gets -1/-1 and gains your choice of banding, flying, first strike, or trample until end of turn. (Any creatures with " +
                 "banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are " +
@@ -15041,6 +15074,9 @@ namespace Commander.Tests
             Card("Venerable Kumo", "{4}{G}", "Creature — Spirit",
                 "Reach (This creature can block creatures with flying.)\nSoulshift 4 (When this creature dies, you may return target Spirit card with mana " +
                 "value 4 or less from your graveyard to your hand.)", "2", "3"),
+            Card("Vengeful Ancestor", "{2}{R}{R}", "Creature — Spirit Dragon",
+                "Flying\nWhenever this creature enters or attacks, goad target creature. (Until your next turn, that creature attacks each combat if able and " +
+                "attacks a player other than you if able.)\nWhenever a goaded creature attacks, it deals 1 damage to its controller.", "3", "4"),
             Card("Vengeful Archon", "{4}{W}{W}{W}", "Creature — Archon",
                 "Flying\n{X}: Prevent the next X damage that would be dealt to you this turn. If damage is prevented this way, this creature deals that " +
                 "much damage to target player or planeswalker.", "7", "7"),
@@ -21359,7 +21395,7 @@ namespace Commander.Tests
                 "equipped, it gains first strike and vigilance until end of turn instead.\nEquip abilities you activate cost {1} less to activate.", "2", "4"),
             Card("Óin the Brave", "{1}{R}", "Legendary Creature — Dwarf Warrior",
                 "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you " +
-                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3"),
+                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3")
         }.ToDictionary(c => c.Name);
 
         public static IEnumerable<string> Names => ByName.Keys;

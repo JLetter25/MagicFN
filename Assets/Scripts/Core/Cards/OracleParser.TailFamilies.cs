@@ -297,11 +297,11 @@ namespace Commander.Core.Cards
             }
             if (DoublesOwn.IsMatch(text))
             {
-                return new Act(c =>
+                return new Act(c => c.Game.PutTogether(() =>
                 {
                     if (c.Controller.PoisonCounters > 0) c.Game.AddPoison(c.ControllerId, c.Controller.PoisonCounters);
                     foreach (var type in c.Controller.Counters.Where(n => n.Value > 0).Select(n => n.Key).ToList()) c.Game.AddPlayerCounters(c.ControllerId, type, c.Controller.GetCounters(type));
-                });
+                }));
             }
             match = ReturnsAtRandom.Match(text);
             if (match.Success)

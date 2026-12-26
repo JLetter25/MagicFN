@@ -760,13 +760,16 @@ namespace Commander.Core.Engine
         /// <param name="doneBy">Who puts the counters there. That is its controller, unless the effect says something else (122.6a).</param>
         private void GiveOnEntering(CardInstance card, IEnumerable<(string Type, int Amount)> gets, IReadOnlyCollection<CardInstance> together, int lessLoyalty = 0, int? doneBy = null)
         {
-            foreach (var (type, amount) in gets.GroupBy(g => g.Type).Select(g => (g.Key, g.Sum(o => o.Amount))).ToList())
+            PutTogether(new object(), () =>
             {
-                var number = CountCounters(card, type, amount, doneBy ?? card.ControllerId, WithItself(card, together));
-                // Its controller decides whether these are taken away before or after the number is changed, and wants the higher one.
-                if (type == CounterType.Loyalty && lessLoyalty > 0) number = Math.Max(0, Math.Max(number - lessLoyalty, CountOnEntering(card, type, Math.Max(0, amount - lessLoyalty), together)));
-                ChangeCounters(card, type, number, doneBy ?? card.ControllerId);
-            }
+                foreach (var (type, amount) in gets.GroupBy(g => g.Type).Select(g => (g.Key, g.Sum(o => o.Amount))).ToList())
+                {
+                    var number = CountCounters(card, type, amount, doneBy ?? card.ControllerId, WithItself(card, together));
+                    // Its controller decides whether these are taken away before or after the number is changed, and wants the higher one.
+                    if (type == CounterType.Loyalty && lessLoyalty > 0) number = Math.Max(0, Math.Max(number - lessLoyalty, CountOnEntering(card, type, Math.Max(0, amount - lessLoyalty), together)));
+                    ChangeCounters(card, type, number, doneBy ?? card.ControllerId);
+                }
+            });
         }
 
         /// <summary>For "return it to the battlefield with a +1/+1 counter on it".</summary>

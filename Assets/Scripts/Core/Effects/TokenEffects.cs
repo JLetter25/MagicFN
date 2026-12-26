@@ -21,9 +21,9 @@ namespace Commander.Core.Effects
         {
             foreach (var card in _cards.Find(context))
             {
-                if (context.State.Combat == null || card.ControllerId != context.State.ActivePlayerId) yield break;
-                // Such as a Food that something else creates together with an attacking token.
-                if (!card.IsCreature) continue;
+                if (context.State.Combat == null) yield break;
+                // Only the active player attacks (506.3c), and not with a Food that something else creates together with an attacking token.
+                if (card.ControllerId != context.State.ActivePlayerId || !card.IsCreature) continue;
                 if (Whom != null)
                 {
                     if (Whom.Find(context).FirstOrDefault(p => p.PlayerId != card.ControllerId) is PlayerState player) context.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));

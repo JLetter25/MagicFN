@@ -133,7 +133,7 @@ namespace Commander.Core.Engine
             State.StepAfterExtraPhases = null;
             (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep) = (0, 0, false);
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
-            State.DelayedTriggers.RemoveAll(d => d.IsUntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
+            State.DelayedTriggers.RemoveAll(d => d.Lasts == Duration.UntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
         }
 
@@ -212,6 +212,7 @@ namespace Commander.Core.Engine
             {
                 State.CombatsThisTurn++;
                 State.ChosenAttackers = null;
+                State.GetPlayer(State.ActivePlayerId).BeginCombat();
                 StartControl(State.GetPlayer(State.ActivePlayerId), isCombat: true);
             }
             if (step == TurnStep.PrecombatMain || step == TurnStep.PostcombatMain) State.MainPhasesThisTurn++;
@@ -419,7 +420,7 @@ namespace Commander.Core.Engine
                     EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
                     foreach (var over in State.Emblems.Where(e => e.IsOnlyThisTurn).ToList()) RemoveCopy(over);
-                    State.DelayedTriggers.RemoveAll(d => d.IsOnlyThisTurn);
+                    State.DelayedTriggers.RemoveAll(d => d.Lasts == Duration.EndOfTurn || (d.Lasts == Duration.UntilEndOfYourNextTurn && d.ControllerId == active.PlayerId && d.Turn < State.TurnNumber));
                     break;
             }
             State.HasTakenTurnBasedActions = true;

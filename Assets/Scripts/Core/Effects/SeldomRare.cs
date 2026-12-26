@@ -181,7 +181,7 @@ namespace Commander.Core.Effects
         /// <summary>"You may sacrifice X Foods. When you do, ...": the number is chosen first, and nothing follows when it is 0.</summary>
         public static IEnumerable<ChoiceRequest> SacrificeX(EffectContext c, CardFilter filter, Effect then)
         {
-            var possible = c.Controller.Battlefield.Where(o => filter.Matches(o, c) && !o.HasKeyword(Keyword.CannotBeSacrificed)).ToList();
+            var possible = c.Controller.Battlefield.Where(o => filter.Matches(o, c) && o.CanBeSacrificed).ToList();
             var chosen = new List<CardInstance>();
             while (chosen.Count < possible.Count)
             {

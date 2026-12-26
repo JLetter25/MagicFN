@@ -568,7 +568,9 @@ namespace Commander.Core.Cards
                 Toughness = a.Toughness ?? b.Toughness,
                 SetPower = a.SetPower ?? b.SetPower,
                 SetToughness = a.SetToughness ?? b.SetToughness,
+                SwitchesStats = a.SwitchesStats || b.SwitchesStats,
                 Keywords = a.Keywords.Concat(b.Keywords).ToList(),
+                KeywordsOf = a.KeywordsOf ?? b.KeywordsOf,
                 Goads = a.Goads || b.Goads,
                 RemovesAbilities = a.RemovesAbilities || b.RemovesAbilities,
                 AddTypes = a.AddTypes.Concat(b.AddTypes).ToList(),
@@ -582,7 +584,13 @@ namespace Commander.Core.Cards
                 RemoveKeywords = a.RemoveKeywords.Concat(b.RemoveKeywords).ToList(),
                 RemovesForGood = a.RemovesForGood || b.RemovesForGood,
                 SetColors = a.SetColors ?? b.SetColors,
-                Abilities = a.Abilities ?? b.Abilities
+                SetsChosenColor = a.SetsChosenColor || b.SetsChosenColor,
+                Abilities = a.Abilities ?? b.Abilities,
+                ActivatedOf = a.ActivatedOf ?? b.ActivatedOf,
+                OnceEachOf = a.OnceEachOf || b.OnceEachOf,
+                OnlyLoyaltyOf = a.OnlyLoyaltyOf || b.OnlyLoyaltyOf,
+                Name = a.Name ?? b.Name,
+                LifeForMana = a.LifeForMana + b.LifeForMana
             };
         }
 

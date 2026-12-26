@@ -44,6 +44,7 @@ namespace Commander.Core.Effects
             var cards = c.Controller.Library.Take(count).ToList();
             c.Game.Write($"{c.Controller.Name} chooses {ask.Answer.Label} and reveals {string.Join(", ", cards.Select(o => o.Name).DefaultIfEmpty("nothing"))}.");
             c.Game.MoveCards(Ids(cards.Where(o => o.IsNamed(ask.Answer.Label))), ZoneType.Hand);
+            if (c.State.IsMoveOpen) yield return null;
             c.Game.MoveCards(Ids(cards.Where(o => o.Zone == ZoneType.Library)), ZoneType.Graveyard);
         }
 
@@ -158,15 +159,6 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Death in Heaven.</summary>
-        public static IEnumerable<ChoiceRequest> ReturnFaceDown(EffectContext c, string type)
-        {
-            foreach (var card in CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile && o.Face.IsCreature).ToList())
-            {
-                foreach (var request in c.Game.PutFaceDown(card.InstanceId, c.ControllerId, false)) yield return request;
-                if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) SeldomLine.MakeStranger(card, new[] { "Artifact", type });
-            }
-        }
-
         public static IEnumerable<ChoiceRequest> EnterOrTake(EffectContext c, string type)
         {
             foreach (var card in CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile).ToList())

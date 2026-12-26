@@ -280,7 +280,7 @@ namespace Commander.Core.Cards
 
         private static readonly Regex NextAttack = new Regex(@"^when you next attack this turn, (?<then>.+)$", Options);
         private static readonly Regex OthersMana = new Regex(@"^(?<who>target player|target opponent|a player of your choice|that player|each player) adds (?:one mana of (?<any>any color)|(?<mana>(?:\{[WUBRGC]\})+))$", Options);
-        private static readonly Regex ExilesMarked = new Regex(@"^exile (?<what>it|that card|~|(?:up to one )?target [^,.]+?) with (?<n>an?|two|three|four) (?<type>[a-z]+) counters? on it$", Options);
+        private static readonly Regex ExilesMarked = new Regex(@"^exile (?<what>(?:it|that card)(?: from (?:your|their|that player's) graveyard)?|~|(?:up to one )?target [^,.]+?) with (?<n>an?|two|three|four) (?<type>[a-z]+) counters? on it$", Options);
         private static readonly Regex MovesOne = new Regex(@"^move (?:a|one) (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counter from (?<from>~|(?:another )?target .+?) (?:on)?to (?<to>~|that creature|(?:a second |another )?target .+)$", Options);
         private static readonly Regex MayPutOnOwn = new Regex(@"^(?<who>each player|each opponent) may put (?<n>an?|two|three) (?<type>[+-]1/[+-]1|[a-z]+) counters? on an? (?<what>[a-z ]+?) they control$", Options);
         private static readonly Regex PutsExiled = new Regex(@"^(?<may>you may )?put an? (?<what>(?:[a-z]+ )?card) exiled with ~ (?<where>onto the battlefield under your control(?<attacks> tapped and attacking)?|into its owner's (?:graveyard|hand))$", Options);
@@ -327,7 +327,7 @@ namespace Commander.Core.Cards
             match = UntilNextTurn.Match(text);
             if (match.Success && ParseUntilWhenever(Regex.Replace(match.Groups["rest"].Value, "^when(?:ever)? ", "", Options), text) is SetUpTrigger later)
             {
-                (later.IsOnlyThisTurn, later.IsUntilYourNextTurn) = (false, true);
+                later.Lasts = Duration.UntilYourNextTurn;
                 return later;
             }
             match = CastsLater.Match(text);
@@ -353,9 +353,20 @@ namespace Commander.Core.Cards
             match = ExilesMarked.Match(text);
             if (match.Success)
             {
+                var (n, type) = (ParseWord(match.Groups["n"].Value.ToLowerInvariant()), match.Groups["type"].Value.ToLowerInvariant());
+                if (BuriedCard.IsMatch(match.Groups["what"].Value))
+                {
+                    // A card that was in exile before gets no counter.
+                    var buried = ParseCards(match.Groups["what"].Value);
+                    return buried == null ? null : new Act(c =>
+                    {
+                        var found = buried.Find(c);
+                        c.Game.MoveCards(found.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
+                        OtherScripts.MarkExiled(c, new CardSet(buried.Text, _ => found), type, n);
+                    }) { Needs = buried.IsThere };
+                }
                 var exile = ParseClause("exile " + match.Groups["what"].Value);
                 var cards = _scope.It ?? _scope.That;
-                var (n, type) = (ParseWord(match.Groups["n"].Value.ToLowerInvariant()), match.Groups["type"].Value.ToLowerInvariant());
                 if (exile == null || cards == null) return null;
                 return new Sequence(exile, new Act(c => OtherScripts.MarkExiled(c, cards, type, n)));
             }

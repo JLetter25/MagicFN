@@ -108,6 +108,9 @@ namespace Commander.Core.Cards
             StackItem Spell(EffectContext c) => isAboutThis ? (c.Item?.Kind == StackItemKind.Spell && !c.Item.IsCopy ? c.Item : null) : c.Trigger?.Item;
             bool WasCast(EffectContext c) => Spell(c) != null || Find(c)?.WasCast == true;
             ZoneType? From(EffectContext c) => Spell(c) != null ? Spell(c).CastFrom : Find(c)?.CastFrom;
+            // Whoever has only gained control of the spell did not cast it.
+            bool IsByYou(EffectContext c) => WasCast(c) && (Spell(c)?.OriginalControllerId ?? Find(c).CastById) == c.ControllerId;
+            bool IsYourCard(EffectContext c) => (isAboutThis ? c.Source : c.Trigger?.Card)?.OwnerId == c.ControllerId;
 
             switch (lower)
             {
@@ -115,17 +118,17 @@ namespace Commander.Core.Cards
                 case "he was cast":
                 case "she was cast": return new Condition(text, WasCast);
                 case "it wasn't cast": return new Condition(text, c => !WasCast(c));
-                case "you cast it": return new Condition(text, c => WasCast(c) && (isAboutThis || c.Trigger.Card.ControllerId == c.ControllerId));
+                case "you cast it": return new Condition(text, IsByYou);
                 case "you cast it from your hand":
-                case "it was cast from your hand": return new Condition(text, c => WasCast(c) && From(c) == ZoneType.Hand);
-                case "it was cast from your graveyard":
-                case "it was cast from a graveyard":
-                case "you cast it from your graveyard": return new Condition(text, c => WasCast(c) && From(c) == ZoneType.Graveyard);
-                case "it was cast from anywhere other than your hand": return new Condition(text, c => WasCast(c) && From(c) != ZoneType.Hand);
-                case "it was cast from exile":
-                case "you cast it from exile": return new Condition(text, c => WasCast(c) && From(c) == ZoneType.Exile);
+                case "it was cast from your hand": return new Condition(text, c => IsByYou(c) && From(c) == ZoneType.Hand);
+                case "it was cast from your graveyard": return new Condition(text, c => WasCast(c) && IsYourCard(c) && From(c) == ZoneType.Graveyard);
+                case "it was cast from a graveyard": return new Condition(text, c => WasCast(c) && From(c) == ZoneType.Graveyard);
+                case "you cast it from your graveyard": return new Condition(text, c => IsByYou(c) && IsYourCard(c) && From(c) == ZoneType.Graveyard);
+                case "it was cast from anywhere other than your hand": return new Condition(text, c => WasCast(c) && !(IsByYou(c) && From(c) == ZoneType.Hand));
+                case "it was cast from exile": return new Condition(text, c => WasCast(c) && From(c) == ZoneType.Exile);
+                case "you cast it from exile": return new Condition(text, c => IsByYou(c) && From(c) == ZoneType.Exile);
                 case "it entered from your graveyard or you cast it from your graveyard":
-                    return !isAboutThis ? null : new Condition(text, c => From(c) == ZoneType.Graveyard || (c.Trigger?.Type == TriggerType.EntersBattlefield && c.Trigger.CameFrom == ZoneType.Graveyard));
+                    return !isAboutThis ? null : new Condition(text, c => IsYourCard(c) && ((IsByYou(c) && From(c) == ZoneType.Graveyard) || (c.Trigger?.Type == TriggerType.EntersBattlefield && c.Trigger.CameFrom == ZoneType.Graveyard)));
             }
             var match = ManaPaid.Match(text);
             if (!match.Success) return null;

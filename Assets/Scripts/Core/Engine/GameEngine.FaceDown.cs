@@ -17,6 +17,8 @@ namespace Commander.Core.Engine
             if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) card.IsManifested = true;
         }
 
+        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownAs(int cardId, int controllerId, int faceIndex, bool isTapped) => EnterBattlefield(State.GetCard(cardId), controllerId, isTapped, faceIndex);
+
         IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked)
         {
             var entered = new List<CardInstance>();
@@ -28,8 +30,6 @@ namespace Commander.Core.Engine
             RememberPutOntoBattlefield(entered);
             foreach (var card in entered) AnnounceEntering(card, entered);
         }
-
-        IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownAsForest(int cardId, int controllerId) => EnterBattlefield(State.GetCard(cardId), controllerId, false, SpecialFace.FaceDownForest);
 
         IEnumerable<ChoiceRequest> IGameEffects.TurnFaceUp(int cardId, int x, bool withCounter)
         {
@@ -62,7 +62,6 @@ namespace Commander.Core.Engine
                 }
             }
             card.CurrentFaceIndex = card.FaceWhenUp;
-            card.FaceDownLook = null;
             card.IsManifested = false;
             card.Timestamp = State.NextId++;
             State.Touch();
@@ -73,14 +72,14 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.TurnedFaceUp) { Card = card, PlayerId = card.ControllerId, Amount = x });
         }
 
-        void IGameEffects.TurnFaceDown(int cardId)
+        void IGameEffects.TurnFaceDown(int cardId, int faceIndex)
         {
             var card = State.GetCard(cardId);
             // Double-faced and meld cards cannot be turned face down (712.13), and nothing that has one of them in it (731.2j).
             if (card.Zone != ZoneType.Battlefield || card.IsFaceDown || card.MergedCards.Append(card).Any(c => c.IsDoubleFaced || c.Definition.Layout == "meld")) return;
             var name = card.Name;
             card.FaceWhenUp = card.CurrentFaceIndex;
-            card.CurrentFaceIndex = SpecialFace.FaceDown;
+            card.CurrentFaceIndex = faceIndex;
             // If it has become a copy of something else since then, it stays that.
             if (card.CopyWhileFaceUp != null && card.CopyWhileFaceUp.Value.Copy == card.CopiedFace) card.CopiedFace = card.CopyWhileFaceUp.Value.Before;
             card.CopyWhileFaceUp = null;

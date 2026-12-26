@@ -210,7 +210,7 @@ namespace Commander.Core.Effects
                 var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: return {card.Name} to the battlefield as a face-down Forest?", card.InstanceId);
                 yield return ask;
                 if (!ask.IsYes) continue;
-                foreach (var request in c.Game.PutFaceDownAsForest(card.InstanceId, card.OwnerId)) yield return request;
+                foreach (var request in c.Game.PutFaceDownAs(card.InstanceId, card.OwnerId, SpecialFace.FaceDownForest)) yield return request;
             }
         }
 

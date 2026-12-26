@@ -53,8 +53,9 @@ namespace Commander.Core.State
         /// <summary>For libraries: how many cards lie on top of it afterwards, for "third from the top".</summary>
         public int CardsAbove { get; set; }
 
-        /// <summary>The cards are discarded, so that madness counts.</summary>
-        public bool IsDiscard { get; set; }
+        /// <summary>Why the cards move, for "destroyed this way" and the like. Madness only counts for those that are discarded.</summary>
+        public MoveCause Cause { get; set; }
+        public bool IsDiscard => Cause == MoveCause.Discarded;
 
         /// <summary>The spell that has just resolved, when it is the card that moves, for what happens to it "as it resolves". Null for all others.</summary>
         public StackItem Resolved { get; set; }

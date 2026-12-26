@@ -401,7 +401,7 @@ namespace Commander.Core.Cards
                 return n < 1 || filter == null ? null : new Condition(text, c => c.State.Battlefield.Count(o => o.ControllerId != c.ControllerId && filter.Matches(o, c)) >= n);
             }
             if (Regex.IsMatch(text, "^you've drawn more than one card this turn$", Options)) return new Condition(text, c => c.State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == c.ControllerId) > 1);
-            if (Regex.IsMatch(text, "^you didn't cast it from your hand$", Options)) return new Condition(text, c => c.Trigger?.Card != null && !(c.Remember(c.Trigger.Card).WasCast && c.Remember(c.Trigger.Card).CastFrom == ZoneType.Hand));
+            if (Regex.IsMatch(text, "^you didn't cast it from your hand$", Options)) return new Condition(text, c => c.Trigger?.Card != null && !(c.Remember(c.Trigger.Card) is CardSnapshot it && it.CastById == c.ControllerId && it.CastFrom == ZoneType.Hand));
             if (Regex.IsMatch(text, "^that player has more cards in hand than each other player$", Options))
             {
                 return new Condition(text, c => c.Trigger?.PlayerId is int id && c.State.LivingPlayers.All(o => o.PlayerId == id || o.Hand.Count < c.State.GetPlayer(id).Hand.Count));

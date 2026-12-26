@@ -30,7 +30,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes) foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, permission, null, new Outcome())) yield return request;
             }
-            if (card.Zone == ZoneType.Exile && card.ZoneChangeCount == zoneChanges) context.Game.MoveCard(card.InstanceId, ZoneType.Graveyard);
+            if (card.Zone == ZoneType.Exile && card.ZoneChangeCount == zoneChanges) context.Game.DeclineMadness(card.InstanceId);
         }
     }
 

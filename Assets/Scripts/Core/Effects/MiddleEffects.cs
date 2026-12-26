@@ -706,17 +706,30 @@ namespace Commander.Core.Effects
             }
         }
 
-        /// <summary>For Perplexing Chimera.</summary>
+        /// <summary>For Perplexing Chimera. Whoever controls the ability decides, also when somebody else has the creature by now (ruling).</summary>
         public static IEnumerable<ChoiceRequest> TradeWithSpell(EffectContext c)
         {
             var item = c.Trigger?.Item;
-            if (item == null || !c.State.Stack.Contains(item) || !c.IsSourceStillThere || c.Source.Zone != ZoneType.Battlefield || c.Source.ControllerId == item.ControllerId) yield break;
-            var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: give {c.Source.Name} to {c.State.GetPlayer(item.ControllerId).Name} and take control of {item.Name}?", item.SourceCardId, "Exchange", "Don't");
+            if (item == null || !c.IsSourceStillThere || !CanTrade(c, item, c.Source)) yield break;
+            var (one, other) = (c.State.GetPlayer(item.ControllerId).Name, c.State.GetPlayer(c.Source.ControllerId).Name);
+            var ask = ChoiceRequest.YesOrNo(c.ControllerId, c.Source.ControllerId == c.ControllerId ? $"{c.Source.Name}: give {c.Source.Name} to {one} and take control of {item.Name}?"
+                : $"{c.Source.Name}: give {c.Source.Name} to {one} and {item.Name} to {other}?", item.SourceCardId, "Exchange", "Don't");
             yield return ask;
             if (!ask.IsYes) yield break;
-            var other = item.ControllerId;
-            foreach (var request in new TakeSpell(_ => item) { MayChooseTargets = true }.Run(c)) yield return request;
-            c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, new Modification(), Duration.Permanent, c.ControllerId) { NewControllerId = other });
+            Trade(c, item, c.Source);
+            foreach (var request in c.Game.ChooseNewTargets(item, c.ControllerId)) yield return request;
+        }
+
+        /// <summary>Both have to be there, and two different players have to control them (701.12a, 701.12b).</summary>
+        public static bool CanTrade(EffectContext c, StackItem spell, CardInstance permanent) =>
+            spell != null && c.State.Stack.Contains(spell) && permanent?.Zone == ZoneType.Battlefield && permanent.ControllerId != spell.ControllerId;
+
+        /// <summary>Exchanges control of a spell and a permanent. Each part lasts for itself.</summary>
+        public static void Trade(EffectContext c, StackItem spell, CardInstance permanent)
+        {
+            var (one, other) = (spell.ControllerId, permanent.ControllerId);
+            c.Game.GiveSpell(spell, other);
+            c.Game.AddContinuousEffect(new ContinuousEffect(new[] { permanent }, new Modification(), Duration.Permanent, c.ControllerId) { NewControllerId = one });
         }
 
         /// <summary>For Radiant Lotus.</summary>
@@ -752,7 +765,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ReplaceAll(EffectContext c, string type)
         {
             var before = c.State.History.Count;
-            var filter = new CardFilter(type) { Side = Side.You, Where = (card, _) => card.Effective.HasType(type) };
+            var filter = new CardFilter(type) { Side = Side.You, Where = (card, _) => card.Effective.HasType(type) && card.CanBeSacrificed };
             var count = Math.Min(c.X, filter.FindIn(ZoneType.Battlefield, c).Count());
             if (count == 0) yield break;
             var chosen = new List<int>();

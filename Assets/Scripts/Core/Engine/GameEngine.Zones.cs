@@ -193,11 +193,13 @@ namespace Commander.Core.Engine
             foreach (var card in entered) AnnounceEntering(card, entered);
         }
 
-        void IGameEffects.Mill(IReadOnlyList<int> cardIds)
+        void IGameEffects.Mill(IReadOnlyList<int> cardIds) => MillCards(FindCards(cardIds));
+
+        private void MillCards(IReadOnlyList<CardInstance> cards)
         {
-            var cards = FindCards(cardIds);
             Begin(new CardMove(cards, ZoneType.Graveyard)
             {
+                Cause = MoveCause.Milled,
                 WhenDone = () =>
                 {
                     foreach (var card in cards) Trigger(new TriggerEvent(TriggerType.Mills) { Card = card, PlayerId = card.OwnerId, Moment = cards });
@@ -250,7 +252,7 @@ namespace Commander.Core.Engine
             State.Touch();
             if (card.Zone == ZoneType.Stack)
             {
-                State.MutableStack.RemoveAll(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId);
+                foreach (var item in State.Stack.Where(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId).ToList()) TakeOffStack(item);
                 return;
             }
             if (card.Zone == ZoneType.Battlefield)
@@ -281,8 +283,9 @@ namespace Commander.Core.Engine
         /// For permanents that enter together: gets the card, and the caller announces all of them afterwards.
         /// </param>
         /// <param name="changes">The exceptions of a token that is a copy, for the counters among them.</param>
+        /// <param name="plusOneCounters">For a token that something creates with this many +1/+1 counters.</param>
         private IEnumerable<ChoiceRequest> EnterBattlefield(CardInstance card, int controllerId, bool isTapped, int faceIndex,
-            StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null, CopyChanges changes = null)
+            StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null, CopyChanges changes = null, int plusOneCounters = 0)
         {
             var player = State.GetPlayer(controllerId);
             if (copiedFace == null) faceIndex = FindFaceForEntering(card, faceIndex, wasCast: spell != null);
@@ -304,6 +307,23 @@ namespace Commander.Core.Engine
 
             // An ability that the permanent would lose at once does not change how it enters (614.12), as with Blood Moon and Humility.
             var hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
+
+            // Others may make a copy of it. Its own words about what it copies do not matter then, whichever of them comes first, but who gets it is decided before (616.1).
+            var mirrors = FindMirrors(card, controllerId, faceIndex, copiedFace, entered);
+            if (mirrors.Count > 0)
+            {
+                if (hasOwnRules && face.Behavior.Enters?.IsForOpponent == true) foreach (var request in ChooseReceiver(card, face.Name, controllerId, id => controllerId = id)) yield return request;
+                player = State.GetPlayer(controllerId);
+                var looks = mirrors.Select(m => m.Original()).Distinct().ToList();
+                var ask = new ChoiceRequest(ChoiceType.Mode, controllerId, $"{face.Name}: what does it enter as a copy of?", looks.Select((l, i) => new ChoiceOption($"Copy {l.Name}", value: i)), card.InstanceId);
+                if (looks.Count > 1) yield return ask;
+                var original = looks.Count > 1 ? looks[ask.Value] : looks[0];
+                WriteLog($"{face.Name} enters as a copy of {original.Name}.");
+                (copiedFace, changes) = (original, null);
+                // A face-down permanent stays as it is and only becomes the copy when it is turned face up (708.10).
+                face = SpecialFace.IsFaceDown(faceIndex) ? CardCharacteristics.OfFaceDown(copiedFace, faceIndex) : copiedFace;
+                hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
+            }
 
             // What it copies comes first, because everything after that is about what it has become.
             var copiesOnlyThisTurn = false;
@@ -356,14 +376,10 @@ namespace Commander.Core.Engine
             }
 
             // Whoever gets it makes the other choices.
-            if (hasOwnRules && face.Behavior.Enters?.IsForOpponent == true && State.LivingPlayers.Any(p => p.PlayerId != controllerId))
+            if (hasOwnRules && face.Behavior.Enters?.IsForOpponent == true)
             {
-                var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which opponent gets it.",
-                    State.TurnOrderFrom(controllerId).Where(p => p.PlayerId != controllerId).Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
-                yield return ask;
-                controllerId = ask.Value;
+                foreach (var request in ChooseReceiver(card, face.Name, controllerId, id => controllerId = id)) yield return request;
                 player = State.GetPlayer(controllerId);
-                WriteLog($"{face.Name} enters under the control of {player.Name}.");
             }
 
             if (hasOwnRules && face.Behavior.Enters?.Price is EntersPrice price)
@@ -400,14 +416,14 @@ namespace Commander.Core.Engine
                 WriteLog($"{player.Name} chooses {chosenType} for {face.Name}.");
             }
 
-            int? chosenPlayerId = null;
+            var chosenPlayerIds = Array.Empty<int>();
             if (hasOwnRules && face.Behavior.ChoosesPlayer is Side among)
             {
                 var ask = new ChoiceRequest(ChoiceType.Target, controllerId, $"{face.Name}: choose {(among == Side.Opponent ? "an opponent" : "a player")}.",
                     State.LivingPlayers.Where(p => among != Side.Opponent || p.PlayerId != controllerId).OrderBy(p => p.PlayerId == controllerId ? 1 : 0).Select(p => CreateTargetOption(GameTarget.Player(p.PlayerId))), card.InstanceId);
                 yield return ask;
-                chosenPlayerId = ask.Answer.Target.PlayerId;
-                WriteLog($"{player.Name} chooses {State.GetPlayer(chosenPlayerId.Value).Name} for {face.Name}.");
+                chosenPlayerIds = new[] { ask.Answer.Target.PlayerId.Value };
+                WriteLog($"{player.Name} chooses {State.GetPlayer(chosenPlayerIds[0]).Name} for {face.Name}.");
             }
 
             var notedNumber = 0;
@@ -472,9 +488,11 @@ namespace Commander.Core.Engine
             }
 
             var rule = hasOwnRules ? face.Behavior.Enters : null;
-            var enterContext = spell == null ? new EffectContext(State, card, controllerId) : new EffectContext(this, spell, spell.LegalTargets);
+            var enterContext = spell != null ? new EffectContext(this, spell, spell.LegalTargets) : rule?.First != null || rule?.MayTapFor != null ? ContextOf(card, controllerId) : new EffectContext(State, card, controllerId);
             enterContext.ChosenType = chosenType;
-            isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true;
+            if (entered != null) enterContext.EntersWith = entered;
+            foreach (var request in rule?.First?.Run(enterContext) ?? Enumerable.Empty<ChoiceRequest>()) yield return request;
+            isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true || spell?.CastingOption == "Sneak";
             var isTappedAnyway = isTapped;
             if (!isTapped && rule?.IsTapped == true && (rule.UntappedIf == null || !State.Before(entered, () => rule.UntappedIf.IsMet(enterContext))))
             {
@@ -503,6 +521,16 @@ namespace Commander.Core.Engine
                         WriteLog($"{player.Name} reveals {State.GetCard(ask.CardId.Value).Name}.");
                         isTapped = false;
                     }
+                }
+            }
+            if (rule?.MayTapFor != null)
+            {
+                var ask = ChoiceRequest.YesOrNo(controllerId, $"{face.Name}: let it enter tapped?", card.InstanceId, $"Let it enter tapped: {rule.MayTapForText}", isTapped ? "Enter without that" : "Let it enter untapped");
+                yield return ask;
+                if (ask.IsYes)
+                {
+                    isTapped = true;
+                    foreach (var request in rule.MayTapFor.Run(enterContext)) yield return request;
                 }
             }
             var counters = rule?.CounterCount == null ? 0 : State.Before(entered, () => rule.CounterCount.Evaluate(enterContext));
@@ -535,13 +563,15 @@ namespace Commander.Core.Engine
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
+            if (spell?.TakenBy.Count > 0) KeepWithTakers(card, spell);
             // The half that was cast is unlocked. On a copy of a Room, and on one that was not cast, both are locked (709.5d).
             var door = spell != null && copiedFace == null && card.IsRoom ? faceIndex : (int?)null;
             if (door != null) card.UnlockedHalves = FindHalf(door.Value);
             card.EnchantGiven = enchantGiven;
             if (!card.IsToken) ((IGameEffects)this).AsItEnters?.Invoke(card);
             card.ChosenType = chosenType;
-            card.ChosenPlayerId = chosenPlayerId;
+            card.ChosenPlayerIds = chosenPlayerIds;
+            foreach (var writeDown in enterContext.OnEntering) writeDown(card);
             (card.NotedNumber, card.NotedCard) = (notedNumber, notedCard);
             if (copiesOnlyThisTurn) State.CopiesForAWhile.Add(new CopyForAWhile(card, uncopied, Duration.EndOfTurn, controllerId));
             if (isCopyWhileFaceUp) card.CopyWhileFaceUp = (copiedFace, uncopied);
@@ -562,7 +592,7 @@ namespace Commander.Core.Engine
             card.Given = spell?.Given;
             card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
             card.TimesPaid = spell?.TimesPaid ?? 0;
-            card.WasCast = spell != null && !card.IsToken;
+            card.CastById = spell != null && !card.IsToken ? spell.OriginalControllerId : (int?)null;
             card.CastFrom = spell?.CastFrom;
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
             card.Convokers = spell != null && !card.IsToken ? spell.Convokers : Array.Empty<(CardInstance, int)>();
@@ -597,6 +627,7 @@ namespace Commander.Core.Engine
             }
             foreach (var gift in spell?.ManaGifts ?? Array.Empty<ManaGift>()) GiveAfterPlaying(card, gift, controllerId);
             gets.AddRange(moreCounters);
+            if (plusOneCounters > 0) gets.Add((CounterType.PlusOnePlusOne, plusOneCounters));
             gets.AddRange(FindCountersForEntering(card, entered));
             for (var riots = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.Riot)); riots > 0; riots--)
             {
@@ -658,21 +689,66 @@ namespace Commander.Core.Engine
             StartDayOrNight(card);
         }
 
-        /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent. It is tried out.</summary>
+        /// <summary>
+        /// For a permanent whose spell somebody gained control of: whoever put the spell on the stack is its controller by default (110.2b), so that player
+        /// gets it when the others have left the game (800.4c).
+        /// </summary>
+        private void KeepWithTakers(CardInstance card, StackItem spell)
+        {
+            card.BaseControllerId = spell.OriginalControllerId;
+            // They are there from the start, so nothing changes hands now.
+            foreach (var takerId in spell.TakenBy)
+            {
+                State.MutableContinuousEffects.Add(new ContinuousEffect(new[] { card }, new Modification(), Duration.Permanent, takerId) { NewControllerId = takerId, Timestamp = State.NextId++, Turn = State.TurnNumber });
+            }
+            State.Touch();
+        }
+
+        /// <summary>"It enters under the control of an opponent of your choice."</summary>
+        private IEnumerable<ChoiceRequest> ChooseReceiver(CardInstance card, string name, int controllerId, Action<int> choose)
+        {
+            var opponents = State.TurnOrderFrom(controllerId).Where(p => p.PlayerId != controllerId).ToList();
+            if (opponents.Count == 0) yield break;
+            var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{name}: choose which opponent gets it.", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
+            yield return ask;
+            choose(ask.Value);
+            WriteLog($"{name} enters under the control of {State.GetPlayer(ask.Value).Name}.");
+        }
+
+        /// <summary>What makes a copy of this permanent as it enters, although it does not say so itself (Mystic Reflection). Each is used once, for all that enters together.</summary>
+        private List<RuleChange> FindMirrors(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace, List<CardInstance> entered)
+        {
+            var open = FindOpenMirrors(entered);
+            if (open.Count == 0) return new List<RuleChange>();
+            var found = TryOut(card, controllerId, faceIndex, copiedFace, () => open.Where(r => r.Fits(r.Ability.Rule.Cards, card)).Select(r => r.Ability.Rule).ToList());
+            foreach (var rule in found) rule.UsedFor = entered ?? new object();
+            return found;
+        }
+
+        private List<ActiveStatic> FindOpenMirrors(List<CardInstance> entered) =>
+            State.FindRules(RuleType.NextEnterAsCopies).Where(r => r.Ability.Rule.UsedFor == null || r.Ability.Rule.UsedFor == entered).ToList();
+
+        /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent.</summary>
         private bool LosesAbilitiesOnEntering(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace)
         {
             if (((IGameEffects)this).IsEnteringWithoutAbilities && !card.IsToken) return true;
             if (State.FindStatics(s => s.Change?.TakesAllAbilities == true).Count == 0) return false;
+            return TryOut(card, controllerId, faceIndex, copiedFace, () => card.Effective.HasLostAbilities);
+        }
+
+        /// <summary>Looks at a card as it would be on the battlefield (614.12), and puts it back.</summary>
+        private T TryOut<T>(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace, Func<T> look)
+        {
             var before = (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp);
             var battlefield = State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield);
             battlefield.Add(card);
             (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp) = (ZoneType.Battlefield, controllerId, faceIndex, copiedFace, State.NextId);
             State.Touch();
-            var loses = card.Effective.HasLostAbilities;
+            var seen = look();
             battlefield.Remove(card);
             (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp) = before;
             State.Touch();
-            return loses;
+            return seen;
         }
 
         /// <summary>The loyalty of a planeswalker and the defense of a battle.</summary>
@@ -757,6 +833,8 @@ namespace Commander.Core.Engine
         private void Attach(CardInstance card, CardInstance to)
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
+            // Nothing else can be attached (701.3b), such as a Food that is created together with a Role.
+            if (!card.IsAura && !card.IsEquipment && !card.Effective.HasType("Fortification")) return;
             if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature && !MakesCreature(card)) || !MayAttachTo(card, to)) return;
             if (card.IsAura && (card.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);

@@ -301,9 +301,10 @@ namespace Commander.Tests
             game.PutOnTop(1, Forest);
             game.PutOnTop(2, Bear);
             var hands = game.State.Players.Select(p => p.Hand.Count).ToList();
-            var option = LegalActionGenerator.GetLegalActions(game.State, 0).Single(a => (a as ActivateAbility)?.CardId == selvala.InstanceId || (a as TapForMana)?.CardId == selvala.InstanceId);
-            game.Submit(option);
-            Assert.That(game.State.Stack, Is.Empty, "It is a mana ability.");
+            // "Selvala's ability is not a mana ability. Players can respond to it, and it can't be activated in the middle of paying for a cost."
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<ActivateAbility>().Single(a => a.CardId == selvala.InstanceId));
+            Assert.That((game.State.Stack.Count, game.Player(0).ManaPool.Total), Is.EqualTo((1, 0)));
+            game.ResolveStack();
             Assert.That((game.Player(0).ManaPool.Total, game.Player(0).Life), Is.EqualTo((2, 42)));
             Assert.That(game.State.Players.Select((p, i) => p.Hand.Count - hands[i]), Is.EqualTo(new[] { 1, 1, 1 }));
         }

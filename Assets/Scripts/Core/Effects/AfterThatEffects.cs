@@ -14,7 +14,7 @@ namespace Commander.Core.Effects
         {
             var n = count.Evaluate(c);
             List<CardInstance> FindJaces() => c.Controller.Battlefield.Where(o => o.IsToken && o.IsPlaneswalker && o.Effective.HasType("Jace")).ToList();
-            if (FindJaces().Count == 0) c.Game.CreateTokens(c.ControllerId, Tokens.Jace, 1, false);
+            if (FindJaces().Count == 0) foreach (var request in c.CreateTokens(c.ControllerId, Tokens.Jace, 1)) yield return request;
             var options = FindJaces();
             if (options.Count == 0) yield break;
             var jace = options[0];
@@ -34,7 +34,7 @@ namespace Commander.Core.Effects
             {
                 var before = c.MovedCards.Count();
                 foreach (var request in mill.Run(c)) yield return request;
-                var milled = c.MovedCards.Skip(before).Where(m => m.From == ZoneType.Library && m.To == ZoneType.Graveyard).Select(m => m.Card)
+                var milled = c.MovedCards.Skip(before).Where(m => m.Card.Cause == MoveCause.Milled && EffectContext.IsPublic(m.To)).Select(m => m.Card)
                     .Where(card => !onlyNonland || !card.Looks.HasType("Land")).ToList();
                 if (milled.Count < 2 || !milled[0].Looks.Colors.Intersect(milled[1].Looks.Colors).Any()) yield break;
             }

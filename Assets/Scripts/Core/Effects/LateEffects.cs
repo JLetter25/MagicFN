@@ -21,9 +21,7 @@ namespace Commander.Core.Effects
         {
             var item = _find(context);
             if (item == null || !context.State.Stack.Contains(item)) yield break;
-            item.ControllerId = context.ControllerId;
-            if (!item.IsCopy) context.State.GetCard(item.SourceCardId).ControllerId = context.ControllerId;
-            context.Game.Write($"{context.Controller.Name} gains control of {item.Name}.");
+            context.Game.GiveSpell(item, context.ControllerId);
             if (!MayChooseTargets) yield break;
             foreach (var request in context.Game.ChooseNewTargets(item, context.ControllerId)) yield return request;
         }

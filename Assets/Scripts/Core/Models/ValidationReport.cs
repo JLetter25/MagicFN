@@ -21,7 +21,9 @@ namespace Commander.Core.Models
         ColorIdentity,
         FormatLegality,
         UnresolvedCard,
-        Companion
+        Companion,
+        /// <summary>Some of what the card does is never possible in a Commander game.</summary>
+        OutsideTheGame
     }
 
     public sealed class ValidationIssue

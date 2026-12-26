@@ -45,7 +45,7 @@ namespace Commander.Core.Effects
         /// <summary>For Lluwen: one of the milled cards goes on top of the library.</summary>
         public static IEnumerable<ChoiceRequest> PutBack(EffectContext c, CardFilter filter)
         {
-            var options = c.MovedCards.Where(o => o.From == ZoneType.Library && o.Card.OwnerId == c.ControllerId).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).Distinct().ToList();
+            var options = c.FindMilled().Where(o => o.OwnerId == c.ControllerId && filter.Matches(o, c)).ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card goes on top of your library?", options, "Put {0} on top", "None");
             yield return ask;
@@ -68,10 +68,10 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> MillAndCast(EffectContext c, Amount count)
         {
             foreach (var request in new Mill(PlayerSet.Everyone, count).Run(c)) yield return request;
-            var milled = c.MovedCards.Where(o => o.From == ZoneType.Library && o.To == ZoneType.Graveyard).Select(o => c.State.GetCard(o.Card.CardId)).Distinct().ToList();
+            var milled = c.FindMilled();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                var theirs = new CardSet($"the cards {player.Name} milled", _ => milled.Where(o => o.OwnerId == player.PlayerId && o.Zone == ZoneType.Graveyard));
+                var theirs = new CardSet($"the cards {player.Name} milled", _ => milled.Where(o => o.OwnerId == player.PlayerId && EffectContext.IsPublic(o.Zone)));
                 foreach (var request in new CastNow(theirs).Run(c)) yield return request;
             }
         }

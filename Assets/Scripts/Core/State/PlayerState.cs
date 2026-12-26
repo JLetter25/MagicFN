@@ -86,6 +86,19 @@ namespace Commander.Core.State
         /// <summary>The players that this one attacked during the last turn that they began, which may be the current one.</summary>
         internal HashSet<int> AttackedInLastTurn { get; } = new HashSet<int>();
 
+        /// <summary>For "didn't attack during your last combat": the creatures that were declared as attackers of a player, with their zone changes.</summary>
+        internal List<(int CardId, int ZoneChanges, int PlayerId)> AttacksInLastCombat { get; } = new List<(int, int, int)>();
+
+        /// <summary>The same for the combat that goes on, or for the last one after it has ended.</summary>
+        internal List<(int CardId, int ZoneChanges, int PlayerId)> AttacksInThisCombat { get; } = new List<(int, int, int)>();
+
+        internal void BeginCombat()
+        {
+            AttacksInLastCombat.Clear();
+            AttacksInLastCombat.AddRange(AttacksInThisCombat);
+            AttacksInThisCombat.Clear();
+        }
+
         /// <summary>For "skip your next turn". Extra turns count as well.</summary>
         internal int TurnsToSkip { get; set; }
 
@@ -202,6 +215,8 @@ namespace Commander.Core.State
             Cycled.Clear();
             CompletedDungeons.Clear();
             AttackedInLastTurn.Clear();
+            AttacksInLastCombat.Clear();
+            AttacksInThisCombat.Clear();
             TurnControls.Clear();
             StepsToSkip.Clear();
             StayTapped.Clear();

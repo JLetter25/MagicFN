@@ -137,14 +137,20 @@ namespace Commander.Tests
         }
 
         [Test]
-        public void ChromaticSphereDrawsWithoutTheStack()
+        public void ChromaticSphereIsNoManaAbility()
         {
+            // "Players can respond to it, and it can't be activated in the middle of paying for a cost."
             var game = Start();
             var sphere = game.Put(0, Real("Chromatic Sphere"));
+            var insight = game.Put(0, MockDecks.Card("Insight", "{U}", "Instant", "Draw two cards."), ZoneType.Hand);
+            game.Put(0, MockDecks.Card("Meadow", "", "Land", "{T}: Add {C}."));
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<CastSpell>().Any(a => a.CardId == insight.InstanceId), Is.False);
             game.GiveMana(0, "C");
-            game.Submit(new TapForMana(0, sphere.InstanceId, 0));
-            Assert.That(game.Player(0).Hand.Count, Is.EqualTo(1));
-            Assert.That(sphere.Zone, Is.EqualTo(ZoneType.Graveyard));
+            game.Use(0, sphere, "Add one mana");
+            Assert.That((sphere.Zone, game.State.Stack.Count, game.Player(0).ManaPool.Total), Is.EqualTo((ZoneType.Graveyard, 1, 0)));
+            game.PassAround();
+            game.Say("U");
+            Assert.That((game.Player(0).ManaPool[ManaType.U], game.Player(0).Hand.Count), Is.EqualTo((1, 2)));
         }
 
         // ---------------------------------------------------------------- Choosing without a target

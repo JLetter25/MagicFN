@@ -219,8 +219,9 @@ namespace Commander.Tests
             game.PassAround();
             if (game.State.PendingChoice == null) game.PassAround();
             Assert.That(bear.Zone, Is.EqualTo(ZoneType.Hand));
+            Assert.That((game.State.Stack.Count(i => i.SourceCardId == spell.InstanceId), GameChecks.FindProblem(game.State)), Is.EqualTo((1, (string)null)), "It is still on the stack.");
             game.Choose(ChoiceType.InsteadOfGraveyard, answer, 0);
-            Assert.That(spell.Zone, Is.EqualTo(zone));
+            Assert.That((spell.Zone, game.State.Stack.Count), Is.EqualTo((zone, 0)));
         }
 
         [Test]
@@ -360,7 +361,8 @@ namespace Commander.Tests
             var assistant = game.Put(0, Creature(1, 1, "{T}, Mill a card: Add {C}."));
             game.Put(0, Enchantment("Whenever you mill one or more cards, you gain 1 life."));
             if (hasBruvac) game.Put(1, Real("Bruvac the Grandiloquent"));
-            game.Submit(new TapForMana(0, assistant.InstanceId));
+            // It is no mana ability, because its cost moves a card from a library. (605.1a)
+            game.Use(0, assistant, "Mill");
             game.ResolveStack();
             Assert.That((game.Player(0).Graveyard.Count, game.Player(0).Life), Is.EqualTo((milled, 41)));
         }
@@ -381,7 +383,7 @@ namespace Commander.Tests
             game.Cast(1, Real(counter), "UC", On(leader));
             var hand = game.Player(1).Hand.Count;
             game.PassAround();
-            Assert.That(leader.Zone, Is.EqualTo(ZoneType.Stack), "It waits for the answer.");
+            Assert.That((leader.Zone, GameChecks.FindProblem(game.State)), Is.EqualTo((ZoneType.Stack, (string)null)), "It waits for the answer.");
             game.Choose(ChoiceType.CommanderRedirect, answer, 0);
             Assert.That((leader.Zone, game.Player(1).Hand.Count - hand), Is.EqualTo((zone, counter == "Remand" ? 1 : 0)));
             if (zone == ZoneType.Library) Assert.That(game.Player(0).Library[0], Is.EqualTo(leader));
@@ -454,6 +456,50 @@ namespace Commander.Tests
             game.Say(answer);
             game.ResolveStack();
             Assert.That((leader.Zone, watcher.Zone, game.Player(0).Life), Is.EqualTo((zone, ZoneType.Hand, 42)));
+        }
+
+        [TestCase("command zone", ZoneType.Command)]
+        [TestCase("Let it go", ZoneType.Hand)]
+        public void ACommanderThatIsReturnedIsNotShuffledAwayWithTheRest(string answer, ZoneType zone)
+        {
+            var game = new TestGame().Main();
+            var (leader, bear) = (game.Put(1, Hero("Leader"), isCommander: true), game.Put(1, Bear));
+            // The last ability of Teferi, Temporal Pilgrim.
+            game.Resolve(0, Sorcery("Target opponent chooses a permanent they control and returns it to its owner's hand. Then they shuffle each nonland permanent they control into its owner's library."), "G", At(1));
+            game.Say("Return Leader");
+            game.Choose(ChoiceType.CommanderRedirect, answer, 1);
+            Assert.That((leader.Zone, bear.Zone, game.State.PendingChoice == null), Is.EqualTo((zone, ZoneType.Library, true)));
+        }
+
+        [TestCase("command zone", ZoneType.Command)]
+        [TestCase("Let it go", ZoneType.Hand)]
+        public void ANamedCommanderDoesNotGoToTheGraveyardWithTheRest(string answer, ZoneType zone)
+        {
+            var game = new TestGame().Main();
+            var tamiyo = game.Put(0, Real("Tamiyo, Collector of Tales"));
+            var leader = game.Put(0, Hero("Leader"), isCommander: true);
+            game.Resolve(0, Sorcery("Put target creature on top of its owner's library."), "G", On(leader));
+            game.Say("Let it go");
+            game.Use(0, tamiyo, "Choose a nonland card name");
+            game.PassAround();
+            game.Say("Leader");
+            game.Choose(ChoiceType.CommanderRedirect, answer, 0);
+            Assert.That((leader.Zone, game.Player(0).Graveyard.Count(o => o.Name == "Forest")), Is.EqualTo((zone, 3)));
+        }
+
+        [TestCase("command zone", ZoneType.Command, 4)]
+        [TestCase("Let it go", ZoneType.Library, 5)]
+        public void DoomsdayMayKeepACommanderFromTheGraveyard(string answer, ZoneType zone, int cards)
+        {
+            var game = new TestGame().Main();
+            var leader = game.Put(0, Hero("Leader"), ZoneType.Graveyard, isCommander: true);
+            game.Cast(0, Real("Doomsday"), "BBB");
+            game.PassAround();
+            // After that only Forests are left, so there is nothing more to choose.
+            game.Say("Forest", "Leader");
+            game.Choose(ChoiceType.CommanderRedirect, answer, 0);
+            Assert.That((leader.Zone, game.Player(0).Library.Count), Is.EqualTo((zone, cards)));
+            if (zone == ZoneType.Library) Assert.That(game.Player(0).Library[1], Is.EqualTo(leader), "The second that was chosen.");
         }
 
         [Test]

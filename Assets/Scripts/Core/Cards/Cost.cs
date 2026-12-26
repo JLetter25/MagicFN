@@ -6,7 +6,7 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>What a player has to pick cards for.</summary>
-    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal, Unattach, ToLibrary }
+    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal, Unattach, FromExile, ToLibrary }
 
     /// <summary>
     /// What a player pays to activate an ability, as an additional or alternative cost, or to answer "unless you
@@ -110,6 +110,10 @@ namespace Commander.Core.Cards
 
         /// <summary>The {Q} symbol.</summary>
         public bool UntapsSource { get; internal set; }
+
+        /// <summary>For "put a creature card exiled with ~ into its owner's graveyard": how many, and which cards in exile.</summary>
+        internal int FromExileCount { get; set; }
+        internal CardFilter FromExile { get; set; }
 
         /// <summary>For "return ~ to its owner's hand".</summary>
         public bool ReturnsSource { get; internal set; }
@@ -234,11 +238,15 @@ namespace Commander.Core.Cards
                 case CostKind.Untap: return UntapCount;
                 case CostKind.Blight: return Blight > 0 || (IsBlightX && x > 0) ? 1 : 0;
                 case CostKind.Reveal: return RevealCount;
+                case CostKind.FromExile: return FromExileCount;
                 case CostKind.Unattach: return UnattachesEquipment ? 1 : 0;
                 case CostKind.ToLibrary: return LibraryCount;
                 default: return ReturnCount;
             }
         }
+
+        /// <summary>"2 creatures", but "another creature" and not "1 another creature".</summary>
+        private static string Count(int count, CardFilter cards) => count == 1 && cards.Text.StartsWith("another ", StringComparison.OrdinalIgnoreCase) ? cards.Text : $"{count} {cards.Text}";
 
         public string Text
         {
@@ -255,15 +263,15 @@ namespace Commander.Core.Cards
                 if (IsLifeX) parts.Add("X life");
                 if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);
                 if (SacrificesSource) parts.Add("sacrifice this");
-                if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X" : SacrificeCount.ToString())} {Sacrifice.Text}");
+                if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Sacrifice.Text : Count(SacrificeCount, Sacrifice))}");
                 if (DiscardsSource) parts.Add("discard this");
                 if (IsDiscardX) parts.Add($"discard X {Discard?.Text ?? "cards"}");
                 if (DiscardCount > 0) parts.Add($"discard {(Discard == null ? Wording.Count(DiscardCount, "card") : $"{DiscardCount} {Discard.Text}")}");
-                if (ExileCount > 0) parts.Add($"exile {ExileCount} {Exile.Text}");
-                if (GraveyardExileCount > 0) parts.Add($"exile {GraveyardExileCount} {GraveyardExile.Text}");
-                if (PermanentExileCount > 0) parts.Add($"exile {PermanentExileCount} {PermanentExile.Text}");
-                if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X" : TapCount.ToString())} {Tap.Text}");
-                if (UntapCount > 0) parts.Add($"untap {UntapCount} {Untap.Text}");
+                if (ExileCount > 0) parts.Add($"exile {Count(ExileCount, Exile)}");
+                if (GraveyardExileCount > 0) parts.Add($"exile {Count(GraveyardExileCount, GraveyardExile)}");
+                if (PermanentExileCount > 0) parts.Add($"exile {Count(PermanentExileCount, PermanentExile)}");
+                if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X " + Tap.Text : Count(TapCount, Tap))}");
+                if (UntapCount > 0) parts.Add($"untap {Count(UntapCount, Untap)}");
                 if (IsGraveyardExileX) parts.Add($"exile X {GraveyardExile.Text}");
                 if (Blight > 0) parts.Add($"blight {Blight}");
                 if (IsBlightX) parts.Add("blight X");
@@ -271,6 +279,7 @@ namespace Commander.Core.Cards
                 if (PutsSourceOnBottom) parts.Add("put this on the bottom of its owner's library");
                 if (Evidence > 0) parts.Add($"collect evidence {Evidence}");
                 if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X counters" : Wording.Count(TakesCounterCount, (TakesCounterType + " counter").TrimStart()))} from {TakesCountersFrom.Text}");
+                if (FromExileCount > 0) parts.Add($"put {FromExileCount} {FromExile.Text} into the owner's graveyard");
                 if (ReturnsSource) parts.Add("return this to its owner's hand");
                 if (TapPower > 0) parts.Add($"tap creatures with total power {TapPower} or more");
                 if (ReturnCount > 0) parts.Add($"return {ReturnCount} {Return.Text}");

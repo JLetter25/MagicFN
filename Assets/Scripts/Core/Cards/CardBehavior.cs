@@ -36,6 +36,13 @@ namespace Commander.Core.Cards
         public string CounterType { get; internal set; }
         public Amount CounterCount { get; internal set; }
 
+        /// <summary>For "As ~ enters, roll X d6. It enters with ...": what is done before the counters are counted.</summary>
+        internal Effect First { get; set; }
+
+        /// <summary>For "You may have ~ enter tapped. If you do, you get two rad counters.": what follows then.</summary>
+        internal Effect MayTapFor { get; set; }
+        internal string MayTapForText { get; set; }
+
         /// <summary>For "enters under the control of an opponent of your choice".</summary>
         internal bool IsForOpponent { get; set; }
 
@@ -222,6 +229,14 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Sliver spells you cast have replicate": the abilities that the card has once it is cast this way. Null for its own.</summary>
         internal CardBehavior Given { get; set; }
+
+        /// <summary>The same way to cast the card, but from the graveyard.</summary>
+        internal CastingOption FromGraveyard()
+        {
+            var copy = (CastingOption)MemberwiseClone();
+            (copy.IsFromGraveyard, copy.StaysAfterwards) = (true, true);
+            return copy;
+        }
     }
 
     /// <summary>
@@ -369,6 +384,15 @@ namespace Commander.Core.Cards
         /// <summary>For "Enchanted creature is ... named Legitimate Businessperson". Null for no new name.</summary>
         internal string NewNameOfHost { get; set; }
 
+        /// <summary>For "its name is the last chosen name".</summary>
+        internal bool NamesHostAsChosen { get; set; }
+
+        /// <summary>
+        /// For "As ~ becomes attached to a creature, choose ...", "As ~ is turned face up, ..." and "As ~ transforms into ...": what is done
+        /// when that happens to it, before anything else can. Nobody can respond to it.
+        /// </summary>
+        internal List<(TriggerType When, Effect Does)> AsHappens { get; } = new List<(TriggerType When, Effect Does)>();
+
         /// <summary>For "This spell costs {U} less to cast if ...".</summary>
         internal (ManaCost Less, Condition If)? ColoredCostsLess { get; set; }
 
@@ -404,9 +428,14 @@ namespace Commander.Core.Cards
             Activated.AddRange(other.Activated);
             Statics.AddRange(other.Statics);
             ManaOptions.AddRange(other.ManaOptions);
+            AsHappens.AddRange(other.AsHappens);
             ImplementedLines.AddRange(other.ImplementedLines);
             UnimplementedLines.AddRange(other.UnimplementedLines);
+            IsAboutExiledCard |= other.IsAboutExiledCard;
         }
+
+        /// <summary>For an ability that a token is given and that says "the exiled card": it means what was exiled to create the token (607.1d).</summary>
+        internal bool IsAboutExiledCard { get; set; }
 
         /// <summary>The same behavior with more abilities, for copies with exceptions.</summary>
         internal CardBehavior With(CardBehavior more)
@@ -430,6 +459,7 @@ namespace Commander.Core.Cards
                 CostsLessForStackTarget = CostsLessForStackTarget,
                 KeepsCounters = KeepsCounters,
                 NewNameOfHost = NewNameOfHost,
+                NamesHostAsChosen = NamesHostAsChosen,
                 NotedAsCast = NotedAsCast,
                 PlaysFromGraveyardIf = PlaysFromGraveyardIf,
                 NeedsOption = NeedsOption,

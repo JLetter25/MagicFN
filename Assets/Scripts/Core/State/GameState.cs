@@ -112,17 +112,24 @@ namespace Commander.Core.State
         public IEnumerable<PlayerState> LivingPlayers => Players.Where(p => !p.HasLost);
         public IEnumerable<CardInstance> Battlefield => Players.SelectMany(p => p.Battlefield);
 
-        /// <summary>The name that an Aura gives to the creature it is attached to, or null. Asked very often, so it makes no lists.</summary>
+        /// <summary>The name that an Aura, an Equipment or an earlier effect gives to a permanent, or null. Asked very often, so it makes no lists.</summary>
         internal string FindNewName(CardInstance card)
         {
+            var (found, when) = ((string)null, -1);
             foreach (var player in Players)
             {
                 foreach (var aura in player.Battlefield)
                 {
-                    if (aura.AttachedToId == card.InstanceId && aura.Face.Behavior.NewNameOfHost is string name) return name;
+                    if (aura.AttachedToId != card.InstanceId || aura.Timestamp <= when) continue;
+                    var behavior = aura.Face.Behavior;
+                    if ((behavior.NewNameOfHost ?? (behavior.NamesHostAsChosen ? aura.ChosenName : null)) is string name) (found, when) = (name, aura.Timestamp);
                 }
             }
-            return null;
+            foreach (var effect in MutableContinuousEffects)
+            {
+                if (effect.Change.Name != null && effect.Timestamp > when && effect.Affects(card)) (found, when) = (effect.Change.Name, effect.Timestamp);
+            }
+            return found;
         }
 
         // The rest is the engine's place in the rules between two decisions.
@@ -131,6 +138,9 @@ namespace Commander.Core.State
         internal bool HasTakenTurnBasedActions { get; set; }
         internal int NextPriorityPlayerId { get; set; }
         internal bool CleanupNeedsPriority { get; set; }
+
+        /// <summary>What a player has to do because something has just happened, before anything else. See <see cref="Cards.CardBehavior.AsHappens"/>.</summary>
+        internal Queue<(int PlayerId, Func<IEnumerable<ChoiceRequest>> Do)> AsItHappened { get; } = new Queue<(int, Func<IEnumerable<ChoiceRequest>>)>();
 
         /// <summary>What waits until somebody has decided about it. The first one comes first.</summary>
         internal List<HeldEvent> HeldEvents { get; } = new List<HeldEvent>();
@@ -271,7 +281,7 @@ namespace Commander.Core.State
         {
             Restarts++;
             foreach (var player in Players) player.Restart(Rules.StartingLife);
-            (Combat, PendingChoice, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, DecisionType.None, 0);
+            (Combat, PendingChoice, Resolving, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, null, DecisionType.None, 0);
             (TurnNumber, ActivePlayerId, StartingPlayerId, LastActivePlayerId, LastNormalTurnPlayerId, NextPriorityPlayerId, Step) = (0, 0, 0, -1, 0, 0, TurnStep.Setup);
             (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, IsExtraTurn, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false, false);
             (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null);
@@ -286,6 +296,16 @@ namespace Commander.Core.State
             ChosenSubstitutes.Clear();
             Touch();
         }
+
+        /// <summary>The spell or ability that resolves right now, or null.</summary>
+        internal StackItem Resolving { get; set; }
+
+        /// <summary>"Spells and abilities your opponents control can't cause you to sacrifice permanents": whether what resolves now cannot make a player do that.</summary>
+        /// <param name="player">Who would do it.</param>
+        /// <param name="what">"discard", "sacrifice" or "exile".</param>
+        /// <param name="card">Which card it would be, or null for any.</param>
+        internal bool IsKeptFrom(PlayerState player, string what, CardInstance card = null) => Resolving is StackItem item && FindRules(RuleType.CannotMakeYou, player).Any(r => r.Ability.Rule.Keyword == what &&
+            (r.Ability.Rule.OnlyOwnTriggers ? item.ControllerId == player.PlayerId && item.Ability is TriggeredAbility : item.ControllerId != player.PlayerId) && (card == null || r.Fits(r.Ability.Rule.Cards, card)));
 
         internal void AddCard(CardInstance card)
         {
@@ -530,6 +550,9 @@ namespace Commander.Core.State
 
         /// <summary>The card whose ability exiled it, when the permanent only had that ability because of the card. See <see cref="Characteristics.FindOrigin"/>.</summary>
         internal (int CardId, int ZoneChanges)? Origin { get; set; }
+
+        /// <summary>The source is a token, and the card was exiled to create it. Only the ability that the token was given with that means it (607.5).</summary>
+        internal bool IsForToken { get; set; }
 
         /// <summary>For "until an opponent becomes the monarch", or null.</summary>
         internal System.Func<GameState, bool> IsOver { get; set; }

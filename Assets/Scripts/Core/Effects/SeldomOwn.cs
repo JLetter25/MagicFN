@@ -43,7 +43,7 @@ namespace Commander.Core.Effects
             {
                 new RuleChange(RuleType.CannotCast) { Player = Side.Any, OnlyPlayerIds = new[] { player.PlayerId } },
                 new RuleChange(RuleType.SeesTopOfLibrary) { Player = Side.You, ZoneOf = player.PlayerId },
-                new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Library, ZoneOf = player.PlayerId, OfAnyOwner = true, ForLands = true, ForSpells = true, SpendsAnyMana = true }
+                new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Library, ZoneOf = player.PlayerId, OfAnyOwner = true, ForLands = true, ForSpells = true, Spends = ManaUse.AnyColor }
             }) c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text) { Rule = rule }, Duration.EndOfTurn);
         }
 

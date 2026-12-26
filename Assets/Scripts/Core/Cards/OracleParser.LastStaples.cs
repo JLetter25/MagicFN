@@ -16,14 +16,6 @@ namespace Commander.Core.Cards
     // loyalty abilities that planeswalkers get, and what happens to a permanent because of how it was played.
     internal sealed partial class OracleParser
     {
-        // ---------------------------------------------------------------- The same in other words
-
-        private static readonly (Regex From, string To)[] LastRewords = new[]
-        {
-            // Where else would a discarded card be?
-            (@"^(Whenever (?:an opponent|a player|you) discards? a card, )exile (?:it|that card) from (?:their|your|that player's) graveyard\b", "$1exile that card")
-        }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
-
         // ---------------------------------------------------------------- Costs
 
         private static readonly Regex OfValueX = new Regex("^(?<verb>discard|sacrifice) (?<what>an? [a-z ]+?) with mana value X(?<other> other than ~)?$", Options);
@@ -193,7 +185,7 @@ namespace Commander.Core.Cards
                 var type = m.Groups["type"].Value.ToLowerInvariant();
                 return Once(m, null, false, new RuleChange(RuleType.PlayFromZone)
                 {
-                    Zone = ZoneType.Exile, OfAnyOwner = true, ForLands = true, ForSpells = true, SpendsAnyMana = true,
+                    Zone = ZoneType.Exile, OfAnyOwner = true, ForLands = true, ForSpells = true, Spends = ManaUse.AnyType,
                     Cards = new CardFilter($"cards you don't own with {type} counters") { Where = (card, c) => card.OwnerId != c.ControllerId && card.GetCounters(type) > 0 }
                 });
             }),
@@ -259,7 +251,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?<who>its controller|they) exiles? the top card of (?<whose>that [a-z]+)'s library face down(?<seen> after looking at them)?\. They may play that card for as long as it remains exiled\. Mana of any type can be spent to cast a spell this way\.", (p, m) =>
             {
                 var (who, whose) = (p.ParsePlayers(m.Groups["who"].Value), p.ParsePlayers("that player"));
-                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true, KnownTo = m.Groups["seen"].Success ? who : null }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, SpendsAnyMana = true });
+                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true, KnownTo = m.Groups["seen"].Success ? who : null }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, Spends = ManaUse.AnyType });
             }),
             new Rule(@"Search your library for (?<what>an? [^.]+?) and cast that card without paying its mana cost\. Then shuffle\.", (p, m) =>
             {

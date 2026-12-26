@@ -114,10 +114,12 @@ namespace Commander.Core.Effects
 
         /// <summary>For "whenever ... this turn". Otherwise it triggers once.</summary>
         public bool IsRepeated { get; internal set; }
-        public bool IsOnlyThisTurn { get; internal set; }
 
-        /// <summary>For "until your next turn, whenever ...".</summary>
-        internal bool IsUntilYourNextTurn { get; set; }
+        /// <summary>For "whenever ... this turn" and "until your next turn, whenever ...". One that waits for a certain moment is permanent.</summary>
+        public Duration Lasts { get; internal set; } = Duration.Permanent;
+
+        /// <summary>The turn in which it was set up.</summary>
+        internal int Turn { get; set; }
 
         /// <summary>Set for one ability that waits for several events: the same object for all of them. The first one uses it up.</summary>
         internal object Shared { get; set; }
@@ -140,8 +142,17 @@ namespace Commander.Core.Effects
         /// <summary>For events that happen to certain cards. Null for the beginning of a step.</summary>
         public CardSet Cards { get; set; }
         public bool IsRepeated { get; set; }
-        public bool IsOnlyThisTurn { get; set; }
-        public bool IsUntilYourNextTurn { get; set; }
+        public bool IsOnlyThisTurn
+        {
+            get => Lasts == Duration.EndOfTurn;
+            set => Lasts = value ? Duration.EndOfTurn : Duration.Permanent;
+        }
+
+        /// <summary>See <see cref="DelayedTrigger.Lasts"/>.</summary>
+        internal Duration Lasts { get; set; } = Duration.Permanent;
+
+        /// <summary>For "whenever ... this combat". There may be another combat phase in the same turn.</summary>
+        internal bool IsOnlyThisCombat { get; set; }
 
         /// <summary>Whether "that player" and the like mean what happens then, even if the event is not about a permanent.</summary>
         internal bool KeepsNewEvent { get; set; }
@@ -155,7 +166,7 @@ namespace Commander.Core.Effects
         /// <summary>The same trigger with something else to do.</summary>
         public SetUpTrigger With(Func<Effect, Effect> change) => new SetUpTrigger(_text, _when, change(_effect))
         {
-            Cards = Cards, IsRepeated = IsRepeated, IsOnlyThisTurn = IsOnlyThisTurn, IsUntilYourNextTurn = IsUntilYourNextTurn, KeepsNewEvent = KeepsNewEvent, OrWhen = OrWhen, Targets = Targets
+            Cards = Cards, IsRepeated = IsRepeated, Lasts = Lasts, IsOnlyThisCombat = IsOnlyThisCombat, KeepsNewEvent = KeepsNewEvent, OrWhen = OrWhen, Targets = Targets
         };
 
         protected override void Apply(EffectContext context)
@@ -169,6 +180,12 @@ namespace Commander.Core.Effects
                 {
                     OnlyToPlayers = _when.OnlyToPlayers, OrToPlaneswalkers = _when.OrToPlaneswalkers, Player = _when.Player, Fits = _when.Fits
                 };
+            }
+            if (IsOnlyThisCombat)
+            {
+                var combat = context.State.Combat;
+                if (combat == null) return;
+                when = when.AndOnly((_, c) => c.State.Combat == combat);
             }
             var shared = OrWhen.Length == 0 ? null : new object();
             foreach (var one in OrWhen.Prepend(when))
@@ -185,8 +202,8 @@ namespace Commander.Core.Effects
                         HasOwnTargets = Targets.Length > 0
                     },
                     IsRepeated = IsRepeated,
-                    IsOnlyThisTurn = IsOnlyThisTurn,
-                    IsUntilYourNextTurn = IsUntilYourNextTurn,
+                    Lasts = Lasts,
+                    Turn = context.State.TurnNumber,
                     Shared = shared
                 });
             }

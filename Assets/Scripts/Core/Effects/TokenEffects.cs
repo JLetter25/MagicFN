@@ -38,17 +38,19 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Whenever you attack, for each opponent, create a creature token that's tapped and attacking that player."</summary>
-    public sealed class CreateAttackerForEachOpponent : SimpleEffect
+    public sealed class CreateAttackerForEachOpponent : Effect
     {
         private readonly Models.CardDefinition _token;
         public CreateAttackerForEachOpponent(Models.CardDefinition token) => _token = token;
 
-        protected override void Apply(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             context.Selected.Clear();
             foreach (var opponent in PlayerSet.Opponents.Find(context))
             {
-                foreach (var id in context.Game.CreateTokens(context.ControllerId, _token, 1, true))
+                var created = new List<int>();
+                foreach (var request in context.CreateTokens(context.ControllerId, _token, 1, isTapped: true, created)) yield return request;
+                foreach (var id in created)
                 {
                     context.Game.PutIntoAttack(id, GameTarget.Player(opponent.PlayerId));
                     context.Selected.Add(id);
@@ -79,7 +81,10 @@ namespace Commander.Core.Effects
             var count = _count.Evaluate(context);
             if (!(Who.Find(context).FirstOrDefault() is PlayerState player)) yield break;
             List<CardInstance> FindArmies() => player.Battlefield.Where(c => c.IsCreature && c.Effective.HasType("Army")).ToList();
-            if (FindArmies().Count == 0) context.Game.CreateTokens(player.PlayerId, Tokens.Creature(_type + " Army", 0, 0, new[] { "B" }), 1, false);
+            if (FindArmies().Count == 0)
+            {
+                foreach (var request in context.CreateTokens(player.PlayerId, Tokens.Creature(_type + " Army", 0, 0, new[] { "B" }), 1)) yield return request;
+            }
             var armies = FindArmies();
             if (armies.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose an Army.", armies, "Choose {0}");

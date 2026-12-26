@@ -20,6 +20,10 @@ namespace Commander.Core.Engine
         private void Trigger(TriggerEvent happened)
         {
             Record(happened);
+            foreach (var (when, does) in happened.Card?.Face.Behavior.AsHappens ?? NothingToDo)
+            {
+                if (when == happened.Type && happened.Card.Zone == ZoneType.Battlefield && !happened.Card.Effective.HasLostAbilities) ((IGameEffects)this).DoAsItHappens(happened.Card, does);
+            }
             FireDelayedTriggers(happened);
             var sources = State.Battlefield.Concat(State.Emblems).ToList();
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
@@ -29,16 +33,55 @@ namespace Commander.Core.Engine
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield && !happened.Card.IsEmblem) sources.Add(happened.Card);
             foreach (var source in sources)
             {
-                foreach (var ability in source.Effective.Triggers)
+                var looks = source.Effective;
+                for (var i = 0; i < looks.Triggers.Count; i++)
                 {
+                    var ability = looks.Triggers[i];
                     // Abilities of cards in graveyards only work there, except for those on what has just happened to the card itself.
                     if ((ability.Zone == ZoneType.Graveyard) != (source.Zone == ZoneType.Graveyard) && (source != happened.Card || ability.Zone == ZoneType.Graveyard)) continue;
                     if (ability.Zone == ZoneType.Hand || (ability.Zone == ZoneType.Exile ? source.Zone != ZoneType.Exile : source.Zone == ZoneType.Exile && source != happened.Card)) continue;
                     if (source.Zone == ZoneType.Command && !source.IsEmblem && source != happened.Card && !ability.IsAlsoInCommandZone) continue;
-                    if (IsTriggered(ability, source, happened)) AddTrigger(ability, source, happened);
+                    if (IsTriggered(ability, source, happened, looks.FindGrant(i))) AddTrigger(ability, source, happened);
                 }
             }
         }
+
+        private static readonly List<(TriggerType When, Effect Does)> NothingToDo = new List<(TriggerType When, Effect Does)>();
+
+        void IGameEffects.DoAsItHappens(CardInstance card, Effect does)
+        {
+            var moves = card.ZoneChangeCount;
+            State.AsItHappened.Enqueue((card.ControllerId, () => card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == moves ? does.Run(ContextOf(card, card.ControllerId)) : Enumerable.Empty<ChoiceRequest>()));
+        }
+
+        void IGameEffects.DoAtOnce(int playerId, IEnumerable<ChoiceRequest> what)
+        {
+            // It can depend on what already waits.
+            if (State.AsItHappened.Count > 0)
+            {
+                State.AsItHappened.Enqueue((playerId, () => what));
+                return;
+            }
+            var doing = what.GetEnumerator();
+            if (doing.MoveNext()) State.AsItHappened.Enqueue((playerId, () => GoOn(doing)));
+        }
+
+        /// <summary>The rest of something that has stopped at a question.</summary>
+        private static IEnumerable<ChoiceRequest> GoOn(IEnumerator<ChoiceRequest> doing)
+        {
+            do yield return doing.Current;
+            while (doing.MoveNext());
+        }
+
+        /// <summary>For "As this Aura is turned face up, you may attach it to a creature." It comes before everything else, and nobody can respond.</summary>
+        IEnumerable<ChoiceRequest> IGameEffects.DoWhatHappened()
+        {
+            while (State.AsItHappened.Count > 0) foreach (var request in State.AsItHappened.Dequeue().Do()) yield return request;
+        }
+
+        /// <summary>For what a card does by itself, without the stack.</summary>
+        private EffectContext ContextOf(CardInstance card, int controllerId) =>
+            new EffectContext(this, new StackItem(State.NextId++, StackItemKind.Ability, controllerId, card) { SourceSnapshot = new CardSnapshot(card) }, Array.Empty<GameTarget>());
 
         private void AddTrigger(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
         {
@@ -85,7 +128,11 @@ namespace Commander.Core.Engine
             return replacement.CausedBy.MatchesSnapshot(happened.Snapshot, new EffectContext(State, source, source.ControllerId));
         }
 
-        private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
+        /// <param name="ability">The ability.</param>
+        /// <param name="source">What has it.</param>
+        /// <param name="happened">What has happened.</param>
+        /// <param name="grant">When something gave the ability to the source, or 0 for its own. The same ability given twice has its own limit each time.</param>
+        private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened, int grant)
         {
             var when = ability.When;
             var type = when.Type == TriggerType.OpponentCastsSpell ? TriggerType.CastSpell
@@ -116,7 +163,7 @@ namespace Commander.Core.Engine
             }
             if (when.Fits?.Invoke(happened, context) == false || (ability.DoneOnce != null && context.WasDone(ability.DoneOnce))) return false;
             return FitsHistory(when, source, happened, context) && EffectContext.ForEvent(State, source, happened).Allows(ability) &&
-                   (!when.IsOncePerMoment || IsNewMoment(ability, when, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability.SharedLimit ?? ability));
+                   (!when.IsOncePerMoment || IsNewMoment(ability, when, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(grant == 0 ? ability.SharedLimit ?? ability : (ability.SharedLimit ?? ability, grant)));
         }
 
         private static bool FitsSubject(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)
@@ -126,7 +173,8 @@ namespace Commander.Core.Engine
                 case TriggerSubject.Source: return happened.Card == source;
                 case TriggerSubject.Attached: return happened.Card != null && happened.Card.InstanceId == source.AttachedToId;
                 // What left a graveyard may be anywhere now, and look like something else there.
-                case TriggerSubject.Matching: return happened.Card != null && !happened.IsUnknown && (when.Type == TriggerType.LeavesGraveyard
+                // A creature whose own ability triggered as it entered may be gone by the time that ability is put on the stack.
+                case TriggerSubject.Matching: return happened.Card != null && !happened.IsUnknown && (when.Type == TriggerType.LeavesGraveyard || when.Type == TriggerType.CausesTrigger
                     ? when.Cards.MatchesSnapshot(happened.Snapshot, context) : when.Cards.Matches(happened.Card, context));
                 // "Whenever you attack" happens once per combat, and has no card.
                 default: return when.Type != TriggerType.Attacks || happened.Card == null;
@@ -190,19 +238,30 @@ namespace Commander.Core.Engine
             ReportCausedTrigger(trigger, item);
         }
 
-        /// <summary>For "whenever a creature attacking causes a triggered ability of that creature to trigger". What that sets off goes on top of the ability.</summary>
+        /// <summary>
+        /// For "whenever a creature attacking causes a triggered ability of that creature to trigger", and the same for one that enters. What that sets
+        /// off goes on top of the ability.
+        /// </summary>
         /// <param name="trigger">What has just triggered.</param>
         /// <param name="item">The ability on the stack, or null if it had no legal target.</param>
         private void ReportCausedTrigger(PendingTrigger trigger, StackItem item)
         {
-            var (source, happened) = (trigger.Source, trigger.Event);
-            if (happened?.Type != TriggerType.Attacks || trigger.Memory != null || source.Zone != ZoneType.Battlefield || !source.IsCreature) return;
-            // "Whenever you attack" has no card, and "whenever one or more creatures attack" only one of them.
-            var isOwnAttack = happened.Card == source || ((happened.Card == null || trigger.Ability.When.IsOncePerMoment) && !source.AttackTarget.IsNone);
-            if (isOwnAttack) Trigger(new TriggerEvent(TriggerType.CausesTrigger) { Card = source, PlayerId = source.ControllerId, Item = item });
+            var (source, happened, when) = (trigger.Source, trigger.Event, trigger.Ability.When);
+            if (happened == null || trigger.Memory != null || !IsOwnDoing()) return;
+            Trigger(new TriggerEvent(TriggerType.CausesTrigger) { Card = source, Snapshot = trigger.SourceSnapshot, PlayerId = trigger.ControllerId, Item = item, Cause = happened.Type });
+
+            bool IsOwnDoing()
+            {
+                if (happened.Type == TriggerType.Attacks && (source.Zone != ZoneType.Battlefield || !source.IsCreature)) return false;
+                if (happened.Card == source) return happened.Type == TriggerType.Attacks || happened.Type == TriggerType.EntersBattlefield;
+                // "Whenever you attack" has no card, and "whenever one or more creatures attack" only one of them.
+                if (happened.Type == TriggerType.Attacks) return (happened.Card == null || when.IsOncePerMoment) && !source.AttackTarget.IsNone;
+                // The same for "whenever one or more creatures you control enter".
+                return happened.Type == TriggerType.EntersBattlefield && when.IsOncePerMoment && happened.Moment != null && when.Cards?.Matches(source, new EffectContext(State, source, trigger.ControllerId)) == true &&
+                    State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Moment == happened.Moment && e.Card == source);
+            }
         }
 
-        /// <summary>Tells permanents that something targets them, which is what ward waits for.</summary>
         /// <summary>Only casting, activating and triggering count, and not copies or new targets.</summary>
         private void ReportCrime(StackItem item)
         {
@@ -213,13 +272,20 @@ namespace Commander.Core.Engine
             if (isCrime) Trigger(new TriggerEvent(TriggerType.CommitsCrime) { PlayerId = item.ControllerId });
         }
 
-        private void TriggerTargets(StackItem item)
+        /// <summary>The targets of a spell or ability. A card that has moved is another object, so how often it has done that counts as well.</summary>
+        private static List<(GameTarget Target, int Moves)> FindAims(StackItem item) => item.Targets.Select((t, i) => (t, i < item.TargetZoneChanges.Count ? item.TargetZoneChanges[i] : 0)).ToList();
+
+        /// <summary>Tells players and permanents that something targets them, which is what ward waits for.</summary>
+        /// <param name="item">What targets them.</param>
+        /// <param name="before">What it had as targets already, when they were changed. Those do not become targets again. Null for something new.</param>
+        private void TriggerTargets(StackItem item, IReadOnlyCollection<(GameTarget Target, int Moves)> before = null)
         {
-            foreach (var id in item.Targets.Where(t => t.PlayerId != null).Select(t => t.PlayerId.Value).Distinct())
+            var targets = FindAims(item).Where(t => before?.Contains(t) != true).Select(t => t.Target).ToList();
+            foreach (var id in targets.Where(t => t.PlayerId != null).Select(t => t.PlayerId.Value).Distinct())
             {
                 Trigger(new TriggerEvent(TriggerType.PlayerBecomesTarget) { PlayerId = item.ControllerId, DoneTo = id, Item = item });
             }
-            foreach (var id in item.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct())
+            foreach (var id in targets.Where(t => t.CardId != null).Select(t => t.CardId.Value).Distinct())
             {
                 var card = State.GetCard(id);
                 if (card.Zone == ZoneType.Stack) Trigger(new TriggerEvent(TriggerType.SpellBecomesTarget) { Card = card, PlayerId = item.ControllerId, Item = item });
@@ -236,7 +302,7 @@ namespace Commander.Core.Engine
         private IEnumerable<ChoiceRequest> Resolve(StackItem item)
         {
             var card = State.GetCard(item.SourceCardId);
-            _resolving = item;
+            State.Resolving = item;
             item.LegalTargets = FindLegalTargets(item, card);
             // Without a legal target, a bestowed spell becomes a creature again (702.103e).
             if (item.Kind == StackItemKind.Spell && card.IsBestowed && item.LegalTargets.All(t => t.IsNone)) card.CurrentFaceIndex = 0;
@@ -279,9 +345,10 @@ namespace Commander.Core.Engine
                     if (!ask.IsYes) card.Ends.Remove(end);
                 }
                 FinishSpell(card, item);
+                // It stays on the stack until its controller has decided what happens to it instead.
+                if (State.IsMoveOpen) yield return null;
             }
-            State.MutableStack.Remove(item);
-            State.Touch();
+            TakeOffStack(item);
             if (item.Ability is TriggeredAbility done && done.When.Type == TriggerType.ChapterReached && done.When.Chapter == (item.SourceSnapshot?.Face ?? card.Face).Behavior.LastChapter)
             {
                 Trigger(new TriggerEvent(TriggerType.FinalChapterResolves) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = item.ControllerId });
@@ -351,12 +418,21 @@ namespace Commander.Core.Engine
             }).ToList();
         }
 
+        /// <summary>A spell can still be copied after it has left the stack, so what it was there is written down (707.10).</summary>
+        private void TakeOffStack(StackItem item)
+        {
+            if (State.MutableStack.Remove(item) && item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId) is CardInstance card && card.Zone == ZoneType.Stack)
+            {
+                item.LastLooks = (card.CurrentFaceIndex, card.ChosenType);
+            }
+            State.Touch();
+        }
+
         /// <summary>For something that is countered or has no legal targets.</summary>
         private void RemoveFromStack(StackItem item, bool isCountered, string text, ZoneType destination = ZoneType.Graveyard, bool hasLostTargets = false, int cardsAbove = 0)
         {
             Raise(new StackItemRemoved(item, isCountered, hasLostTargets), text);
-            State.MutableStack.Remove(item);
-            State.Touch();
+            TakeOffStack(item);
             var card = State.GetCard(item.SourceCardId);
             if (item.Kind != StackItemKind.Spell || card.HasLeftGame) return;
             if (card.IsToken) RemoveCopy(card);
@@ -367,7 +443,7 @@ namespace Commander.Core.Engine
         {
             if (item == null) return;
             if (item.Kind == StackItemKind.Spell && (item.CannotBeCountered || IsSure(item) || State.GetCard(item.SourceCardId).HasKeyword(Keyword.CannotBeCountered) ||
-                State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => !r.Ability.Rule.IsOnlyNext && (!r.Ability.Rule.OnlyBySpells || (_resolving?.Kind == StackItemKind.Spell && r.Fits(r.Ability.Rule.OtherCards, State.GetCard(_resolving.SourceCardId)))) && r.Fits(r.Ability.Rule.Cards, State.GetCard(item.SourceCardId)))))
+                State.FindRules(RuleType.SpellsCannotBeCountered, State.GetPlayer(item.ControllerId)).Any(r => !r.Ability.Rule.IsOnlyNext && (!r.Ability.Rule.OnlyBySpells || (State.Resolving?.Kind == StackItemKind.Spell && r.Fits(r.Ability.Rule.OtherCards, State.GetCard(State.Resolving.SourceCardId)))) && r.Fits(r.Ability.Rule.Cards, State.GetCard(item.SourceCardId)))))
             {
                 WriteLog($"{item.Name} can't be countered.");
                 return;

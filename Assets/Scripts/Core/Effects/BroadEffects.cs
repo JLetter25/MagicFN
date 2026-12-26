@@ -103,6 +103,7 @@ namespace Commander.Core.Effects
             c.Game.MoveCards(player.Library.Concat(player.Graveyard).Except(kept).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             var fromGraveyard = kept.Where(o => o.Zone == ZoneType.Graveyard).Select(o => o.InstanceId).ToList();
             if (fromGraveyard.Count > 0) c.Game.MoveCards(fromGraveyard, ZoneType.Library, isInOrder: true);
+            if (c.State.IsMoveOpen) yield return null;
             c.Game.ArrangeLibraryTop(player.PlayerId, kept.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList());
         }
 
@@ -123,7 +124,7 @@ namespace Commander.Core.Effects
         /// <summary>"Put a creature card from among the milled cards onto the battlefield under your control."</summary>
         public static IEnumerable<ChoiceRequest> PutMilled(EffectContext c, CardFilter filter)
         {
-            var cards = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).ToList();
+            var cards = c.FindSelected().Where(o => filter.Matches(o, c)).ToList();
             if (cards.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card enters under your control?", cards, "Take {0}");
             yield return ask;

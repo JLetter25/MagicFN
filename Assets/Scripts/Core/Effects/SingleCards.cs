@@ -66,7 +66,7 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> Braids(EffectContext c)
         {
-            var own = c.Controller.Battlefield.Where(o => PermanentTypes.Any(o.Effective.HasType) && !o.IsBattle).ToList();
+            var own = c.Controller.Battlefield.Where(o => PermanentTypes.Any(o.Effective.HasType) && !o.IsBattle && o.CanBeSacrificed).ToList();
             if (own.Count == 0) yield break;
             var ask = Pick(c, c.Controller, "sacrifice a permanent?", own, "Sacrifice {0}", "Sacrifice nothing");
             yield return ask;
@@ -76,7 +76,7 @@ namespace Commander.Core.Effects
             var (gone, losers) = (new List<int>(), new List<PlayerState>());
             foreach (var opponent in OpponentsOf(c))
             {
-                var options = opponent.Battlefield.Where(o => types.Any(o.Effective.HasType)).ToList();
+                var options = opponent.Battlefield.Where(o => types.Any(o.Effective.HasType) && o.CanBeSacrificed).ToList();
                 var answer = options.Count == 0 ? null : Pick(c, opponent, $"sacrifice a permanent that shares a type ({string.Join(", ", types)}), or lose 2 life and {c.Controller.Name} draws a card?", options, "Sacrifice {0}", "Lose 2 life");
                 if (answer != null) yield return answer;
                 if (answer?.CardId != null) gone.Add(answer.CardId.Value);
@@ -137,7 +137,7 @@ namespace Commander.Core.Effects
             var gone = new List<CardInstance>();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                var options = player.Battlefield.Where(o => o.IsCreature).ToList();
+                var options = player.Battlefield.Where(o => o.IsCreature && o.CanBeSacrificed).ToList();
                 if (options.Count == 0) continue;
                 var ask = Pick(c, player, "sacrifice a creature.", options, "Sacrifice {0}");
                 yield return ask;
@@ -176,7 +176,7 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> PutMilledIntoHand(EffectContext c, Func<CardInstance, bool> fits, int count, bool isOptional)
         {
-            var milled = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Graveyard && fits(o)).ToList();
+            var milled = c.FindSelected().Where(fits).ToList();
             for (var i = 0; i < count && milled.Count > 0; i++)
             {
                 var ask = Pick(c, c.Controller, "put a card into your hand.", milled, "Take {0}", isOptional ? "Take nothing more" : null);
@@ -411,7 +411,7 @@ namespace Commander.Core.Effects
                 yield break;
             }
             foreach (var request in new Mill(PlayerSet.You, count) { SelectsCards = true }.Run(c)) yield return request;
-            var total = c.Selected.Sum(id => c.State.GetCard(id).ManaValue);
+            var total = c.FindSelected().Sum(o => o.ManaValue);
             if (total > 0) c.Game.ChangeLife(opponent.PlayerId, -total);
         }
 
@@ -610,10 +610,12 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"For each creature your opponents control, create a 4/4 ... Each of those tokens fights a different one of those creatures."</summary>
-        public static void EzurisPredation(EffectContext c, CardDefinition token)
+        public static IEnumerable<ChoiceRequest> EzurisPredation(EffectContext c, CardDefinition token)
         {
             var theirs = c.State.Battlefield.Where(o => o.IsCreature && o.ControllerId != c.ControllerId).ToList();
-            var tokens = c.Game.CreateTokens(c.ControllerId, token, theirs.Count, false).Select(c.State.GetCard).ToList();
+            var created = new List<int>();
+            foreach (var request in c.CreateTokens(c.ControllerId, token, theirs.Count, created: created)) yield return request;
+            var tokens = created.Select(c.State.GetCard).ToList();
             for (var i = 0; i < Math.Min(theirs.Count, tokens.Count); i++) new Fight(These(new[] { tokens[i] }), These(new[] { theirs[i] })).Run(c).ToList();
         }
 
@@ -623,7 +625,7 @@ namespace Commander.Core.Effects
             c.Game.Destroy(Ids(all));
             if (c.State.IsMoveOpen) yield return null;
             var count = all.Count(o => !o.IsToken && o.Zone != ZoneType.Battlefield);
-            if (count > 0) c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), count, true);
+            foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), count, isTapped: true)) yield return request;
         }
 
         public static IEnumerable<ChoiceRequest> ThawDarkDepths(EffectContext c)
@@ -634,7 +636,7 @@ namespace Commander.Core.Effects
             if (c.Source.Zone == ZoneType.Battlefield) yield break;
             var token = Tokens.Creature("Avatar", 20, 20, new[] { "B" }, "Flying, indestructible", new[] { "Legendary" });
             token.Name = "Marit Lage";
-            c.Game.CreateTokens(c.ControllerId, token, 1, false);
+            foreach (var request in c.CreateTokens(c.ControllerId, token, 1)) yield return request;
         }
 
         public static IEnumerable<ChoiceRequest> Terastodon(EffectContext c, CardDefinition token)
@@ -642,7 +644,8 @@ namespace Commander.Core.Effects
             var targets = Enumerable.Range(0, 3).SelectMany(i => CardSet.Target(i).Find(c)).Distinct().Select(o => (Card: o, o.ControllerId)).ToList();
             c.Game.Destroy(Ids(targets.Select(t => t.Card)));
             if (c.State.IsMoveOpen) yield return null;
-            c.Game.CreateTokens(targets.Where(t => t.Card.Zone == ZoneType.Graveyard || (t.Card.IsToken && t.Card.Zone != ZoneType.Battlefield)).GroupBy(t => t.ControllerId).Select(g => (g.Key, token, g.Count(), false)).ToList());
+            var found = targets.Where(t => t.Card.Zone == ZoneType.Graveyard || (t.Card.IsToken && t.Card.Zone != ZoneType.Battlefield)).GroupBy(t => t.ControllerId).Select(g => (g.Key, g.Count())).ToList();
+            foreach (var request in c.CreateTokens(token, found)) yield return request;
         }
 
         // ---------------------------------------------------------------- Permanents that come and go
@@ -653,7 +656,8 @@ namespace Commander.Core.Effects
             if (target == null) yield break;
             var player = c.State.GetPlayer(target.ControllerId);
             c.Game.MoveCard(target.InstanceId, ZoneType.Hand);
-            var lands = player.Battlefield.Where(o => o.Effective.HasType("Land")).ToList();
+            if (c.State.IsMoveOpen) yield return null;
+            var lands = player.Battlefield.Where(o => o.Effective.HasType("Land") && o.CanBeSacrificed).ToList();
             if (lands.Count == 0) yield break;
             var ask = Pick(c, player, "sacrifice a land to copy this spell?", lands, "Sacrifice {0}", "Sacrifice nothing");
             yield return ask;
@@ -753,7 +757,9 @@ namespace Commander.Core.Effects
             yield return ask;
             var card = c.State.GetCard(ask.CardId.Value);
             foreach (var request in c.Game.DiscardByEffect(c.ControllerId, new[] { card.InstanceId })) yield return request;
-            if (!c.Remember(c.Source).Counters.TryGetValue("chorus", out var n) || n < 4) yield break;
+            if (c.State.IsMoveOpen) yield return null;
+            // The card is found where it went, but not on top of a library (400.7j).
+            if (!c.Remember(c.Source).Counters.TryGetValue("chorus", out var n) || n < 4 || !EffectContext.IsPublic(card.Zone)) yield break;
             foreach (var request in new CastNow(These(new[] { card })).Run(c)) yield return request;
         }
 
@@ -806,7 +812,7 @@ namespace Commander.Core.Effects
             var drew = opponents.Count(o => c.State.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == o.PlayerId) >= 2);
             var lands = opponents.Count(o => c.State.History.Count(e => e.Type == TriggerType.EntersBattlefield && e.PlayerId == o.PlayerId && e.Card.Effective.HasType("Land")) >= 2);
             foreach (var request in Draws.Take(c, c.ControllerId, drew)) yield return request;
-            if (lands > 0) c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), lands, false);
+            foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), lands)) yield return request;
         }
 
         public static IEnumerable<ChoiceRequest> Selvala(EffectContext c)
@@ -860,7 +866,7 @@ namespace Commander.Core.Effects
             foreach (var _ in fortune)
             {
                 foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
-                c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), 1, false);
+                foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), 1)) yield return request;
             }
         }
 
@@ -869,8 +875,14 @@ namespace Commander.Core.Effects
             var that = PlayerSet.TriggerPlayer.Find(c).FirstOrDefault();
             if (that == null) yield break;
             bool HasMost(Func<PlayerState, int> count) => c.State.LivingPlayers.All(o => o == that || count(o) < count(that));
-            if (HasMost(o => o.Hand.Count)) foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
-            if (HasMost(o => o.Battlefield.Count(card => card.Effective.HasType("Land")))) c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), 1, false);
+            if (HasMost(o => o.Hand.Count))
+            {
+                foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
+            }
+            if (HasMost(o => o.Battlefield.Count(card => card.Effective.HasType("Land"))))
+            {
+                foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), 1)) yield return request;
+            }
             if (HasMost(o => o.Life)) c.Game.ChangeLife(c.ControllerId, 3);
         }
 
@@ -926,16 +938,18 @@ namespace Commander.Core.Effects
                     yield break;
                 }
             }
-            c.Game.CreateTokens(c.ControllerId, token, 1, false);
+            foreach (var request in c.CreateTokens(c.ControllerId, token, 1)) yield return request;
         }
 
-        public static void UginTheIneffable(EffectContext c, CardDefinition token)
+        public static IEnumerable<ChoiceRequest> UginTheIneffable(EffectContext c, CardDefinition token)
         {
             var card = c.Controller.Library.FirstOrDefault();
             if (card != null) c.Game.ExileFaceDown(new[] { card.InstanceId }, c.ControllerId);
             var count = card?.ZoneChangeCount;
-            var created = c.Game.CreateTokens(c.ControllerId, token, 1, false).Select(c.State.GetCard).ToList();
-            if (card == null) return;
+            var made = new List<int>();
+            foreach (var request in c.CreateTokens(c.ControllerId, token, 1, created: made)) yield return request;
+            var created = made.Select(c.State.GetCard).ToList();
+            if (card == null) yield break;
             var back = new Act(x =>
             {
                 if (card.Zone == ZoneType.Exile && card.ZoneChangeCount == count) x.Game.MoveCard(card.InstanceId, ZoneType.Hand);
@@ -958,7 +972,7 @@ namespace Commander.Core.Effects
             var gone = new List<CardInstance>();
             while (gone.Count < c.Trigger.Amount)
             {
-                var options = player.Battlefield.Except(gone).ToList();
+                var options = player.Battlefield.Where(o => o.CanBeSacrificed).Except(gone).ToList();
                 if (options.Count == 0) break;
                 var ask = Pick(c, player, $"sacrifice a permanent ({gone.Count + 1} of {c.Trigger.Amount}).", options, "Sacrifice {0}");
                 yield return ask;
@@ -1063,7 +1077,7 @@ namespace Commander.Core.Effects
             var card = c.State.GetCard(ask.CardId.Value);
             c.Game.ExileFaceDown(new[] { card.InstanceId });
             CardOrders.PutOnBottomAtRandom(c, cards.Where(o => o != card));
-            if (card.Zone == ZoneType.Exile) c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = false, SpendsAnyMana = true, Duration = Duration.Permanent });
+            if (card.Zone == ZoneType.Exile) c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = false, Spends = ManaUse.AnyType, Duration = Duration.Permanent });
         }
     }
 }

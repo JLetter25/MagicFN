@@ -292,7 +292,6 @@ namespace Commander.Core.Cards
                 var lose = win == null ? null : p.ParseWhenYouDo(m.Groups["lose"].Value);
                 return lose == null ? null : new FlipCoin(win, lose);
             }),
-            new Rule(@"Mill a card\. You may play that card this turn\.", (p, m) => new Sequence(new Mill(PlayerSet.You, 1) { SelectsCards = true }, new AllowPlaying(CardSet.Selected, Duration.EndOfTurn))),
             new Rule(@"You may sacrifice an? (?<what>[A-Za-z ]+)\. If you do, (?<then>(?:mill (?:#) cards\. You may put .+? from among them|flip a coin\.) .+)", (p, m) =>
             {
                 var cost = p.ParseCost("Sacrifice a " + m.Groups["what"].Value);

@@ -227,7 +227,7 @@ namespace Commander.Core.Engine
             // The "when defeated" ability still needs the battle, and the last chapter still needs the Saga.
             if (card.IsBattle && card.Defense <= 0 && !HasOpenTrigger(card, TriggerType.Defeated)) return StateBasedAction.ZeroDefense;
             if (HasChapters(card) && card.GetCounters(CounterType.Lore) >= card.Face.Behavior.LastChapter &&
-                !HasOpenTrigger(card, TriggerType.ChapterReached))
+                !HasOpenTrigger(card, TriggerType.ChapterReached) && !card.HasKeyword(Keyword.CannotBeSacrificed))
             {
                 return StateBasedAction.SagaFinished;
             }
@@ -342,6 +342,8 @@ namespace Commander.Core.Engine
             }
             State.Touch();
             foreach (var (player, _) in losers) Trigger(new TriggerEvent(TriggerType.LosesGame) { PlayerId = player.PlayerId });
+            // Abilities of what belongs to them leave the game too, even when somebody else controls it (ruling of Share the Spoils).
+            State.PendingTriggers.RemoveAll(t => t.Event?.Type == TriggerType.LosesGame && losers.Any(l => l.Player.PlayerId == t.Source.OwnerId));
             foreach (var (player, _) in losers) RemoveFromGame(player);
             PassOnMonarchy();
             PassOnInitiative();
@@ -386,11 +388,14 @@ namespace Commander.Core.Engine
             State.Touch();
             UpdateControl();
 
-            foreach (var item in State.Stack.Where(i => i.ControllerId == player.PlayerId).ToList())
+            // A spell that an effect gave them goes back to whoever had it before, too.
+            foreach (var item in State.Stack.Where(i => i.TakenBy.RemoveAll(id => State.GetPlayer(id).HasLost) > 0).ToList()) LetCardFollow(item);
+            foreach (var item in State.Stack.Where(i => State.GetPlayer(i.ControllerId).HasLost).ToList())
             {
                 var source = State.GetCard(item.SourceCardId);
-                if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) MoveCard(source, ZoneType.Exile);
-                State.MutableStack.Remove(item);
+                if (item.Kind == StackItemKind.Spell && !source.HasLeftGame && !source.IsToken) MoveCard(source, ZoneType.Exile);
+                else if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) RemoveCopy(source);
+                TakeOffStack(item);
             }
             MoveTogether(player.Battlefield.Concat(FindPhasedOut().Where(c => c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
             State.Miracles.RemoveAll(m => m.Card.HasLeftGame);

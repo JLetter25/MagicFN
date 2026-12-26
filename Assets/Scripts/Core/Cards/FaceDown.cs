@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Commander.Core.Effects;
 using Commander.Core.Models;
@@ -46,16 +47,29 @@ namespace Commander.Core.Cards
 #pragma warning disable UAL0010, UAL0013 // They never change.
         private static readonly CardDefinition Plain = CreateDefinition("");
         private static readonly CardDefinition Warded = CreateDefinition(Ward);
+        private static readonly CardDefinition Cyberman = CreateDefinition("", FindTypeLine(SpecialFace.FaceDownCyberman));
+        private static readonly CardDefinition Horror = CreateDefinition("", FindTypeLine(SpecialFace.FaceDownHorror));
         private static readonly CardDefinition Forest = new CardDefinition { Id = "face-down-land", OracleId = "face-down-land", Name = LandName, Layout = "normal", TypeLine = "Land — Forest", OracleText = "({T}: Add {G}.)" };
 #pragma warning restore UAL0010, UAL0013
 
-        private static CardDefinition CreateDefinition(string text) => new CardDefinition
+        private static CardDefinition CreateDefinition(string text, string typeLine = "Creature") => new CardDefinition
         {
-            Id = "face-down", OracleId = "face-down", Name = Name, Layout = "normal", TypeLine = "Creature", OracleText = text, Power = "2", Toughness = "2"
+            Id = "face-down", OracleId = "face-down", Name = Name, Layout = "normal", TypeLine = typeLine, OracleText = text, Power = "2", Toughness = "2"
         };
 
+        /// <summary>What a card is that lies face down because of an effect that says so.</summary>
+        internal static string FindTypeLine(int faceIndex) => faceIndex == SpecialFace.FaceDownCyberman ? "Artifact Creature — Cyberman" : faceIndex == SpecialFace.FaceDownHorror ? "Creature — Horror" : "Creature";
+
+        /// <summary>The face for "a 2/2 Cyberman artifact creature". Null for something else that an effect lists.</summary>
+        internal static int? FindFace(string words)
+        {
+            var isSame = words.TrimEnd('s').Equals("2/2 Cyberman artifact creature", StringComparison.OrdinalIgnoreCase);
+            return isSame ? SpecialFace.FaceDownCyberman : words.TrimEnd('s').Equals("2/2 Horror creature", StringComparison.OrdinalIgnoreCase) ? SpecialFace.FaceDownHorror : (int?)null;
+        }
+
         /// <summary>What others may know of such a card. It is the same for all of them, so that not even a number tells which card it is.</summary>
-        public static CardDefinition GetPublicDefinition(CardCharacteristics face) => face.Name == LandName ? Forest : face.OracleText.Length > 0 ? Warded : Plain;
+        public static CardDefinition GetPublicDefinition(CardCharacteristics face) =>
+            face.Name == LandName ? Forest : face.OracleText.Length > 0 ? Warded : face.HasType("Cyberman") ? Cyberman : face.HasType("Horror") ? Horror : Plain;
 
         /// <summary>It has only this one ability, but with morph it can still be turned face up (708.7).</summary>
         internal static CardBehavior CreateForest(CardCharacteristics front)

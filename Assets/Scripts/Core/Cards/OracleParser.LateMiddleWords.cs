@@ -187,7 +187,7 @@ namespace Commander.Core.Cards
                 if (m.Groups["cost"].Success && extra == null) return null;
                 return Only(m, new RuleChange(RuleType.PlayFromZone)
                 {
-                    Player = Side.You, Zone = ZoneType.Exile, OnlyExiledWithIt = true, OnlyOwnCards = m.Groups["own"].Success, ForSpells = true, ForLands = m.Groups["cards"].Success, Cards = spells?.Filter, SpendsAnyMana = m.Groups["any"].Success,
+                    Player = Side.You, Zone = ZoneType.Exile, OnlyExiledWithIt = true, OnlyOwnCards = m.Groups["own"].Success, ForSpells = true, ForLands = m.Groups["cards"].Success, Cards = spells?.Filter, Spends = FindManaUse(m.Groups["any"].Value),
                     Extra = extra, Gift = m.Groups["counter"].Success ? new ManaGift { Counter = m.Groups["counter"].Value.ToLowerInvariant() } : null
                 });
             }),

@@ -141,7 +141,7 @@ namespace Commander.Core.Cards
         /// <summary>The sentence that begins it, as something that <see cref="_who"/> does.</summary>
         private static readonly Rule[] PileRules =
         {
-            new Rule(@"(?<all>(?:look at|reveal|exile)s? (?:the top|cards from the top) .+)", (p, m) => p.OpensPile(m.Groups["all"].Value)),
+            new Rule(@"(?<all>(?:look at|reveal|exile)s? (?:the top|(?:(?:that many|X) )?cards from the top) .+)", (p, m) => p.OpensPile(m.Groups["all"].Value)),
             // "That player puts that card onto the battlefield": it is under that player's control.
             new Rule(@"(?<all>(?:put|shuffle)s? .+)", (p, m) => p.IsYou || !p._scope.HasPile ? null : p.ParsePileMove(m.Groups["all"].Value, isByOwner: true))
         };
@@ -221,7 +221,7 @@ namespace Commander.Core.Cards
             {
                 if (_scope.Permission == null) return null;
                 if (pays.Groups["life"].Success) _scope.Permission.PaysLifeInstead = true;
-                else _scope.Permission.SpendsAnyMana = true;
+                else _scope.Permission.Spends = FindManaUse(text);
                 return new Nothing();
             }
             if (text.Equals("repeat this process", StringComparison.OrdinalIgnoreCase)) return _scope.CanRepeat ? new Act(c => c.Repeats = true) : null;
@@ -372,7 +372,7 @@ namespace Commander.Core.Cards
                 : when[0].EndsWith("your next end step", StringComparison.Ordinal) ? Duration.UntilYourNextEndStep : when[0].Contains("end of your next turn") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn;
             return _scope.Permission = new AllowPlaying(new CardSet("the cards that are left", c => c.Selected.Select(c.State.GetCard)), duration)
             {
-                OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase), IsFree = match.Groups["free"].Success, SpendsAnyMana = match.Groups["any"].Success, Spells = filter, Most = most
+                OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase), IsFree = match.Groups["free"].Success, Spends = FindManaUse(match.Groups["any"].Value), Spells = filter, Most = most
             };
         }
 

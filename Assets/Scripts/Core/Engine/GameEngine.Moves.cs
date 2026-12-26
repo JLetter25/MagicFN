@@ -92,8 +92,8 @@ namespace Commander.Core.Engine
         /// a commander may go to the command zone instead of a hand or library, and of several effects that send a card somewhere
         /// else than to the graveyard its controller chooses one.
         /// </summary>
-        private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null) =>
-            Begin(new CardMove(cards, destination, moment) { ToBottom = toBottom, FaceIndex = faceIndex, ControllerId = controllerId });
+        private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null, MoveCause cause = MoveCause.Other) =>
+            Begin(new CardMove(cards, destination, moment) { ToBottom = toBottom, FaceIndex = faceIndex, ControllerId = controllerId, Cause = cause });
 
         private HeldQuestion FindQuestion(CardMove move)
         {
@@ -179,7 +179,10 @@ namespace Commander.Core.Engine
             // What did something else to a card, as it was before anything moves.
             var causes = moves.Where(m => m.By?.Source.Source != null).Select(m => (m.Card, By: m.By.Source, Before: new CardSnapshot(m.By.Source.Source), Was: new CardSnapshot(m.Card))).ToList();
             var parts = moves.Select(m => (m.To, m.ToBottom, Cards: m.Card.MergedCards.Append(m.Card).ToList())).ToList();
-            foreach (var (card, to, toBottom, _) in moves) Relocate(card, to, toBottom, move.FaceIndex, move.ControllerId ?? card.OwnerId, moment: moment);
+            foreach (var (card, to, toBottom, _) in moves)
+            {
+                Relocate(card, to, toBottom, move.FaceIndex, move.ControllerId ?? card.OwnerId, moment: moment, cause: move.IsDiscard && move.OnTop.Contains(card) ? MoveCause.DiscardedUnseen : move.Cause);
+            }
             if (move.CardsAbove > 0) foreach (var (card, _, _, _) in moves.Where(m => m.Card.Zone == ZoneType.Library)) PutUnder(card, move.CardsAbove);
             foreach (var part in move.ToCommandZone.Where(p => p.Value).Select(p => p.Key).Where(p => p.Zone == ZoneType.Hand || p.Zone == ZoneType.Library).ToList())
             {
@@ -208,10 +211,10 @@ namespace Commander.Core.Engine
             State.Touch();
         }
 
-        private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null, object moment = null)
+        private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null, object moment = null, MoveCause cause = MoveCause.Other)
         {
             var from = card.Zone;
-            var before = new CardSnapshot(card);
+            var before = new CardSnapshot(card) { Cause = cause };
             State.Moves.Add((before, from, destination));
             var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? before : null;
             RevealFaceDown(card, destination);
@@ -231,7 +234,7 @@ namespace Commander.Core.Engine
             if (card.IsToken && destination == ZoneType.Battlefield) Raise(new TokenCreated(card.InstanceId, controllerId));
             else Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
             if (snapshot != null) Trigger(new TriggerEvent(TriggerType.LeavesGraveyard) { Card = card, Snapshot = snapshot, PlayerId = card.OwnerId, Moment = moment });
-            if (destination == ZoneType.Exile && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoExile) { Card = card, PlayerId = card.OwnerId, Moment = moment ?? _resolving, CameFrom = from });
+            if (destination == ZoneType.Exile && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoExile) { Card = card, PlayerId = card.OwnerId, Moment = moment ?? State.Resolving, CameFrom = from });
             if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield || from == ZoneType.Merged });
             // All cards of a merged permanent go where it goes (731.3).
             foreach (var part in parts) Relocate(part, destination, toBottom, 0, part.OwnerId, moment: moment);
@@ -344,7 +347,7 @@ namespace Commander.Core.Engine
         {
             if (spell.CastingOption == Keyword.Buyback) yield return new Detour(ZoneType.Hand, $"Return it to {whose} hand (buyback)") { Kind = Keyword.Buyback, Worth = 1, Log = $"{card.Name} returns to its owner's hand." };
             // "Your graveyard" and "from your hand": not for a card of somebody else.
-            if (spell.CastFrom == ZoneType.Hand && card.OwnerId == spell.ControllerId && (card.HasKeyword(Keyword.Rebound) || IsGivenRebound(spell, card)))
+            if (spell.IsFromHandOf(spell.ControllerId) && (card.HasKeyword(Keyword.Rebound) || IsGivenRebound(spell, card)))
             {
                 yield return new Detour(ZoneType.Exile, "Exile it, so that you may cast it once more in your next upkeep (rebound)") { Kind = Keyword.Rebound, Worth = 1, Log = $"{card.Name} rebounds.", Then = c => ReboundLater(c, spell.ControllerId) };
             }
@@ -430,7 +433,7 @@ namespace Commander.Core.Engine
             {
                 var own = cards.Where(c => c.OwnerId == player.PlayerId && !c.IsToken && !c.HasLeftGame && c.Zone == zone).ToList();
                 if (CardOrders.CountNames(own) < 2 || (zone == ZoneType.Graveyard && !State.IsOrderNoticed(player.PlayerId, zone))) continue;
-                var order = new OpenOrder(player.PlayerId, zone, isBottom, _resolving?.Name);
+                var order = new OpenOrder(player.PlayerId, zone, isBottom, State.Resolving?.Name);
                 foreach (var card in own) order.Add(card);
                 State.OpenOrders.Add(order);
             }

@@ -119,6 +119,7 @@ namespace Commander.Core.Effects
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which permanent goes back to its owner's hand? Your other nonland permanents go into their owners' libraries.", player.Battlefield, "Return {0}");
                     yield return ask;
                     c.Game.MoveCard(ask.CardId.Value, ZoneType.Hand);
+                    if (c.State.IsMoveOpen) yield return null;
                 }
                 var rest = player.Battlefield.Where(o => !o.Effective.HasType("Land")).ToList();
                 c.Game.MoveCards(rest.Select(o => o.InstanceId).ToList(), ZoneType.Library);
@@ -317,7 +318,7 @@ namespace Commander.Core.Effects
             if (left.Count == 0) yield break;
             var third = WhichPlayer(c, left, "who creates two Treasure tokens?");
             yield return third;
-            c.Game.CreateTokens(third.Value, Tokens.FindArtifact("Treasure"), 2, false);
+            foreach (var request in c.CreateTokens(third.Value, Tokens.FindArtifact("Treasure"), 2)) yield return request;
         }
 
         /// <summary>For Master of Ceremonies.</summary>
@@ -340,8 +341,13 @@ namespace Commander.Core.Effects
             foreach (var choice in chosen.GroupBy(o => o.Choice).OrderBy(g => g.Key))
             {
                 var players = choice.SelectMany(o => new[] { c.ControllerId, o.PlayerId }).ToList();
-                if (choice.Key == 2) foreach (var id in players) foreach (var request in Draws.Take(c, id, 1)) yield return request;
-                else c.Game.CreateTokens(players.GroupBy(id => id).Select(g => (g.Key, choice.Key == 0 ? Tokens.FindArtifact("Treasure") : Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" }), g.Count(), false)).ToList());
+                if (choice.Key == 2)
+                {
+                    foreach (var id in players) foreach (var request in Draws.Take(c, id, 1)) yield return request;
+                    continue;
+                }
+                var token = choice.Key == 0 ? Tokens.FindArtifact("Treasure") : Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" });
+                foreach (var request in c.CreateTokens(token, players.GroupBy(id => id).Select(g => (g.Key, g.Count())))) yield return request;
             }
         }
 
@@ -432,7 +438,7 @@ namespace Commander.Core.Effects
             }
             c.Game.DealDamage(c.Source.InstanceId, c.State.Battlefield.Where(o => o.IsCreature).Select(o => GameTarget.Card(o.InstanceId)).ToList(), damage);
             if (c.State.IsMoveOpen) yield return null;
-            c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), treasures, false);
+            foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), treasures)) yield return request;
         }
 
         /// <summary>For Pippin: protection from the card type of the controller's choice.</summary>

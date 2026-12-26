@@ -183,7 +183,29 @@ namespace Commander.Core.Cards
             var mill = Regex.Match(text, "^(?:you )?mill (?<times>twice )?that many cards$", Options);
             if (mill.Success)
             {
-                return (game, c, _, __, amount) => game.MoveCards(c.Controller.Library.Take(game.FindMillCount(c.ControllerId, amount * (mill.Groups["times"].Success ? 2 : 1))).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
+                return (game, c, _, __, amount) => game.Mill(c.Controller.Library.Take(game.FindMillCount(c.ControllerId, amount * (mill.Groups["times"].Success ? 2 : 1))).Select(o => o.InstanceId).ToList());
+            }
+            if (Regex.IsMatch(text, "^an opponent of your choice gains control of (?:it|~)$", Options)) return (game, c, _, __, ___) => game.DoAsItHappens(c.Source, new Script(LastMiddleScripts.GiveToOpponent));
+            var radiates = Regex.Match(text, @"^remove that many (?<type>[^ ]+) counters from (?:it|~), then give each player a rad counter for each \k<type> counter removed this way$", Options);
+            if (radiates.Success)
+            {
+                return (game, c, _, __, amount) =>
+                {
+                    var count = Math.Min(amount, c.Source.GetCounters(radiates.Groups["type"].Value));
+                    if (count <= 0) return;
+                    game.AddCounters(c.Source.InstanceId, radiates.Groups["type"].Value, -count);
+                    foreach (var player in c.State.LivingPlayers.ToList()) game.AddPlayerCounters(player.PlayerId, CounterType.Rad, count);
+                };
+            }
+            var draw = Regex.Match(text, "^(?:you|~'s controller) and that player each draw (?:that many cards|(?<half>half) that many cards, rounded (?<round>up|down))$", Options);
+            if (draw.Success)
+            {
+                return (game, c, _, target, amount) =>
+                {
+                    var count = !draw.Groups["half"].Success ? amount : draw.Groups["round"].Value.Equals("up", StringComparison.OrdinalIgnoreCase) ? (amount + 1) / 2 : amount / 2;
+                    var both = new PlayerSet("both players", o => o.State.TurnOrderFrom(o.State.ActivePlayerId).Where(p => p.PlayerId == o.ControllerId || p.PlayerId == target.PlayerId));
+                    if (count > 0) game.DoAsItHappens(c.Source, new DrawCards(both, count));
+                };
             }
             return null;
         }

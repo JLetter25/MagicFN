@@ -104,8 +104,7 @@ namespace Commander.Core.Effects
         {
             (context.Prevented, context.PreventedAmount) = (now.Prevented, amount);
             if (ThenOnlyFrom != null && !now.Prevented.Fits(ThenOnlyFrom, now)) return;
-            // Nobody has to decide anything for the effects that the parser allows here.
-            foreach (var _ in Then.Run(context)) { }
+            context.Game.DoAtOnce(context.ControllerId, Then.Run(context));
         }
 
         private static Condition ThisCombat(GameState state)

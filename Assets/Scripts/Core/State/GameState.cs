@@ -514,14 +514,16 @@ namespace Commander.Core.State
     /// </summary>
     internal sealed class HeldMove
     {
-        public HeldMove(IEnumerable<CardInstance> cards, object moment)
+        public HeldMove(IEnumerable<CardInstance> cards, object moment, MoveCause cause)
         {
             Cards = cards.Select(c => (c, c.ZoneChangeCount)).ToList();
             Moment = moment;
+            Cause = cause;
         }
 
         public IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Cards { get; }
         public object Moment { get; }
+        public MoveCause Cause { get; }
 
         /// <summary>The players who want to put no more cards on a library.</summary>
         public List<int> Done { get; } = new List<int>();

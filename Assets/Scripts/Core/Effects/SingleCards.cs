@@ -213,7 +213,7 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> PutMilledIntoHand(EffectContext c, Func<CardInstance, bool> fits, int count, bool isOptional)
         {
-            var milled = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Graveyard && fits(o)).ToList();
+            var milled = c.FindSelected().Where(fits).ToList();
             for (var i = 0; i < count && milled.Count > 0; i++)
             {
                 var ask = Pick(c, c.Controller, "put a card into your hand.", milled, "Take {0}", isOptional ? "Take nothing more" : null);
@@ -448,7 +448,7 @@ namespace Commander.Core.Effects
                 yield break;
             }
             foreach (var request in new Mill(PlayerSet.You, count) { SelectsCards = true }.Run(c)) yield return request;
-            var total = c.Selected.Sum(id => c.State.GetCard(id).ManaValue);
+            var total = c.FindSelected().Sum(o => o.ManaValue);
             if (total > 0) c.Game.ChangeLife(opponent.PlayerId, -total);
         }
 
@@ -769,7 +769,8 @@ namespace Commander.Core.Effects
             yield return ask;
             var card = c.State.GetCard(ask.CardId.Value);
             foreach (var request in c.Game.DiscardByEffect(c.ControllerId, new[] { card.InstanceId })) yield return request;
-            if (!c.Remember(c.Source).Counters.TryGetValue("chorus", out var n) || n < 4) yield break;
+            // The card is found where it went, but not on top of a library (400.7j).
+            if (!c.Remember(c.Source).Counters.TryGetValue("chorus", out var n) || n < 4 || !EffectContext.IsPublic(card.Zone)) yield break;
             foreach (var request in new CastNow(These(new[] { card })).Run(c)) yield return request;
         }
 

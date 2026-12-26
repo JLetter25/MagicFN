@@ -25,16 +25,18 @@ namespace Commander.Core.Cards
         private static Func<EffectContext, IEnumerable<CardSnapshot>> FindMoved(string how, CardFilter filter, bool isOwn)
         {
             how = how.ToLowerInvariant();
-            bool Fits(ZoneType from, ZoneType to)
+            // Something may exile what would go to a graveyard. It was destroyed, sacrificed, milled or discarded all the same.
+            bool Fits(CardSnapshot card, ZoneType to)
             {
                 switch (how.Substring(0, 4))
                 {
                     case "exil": return to == ZoneType.Exile;
-                    // Something may exile what would go to a graveyard. It was destroyed all the same.
-                    case "dest":
-                    case "sacr": return from == ZoneType.Battlefield && (to == ZoneType.Graveyard || to == ZoneType.Exile);
-                    case "mill": return from == ZoneType.Library && to == ZoneType.Graveyard;
-                    case "disc": return from == ZoneType.Hand && to == ZoneType.Graveyard;
+                    case "dest": return card.Cause == MoveCause.Destroyed;
+                    case "sacr": return card.Cause == MoveCause.Sacrificed;
+                    // As long as everybody can still see it (701.17c).
+                    case "mill": return card.Cause == MoveCause.Milled && EffectContext.IsPublic(to);
+                    // Of a card that nobody has seen, only that it was one is known (701.9c).
+                    case "disc": return card.Cause == MoveCause.Discarded || (card.Cause == MoveCause.DiscardedUnseen && filter.Text == "card");
                     case "retu": return to == ZoneType.Hand;
                     default: return to == (how.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Battlefield);
                 }
@@ -42,7 +44,7 @@ namespace Commander.Core.Cards
             bool IsPaid(CostKind kind) => how.StartsWith("exil", StringComparison.Ordinal) ? kind == CostKind.Exile || kind == CostKind.ExileFromGraveyard || kind == CostKind.ExilePermanent
                 : how.StartsWith("sacr", StringComparison.Ordinal) ? kind == CostKind.Sacrifice : how.StartsWith("disc", StringComparison.Ordinal) && kind == CostKind.Discard;
             // What was paid for it was done "this way" as well.
-            return c => c.MovedCards.Where(m => Fits(m.From, m.To)).Select(m => m.Card).Concat((c.Item?.PaidCards ?? Array.Empty<(CostKind, CardSnapshot)>()).Where(p => IsPaid(p.Kind)).Select(p => p.Card))
+            return c => c.MovedCards.Where(m => Fits(m.Card, m.To)).Select(m => m.Card).Concat((c.Item?.PaidCards ?? Array.Empty<(CostKind, CardSnapshot)>()).Where(p => IsPaid(p.Kind)).Select(p => p.Card))
                 .Where(s => (!how.Contains("your hand") || s.OwnerId == c.ControllerId) && (!isOwn || s.ControllerId == c.ControllerId) && filter.MatchesSnapshot(s, c));
         }
 

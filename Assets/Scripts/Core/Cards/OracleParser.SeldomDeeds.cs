@@ -94,7 +94,7 @@ namespace Commander.Core.Cards
                 });
             }
             if (OfThatEvent.IsMatch(text)) return _scope.ThatMuch;
-            if (OfYourSacrificed.IsMatch(text)) return new Amount(text, c => c.MovedCards.Where(o => o.From == ZoneType.Battlefield && o.To == ZoneType.Graveyard && o.Card.ControllerId == c.ControllerId).Sum(o => o.Card.Toughness));
+            if (OfYourSacrificed.IsMatch(text)) return new Amount(text, c => c.MovedCards.Where(o => o.Card.Cause == MoveCause.Sacrificed && o.Card.ControllerId == c.ControllerId).Sum(o => o.Card.Toughness));
             if (OfExiledSpell.IsMatch(text) && _isSpell && _scope.That == null) return new Amount(text, c => c.MovedCards.Where(o => o.From == ZoneType.Stack).Sum(o => o.Card.ManaValue));
             if (AmongThem.Match(text) is Match among && among.Success)
             {

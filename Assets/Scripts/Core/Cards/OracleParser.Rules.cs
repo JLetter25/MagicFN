@@ -345,6 +345,8 @@ namespace Commander.Core.Cards
             if (when.Length == 0 || (match.Groups["until"].Success && match.Groups["when"].Success)) return null;
             var phrase = match.Groups["cards"].Value.ToLowerInvariant();
             var isAmong = phrase.Contains("spells from among");
+            // "Mill a card. You may play that card this turn."
+            if (phrase == "that card" || phrase == "those cards") MentionMilled();
             var cards = isAmong || phrase == "cards exiled this way" ? OtherCards() : ParseCards(phrase);
             if (cards == null) return null;
             var duration = when.EndsWith("your next end step", StringComparison.Ordinal) ? Duration.UntilYourNextEndStep : when.Contains("as long as") ? Duration.Permanent : when.Contains("your next turn") ? when.Contains("end of") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn : Duration.EndOfTurn;
@@ -359,6 +361,14 @@ namespace Commander.Core.Cards
 
         /// <summary>For "from among them", which never means this card itself. Null if nothing before says which cards they are.</summary>
         private CardSet OtherCards() => _scope.It?.Text == CardSet.Source.Text ? null : _scope.It;
+
+        /// <summary>The cards that were milled are the ones that are meant, unless others were mentioned since then.</summary>
+        private void MentionMilled()
+        {
+            if (_scope.Milled.Mill == null || _scope.Milled.Before != _scope.It) return;
+            _scope.Milled.Mill.SelectsCards = true;
+            _scope.Mention(CardSet.Selected);
+        }
 
         /// <summary>"You may cast it without paying its mana cost", which happens right away.</summary>
         private Effect ParseFreeCast(string text)
@@ -384,11 +394,7 @@ namespace Commander.Core.Cards
                 if (spells == null || match.Groups["if"].Success) return null;
                 filter = spells.Value.Filter;
                 var from = match.Groups["from"].Value.ToLowerInvariant();
-                if (from.StartsWith("among", StringComparison.Ordinal) && _scope.Milled.Mill != null && _scope.Milled.Before == _scope.It)
-                {
-                    _scope.Milled.Mill.SelectsCards = true;
-                    _scope.Mention(CardSet.Selected);
-                }
+                if (from.StartsWith("among", StringComparison.Ordinal)) MentionMilled();
                 cards = from.StartsWith("among", StringComparison.Ordinal) ? OtherCards()
                     : CardSet.All(new CardFilter("cards") { Side = Side.You }, from == "your hand" ? ZoneType.Hand : ZoneType.Graveyard);
             }

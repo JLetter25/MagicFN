@@ -97,7 +97,7 @@ namespace Commander.Core.Cards
             if (AttacksAlone.IsMatch(text)) return new Condition(text, c => c.State.Combat is CombatState combat && combat.Attackers.Count == 1 && combat.Attackers[0].CardId == c.Source.InstanceId);
             if (WereCreature.IsMatch(text)) return new Condition(text, c => (c.Trigger?.Snapshot ?? c.Item?.SourceSnapshot)?.Looks.HasType("Creature") == true);
             match = MilledOne.Match(text);
-            if (match.Success && ParseType(match.Groups["what"].Value) is string type) return new Condition(text, c => c.MovedCards.Any(o => o.From == ZoneType.Library && o.To == ZoneType.Graveyard && o.Card.Looks.HasType(type)));
+            if (match.Success && ParseType(match.Groups["what"].Value) is string type) return new Condition(text, c => c.Milled.Any(o => o.Looks.HasType(type)));
             match = CastWithOption.Match(text);
             if (match.Success)
             {

@@ -259,10 +259,10 @@ namespace Commander.Core.Effects
         /// <summary>One card of each kind from among those that were milled.</summary>
         public static IEnumerable<ChoiceRequest> TakeEach(EffectContext c, IReadOnlyList<CardFilter> kinds, bool toHand)
         {
-            var (milled, taken) = (c.Selected.Select(c.State.GetCard).ToList(), new List<CardInstance>());
+            var (milled, taken) = (c.FindSelected(), new List<CardInstance>());
             foreach (var kind in kinds)
             {
-                var options = milled.Where(o => (o.Zone == ZoneType.Graveyard || o.Zone == ZoneType.Exile) && kind.Matches(o, c)).Except(taken).ToList();
+                var options = milled.Where(o => kind.Matches(o, c)).Except(taken).ToList();
                 if (options.Count == 0) continue;
                 var ask = Ask(c, $"which {kind.Text} do you put {(toHand ? "into your hand" : "onto the battlefield")}?", options, "Take {0}", "None");
                 yield return ask;
@@ -275,7 +275,7 @@ namespace Commander.Core.Effects
         /// <summary>For Shadow Kin.</summary>
         public static IEnumerable<ChoiceRequest> BecomeMilled(EffectContext c)
         {
-            var options = c.Selected.Select(c.State.GetCard).Where(o => (o.Zone == ZoneType.Graveyard || o.Zone == ZoneType.Exile) && o.GetFace(0).HasType("Creature")).ToList();
+            var options = c.FindSelected().Where(o => o.GetFace(0).HasType("Creature")).ToList();
             if (options.Count == 0) yield break;
             var ask = Ask(c, "which creature card do you exile, to become a copy of it?", options, "Exile {0}", "None");
             yield return ask;

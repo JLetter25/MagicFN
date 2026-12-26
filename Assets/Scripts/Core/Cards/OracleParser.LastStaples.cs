@@ -16,14 +16,6 @@ namespace Commander.Core.Cards
     // loyalty abilities that planeswalkers get, and what happens to a permanent because of how it was played.
     internal sealed partial class OracleParser
     {
-        // ---------------------------------------------------------------- The same in other words
-
-        private static readonly (Regex From, string To)[] LastRewords = new[]
-        {
-            // Where else would a discarded card be?
-            (@"^(Whenever (?:an opponent|a player|you) discards? a card, )exile (?:it|that card) from (?:their|your|that player's) graveyard\b", "$1exile that card")
-        }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
-
         // ---------------------------------------------------------------- Costs
 
         private static readonly Regex OfValueX = new Regex("^(?<verb>discard|sacrifice) (?<what>an? [a-z ]+?) with mana value X(?<other> other than ~)?$", Options);

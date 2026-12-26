@@ -187,11 +187,11 @@ namespace Commander.Core.Cards
             {
                 var first = p.ParseSentence(m.Groups["first"].Value);
                 return first == null ? null : new Sequence(first, new ForEachOwnAmount(PlayerSet.Everyone,
-                    (o, c) => c.MovedCards.Count(x => x.From == ZoneType.Battlefield && x.To == ZoneType.Graveyard && x.Card.Looks.HasType("Creature") && x.Card.ControllerId == o.PlayerId), (o, n) => new LoseLife(o, n)));
+                    (o, c) => c.MovedCards.Count(x => x.Card.Cause == MoveCause.Destroyed && x.Card.Looks.HasType("Creature") && x.Card.ControllerId == o.PlayerId), (o, n) => new LoseLife(o, n)));
             }),
             new Rule(@"Each opponent discards a card, then each opponent who didn't discard a nonland card this way loses (?<n>\d+) life\.", (p, m) =>
                 new Sequence(new DiscardCards(PlayerSet.Opponents, 1), new LoseLife(new PlayerSet("each of those opponents", c => PlayerSet.Opponents.Find(c)
-                    .Where(o => !c.MovedCards.Any(x => x.From == ZoneType.Hand && x.Card.OwnerId == o.PlayerId && !x.Card.Looks.HasType("Land")))), int.Parse(m.Groups["n"].Value)))),
+                    .Where(o => !c.MovedCards.Any(x => x.Card.Cause == MoveCause.Discarded && x.Card.OwnerId == o.PlayerId && !x.Card.Looks.HasType("Land")))), int.Parse(m.Groups["n"].Value)))),
             new Rule(@"For each (?<what>[^.,]+?) (?<who>target player|target opponent) controls, create a token that's a copy of (?:it|that creature|that permanent)\.", (p, m) =>
             {
                 var filter = p.ParsePermanents(m.Groups["what"].Value);

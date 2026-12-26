@@ -38,18 +38,21 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        private IEnumerable<CardInstance> FindFor(PlayerState player, EffectContext context, List<int> among) =>
-            _filter.FindIn(_zone, context).Where(c => ((_zone != ZoneType.Hand && !IsFromOwn) || c.OwnerId == player.PlayerId) && among?.Contains(c.InstanceId) != false);
+        /// <param name="player">Who chooses.</param>
+        /// <param name="context">What has happened so far.</param>
+        /// <param name="among">What was found before, or null. Those cards can be somewhere else than expected, such as in exile after they were milled.</param>
+        private IEnumerable<CardInstance> FindFor(PlayerState player, EffectContext context, List<CardInstance> among) =>
+            (among == null ? _filter.FindIn(_zone, context) : _filter.FindAmong(among, context)).Where(c => (_zone != ZoneType.Hand && !IsFromOwn) || c.OwnerId == player.PlayerId);
 
         internal override bool IsPossible(EffectContext context)
         {
             var count = IsUpTo ? 0 : _count.Evaluate(context);
-            return count <= 0 || _who.Find(context).Any(p => FindFor(p, context, IsFromSelected ? context.Selected : null).Take(count).Count() == count);
+            return count <= 0 || _who.Find(context).Any(p => FindFor(p, context, IsFromSelected ? context.FindSelected() : null).Take(count).Count() == count);
         }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var among = IsFromSelected ? context.Selected.ToList() : null;
+            var among = IsFromSelected ? context.FindSelected() : null;
             context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {

@@ -156,6 +156,8 @@ namespace Commander.Core.Engine
                 case TriggerSubject.Attached: return happened.Card != null && happened.Card.InstanceId == source.AttachedToId;
                 // What left a graveyard may be anywhere now, and look like something else there.
                 // A creature whose own ability triggered as it entered may be gone by the time that ability is put on the stack.
+                // Of a card that nobody has seen nothing is known (701.9c).
+                case TriggerSubject.Matching when happened.IsUnseen: return false;
                 case TriggerSubject.Matching: return happened.Card != null && (when.Type == TriggerType.LeavesGraveyard || when.Type == TriggerType.CausesTrigger
                     ? when.Cards.MatchesSnapshot(happened.Snapshot, context) : when.Cards.Matches(happened.Card, context));
                 // "Whenever you attack" happens once per combat, and has no card.

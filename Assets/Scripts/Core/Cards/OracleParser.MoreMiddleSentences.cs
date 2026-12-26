@@ -626,8 +626,8 @@ namespace Commander.Core.Cards
                 const string milled = "the milled cards";
                 var mill = p.ParseSentence(m.Groups["mill"].Value);
                 var middle = m.Groups["middle"].Success ? p.ParseEffect(m.Groups["middle"].Value.Trim()) : new Sequence();
-                return mill == null || middle == null ? null : new Sequence(mill, new Act(c => c.RememberAs(milled, c.MovedCards.Where(o => o.From == ZoneType.Library).Select(o => o.Card.CardId))), middle,
-                    new AllowPlaying(new CardSet(milled, c => c.Recalled(milled).Select(c.State.GetCard).Where(o => o.Zone != ZoneType.Library && o.Zone != ZoneType.Hand)), Duration.EndOfTurn) { OnlySpells = true, Most = 1 });
+                return mill == null || middle == null ? null : new Sequence(mill, new Act(c => c.RememberAs(milled, c.FindMilled().Select(o => o.InstanceId))), middle,
+                    new AllowPlaying(new CardSet(milled, c => c.Recalled(milled).Select(c.State.GetCard).Where(o => EffectContext.IsPublic(o.Zone))), Duration.EndOfTurn) { OnlySpells = true, Most = 1 });
             }),
             new Rule(@"You may discard any number of cards\. If you do, (?<then>[^.]+)\.(?<keeps> Until end of turn, you don't lose this mana as steps and phases end\.)?", (p, m) =>
             {
@@ -752,11 +752,6 @@ namespace Commander.Core.Cards
                 {
                     foreach (var card in cards.Find(c).ToList()) c.Game.SetTapped(card.InstanceId, card.ControllerId != c.ControllerId);
                 }));
-            }),
-            new Rule(@"Choose up to one target (?<what>artifact or creature card in your graveyard)\. You get (?<gain>(?:\{E\})+)\. (?:Then )?you may pay an amount of \{E\} equal to that card's mana value\. If you do, return it from your graveyard to the battlefield\.", (p, m) =>
-            {
-                p._scope.Targets.Add(new TargetSpec("up to one target " + m.Groups["what"].Value, new CardFilter("artifact or creature card", "Artifact", "Creature") { Side = Side.You }, ZoneType.Graveyard) { IsOptional = true });
-                return new Script(c => MiddleScripts.JoltAwake(c, m.Groups["gain"].Length / 3));
             }),
             new Rule(@"(?<what>Target artifact creature)'s controller sacrifices it\. That player may search their library for (?<card>[^,.]+ card), put it onto the battlefield, then shuffle\.", (p, m) =>
             {

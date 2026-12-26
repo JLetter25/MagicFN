@@ -2785,6 +2785,8 @@ namespace Commander.Tests
                 "card for each opponent who has more cards in their hand than you."),
             Card("Contact Other Plane", "{3}{U}", "Instant",
                 "Roll a d20.\n1—9 | Draw two cards.\n10—19 | Scry 2, then draw two cards.\n20 | Scry 3, then draw three cards."),
+            Card("Containment Construct", "{2}", "Artifact Creature — Construct",
+                "Whenever you discard a card, you may exile that card from your graveyard. If you do, you may play that card this turn.", "2", "1"),
             Card("Containment Priest", "{1}{W}", "Creature — Human Cleric",
                 "Flash\nIf a nontoken creature would enter and it wasn't cast, exile it instead.", "2", "2"),
             Card("Contaminant Grafter", "{4}{G}", "Creature — Phyrexian Druid",
@@ -5911,6 +5913,9 @@ namespace Commander.Tests
             Card("Gornog, the Red Reaper", "{2}{R}", "Legendary Creature — Minotaur Warrior",
                 "Haste\nCowards can't block Warriors.\nWhenever one or more Warriors you control attack a player, target creature that player controls becomes a " +
                 "Coward.\nAttacking Warriors you control get +X/+0, where X is the number of Cowards your opponents control.", "2", "3"),
+            Card("Grab the Prize", "{1}{R}", "Sorcery",
+                "As an additional cost to cast this spell, discard a card.\nDraw two cards. If the discarded card wasn't a land card, Grab the Prize deals 2 " +
+                "damage to each opponent."),
             Card("Graf Rats", "{1}{B}", "Creature — Rat",
                 "At the beginning of combat on your turn, if you both own and control this creature and a creature named Midnight Scavengers, exile them, then " +
                 "meld them into Chittering Host.", "2", "1"),
@@ -8449,6 +8454,9 @@ namespace Commander.Tests
             Card("Malboro", "{4}{B}{B}", "Creature — Plant Horror",
                 "Bad Breath — When this creature enters, each opponent discards a card, loses 2 life, and exiles the top three cards of their library.\n" +
                 "Swampcycling {2} ({2}, Discard this card: Search your library for a Swamp card, reveal it, put it into your hand, then shuffle.)", "4", "4"),
+            Card("Malcolm, Alluring Scoundrel", "{1}{U}", "Legendary Creature — Siren Pirate",
+                "Flash\nFlying\nWhenever Malcolm deals combat damage to a player, put a chorus counter on it. Draw a card, then discard a card. If there are four " +
+                "or more chorus counters on Malcolm, you may cast the discarded card without paying its mana cost.", "2", "1"),
             Card("Malcolm, Keen-Eyed Navigator", "{2}{U}", "Legendary Creature — Siren Pirate",
                 "Flying\nWhenever one or more Pirates you control deal damage to your opponents, you create a Treasure token for each opponent dealt damage. (It's " +
                 "an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nPartner (You can have two commanders if both have partner.)", "2", "2"),
@@ -8851,6 +8859,8 @@ namespace Commander.Tests
                 "+1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)", "5", "5"),
             Card("Military Intelligence", "{1}{U}", "Enchantment",
                 "Whenever you attack with two or more creatures, draw a card."),
+            Card("Millikin", "{2}", "Artifact Creature — Construct",
+                "{T}, Mill a card: Add {C}. (Activate only as an instant. To mill a card, put the top card of your library into your graveyard.)", "0", "1"),
             Card("Mimic Vat", "{3}", "Artifact",
                 "Imprint — Whenever a nontoken creature dies, you may exile that card. If you do, return each other card exiled with this artifact to its owner's " +
                 "graveyard.\n{3}, {T}: Create a token that's a copy of a card exiled with this artifact. It gains haste. Exile it at the beginning of the next end " +
@@ -9145,6 +9155,9 @@ namespace Commander.Tests
             Card("Moonsnare Prototype", "{U}", "Artifact",
                 "{T}, Tap an untapped artifact or creature you control: Add {C}.\nChannel — {4}{U}, Discard this card: The owner of target nonland " +
                 "permanent puts it on their choice of the top or bottom of their library."),
+            Card("Moonstone, Harsh Mistress", "{3}{B}", "Legendary Creature — Human Doctor Villain",
+                "Flying\nWhenever you discard a card, you may exile that card from your graveyard. If you do, until the end of your next turn, you may play that " +
+                "card.", "2", "4"),
             Card("Moraug, Fury of Akoum", "{4}{R}{R}", "Legendary Creature — Minotaur Warrior",
                 "Each creature you control gets +1/+0 for each time it has attacked this turn.\nLandfall — Whenever a land you control enters, if it's your main " +
                 "phase, there's an additional combat phase after this phase. At the beginning of that combat, untap all creatures you control.", "6", "6"),
@@ -9156,6 +9169,9 @@ namespace Commander.Tests
                 "+2: Draw two cards, then put a card from your hand on the bottom of your library.\n−2: Create a blue Dog Illusion creature token with " +
                 "\"This token's power and toughness are each equal to twice the number of cards in your hand.\"\n−10: Exchange your hand and library, then " +
                 "shuffle. You get an emblem with \"You have no maximum hand size.\"", loyalty: 5),
+            Card("Moria Scavenger", "{1}{B}{R}", "Creature — Orc Rogue",
+                "Deathtouch, haste\n{T}, Discard a card: Draw a card. If the discarded card was a creature card, amass Orcs 1. (Put a +1/+1 counter on an Army you " +
+                "control. It's also an Orc. If you don't control an Army, create a 0/0 black Orc Army creature token first.)", "1", "4"),
             Card("Moritte of the Frost", "{2}{G}{U}{U}", "Legendary Snow Creature — Shapeshifter",
                 "Changeling (This card is every creature type.)\nYou may have Moritte enter as a copy of a permanent you control, except it's legendary and snow " +
                 "in addition to its other types and, if it's a creature, it enters with two additional +1/+1 counters on it and has changeling.", "0", "0"),
@@ -9968,6 +9984,9 @@ namespace Commander.Tests
             Card("Progenitor's Icon", "{3}", "Artifact",
                 "As this artifact enters, choose a creature type.\n{T}: Add one mana of any color.\n{T}: The next spell of the chosen type you cast this turn can " +
                 "be cast as though it had flash."),
+            Card("Progenitus", "{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}", "Legendary Creature — Hydra Avatar",
+                "Protection from everything\nIf Progenitus would be put into a graveyard from anywhere, reveal Progenitus and shuffle it into its owner's library " +
+                "instead.", "10", "10"),
             Card("Psychic Impetus", "{2}{U}", "Enchantment — Aura",
                 "Enchant creature\nEnchanted creature gets +2/+2 and is goaded. (It attacks each combat if able and attacks a player other than you if able.)\n" +
                 "Whenever enchanted creature attacks, you scry 2."),
@@ -10173,6 +10192,10 @@ namespace Commander.Tests
                 "Flying, trample\nAs Sin enters, remove all counters from any number of artifacts, creatures, and enchantments. Sin enters with X +1/+1 counters " +
                 "on it, where X is twice the number of counters removed this way.\nWhen Sin dies, put its counters on target creature you control, then shuffle " +
                 "this card into its owner's library.", "5", "5"),
+            Card("Smuggler's Surprise", "{G}", "Instant",
+                "Spree (Choose one or more additional costs.)\n+ {2} — Mill four cards. You may put up to two creature and/or land cards from among the milled " +
+                "cards into your hand.\n+ {4}{G} — You may put up to two creature cards from your hand onto the battlefield.\n+ {1} — Creatures you control with " +
+                "power 4 or greater gain hexproof and indestructible until end of turn."),
             Card("Sokrates, Athenian Teacher", "{1}{W}{U}", "Legendary Creature — Human Advisor",
                 "Defender\nSokrates has hexproof as long as it's untapped.\nSokratic Dialogue — {T}: Until end of turn, target creature gains \"If this creature " +
                 "would deal combat damage to a player, prevent that damage. This creature's controller and that player each draw half that many cards, rounded " +
@@ -10271,6 +10294,9 @@ namespace Commander.Tests
             Card("Synth Infiltrator", "{3}{U}{U}", "Artifact Creature — Synth",
                 "Improvise (Your artifacts can help cast this spell. Each artifact you tap after you're done activating mana abilities pays for {1}.)\nYou may " +
                 "have this creature enter as a copy of any creature on the battlefield, except it's a Synth artifact creature in addition to its other types.", "0", "0"),
+            Card("Tablet of Discovery", "{2}{R}", "Artifact",
+                "When this artifact enters, mill a card. You may play that card this turn. (To mill a card, put the top card of your library into your " +
+                "graveyard.)\n{T}: Add {R}.\n{T}: Add {R}{R}. Spend this mana only to cast instant and sorcery spells."),
             Card("Tajic, Legion's Edge", "{1}{R}{W}", "Legendary Creature — Human Soldier",
                 "Haste\nMentor (Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.)\nPrevent all noncombat " +
                 "damage that would be dealt to other creatures you control.\n{R}{W}: Tajic gains first strike until end of turn.", "3", "2"),
@@ -10368,6 +10394,9 @@ namespace Commander.Tests
             Card("The Rollercrusher Ride", "{X}{2}{R}", "Legendary Enchantment",
                 "Delirium — If a source you control would deal noncombat damage to a permanent or player while there are four or more card types among cards in " +
                 "your graveyard, it deals double that damage instead.\nWhen The Rollercrusher Ride enters, it deals X damage to each of up to X target creatures."),
+            Card("The Water Crystal", "{2}{U}{U}", "Legendary Artifact",
+                "Blue spells you cast cost {1} less to cast.\nIf an opponent would mill one or more cards, they mill that many cards plus four " +
+                "instead.\n{4}{U}{U}, {T}: Each opponent mills cards equal to the number of cards in your hand."),
             Card("Thirst for Meaning", "{2}{U}", "Instant",
                 "Draw three cards. Then discard two cards unless you discard an enchantment card."),
             Card("Thopter Foundry", "{W/B}{U}", "Artifact",

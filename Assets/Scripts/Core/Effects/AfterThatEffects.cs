@@ -34,7 +34,7 @@ namespace Commander.Core.Effects
             {
                 var before = c.MovedCards.Count();
                 foreach (var request in mill.Run(c)) yield return request;
-                var milled = c.MovedCards.Skip(before).Where(m => m.From == ZoneType.Library && m.To == ZoneType.Graveyard).Select(m => m.Card)
+                var milled = c.MovedCards.Skip(before).Where(m => m.Card.Cause == MoveCause.Milled && EffectContext.IsPublic(m.To)).Select(m => m.Card)
                     .Where(card => !onlyNonland || !card.Looks.HasType("Land")).ToList();
                 if (milled.Count < 2 || !milled[0].Looks.Colors.Intersect(milled[1].Looks.Colors).Any()) yield break;
             }

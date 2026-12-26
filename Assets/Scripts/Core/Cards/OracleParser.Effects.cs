@@ -847,7 +847,6 @@ namespace Commander.Core.Cards
                 return new ExilePermanent(p._scope.This) { SelectsCards = true };
             }),
             new Rule("exile (?<cards>.+) until ~ leaves the battlefield", (p, m) => p._isSpell ? null : p.On(m, c => new ExilePermanent(c) { UntilSourceLeaves = true })),
-            new Rule("exile that card from your graveyard", (p, m) => p._scope.That == null ? null : new ExilePermanent(p._scope.That)),
             new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c =>
             {
                 if (!c.Text.StartsWith("all ", StringComparison.Ordinal)) return new ExilePermanent(c);

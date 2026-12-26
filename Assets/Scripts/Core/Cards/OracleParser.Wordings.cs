@@ -777,7 +777,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var those = _scope.That;
-                if ((those == null || those.Text == CardSet.Source.Text) && _scope.HasMilled && text.Contains("cards")) return new Amount(text, c => c.MovedCards.Where(o => o.From == ZoneType.Library).Sum(o => o.Card.ManaValue));
+                if ((those == null || those.Text == CardSet.Source.Text) && _scope.HasMilled && text.Contains("cards")) return new Amount(text, c => c.Milled.Sum(o => o.ManaValue));
                 return those == null ? null : text.Contains("power") ? Amount.PowerOf(those) : Amount.ManaValueOf(those);
             }
             return null;

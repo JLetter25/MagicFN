@@ -328,7 +328,7 @@ namespace Commander.Core.Cards
             }))),
             new Rule(@"(?<first>.+? milled this way|.+?) onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) =>
                 Regex.Match(m.Groups["first"].Value, @"^(?<mill>.+\. )?Put all (?<what>[a-z]+) cards milled this way$", Options) is Match put && put.Success && p.ParseEffect(put.Groups["mill"].Value.Trim()) is Effect mill && p.ParsePileCards(put.Groups["what"].Value + " card") is CardFilter filter && FaceDown.FindFace(m.Groups["look"].Value) is int face
-                    ? new Sequence(mill, new Script(c => SeldomLine.EnterAsStrangers(c, c.MovedCards.Where(o => o.From == ZoneType.Library && o.To == ZoneType.Graveyard).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).Distinct().ToList(), face, false))) : null),
+                    ? new Sequence(mill, new Script(c => SeldomLine.EnterAsStrangers(c, c.FindMilled().Where(o => filter.Matches(o, c)).ToList(), face, false))) : null),
             new Rule(@"return it to the battlefield under your control face down(?<tapped> and tapped)?\. It's a (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creature)\.", (p, m) =>
                 p._scope.It is CardSet it && FaceDown.FindFace(m.Groups["look"].Value) is int face ? new Script(c => SeldomLine.EnterAsStrangers(c, it.Find(c).ToList(), face, m.Groups["tapped"].Success)) : null),
             new Rule(@"turn any number of target tapped nontoken creatures face down\. They're (?<look>2/2 [A-Z][a-z]+ creatures)\.", (p, m) =>

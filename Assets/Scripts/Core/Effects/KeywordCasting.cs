@@ -30,7 +30,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes) foreach (var request in context.Game.Cast(player.PlayerId, card.InstanceId, permission, null, new Outcome())) yield return request;
             }
-            if (card.Zone == ZoneType.Exile && card.ZoneChangeCount == zoneChanges) context.Game.MoveCard(card.InstanceId, ZoneType.Graveyard);
+            if (card.Zone == ZoneType.Exile && card.ZoneChangeCount == zoneChanges) context.Game.DeclineMadness(card.InstanceId);
         }
     }
 
@@ -70,7 +70,7 @@ namespace Commander.Core.Effects
                 {
                     var card = state.GetCard(id);
                     game.Write($"{player.Name} dredges {card.Name}.");
-                    game.MoveCards(player.Library.Take(NumberOf(card)).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+                    game.Mill(player.Library.Take(game.FindMillCount(player.PlayerId, NumberOf(card))).Select(c => c.InstanceId).ToList());
                     game.MoveCard(card.InstanceId, ZoneType.Hand);
                     yield break;
                 }

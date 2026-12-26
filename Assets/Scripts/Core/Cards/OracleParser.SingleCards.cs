@@ -565,7 +565,7 @@ namespace Commander.Core.Cards
                 new ActivatedAbility(line, new Cost(), new Mode(line, new AddMana(Amount.PowerOf(CardSet.Source)) { Colors = new[] { ManaType.U, ManaType.R } })) { IsSpecialAction = true, IsOncePerTurn = true, Condition = Condition.YourTurn }),
             // Selvala, Explorer Returned
             ["{T}: Each player reveals the top card of their library. For each nonland card revealed this way, add {G} and you gain 1 life. Then each player draws a card."] = (p, line) => p._behavior.Activated.Add(
-                new ActivatedAbility(line, new Cost { TapsSource = true }, new Mode(line, new Script(SingleCards.Selvala))) { IsSpecialAction = true }),
+                new ActivatedAbility(line, new Cost { TapsSource = true }, new Mode(line, new Script(SingleCards.Selvala)))),
             // Kodama of the East Tree
             ["Whenever another permanent you control enters, if it wasn't put onto the battlefield with this ability, you may put a permanent card with equal or lesser mana value from your hand onto the battlefield."] = (p, line) => p.When(line,
                 new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Matching, new CardFilter("other permanents you control") { Side = Side.You, ExcludesSource = true }),

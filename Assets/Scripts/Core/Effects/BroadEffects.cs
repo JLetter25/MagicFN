@@ -130,7 +130,7 @@ namespace Commander.Core.Effects
         /// <summary>"Put a creature card from among the milled cards onto the battlefield under your control."</summary>
         public static IEnumerable<ChoiceRequest> PutMilled(EffectContext c, CardFilter filter)
         {
-            var cards = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).ToList();
+            var cards = c.FindSelected().Where(o => filter.Matches(o, c)).ToList();
             if (cards.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card enters under your control?", cards, "Take {0}");
             yield return ask;

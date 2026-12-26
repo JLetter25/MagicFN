@@ -212,7 +212,7 @@ namespace Commander.Core.Cards
             {
                 return new Condition(text, c =>
                 {
-                    var milled = c.MovedCards.Where(m => m.From == ZoneType.Library && m.To == ZoneType.Graveyard).Select(m => string.Join(" ", CardTypes.Where(t => c.State.GetCard(m.Card.CardId).Face.HasType(t)))).ToList();
+                    var milled = c.Milled.Select(m => string.Join(" ", CardTypes.Where(m.Looks.HasType))).ToList();
                     return milled.Distinct().Count() < milled.Count;
                 });
             }

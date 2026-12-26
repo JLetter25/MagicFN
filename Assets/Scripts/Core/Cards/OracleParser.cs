@@ -623,7 +623,7 @@ namespace Commander.Core.Cards
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
             if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
-            if (StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text))
+            if ((StartsWithMana.IsMatch(text) || AddOneColorEqual.IsMatch(text)) && !MovesCardOfLibrary(cost, text))
             {
                 if (isForOthers || isOnlyOnce) return false;
                 var start = _behavior.ManaOptions.Count;

@@ -107,6 +107,9 @@ namespace Commander.Core.Engine
         /// <summary>Moves several cards at the same time, so that their abilities see each other leave.</summary>
         void MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom = false);
 
+        /// <summary>A card that was not cast for its madness cost goes to the graveyard. Effects still find it there as the card that was discarded (400.7k).</summary>
+        void DeclineMadness(int cardId);
+
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
 

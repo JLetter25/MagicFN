@@ -203,6 +203,13 @@ namespace Commander.Core.Cards
         private static readonly Regex AddXOfAll = new Regex(@"^Add X mana in any combination of (?<colors>.+?), where X is (?<what>.+)$", Options);
         private static readonly Regex SacrificedWhenEmpty = new Regex(@"^If there are no (?<type>[a-z]+) counters on ~, sacrifice it\.$", Options);
         private static readonly Regex StartsWithMana = new Regex("^(?:Add |For each color among )", Options);
+        private static readonly Regex DrawsAfterMana = new Regex(@"\. Draw (?:a|two|three) cards?\.$", Options);
+
+        /// <summary>
+        /// Abilities that move a card to or from a library are no mana abilities, even if they make mana (605.1a, since 2026). They use the stack, and cannot
+        /// be used while something is paid.
+        /// </summary>
+        private static bool MovesCardOfLibrary(Cost cost, string text) => cost.MillCount > 0 || cost.PutsSourceOnBottom || DrawsAfterMana.IsMatch(text);
 
         private bool TryManaAbility(Cost cost, string costText, string text, Condition condition)
         {

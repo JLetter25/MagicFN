@@ -140,7 +140,7 @@ namespace Commander.Core.Cards
         {
             if (Regex.IsMatch(text, "^card types? among cards discarded this way$", Options))
             {
-                return new Amount(text, c => c.MovedCards.Where(m => m.From == ZoneType.Hand).SelectMany(m => m.Card.Looks.Types).Where(CardTypes.Contains).Distinct().Count());
+                return new Amount(text, c => c.MovedCards.Where(m => m.Card.Cause == MoveCause.Discarded).SelectMany(m => m.Card.Looks.Types).Where(CardTypes.Contains).Distinct().Count());
             }
             if (Regex.IsMatch(text, "^opponents? dealt damage$", Options)) return new Amount(text, c => DamageOfMoment(c, ofAllPlayers: true).Where(e => e.PlayerId != c.ControllerId).Select(e => e.PlayerId).Distinct().Count());
             return null;

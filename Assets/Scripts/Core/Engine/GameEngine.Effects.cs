@@ -68,19 +68,20 @@ namespace Commander.Core.Engine
         {
             var discarded = cards.Where(c => c.Zone == ZoneType.Hand && !c.HasLeftGame).ToList();
             if (discarded.Count == 0 || (!isCost && State.IsKeptFrom(player, "discard"))) return;
-            WriteLog($"{player.Name} discards {string.Join(", ", discarded.Select(c => c.Name))}.");
-            // Madness: into exile first, and from there it can be cast.
             var kept = onTop?.Where(discarded.Contains).ToList() ?? new List<CardInstance>();
+            // Nobody else gets to see what goes on top of the library.
+            WriteLog($"{player.Name} discards {string.Join(", ", discarded.Except(kept).Select(c => c.Name).Concat(kept.Select(_ => "a card that goes on top of the library")))}.");
+            // Madness: into exile first, and from there it can be cast.
             var mad = discarded.Where(c => c.Face.Behavior.Madness != null && !kept.Contains(c)).ToList();
-            MoveTogether(discarded.Except(mad).Except(kept).ToList(), ZoneType.Graveyard);
-            foreach (var card in kept) MoveTogether(new[] { card }, ZoneType.Library);
-            MoveTogether(mad, ZoneType.Exile);
+            MoveTogether(discarded.Except(mad).Except(kept).ToList(), ZoneType.Graveyard, cause: MoveCause.Discarded);
+            foreach (var card in kept) MoveTogether(new[] { card }, ZoneType.Library, cause: MoveCause.DiscardedUnseen);
+            MoveTogether(mad, ZoneType.Exile, cause: MoveCause.Discarded);
             foreach (var card in mad.Where(c => c.Zone == ZoneType.Exile))
             {
                 AddTrigger(new TriggeredAbility("Madness", new TriggerCondition(TriggerType.Discards, TriggerSubject.Source), new Mode("Cast it for its madness cost, or put it into your graveyard.", new CastForMadness())),
                     card, new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId });
             }
-            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded, DoneBy = State.Resolving?.ControllerId });
+            foreach (var card in discarded) Trigger(new TriggerEvent(TriggerType.Discards) { Card = card, PlayerId = player.PlayerId, Moment = discarded, DoneBy = State.Resolving?.ControllerId, IsUnseen = kept.Contains(card) });
         }
 
         /// <param name="cards">What is sacrificed, if that is possible.</param>
@@ -93,7 +94,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{State.GetPlayer(card.ControllerId).Name} sacrifices {card.Name}.");
                 Trigger(new TriggerEvent(TriggerType.Sacrificed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, Moment = sacrificed });
             }
-            MoveTogether(sacrificed, ZoneType.Graveyard);
+            MoveTogether(sacrificed, ZoneType.Graveyard, cause: MoveCause.Sacrificed);
         }
 
         private void DestroyCards(IReadOnlyList<CardInstance> cards, bool canRegenerate = true)
@@ -109,7 +110,7 @@ namespace Commander.Core.Engine
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
             var moment = new object();
             foreach (var card in destroyed) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, DoneBy = State.Resolving?.ControllerId, Moment = moment });
-            MoveTogether(destroyed, ZoneType.Graveyard);
+            MoveTogether(destroyed, ZoneType.Graveyard, cause: MoveCause.Destroyed);
         }
 
         /// <summary>Destroys an Aura with umbra armor instead of what it enchants.</summary>
@@ -794,6 +795,8 @@ namespace Commander.Core.Engine
             // Whatever an ability of a permanent exiles is "exiled with" it (607.2a).
             if (destination == ZoneType.Exile && State.Resolving?.Kind == StackItemKind.Ability && State.Stack.Contains(State.Resolving)) ((IGameEffects)this).LinkExiledCards(State.Resolving, cardIds, false);
         }
+
+        void IGameEffects.DeclineMadness(int cardId) => MoveTogether(FindCards(new[] { cardId }), ZoneType.Graveyard, cause: MoveCause.NotCast);
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex)
         {

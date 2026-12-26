@@ -183,9 +183,12 @@ namespace Commander.Core.Effects
             var cards = zone == ZoneType.Stack
                 ? context.State.Stack.Where(i => i.Kind == StackItemKind.Spell).Select(i => context.State.GetCard(i.SourceCardId))
                 : context.State.LivingPlayers.SelectMany(p => p.GetZone(zone));
-            // A card that was exiled face down has no characteristics (406.3).
-            return cards.Where(card => Matches(card, context) && !(zone == ZoneType.Exile && card.IsHidden && AsksForLooks));
+            return FindAmong(cards, context);
         }
+
+        /// <summary>A card that was exiled face down has no characteristics (406.3).</summary>
+        internal IEnumerable<CardInstance> FindAmong(IEnumerable<CardInstance> cards, EffectContext context) =>
+            cards.Where(card => Matches(card, context) && !(card.Zone == ZoneType.Exile && card.IsHidden && AsksForLooks));
 
         private bool AsksForLooks => AnyOf.Count + AllOf.Count + Kinds.Count + Colors.Count > 0 || IsPermanentCard || MinManaValue > 0 || MinPower != null || MaxPower != null || MaxToughness != null || WithKeyword != null;
 

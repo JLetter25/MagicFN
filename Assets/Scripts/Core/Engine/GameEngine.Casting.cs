@@ -865,7 +865,7 @@ namespace Commander.Core.Engine
             foreach (var card in CardsFor(CostKind.ToLibrary)) ((IGameEffects)this).MoveCard(card.InstanceId, ZoneType.Library);
             foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
             foreach (var card in CardsFor(CostKind.Blight)) PutCounters(card, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.IsBlightX ? a.X : c.Blight), a.Player.PlayerId);
-            foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);
+            foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MillCards(a.Player.Library.Take(((IGameEffects)this).FindMillCount(a.Player.PlayerId, cost.MillCount)).ToList());
             foreach (var cost in a.Costs.Where(c => c.Energy > 0 || c.IsEnergyX)) a.Player.ChangeCounters(CounterType.Energy, -(cost.IsEnergyX ? a.X : cost.Energy));
             PayLife(a.Player, life);
             DiscardCards(a.Player, CardsFor(CostKind.Discard), isCost: true);

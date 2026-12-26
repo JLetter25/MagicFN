@@ -181,7 +181,7 @@ namespace Commander.Core.Cards
             var mill = Regex.Match(text, "^(?:you )?mill (?<times>twice )?that many cards$", Options);
             if (mill.Success)
             {
-                return (game, c, _, __, amount) => game.MoveCards(c.Controller.Library.Take(game.FindMillCount(c.ControllerId, amount * (mill.Groups["times"].Success ? 2 : 1))).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
+                return (game, c, _, __, amount) => game.Mill(c.Controller.Library.Take(game.FindMillCount(c.ControllerId, amount * (mill.Groups["times"].Success ? 2 : 1))).Select(o => o.InstanceId).ToList());
             }
             if (Regex.IsMatch(text, "^an opponent of your choice gains control of (?:it|~)$", Options)) return (game, c, _, __, ___) => game.DoAsItHappens(c.Source, new Script(LastMiddleScripts.GiveToOpponent));
             var radiates = Regex.Match(text, @"^remove that many (?<type>[^ ]+) counters from (?:it|~), then give each player a rad counter for each \k<type> counter removed this way$", Options);

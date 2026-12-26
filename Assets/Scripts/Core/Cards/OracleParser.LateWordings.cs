@@ -239,7 +239,7 @@ namespace Commander.Core.Cards
                 var card = _scope.That;
                 if (card == null) return null;
                 _scope.Mention(CardSet.Selected);
-                return new MoveToZone(new CardSet(card.Text, c => card.Find(c).Where(o => o.Zone == ZoneType.Graveyard)), ZoneType.Battlefield) { UnderYourControl = true, SelectsCards = true };
+                return new MoveToZone(InGraveyard(card), ZoneType.Battlefield) { UnderYourControl = true, SelectsCards = true };
             }
             match = OneOfThem.Match(text);
             if (match.Success && _scope.HasPile && ParsePileMove(text, false) is Effect fromPile) return fromPile;

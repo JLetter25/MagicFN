@@ -980,6 +980,11 @@ namespace Commander.Tests
                     "Enchant creature\nAt the beginning of your upkeep, create a token that's a copy of enchanted creature, except it's a Spirit in addition to " +
                     "its other types.\nIf Ghastly Mimicry would be put into a graveyard from anywhere, exile it instead.")),
             TestCards.TwoFaced("adventure",
+                Card("Monster Manual", "{3}{G}", "Artifact — Book",
+                    "{1}{G}, {T}: You may put a creature card from your hand onto the battlefield."),
+                Card("Zoological Study", "{2}{G}", "Sorcery — Adventure",
+                    "Mill five cards, then return a creature card milled this way to your hand. (Then exile this card. You may cast the artifact later from exile.)")),
+            TestCards.TwoFaced("adventure",
                 Card("Mosswood Dreadknight", "{1}{G}", "Creature — Human Knight",
                     "Trample\nWhen this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.", "3", "2"),
                 Card("Dread Whispers", "{1}{B}", "Sorcery — Adventure",

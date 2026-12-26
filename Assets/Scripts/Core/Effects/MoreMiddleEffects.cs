@@ -393,7 +393,7 @@ namespace Commander.Core.Effects
         /// <summary>For Conspiracy Theorist: one of the nonland cards that were discarded together.</summary>
         public static IEnumerable<ChoiceRequest> ExileOneDiscarded(EffectContext c)
         {
-            var options = c.State.History.Where(e => e.Type == TriggerType.Discards && Equals(e.Moment, c.Trigger?.Moment) && e.PlayerId == c.ControllerId && e.Card?.Zone == ZoneType.Graveyard && !e.Card.Face.IsLand)
+            var options = c.State.History.Where(e => e.Type == TriggerType.Discards && Equals(e.Moment, c.Trigger?.Moment) && e.PlayerId == c.ControllerId && e.Card?.Zone == ZoneType.Graveyard && c.IsStillDiscarded(e) && !e.Card.Face.IsLand)
                 .Select(e => e.Card).Distinct().ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: exile a discarded card, to cast it this turn?", options, "Exile {0}", "Exile nothing");
@@ -639,17 +639,6 @@ namespace Commander.Core.Effects
                 if (ask.CardId is int id) target = GameTarget.Card(id);
             }
             c.Game.PutIntoAttack(card.InstanceId, target);
-        }
-
-        /// <summary>For Jolted Awake.</summary>
-        public static IEnumerable<ChoiceRequest> JoltAwake(EffectContext c, int energy)
-        {
-            c.Game.AddPlayerCounters(c.ControllerId, "energy", energy);
-            var card = CardSet.Target(0).Find(c).FirstOrDefault();
-            if (card == null) yield break;
-            var payment = new Outcome();
-            foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Energy = card.ManaValue }, $"pay {card.ManaValue} energy to return {card.Name}?", c.Source, payment)) yield return request;
-            if (payment.IsSuccess) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
         }
 
         /// <summary>For Arcum Dagsson.</summary>

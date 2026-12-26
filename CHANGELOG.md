@@ -57,6 +57,16 @@ Changes are first listed under Unreleased. To make a version:
   - When you cannot be made to sacrifice anything (Sigarda, Tamiyo), nobody offers it to you any more, such as for Desecration Demon. What can't be sacrificed gives no mana
     that way (Assault Suit), and a Saga that can't be sacrificed stays.
   - Bots do not exile valuable permanents to pay for an ability.
+- **Milled, discarded, destroyed and sacrificed cards count wherever they go,** such as into exile because of Rest in Peace or Dauthi Voidwalker:
+  - "A land card milled this way", "if you discarded a creature card this way" and the like find the card in exile, too, but not in a library or a hand. Before, they only looked in
+    the graveyard.
+  - "Exile that card from your graveyard" (Necropotence, Containment Construct, Tinybones, Bag of Holding) leaves a card alone that never went there.
+  - A card with madness that you do not cast is still the discarded card for Necropotence, Conspiracy Theorist and others.
+  - A card that Library of Leng puts on top of the library without showing it sets off nothing that asks what it was, and the log no longer names it.
+  - Dredge and costs that mill are milling, for The Wise Mothman, Bruvac and others.
+  - Tablet of Discovery lets you play the milled card. Before, it let you play the Tablet.
+- **An ability that moves a card to or from a library is no mana ability any more,** as in the rules of 2026: Millikin, Deranged Assistant, Chromatic Sphere and Selvala, Explorer
+  Returned use the stack, and cannot be used while something is paid.
 - **Finished cards ranked 8,201 to 9,300 were compared with their official rulings,** and what did not match is fixed:
   - **Everybody decides before anything happens.** When several players choose, such as for Torment of Hailfire, Painful Quandary, Pox Plague, Rottenmouth Viper or Tempt with
     Discovery, they choose in turn order, and then all of it happens at the same time. Creatures that several players sacrifice see each other die, and lands that several

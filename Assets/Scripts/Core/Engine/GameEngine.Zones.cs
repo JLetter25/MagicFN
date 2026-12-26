@@ -41,12 +41,12 @@ namespace Commander.Core.Engine
         /// are found while everything is still in place, and see each other.
         /// </summary>
         private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null,
-            IReadOnlyList<CardInstance> toLibrary = null)
+            IReadOnlyList<CardInstance> toLibrary = null, MoveCause cause = MoveCause.Other)
         {
             moment = moment ?? new object();
             if (toLibrary == null && destination == ZoneType.Graveyard && cards.Any(MayGoToLibrary))
             {
-                State.HeldMoves.Add(new HeldMove(cards, moment));
+                State.HeldMoves.Add(new HeldMove(cards, moment, cause));
                 return;
             }
             bool GoesUnder(CardInstance c) => destination == ZoneType.Graveyard && c.Zone == ZoneType.Stack && !c.IsExiledFromStack && c.Ends.Any(e => !e.OnlyAsItResolves && e.Zone == ZoneType.Library);
@@ -68,7 +68,7 @@ namespace Commander.Core.Engine
             // "Instead exile it with a void counter on it": found while whatever says so is still there.
             var marks = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, Type: FindExileInstead(m.Card).Select(r => r.CounterType).FirstOrDefault(t => t != null))).Where(m => m.Type != null).ToList();
             var causes = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, By: FindExileSource(m.Card), Was: new CardSnapshot(m.Card))).Where(m => m.By.Source != null).ToList();
-            foreach (var (card, to) in moves) Relocate(card, to, toBottom || under.Contains(card), faceIndex, controllerId ?? card.OwnerId, moment: moment);
+            foreach (var (card, to) in moves) Relocate(card, to, toBottom || under.Contains(card), faceIndex, controllerId ?? card.OwnerId, moment: moment, cause: cause);
             foreach (var (card, type) in marks.Where(m => m.Card.Zone == ZoneType.Exile && !m.Card.IsToken)) card.AddCounters(type, 1);
             foreach (var (card, by, was) in causes)
             {
@@ -100,7 +100,7 @@ namespace Commander.Core.Engine
             {
                 State.HeldMoves.RemoveAt(0);
                 foreach (var card in held.ToLibrary.Where(cards.Contains)) WriteLog($"{card.Name} goes on top of {State.GetPlayer(card.OwnerId).Name}'s library instead of into the graveyard.");
-                MoveTogether(cards, ZoneType.Graveyard, moment: held.Moment, toLibrary: held.ToLibrary);
+                MoveTogether(cards, ZoneType.Graveyard, moment: held.Moment, toLibrary: held.ToLibrary, cause: held.Cause);
                 return;
             }
             var own = open.Where(c => c.ControllerId == player.PlayerId).ToList();
@@ -186,10 +186,10 @@ namespace Commander.Core.Engine
             }
         }
 
-        private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null, object moment = null)
+        private void Relocate(CardInstance card, ZoneType destination, bool toBottom, int faceIndex, int controllerId, CardCharacteristics copiedFace = null, object moment = null, MoveCause cause = MoveCause.Other)
         {
             var from = card.Zone;
-            var before = new CardSnapshot(card);
+            var before = new CardSnapshot(card) { Cause = cause };
             State.Moves.Add((before, from, destination));
             var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? before : null;
             RevealFaceDown(card, destination);
@@ -342,11 +342,13 @@ namespace Commander.Core.Engine
             return amount;
         }
 
-        void IGameEffects.Mill(IReadOnlyList<int> cardIds)
+        void IGameEffects.Mill(IReadOnlyList<int> cardIds) => MillCards(FindCards(cardIds));
+
+        private void MillCards(IReadOnlyList<CardInstance> cards)
         {
-            ((IGameEffects)this).MoveCards(cardIds, ZoneType.Graveyard);
+            MoveTogether(cards, ZoneType.Graveyard, cause: MoveCause.Milled);
             var moment = new object();
-            foreach (var id in cardIds) Trigger(new TriggerEvent(TriggerType.Mills) { Card = State.GetCard(id), PlayerId = State.GetCard(id).OwnerId, Moment = moment });
+            foreach (var card in cards) Trigger(new TriggerEvent(TriggerType.Mills) { Card = card, PlayerId = card.OwnerId, Moment = moment });
         }
 
         int IGameEffects.FindScryCount(int playerId, int count) => ReplaceAmount(ReplacementType.Scry, playerId, null, count);

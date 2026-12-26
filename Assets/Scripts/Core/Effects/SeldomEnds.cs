@@ -124,7 +124,7 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> PutSelectedOnTop(EffectContext c, CardFilter filter)
         {
-            var options = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).ToList();
+            var options = c.FindSelected().Where(o => filter.Matches(o, c)).ToList();
             if (options.Count == 0) yield break;
             var ask = Ask(c, "which card do you put on top of your library?", options, "Put {0}", "None");
             yield return ask;

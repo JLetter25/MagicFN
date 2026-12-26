@@ -500,6 +500,11 @@ namespace Commander.Core.Cards
         /// </summary>
         private CardSet ParseCards(string text) => ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim());
 
+        private static readonly Regex BuriedCard = new Regex("^(?:it|that card) from (?:your|their|that player's|its owner's|a) graveyard$", Options);
+
+        /// <summary>"That card from your graveyard" is nothing when it is somewhere else, such as a discarded card that went into exile or on top of a library.</summary>
+        private static CardSet InGraveyard(CardSet cards) => new CardSet(cards.Text + " in a graveyard", c => cards.Find(c).Where(o => o.Zone == ZoneType.Graveyard), cards.Recall);
+
         private CardSet ParseKnownCards(string text)
         {
             var lower = text.ToLowerInvariant();
@@ -507,6 +512,7 @@ namespace Commander.Core.Cards
             if (text == "~") return _scope.It = _scope.This;
             if (lower == "it" || lower == "them" || lower == "they") return _scope.It;
             if (lower == "that spell") return _scope.It = ThatSpell;
+            if (BuriedCard.IsMatch(lower)) return (lower.StartsWith("it ", StringComparison.Ordinal) ? _scope.It : _scope.It = _scope.That) is CardSet buried ? InGraveyard(buried) : null;
             if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
             if ((lower == "that land" || lower == "that enchantment") && FindEventCard(lower.Substring(5)) is CardSet ofEvent) return _scope.It = ofEvent;
             if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = (lower.StartsWith("those", StringComparison.Ordinal) ? _scope.Those : null) ?? _scope.That;

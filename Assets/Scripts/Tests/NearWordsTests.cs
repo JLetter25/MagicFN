@@ -570,7 +570,7 @@ namespace Commander.Tests
             game.Use(0, rock, "Equip", TestGame.On(bear));
             game.ResolveStack();
             game.Use(0, bear, "2 damage", At(1));
-            game.ResolveStack("Rock");
+            game.ResolveStack();
             Assert.That((game.Player(1).Life, bear.Zone, bear.IsTapped, game.Named(0, "Rock").Count), Is.EqualTo((38, ZoneType.Battlefield, true, 0)));
         }
 

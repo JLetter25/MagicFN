@@ -99,6 +99,12 @@ namespace Commander.Core.State
         /// <summary>For "All of them": the targets that are chosen at once. Otherwise null.</summary>
         internal IReadOnlyList<GameTarget> AllTargets { get; set; }
 
+        /// <summary>For a way to cast a spell, or null.</summary>
+        internal Engine.Announcement Way { get; set; }
+
+        /// <summary>For one of the things that a spell or ability can do, or null.</summary>
+        internal Cards.Mode Mode { get; set; }
+
         /// <summary>True for taking back a spell or ability before it is paid for.</summary>
         public bool IsCancel { get; internal set; }
     }
@@ -142,6 +148,12 @@ namespace Commander.Core.State
 
         /// <summary>The same with more cards, behind those that are shown already.</summary>
         internal void ShowingMore(IEnumerable<CardInstance> cards) => Shown = Shown.Concat(cards.Select(c => (c.InstanceId, ""))).ToList();
+
+        /// <summary>What happens if the player goes on, such as the text of the chosen mode, or null. For questions while something is cast or activated.</summary>
+        public string Outcome { get; internal set; }
+
+        /// <summary>Modes that cannot be chosen now, with the reason, so that a player does not look for them.</summary>
+        public IReadOnlyList<(string Text, string Reason)> Closed { get; internal set; } = Array.Empty<(string, string)>();
 
         /// <summary>
         /// True when the question tells the player something. It is then asked even if there is only one answer.
@@ -219,6 +231,12 @@ namespace Commander.Core.State
 
         /// <summary>See <see cref="ChoiceRequest.Shown"/>.</summary>
         public IReadOnlyList<(int CardId, string Note)> Shown => Request?.Shown ?? Array.Empty<(int, string)>();
+
+        /// <summary>See <see cref="ChoiceRequest.Outcome"/>.</summary>
+        public string Outcome => Request?.Outcome;
+
+        /// <summary>See <see cref="ChoiceRequest.Closed"/>.</summary>
+        public IReadOnlyList<(string Text, string Reason)> Closed => Request?.Closed ?? Array.Empty<(string, string)>();
 
         /// <summary>Set when an effect asked, and null for questions from the rules of the game.</summary>
         internal ChoiceRequest Request { get; set; }

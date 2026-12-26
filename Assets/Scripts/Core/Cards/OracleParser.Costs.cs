@@ -70,12 +70,18 @@ namespace Commander.Core.Cards
             match = Regex.Match(part, $@"^mill (?<count>{Number}) cards?$", Options);
             if (match.Success) return (cost.MillCount = ParseWord(match.Groups["count"].Value.ToLowerInvariant())) > 0;
 
-            match = Regex.Match(part, "^sacrifice the attached (?<name>.+)$", Options);
+            match = Regex.Match(part, "^sacrifice the permanent named (?<name>.+)$", Options);
             if (match.Success)
             {
                 if (cost.Sacrifice != null) return false;
                 var name = match.Groups["name"].Value;
-                cost.Sacrifice = new CardFilter($"the attached {name}") { Side = Side.You, Where = (card, context) => card.IsNamed(name) && card.AttachedToId == context.Source?.InstanceId };
+                cost.IsNamed = true;
+                cost.Sacrifice = new CardFilter(name)
+                {
+                    Side = Side.You,
+                    Where = (card, context) => context.Giver is (int, int) giver ? card.InstanceId == giver.CardId && card.ZoneChangeCount == giver.ZoneChanges
+                        : card.IsNamed(name) && card.AttachedToId == context.Source?.InstanceId
+                };
                 return true;
             }
 

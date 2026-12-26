@@ -84,6 +84,7 @@ namespace Commander.Network
         public override bool IsOver => _news.IsOver;
         public override string Prompt => !_isConnected ? LossText : Combat != null && _news.Decision != DecisionType.None ? Combat.Prompt : _news.Prompt;
         public override string Explanation => _isConnected ? _news.Explanation : "";
+        public override string Outcome => _isConnected ? _news.Outcome : "";
         public override string WaitingFor => _isConnected && _news.WaitingFor.Length > 0 ? _news.WaitingFor : null;
         public override TableCard GetTopOfStack() => _news.TopOfStack;
         public override IReadOnlyList<TableCard> GetCards(TableCard pile) => pile.CardIds.Where(_news.InPiles.ContainsKey).Select(id => _news.InPiles[id]).ToList();
@@ -167,6 +168,11 @@ namespace Commander.Network
             CanAct && card.IsFaceUp ? SelectFor(card, _news.Decision == DecisionType.Priority ? _news.Plays : _news.Answers) : Nothing;
 
         public override IReadOnlyList<TableAction> GetManaActions(TableCard card) => CanAct ? SelectFor(card, _news.Mana) : Nothing;
+
+        public override IReadOnlyList<ActionDetails> GetClosedActions(TableCard card) =>
+            CanAct && card.IsFaceUp && _news.ClosedActions.TryGetValue(card.CardIds[0], out var closed) ? closed : Array.Empty<ActionDetails>();
+
+        protected internal override IReadOnlyList<ActionDetails> GetClosedAnswers() => CanAct ? _news.ClosedAnswers : (IReadOnlyList<ActionDetails>)Array.Empty<ActionDetails>();
 
         protected override string FindPlayProblem(int cardId) => _news.PlayProblems.TryGetValue(cardId, out var reason) ? reason : null;
 

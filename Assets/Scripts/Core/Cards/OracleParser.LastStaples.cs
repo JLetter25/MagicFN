@@ -23,7 +23,7 @@ namespace Commander.Core.Cards
         private static readonly Regex OfDifferentNames = new Regex("^(?<what>sacrifice [a-z]+ [^.,]+?) with different names$", Options);
         private static readonly Regex TwoSacrifices = new Regex("^sacrifice (?<one>an? [a-z ]+?) and (?<two>an? [a-z ]+)$", Options);
 
-        private static readonly Regex UsesGiver = new Regex("^(?<how>unattach|exile) the permanent named (?<name>.+)$", Options);
+        private static readonly Regex UsesGiver = new Regex("^(?<how>unattach|exile|tap) the permanent named (?<name>.+)$", Options);
 
         /// <summary>Null when it is no cost of these kinds, and otherwise whether it was understood.</summary>
         private bool? AddLastCost(Cost cost, string part)
@@ -31,7 +31,13 @@ namespace Commander.Core.Cards
             if (part.Equals("unattach ~", StringComparison.OrdinalIgnoreCase)) return cost.UnattachesSource = true;
             if (UsesGiver.Match(part) is var giver && giver.Success)
             {
-                (cost.UsesGiver, cost.GiverKind) = (giver.Groups["name"].Value, giver.Groups["how"].Value.StartsWith("u", StringComparison.OrdinalIgnoreCase) ? CostKind.Unattach : CostKind.ExilePermanent);
+                cost.UsesGiver = giver.Groups["name"].Value;
+                switch (giver.Groups["how"].Value.ToLowerInvariant())
+                {
+                    case "unattach": cost.GiverKind = CostKind.Unattach; break;
+                    case "tap": cost.GiverKind = CostKind.Tap; break;
+                    default: cost.GiverKind = CostKind.ExilePermanent; break;
+                }
                 // "It" is the Equipment then, and not the creature that has the ability.
                 if (cost.GiverKind == CostKind.Unattach) _scope.It = ParseGiver(cost.UsesGiver);
                 return true;

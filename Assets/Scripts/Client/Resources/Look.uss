@@ -7,6 +7,7 @@
  *             plus danger for what cannot be taken back
  *   Choices   choice, and choice--on for the chosen one
  *   Boxes     panel, chip, art, and window on window-back
+ *   Mana      ManaCostView for a cost, SymbolText for rules text with symbols in it
  *   Fields    text-field (with SetHint), option (a checkbox), slider
  *   Colors    var(--text), var(--accent) and the others below
  *
@@ -414,6 +415,50 @@
 
 .mana-G {
     background-color: rgb(130, 200, 140);
+}
+
+/* Not mana, but written between it: {T} is "Tap". */
+.mana--word {
+    width: auto;
+    padding: 0 7px;
+    background-color: rgb(104, 118, 164);
+    color: rgb(255, 255, 255);
+}
+
+/* Text with symbols in it, see SymbolText */
+.symbol-text-plain {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
+.symbol-text-line {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.symbol-text-group {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin: 0 4px 0 0;
+}
+
+.symbol-text-word {
+    flex-shrink: 0;
+    margin: 0 4px 0 0;
+    padding: 0;
+}
+
+.symbol-text-part {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.symbol-text-group > .mana {
+    margin: 1px 1px 1px 0;
 }
 
 /* Fields */

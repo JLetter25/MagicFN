@@ -31,8 +31,8 @@ namespace Commander.Table3D
         private Label _questionPictureText;
         private TableCard _questionSubject;
         private Label _questionTitle;
-        private Label _questionText;
-        private Label _questionReason;
+        private SymbolText _questionText;
+        private SymbolText _questionReason;
         private ScrollView _questionCards;
         private ScrollView _questionAnswers;
         private VisualElement _questionButtons;
@@ -77,8 +77,8 @@ namespace Commander.Table3D
             _questionPicture.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));
             var text = _questionBox.Add(new VisualElement(), "question-text");
             _questionTitle = text.Add(new Label(), "callout-title");
-            _questionText = text.Add(new Label { name = "question-prompt" }, "question-prompt");
-            _questionReason = text.Add(new Label { name = "question-reason" }, "question-reason");
+            _questionText = text.Add(new SymbolText { name = "question-prompt" }, "question-prompt");
+            _questionReason = text.Add(new SymbolText { name = "question-reason" }, "question-reason");
             _questionCards = text.Add(new ScrollView { name = "question-cards" }, "question-cards");
             _questionAnswers = text.Add(new ScrollView { name = "question-answers" }, "question-answers");
             _questionButtons = text.Add(new VisualElement(), "question-buttons");
@@ -145,9 +145,11 @@ namespace Commander.Table3D
                 _questionPictureText.text = DescribeFace(_questionSubject);
                 _questionPictureText.style.display = image == null ? DisplayStyle.Flex : DisplayStyle.None;
             }
-            ShowQuestionText("Your choice", _game.Prompt, _game.Explanation);
+            // The answers say what they do themselves. Otherwise it helps to know what the number, for example, is for.
+            var outcome = question.Others.Any(a => a.Details != null) ? "" : FindOutcome();
+            ShowQuestionText("Your choice", _game.Prompt, string.Join("\n", new[] { outcome, _game.Explanation }.Where(t => t.Length > 0)));
             var main = _game.MainButton?.Text;
-            if (!IsNewContent($"{_game.QuestionId}|{_game.YourDecision}|{main}|{string.Join("|", question.Cards.Concat(question.Others).Select(a => a.Text))}", hasPictures)) return;
+            if (!IsNewContent($"{_game.QuestionId}|{_game.YourDecision}|{main}|{string.Join("|", question.Cards.Concat(question.Others).Select(a => a.Text).Concat(question.Closed.Select(c => c.Text + c.Problem)))}", hasPictures)) return;
 
             if (question.Look == QuestionLook.Answers && hasPictures)
             {
@@ -166,10 +168,9 @@ namespace Commander.Table3D
             }
             // What cannot be chosen comes after what can.
             if (question.Look == QuestionLook.Pictures) foreach (var shown in question.Shown) AddShownCard(shown).AddToClassList("question-card--seen");
-            foreach (var answer in question.Others)
-            {
-                _questionAnswers.Add(new Button(() => Submit(answer)) { text = answer.Text }, "plain-button").EnableInClassList("danger", answer.IsQuiet);
-            }
+            foreach (var answer in question.Others.Where(a => a.Details != null)) _questionAnswers.Add(CreateAnswer(answer));
+            foreach (var closed in question.Closed) _questionAnswers.Add(new ActionRow(closed, _local.ExplainsWords, null));
+            foreach (var answer in question.Others.Where(a => a.Details == null)) _questionAnswers.Add(CreateAnswer(answer));
             _questionAnswers.EnableInClassList("question-answers--many", question.Others.Count > MostLines);
             if (main != null) _questionButtons.Add(new Button(PressMainButton) { text = main }, "primary-button");
             if (_game.QuestionId is int id)
@@ -268,7 +269,7 @@ namespace Commander.Table3D
             for (var i = 0; i < cards.Count; i++)
             {
                 var tile = AddPicture(cards[i], 1);
-                foreach (var play in plays[i]) tile.Add(new Button(() => Submit(play)) { text = play.Text }, "plain-button");
+                foreach (var play in plays[i]) tile.Add(CreateAnswer(play));
             }
             _questionButtons.Add(new Button(ClosePile) { text = "Close", name = "close-pile" }, "primary-button");
         }
@@ -299,7 +300,7 @@ namespace Commander.Table3D
             {
                 _shownCalloutAnswers = key;
                 _calloutAnswers.Clear();
-                foreach (var (text, click, isQuiet) in offers) _calloutAnswers.Add(new Button(click) { text = text }, "plain-button").EnableInClassList("danger", isQuiet);
+                foreach (var (text, click, isQuiet) in offers) _calloutAnswers.Add(new Button(click) { text = ManaCostView.ToReadable(text) }, "plain-button").EnableInClassList("danger", isQuiet);
             }
             _calloutAnswers.style.display = offers.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _callout.EnableInClassList("callout--asking", isShown);

@@ -40,6 +40,11 @@ namespace Commander.Table3D
         /// <summary>For taking something back.</summary>
         public bool IsQuiet { get; }
 
+        /// <summary>What it costs and does, or null when the text says everything. It is worked out when somebody wants to read it, and only as long as the game has not gone on.</summary>
+        public ActionDetails Details => _details ?? (_details = FindDetails?.Invoke());
+        private ActionDetails _details;
+        internal Func<ActionDetails> FindDetails { get; set; }
+
         /// <summary>The question that it answers, for a game on another computer. See <see cref="Table.QuestionId"/>.</summary>
         internal int? QuestionId { get; set; }
     }
@@ -623,6 +628,8 @@ namespace Commander.Table3D
             }
         }
 
+        public override string Outcome => YourDecision == DecisionType.Choice ? State.PendingChoice.Outcome ?? "" : "";
+
         public override string WaitingFor => WaitedFor is string name ? $"{name} {QuestionHelp.DescribeDecision(State, _seat)}{DescribeControlled()}" : null;
 
         /// <summary>For whom somebody decides who controls another player.</summary>
@@ -789,6 +796,22 @@ namespace Commander.Table3D
             return player.Hand.Concat(player.CommandZone).Select(c => (c.InstanceId, FindPlayProblem(c.InstanceId))).Where(p => p.Item2 != null).ToList();
         }
 
+        public override IReadOnlyList<ActionDetails> GetClosedActions(TableCard card) =>
+            YourDecision == DecisionType.Priority && card.IsFaceUp && card.SeatId == NearSeat && (card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.Command) ? FindClosed(card.CardIds[0]) : Array.Empty<ActionDetails>();
+
+        private IReadOnlyList<ActionDetails> FindClosed(int cardId) => ActionFacts.FindClosedAbilities(State, Actor, cardId).Select(f => ActionDetails.From(State, f, _seat)).ToList();
+
+        /// <summary>The same for all of your permanents that have any.</summary>
+        internal IReadOnlyList<(int CardId, IReadOnlyList<ActionDetails> Closed)> GetAllClosedActions()
+        {
+            if (YourDecision != DecisionType.Priority) return Array.Empty<(int, IReadOnlyList<ActionDetails>)>();
+            var player = State.GetPlayer(Actor);
+            return player.Battlefield.Concat(player.CommandZone).Where(c => !c.IsFaceDown).Select(c => (c.InstanceId, FindClosed(c.InstanceId))).Where(c => c.Item2.Count > 0).ToList();
+        }
+
+        protected internal override IReadOnlyList<ActionDetails> GetClosedAnswers() =>
+            YourDecision == DecisionType.Choice ? State.PendingChoice.Closed.Select(c => ActionDetails.Closed(c.Text, c.Reason)).ToList() : (IReadOnlyList<ActionDetails>)Array.Empty<ActionDetails>();
+
         public override IReadOnlyList<TableAction> GetManaActions(TableCard card) => SelectFor(card, GetAllManaActions());
 
         /// <summary>What can be played by selecting a card.</summary>
@@ -940,6 +963,13 @@ namespace Commander.Table3D
         public override ActionResult Concede() => Submit(new Concede(_seat));
 
         private TableAction ToTableAction(GameAction action)
+        {
+            var offer = CreateTableAction(action);
+            offer.FindDetails = () => ActionDetails.Find(State, action, _seat);
+            return offer;
+        }
+
+        private TableAction CreateTableAction(GameAction action)
         {
             switch (action)
             {

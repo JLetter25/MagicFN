@@ -201,7 +201,7 @@ namespace Commander.Core.Engine
 
         private bool CannotGetCounters(CardInstance card, string type) => CannotGetCounters(State, card, type);
 
-        private static bool CannotGetCounters(GameState state, CardInstance card, string type) => state.FindRules(RuleType.CannotGetCounters).Any(r =>
+        internal static bool CannotGetCounters(GameState state, CardInstance card, string type) => state.FindRules(RuleType.CannotGetCounters).Any(r =>
             r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
 
         internal static bool CannotLoseCounters(GameState state, CardInstance card, string type) => state.FindRules(RuleType.KeepsCounters).Any(r =>
@@ -240,8 +240,8 @@ namespace Commander.Core.Engine
 
             if (after > before)
             {
-                var isByEvolve = State.Resolving?.Ability is TriggeredAbility { IsEvolve: true } && State.Resolving.SourceCardId == card.InstanceId;
-                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId, IsByEvolve = isByEvolve, Moment = _putTogether });
+                var keyword = State.Resolving?.SourceCardId == card.InstanceId ? (State.Resolving.Ability as TriggeredAbility)?.Keyword : null;
+                Trigger(new TriggerEvent(TriggerType.CounterPlaced) { Card = card, PlayerId = card.ControllerId, Amount = after - before, CounterType = type, DoneBy = doneBy ?? ActingPlayerId, ByKeyword = keyword, Moment = _putTogether });
             }
             else
             {

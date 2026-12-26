@@ -100,7 +100,7 @@ namespace Commander.Core.State
             HasVariableToughness = original.HasVariableToughness && changes.Toughness == null && size == null;
             _types = original._types.Where(t => (!changes.ReplacesCardTypes || t == "Legendary" || t == "Snow" || t == "Basic") && (!changes.IsNotLegendary || t != "Legendary") && !(changes.ReplacesCreatureTypes && Subtypes.IsCreatureType(t))).Union(changes.AddTypes).ToArray();
             TypeLine = WriteTypeLine(_types);
-            Behavior = original.Behavior.With(changes.Abilities);
+            Behavior = original.Behavior.With(changes);
             if (changes.LosesSoulbond) Behavior.Triggers.RemoveAll(t => t.Text.StartsWith("Soulbond", StringComparison.Ordinal));
             if (changes.LosesEpic) Behavior.Keywords.RemoveAll(k => Keyword.Is(k, Keyword.Epic));
             if (changes.VanishingIfMissing > 0 && !original.Behavior.HasVanishing) Suspend.AddVanishing(Behavior, changes.VanishingIfMissing, "Vanishing " + changes.VanishingIfMissing);

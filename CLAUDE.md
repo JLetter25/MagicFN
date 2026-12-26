@@ -240,7 +240,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 103 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 104 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -339,7 +339,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   before, so `Protocol.Version` stays 12.
 - Pull request 104 builds official keywords that no card could use, several extra costs for one spell, searches in the zones of other players, and what cards ask about earlier in the turn, with a test for
   nearly every one of its 479 new cards. It also corrects who sees cards that somebody looks at. On the screen only questions, labels and lines of `WordHelp` are new, and guests are sent nothing of a new
-  kind, so `Protocol.Version` stays 12.
+  kind, so `Protocol.Version` stays 12. The table, the side panel and the log now say which modes were chosen for a spell (`StackItem.DescribeModes`). Looked at with the skill `run-manafn`, also peeking at a
+  hand, conspire, unleash and tribute.
 - On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.

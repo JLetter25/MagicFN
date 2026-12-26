@@ -185,7 +185,14 @@ namespace Commander.Core.State
         /// <summary>What the stack shows: the card's name, and the text of an ability.</summary>
         public string Describe() => Kind == StackItemKind.Spell || Ability == null
             ? Name + (X > 0 ? $" (X = {X})" : "") + (CastingOption == null || CastingOption == Cards.FaceDown.Option ? "" : $" ({CastingOption})")
-            : $"{Name}: {(Ability.IsModal ? string.Join(" ", Modes.Select(m => Ability.Modes[m].Text)) : Ability.Text)}";
+            : $"{Name}: {(Ability.IsModal ? ListModes() : Ability.Text)}";
+
+        /// <summary>
+        /// What was chosen for a spell with modes, which everybody is told as it is cast (601.2b). Empty for all others. <see cref="Describe"/> has it for abilities.
+        /// </summary>
+        public string DescribeModes() => Kind == StackItemKind.Spell && Ability?.IsModal == true ? ListModes() : "";
+
+        private string ListModes() => string.Join(" ", Modes.GroupBy(m => m).Select(g => Ability.Modes[g.Key].Text + (g.Count() == 1 ? "" : $" ({g.Count()} times)")));
     }
 
     /// <summary>Something that happened and may set off triggered abilities.</summary>

@@ -31,6 +31,8 @@ Changes are first listed under Unreleased. To make a version:
   (118.9a). Before, a card that had flashback because of Snapcaster Mage could also be overloaded.
 - **Looking at cards** (701.20). You see the cards also when you cannot take any of them. A hand that only you look at, such as with Peek, is no longer shown to everybody, and what is revealed is in the
   log. "You may put a creature card from among them onto the battlefield" is one question and no longer two.
+- **Everybody is told which modes were chosen for a spell** (601.2b), such as Boros Charm or Cryptic Command: on the table while it waits to happen, in the side panel and in the log. Before, you
+  had to guess what you respond to.
 - **Decks with a rulebreaker commander** (903.5e), such as Seluma, Light of Aysen: the menu knows exactly which cards of other colors are allowed. Before, it only warned about them.
 - **Corrected:**
   - Power-up abilities work once, and cost less in the turn in which the permanent has entered (702.193). Neither was true for the 40 cards that have one.
@@ -42,6 +44,7 @@ Changes are first listed under Unreleased. To make a version:
   - A card that is face down in exile has no type, so nothing counts it (406.3).
   - Ashiok, Dream Render and Opposition Agent care only about players who search their own library.
   - A cost that is reduced by hybrid mana is reduced by either half of it (118.7e).
+  - Whoever leaves the game while they choose targets for a copy gets no copy (800.4b).
 - **You can make mana in the middle of paying for something** (601.2g, 605.3a), also with what the game never uses by itself because it costs you something else: Ashnod's Altar, Phyrexian Altar,
   Krark-Clan Ironworks, Spirit Guides, storage lands, Urza, Lord High Artificer and others.
   - What a spell costs stays as it is, whatever you give up for it, as the official rulings say. With three creatures on the battlefield Blasphemous Act costs {5}{R}, and you can still sacrifice them for

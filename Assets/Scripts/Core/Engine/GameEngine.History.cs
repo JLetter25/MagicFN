@@ -77,7 +77,8 @@ namespace Commander.Core.Engine
         {
             foreach (var delayed in State.DelayedTriggers.Where(d => IsReady(d, happened)).ToList())
             {
-                if (!delayed.IsRepeated) State.DelayedTriggers.Remove(delayed);
+                if (!State.DelayedTriggers.Contains(delayed)) continue;
+                if (!delayed.IsRepeated) State.DelayedTriggers.RemoveAll(d => d == delayed || (d.Shared != null && d.Shared == delayed.Shared));
                 _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
                 State.PendingTriggers.Add(new PendingTrigger(delayed.Ability, delayed.Source, delayed.ControllerId, happened) { SourceSnapshot = delayed.SourceSnapshot, Memory = delayed.Memory });
             }

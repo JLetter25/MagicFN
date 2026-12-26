@@ -6,7 +6,7 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>What a player has to pick cards for.</summary>
-    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal }
+    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal, Unattach, ToLibrary }
 
     /// <summary>
     /// What a player pays to activate an ability, as an additional or alternative cost, or to answer "unless you
@@ -30,6 +30,25 @@ namespace Commander.Core.Cards
             var cost = (Cost)MemberwiseClone();
             cost.Life += Math.Max(0, LifeAmount.Evaluate(context));
             cost.LifeAmount = null;
+            return cost;
+        }
+
+        /// <summary>What it takes to pay this several times, except for its mana.</summary>
+        internal Cost Times(int times)
+        {
+            var cost = (Cost)MemberwiseClone();
+            cost.SacrificeCount *= times;
+            cost.DiscardCount *= times;
+            cost.ExileCount *= times;
+            cost.GraveyardExileCount *= times;
+            cost.TapCount *= times;
+            cost.ReturnCount *= times;
+            cost.PermanentExileCount *= times;
+            cost.UntapCount *= times;
+            cost.RevealCount *= times;
+            cost.TakesCounterCount *= times;
+            cost.Life *= times;
+            cost.Energy *= times;
             return cost;
         }
 
@@ -162,13 +181,28 @@ namespace Commander.Core.Cards
         /// <summary>For "discard a card with mana value X" and "sacrifice an artifact with mana value X".</summary>
         internal bool IsOfValueX { get; set; }
 
+        /// <summary>For casualty X: "sacrifice a creature with power X or greater".</summary>
+        internal bool IsOfPowerX { get; set; }
+
+        /// <summary>For "choose a creature type and behold two creatures of that type".</summary>
+        internal bool SharesCreatureType { get; set; }
+
         /// <summary>For "sacrifice three artifact tokens with different names".</summary>
         internal bool HasDifferentNames { get; set; }
 
         /// <summary>For "unattach this Equipment".</summary>
         internal bool UnattachesSource { get; set; }
 
-        public bool HasX => IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsOfValueX || IsEnergyX || Mana?.XCount > 0;
+        /// <summary>For "unattach an Equipment from this creature".</summary>
+        internal bool UnattachesEquipment { get; set; }
+
+        /// <summary>For any number of cards that have to be something together. See <see cref="CostGathering"/>.</summary>
+        internal CostGathering Gathering { get; set; }
+
+        /// <summary>For "put a card from your hand on top of your library".</summary>
+        internal int LibraryCount { get; set; }
+
+        public bool HasX => Gathering?.IsOfTotalX == true || IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsOfValueX || IsOfPowerX || IsEnergyX || Mana?.XCount > 0;
 
         /// <summary>How many cards have to be picked for one part of the cost.</summary>
         internal int GetCount(CostKind kind, int x)
@@ -184,6 +218,8 @@ namespace Commander.Core.Cards
                 case CostKind.Untap: return UntapCount;
                 case CostKind.Blight: return Blight > 0 ? 1 : 0;
                 case CostKind.Reveal: return RevealCount;
+                case CostKind.Unattach: return UnattachesEquipment ? 1 : 0;
+                case CostKind.ToLibrary: return LibraryCount;
                 default: return ReturnCount;
             }
         }
@@ -222,6 +258,9 @@ namespace Commander.Core.Cards
                 if (MillCount > 0) parts.Add($"mill {MillCount}");
                 if (ExilesSource) parts.Add("exile this");
                 if (Craft != null) parts.Add("exile " + Craft.Text);
+                if (Gathering != null) parts.Add($"{(Gathering.Kind == CostKind.Sacrifice ? "sacrifice" : "exile")} {Gathering.Text}");
+                if (UnattachesEquipment) parts.Add("unattach an Equipment");
+                if (LibraryCount > 0) parts.Add("put a card from your hand on top of your library");
                 if (ExertsSource) parts.Add("exert this");
                 if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
                 if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {RevealCount} {Reveal.Text}");

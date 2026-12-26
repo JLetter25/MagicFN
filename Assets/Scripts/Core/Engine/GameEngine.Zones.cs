@@ -68,6 +68,7 @@ namespace Commander.Core.Engine
         void IGameEffects.PhaseOut(IReadOnlyList<int> cardIds)
         {
             var leaving = FindCards(cardIds).Where(c => c.Zone == ZoneType.Battlefield).ToList();
+            var moment = new object();
             // What is attached to them goes along, and so does what is attached to that.
             for (var i = 0; i < leaving.Count; i++) leaving.AddRange(State.Battlefield.Where(c => c.AttachedToId == leaving[i].InstanceId && !leaving.Contains(c)).ToList());
             foreach (var card in leaving)
@@ -79,6 +80,7 @@ namespace Commander.Core.Engine
             }
             State.Touch();
             if (leaving.Count > 0) WriteLog($"{string.Join(", ", leaving.Select(c => c.Name))} {(leaving.Count == 1 ? "phases" : "phase")} out.");
+            foreach (var card in leaving) Trigger(new TriggerEvent(TriggerType.PhasesOut) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }
 
         /// <summary>Nothing enters the battlefield by this, so no ability triggers and no counters are lost.</summary>
@@ -386,24 +388,50 @@ namespace Commander.Core.Engine
             // What it copies comes first, because everything after that is about what it has become.
             CopyChanges changes = null;
             var copiesOnlyThisTurn = false;
-            if (hasOwnRules && face.Behavior.EntersAsCopy is CopyRule copy)
+            CardInstance exiledToo = null;
+            CardCharacteristics uncopied = null;
+            var isCopyWhileFaceUp = false;
+            var copied = new List<CardInstance>();
+            // A copy of something that enters as a copy itself may choose again (616.1f), but not the same one, which would change nothing.
+            while (hasOwnRules && face.Behavior.EntersAsCopy is CopyRule copy)
             {
-                var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, controllerId)).Where(c => c != card).ToList();
-                if (originals.Count > 0)
+                var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, controllerId)).Where(c => c != card && !copied.Contains(c)).ToList();
+                var count = copied.Count;
+                if (originals.Count > (copy.ExilesTwo ? 1 : 0))
                 {
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it copies.", originals, "Copy {0}", "Copy nothing");
                     yield return ask;
+                    if (ask.CardId != null && copy.ExilesTwo)
+                    {
+                        var other = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose the other creature card, whose power is the number of +1/+1 counters.",
+                            originals.Where(c => c.InstanceId != ask.CardId), "Exile {0}");
+                        yield return other;
+                        exiledToo = State.GetCard(other.CardId.Value);
+                        ((IGameEffects)this).MoveCards(new[] { ask.CardId.Value, exiledToo.InstanceId }, ZoneType.Exile);
+                    }
                     if (ask.CardId != null)
                     {
                         changes = copy.Changes;
                         copiesOnlyThisTurn = copy.IsUntilEndOfTurn;
                         var original = State.GetCard(ask.CardId.Value);
+                        copied.Add(original);
+                        (uncopied, isCopyWhileFaceUp) = (copiedFace, copy.AlsoWhenTurnedUp);
                         WriteLog($"{face.Name} enters as a copy of {original.Name}.");
-                        face = copiedFace = original.FaceToCopy.With(changes, face.Name);
+                        face = copiedFace = original.FaceToCopy.With(changes, face);
                         isTapped |= copy.IsTapped;
                         hasOwnRules = !LosesAbilitiesOnEntering(card, controllerId, faceIndex, copiedFace);
                     }
                 }
+                if (copied.Count == count) break;
+            }
+
+            // What was chosen counts as if it were printed, so a copy of it has that as well (707.2), and then chooses for itself.
+            if (hasOwnRules && face.Behavior.EntersAsOneOf is IReadOnlyList<CopyChanges> forms)
+            {
+                var ask = new ChoiceRequest(ChoiceType.Mode, controllerId, $"{face.Name}: what does it enter as?", forms.Select((f, i) => new ChoiceOption(Wording.Capitalize(f.Form), value: i)), card.InstanceId);
+                yield return ask;
+                WriteLog($"{face.Name} enters as {forms[ask.Value].Form}.");
+                face = copiedFace = face.With(forms[ask.Value]);
             }
 
             // Whoever gets it makes the other choices.
@@ -557,6 +585,7 @@ namespace Commander.Core.Engine
             }
             var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
             var moreCounters = (rule?.MoreCounters ?? new List<(string, Amount)>()).Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList();
+            if (exiledToo?.Power > 0) moreCounters.Add((CounterType.PlusOnePlusOne, exiledToo.Power));
             if (rule?.CounterChoice != null)
             {
                 var ask = new ChoiceRequest(ChoiceType.Mode, controllerId, $"{face.Name}: which counter does it enter with?", rule.CounterChoice.Select((t, i) => new ChoiceOption($"A {t} counter", value: i)), card.InstanceId);
@@ -587,7 +616,8 @@ namespace Commander.Core.Engine
             card.ChosenType = chosenType;
             card.ChosenPlayerId = chosenPlayerId;
             (card.NotedNumber, card.NotedCard) = (notedNumber, notedCard);
-            if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, null));
+            if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, uncopied));
+            if (isCopyWhileFaceUp) card.CopyWhileFaceUp = (copiedFace, uncopied);
             // Only now does the card have the controller that other permanents look at.
             // Neither it nor what enters with it was there yet to have a say (614.12).
             var newcomers = WithItself(card, entered);

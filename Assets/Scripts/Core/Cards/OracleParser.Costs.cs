@@ -42,7 +42,7 @@ namespace Commander.Core.Cards
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
-            if ((AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
+            if ((AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;

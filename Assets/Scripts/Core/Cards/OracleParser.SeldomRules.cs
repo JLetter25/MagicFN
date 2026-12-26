@@ -28,13 +28,11 @@ namespace Commander.Core.Cards
             (@"^You can't lose the game\.$", "You can't lose the game and your opponents can't win the game."),
             (@"^You may play lands and cast spells from among cards exiled with ~\. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it\.$",
                 "You may play lands and cast spells from among cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells."),
-            (@"^As an additional cost to cast ~, forage or pay (\{[^}]+\})\.$", "As an additional cost to cast ~, exile three cards from your graveyard, sacrifice a Food, or pay $1."),
-            (@"^As long as another player controls enchanted creature, it can't attack or block\. Otherwise, ~ has umbra armor\.$",
-                "As long as another player controls enchanted creature, it can't attack or block.\nAs long as you control enchanted creature, ~ has umbra armor.")
+            (@"^As an additional cost to cast ~, forage or pay (\{[^}]+\})\.$", "As an additional cost to cast ~, exile three cards from your graveyard, sacrifice a Food, or pay $1.")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         /// <summary>Keywords that would otherwise be taken for ones that do nothing yet.</summary>
-        private static readonly Regex SeldomKeyword = new Regex(@"^(?:Bloodthirst|Gravestorm|Enlist|Teamwork|Crew \d+\. Activate|Ward—Discard a card at random|Warp \{X\}|Reconfigure—Pay|Exhaust — [^:]+: Add |Kicker .+ and/or )", Options);
+        private static readonly Regex SeldomKeyword = new Regex(@"^(?:Bloodthirst|Cumulative upkeep—Flip a coin|Gravestorm|Enlist|Teamwork|Crew \d+\. Activate|Ward—Discard a card at random|Warp \{X\}|Reconfigure—Pay|Exhaust — [^:]+: Add |Kicker .+ and/or )", Options);
         private static readonly Regex NotesSomething = new Regex(@"^As ~ enters, (?:(?<life>note your life total)|(?<pay>pay any amount of life)|choose another creature you control)\.$", Options);
         private static readonly Regex OftenLimitedCrew = new Regex(@"^(?<crew>Crew \d+)\. Activate only once each turn\.$", Options);
         private static readonly Regex KickerAndOr = new Regex($@"^Kicker (?<one>{Mana}) and/or (?<two>{Mana})$", Options);
@@ -47,7 +45,7 @@ namespace Commander.Core.Cards
 
         private bool TrySeldomLine(string line)
         {
-            if (TryGraveyardTrigger(line) || TryRestLine(line) || TryEndLine(line)) return true;
+            if (TryGraveyardTrigger(line) || TryRestLine(line) || TryEndLine(line) || TryOwnLine(line)) return true;
             // An ability that triggers as the spell is cast, and is put onto the stack above it.
             if (_isSpell && line.StartsWith("When you cast ~, ", StringComparison.OrdinalIgnoreCase)) return TryTrigger(line);
             foreach (var (from, to) in SeldomLines)
@@ -183,7 +181,7 @@ namespace Commander.Core.Cards
 
         private List<TriggerCondition> ParseSeldomEvent(string text)
         {
-            if ((ParseRestEvent(text) ?? ParseEndEvent(text)) is List<TriggerCondition> rest) return rest;
+            if ((ParseRestEvent(text) ?? ParseEndEvent(text) ?? ReadFrom(OwnEvents, text)) is List<TriggerCondition> rest) return rest;
             var match = HurtsAttached.Match(text);
             if (match.Success && match.Groups["it"].Success != match.Groups["walker"].Success)
             {

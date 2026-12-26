@@ -13,7 +13,7 @@ namespace Commander.Tests
     /// at, exiled or named, creatures that attack for others, prices that depend on the game, and planeswalkers and Sagas with their own words.
     /// With the official text of real cards, and what their rulings say.
     /// </summary>
-    public sealed class SeldomSentencesTests
+    public sealed partial class SeldomSentencesTests
     {
         private static CardDefinition Real(string name) => RealCards.Real(name);
         private static CardDefinition TwoFaced(string name) => RealTwoFacedCards.Real(name);

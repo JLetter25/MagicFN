@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
 
         private static readonly (Regex From, string To)[] SeldomPhrases = new[]
         {
-            (@"\bconvert (it|~|target|that|them)\b", "transform $1"),
+            (@"\bconvert (~|(?:it|target|that|them)\b)", "transform $1"),
             (@"\bto the battlefield converted\b", "to the battlefield transformed"),
             (@"\bthat (?:has|have) (an? \+1/\+1 counter) on (?:it|them)\b", "with $1 on it"),
             (@"\bIf (~ (?:is|isn't) an? [A-Za-z ]+), it becomes\b", "If $1, ~ becomes"),

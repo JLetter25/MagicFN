@@ -91,11 +91,14 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            Roll(context, _count.Evaluate(context), _sides);
-            if (OnlyHighest && context.DieResults.Count > 1) context.DieResults = new[] { context.DieResults.Max() };
+            Roll(context, _count.Evaluate(context), _sides, OnlyHighest);
         }
 
-        internal static void Roll(EffectContext context, int wanted, int sides)
+        /// <param name="context">Gets the results.</param>
+        /// <param name="wanted">How many dice.</param>
+        /// <param name="sides">What kind of dice.</param>
+        /// <param name="onlyHighest">All other rolls are ignored, as if they had never happened.</param>
+        internal static void Roll(EffectContext context, int wanted, int sides, bool onlyHighest = false)
         {
             var count = System.Math.Min(100, System.Math.Max(0, wanted));
             var more = count == 0 ? 0 : System.Math.Min(100, context.State.FindRules(RuleType.RollsOneMore, context.Controller).Count());
@@ -106,6 +109,12 @@ namespace Commander.Core.Effects
             {
                 var lowest = results.Min();
                 context.Game.Write($"{context.Controller.Name} rolls one die more and ignores a {lowest}.");
+                results.Remove(lowest);
+            }
+            while (onlyHighest && results.Count > 1)
+            {
+                var lowest = results.Min();
+                context.Game.Write($"{context.Controller.Name} ignores a {lowest}.");
                 results.Remove(lowest);
             }
             context.Game.Write($"{context.Controller.Name} rolls {string.Join(", ", context.DieResults)} on a die with {sides} sides.");

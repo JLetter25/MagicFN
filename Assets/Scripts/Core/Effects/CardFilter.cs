@@ -133,8 +133,9 @@ namespace Commander.Core.Effects
             if ((MinPower != null || MaxPower != null || MaxToughness != null) && !(face.Power >= (MinPower ?? int.MinValue) && face.Power <= (MaxPower ?? int.MaxValue) && face.Toughness <= (MaxToughness ?? int.MaxValue))) return false;
             if (Side != Side.Any && (card.OwnerId == context.ControllerId) != (Side == Side.You)) return false;
             var manaValue = face.ManaCost?.ManaValue ?? 0;
+            var colors = context.State.ChangeColors(face.Colors);
             return (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
-                   (Colors.Count == 0 || Colors.Any(face.Colors.Contains)) && !NotColors.Any(face.Colors.Contains) &&
+                   (Colors.Count == 0 || Colors.Any(colors.Contains)) && !NotColors.Any(colors.Contains) &&
                    !(manaValue < MinManaValue) && !(manaValue > MaxManaValue) && (!IsPermanentCard || face.IsPermanent) &&
                    FitsChosenType(face.HasType, context.ChosenType) && (Where == null || Where(card, context));
         }

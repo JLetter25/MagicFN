@@ -145,6 +145,9 @@ namespace Commander.Table3D
         private int _timedTurn = -1;
         private float _turnTimeLeft;
         private int _timedOutTurn = -1;
+
+        /// <summary>For cards that restart the game, because its turns are counted anew then.</summary>
+        private int _restarts;
         private int _timeOutsLeft;
 
         private readonly SoundCues _sounds = new SoundCues();
@@ -374,6 +377,7 @@ namespace Commander.Table3D
             _isResponse = _isHeld = false;
             var look = GetTimeToLook();
             if (State.IsGameOver || (IsOver && _table.Count == 1)) return;
+            if (_restarts != State.Restarts) (_restarts, _timedTurn, _timedOutTurn, _endedTurn) = (State.Restarts, -1, -1, 0);
             if (_timedTurn != State.TurnNumber)
             {
                 _timedTurn = State.TurnNumber;

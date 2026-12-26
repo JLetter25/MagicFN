@@ -79,10 +79,11 @@ namespace Commander.Core.Engine
             {
                 return $"{card.Name} is goaded, so it has to attack somebody else.";
             }
-            if (FindWantedTarget(card) is int wanted && attack.Target.PlayerId != wanted && !state.GetPlayer(wanted).HasLost && !state.FindRules(RuleType.AttackLimit, state.GetPlayer(wanted)).Any() &&
-                GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(wanted)) }) == null)
+            var wanted = FindWantedTargets(card);
+            if (wanted.Count > 0 && !(attack.Target.PlayerId is int chosen && wanted.Contains(chosen)) && wanted.Where(w => !state.GetPlayer(w).HasLost && !state.FindRules(RuleType.AttackLimit, state.GetPlayer(w)).Any() &&
+                GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(w)) }) == null).Select(state.GetPlayer).FirstOrDefault() is PlayerState possible)
             {
-                return $"{card.Name} has to attack {state.GetPlayer(wanted).Name}.";
+                return $"{card.Name} has to attack {possible.Name}{(wanted.Count > 1 ? " or somebody else with the most life" : "")}.";
             }
             if (attack.Target.PlayerId is int attacked && state.GetPlayer(attacked) is PlayerState target && !target.HasLost &&
                 state.FindRules(RuleType.AttackLimit, target).Any(r => r.Ability.Rule.Number == 0 && r.Fits(r.Ability.Rule.Cards, card)))
@@ -115,9 +116,9 @@ namespace Commander.Core.Engine
         private static List<int> FindGoaders(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal))
             .Select(k => int.Parse(k.Substring(Keyword.GoadedBy.Length))).ToList();
 
-        /// <summary>For "attacks that opponent this turn if able".</summary>
-        private static int? FindWantedTarget(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal))
-            .Select(k => (int?)int.Parse(k.Substring(Keyword.MustAttackPlayer.Length))).FirstOrDefault();
+        /// <summary>For "attacks that opponent this turn if able", and one of several for "an opponent with the most life".</summary>
+        private static List<int> FindWantedTargets(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal))
+            .Select(k => k.Substring(Keyword.MustAttackPlayer.Length).Split(',').Select(int.Parse).ToList()).FirstOrDefault() ?? new List<int>();
 
         /// <summary>The living player who defends against an attack on this target, or null if it cannot be attacked.</summary>
         public static int? GetDefendingPlayer(GameState state, GameTarget target)
@@ -263,7 +264,7 @@ namespace Commander.Core.Engine
             !state.FindRules(RuleType.IgnoresSummoningSickness, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
         /// <summary>Whether something requires this creature itself to attack.</summary>
-        internal static bool HasToAttack(CardInstance card) => card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTarget(card) != null;
+        internal static bool HasToAttack(CardInstance card) => card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTargets(card).Count > 0;
 
         /// <summary>Creatures that attack each combat if able, and are able to. Nobody has to pay for that.</summary>
         public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId) =>
@@ -633,7 +634,7 @@ namespace Commander.Core.Engine
         private static bool IsAllowedBy(GameState state, PlayerState player, ActiveStatic active, CardInstance card, CardCharacteristics face)
         {
             var rule = active.Ability.Rule;
-            if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && player.Library[0] != card)) return false;
+            if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && (rule.LibraryOf is int of ? state.GetPlayer(of) : player).Library.FirstOrDefault() != card)) return false;
             if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) return false;
             if (rule.OnlyOwnCards && card.OwnerId != player.PlayerId) return false;
             if (face.IsLand ? !rule.ForLands : !rule.ForSpells) return false;
@@ -770,7 +771,7 @@ namespace Commander.Core.Engine
             if (modes.Count > 0)
             {
                 if (spell.Ability == null || modes.Any(m => m < 0 || m >= spell.Ability.Modes.Count) || (HasDuplicates(modes) && !spell.Ability.MayRepeatModes)) return "There is no such mode.";
-                if (modes.Count < spell.Ability.GetMinimumModes(spell.Context) || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
+                if (spell.Ability.ChoosesXModes ? modes.Count != x : modes.Count < spell.Ability.GetMinimumModes(spell.Context) || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
                 if (spell.Ability.IsWorthTooMuch(modes)) return "These modes are worth too much together.";
                 if (modes.Except(spell.GetPossibleModes()).Any()) return "There is no legal target for that mode.";
                 if (!spell.CanPayFor(modes)) return "There is not enough mana for these modes.";

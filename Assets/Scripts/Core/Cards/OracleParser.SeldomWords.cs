@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
 
         private static string RewordSeldom(string line)
         {
-            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords)) line = from.Replace(line, to);
+            foreach (var (from, to) in SeldomRewords.Concat(SeldomPhrases).Concat(DeedRewords).Concat(TwistRewords).Concat(StepRewords).Concat(LineRewords).Concat(OfferRewords).Concat(RestRewords).Concat(EndRewords).Concat(OwnRewords)) line = from.Replace(line, to);
             // What comes after a cost begins with a capital letter again.
             return AfterCost.Replace(line, m => m.Groups["cost"].Value + m.Groups["letter"].Value.ToUpperInvariant());
         }
@@ -107,7 +107,7 @@ namespace Commander.Core.Cards
 
         private Condition ParseSeldomCondition(string text)
         {
-            if ((ParseStoryCondition(text) ?? ParseDeedCondition(text) ?? ParseStepCondition(text) ?? ParseLineCondition(text) ?? ParseOfferCondition(text) ?? ParseRestCondition(text) ?? ParseEndCondition(text)) is Condition told) return told;
+            if ((ParseStoryCondition(text) ?? ParseDeedCondition(text) ?? ParseStepCondition(text) ?? ParseLineCondition(text) ?? ParseOfferCondition(text) ?? ParseRestCondition(text) ?? ParseEndCondition(text) ?? ReadFrom(OwnConditions, text)) is Condition told) return told;
             foreach (var (from, to) in SeldomConditions)
             {
                 if (from.IsMatch(text)) return ParseCondition(from.Replace(text, to));
@@ -248,7 +248,7 @@ namespace Commander.Core.Cards
         /// <summary>What can be said about a card after its kind and place, such as "that was put there from anywhere this turn".</summary>
         private bool AddSeldomQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
-            if (AddStoryQualifier(ref text, conditions) || AddStepQualifier(ref text, conditions) || AddLineQualifier(ref text, conditions) || AddOfferQualifier(ref text, conditions) || AddRestQualifier(ref text, conditions)) return true;
+            if (AddStoryQualifier(ref text, conditions) || AddStepQualifier(ref text, conditions) || AddLineQualifier(ref text, conditions) || AddOfferQualifier(ref text, conditions) || AddRestQualifier(ref text, conditions) || AddOwnQualifier(ref text, conditions)) return true;
             var match = SeldomQualifier.Match(text);
             if (!match.Success || match.Groups["face"].Success) return false;
             if (match.Groups["from"].Success)
@@ -279,7 +279,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseSeldomAmount(string text)
         {
-            if ((ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount(text) ?? ParseEndAmount(text)) is Amount told) return told;
+            if ((ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount(text) ?? ParseEndAmount(text) ?? ReadFrom(OwnAmounts, text)) is Amount told) return told;
             var match = BasePowerOf.Match(text);
             if (match.Success)
             {

@@ -85,7 +85,7 @@ namespace Commander.Core.Cards
                 case "multikicker":
                 case "replicate":
                 case "squad":
-                    if (!isOnlyMana || cost.HasX || (name == "squad" && _isSpell)) return false;
+                    if (cost.HasX || (name == "squad" && _isSpell) || (!isOnlyMana && !(_isSeldom && name == "replicate"))) return false;
                     _behavior.CastingOptions.Add(new CastingOption(name == "multikicker" ? Keyword.Kicker : Wording.Capitalize(name)) { Extra = cost, IsRepeatable = true });
                     if (name == "replicate")
                     {
@@ -102,7 +102,8 @@ namespace Commander.Core.Cards
 
                 case "freerunning":
                     AddAlternative("Freerunning", cost, new Condition("an Assassin or commander of yours dealt combat damage to a player this turn", c => c.State.History.Any(e =>
-                        e.Type == TriggerType.DealsCombatDamage && !e.IsAllDamage && e.DoneTo != null && e.PlayerId == c.ControllerId && e.Card != null && (e.Card.IsCommander || (e.Snapshot?.Looks ?? e.Card.Effective).HasType("Assassin")))));
+                        e.Type == TriggerType.DealsCombatDamage && !e.IsAllDamage && e.PlayerId != null && e.Card != null && (e.Snapshot?.ControllerId ?? e.Card.ControllerId) == c.ControllerId &&
+                        (e.Card.IsCommander || (e.Snapshot?.Looks ?? e.Card.Effective).HasType("Assassin")))));
                     return true;
 
                 case "prowl":

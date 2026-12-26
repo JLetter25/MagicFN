@@ -476,8 +476,11 @@ namespace Commander.Core.Cards
                 var cards = p.ParseCards(m.Groups["cards"].Value);
                 var original = cards == null ? null : p.ParseCards(m.Groups["of"].Value);
                 if (original == null) return null;
-                var keepsThis = m.Groups["except"].Value.Equals("it has this ability", StringComparison.OrdinalIgnoreCase);
-                var changes = keepsThis ? p._scope.KeepsThisAbility = new CopyChanges() : m.Groups["except"].Success ? ParseCopyChanges(m.Groups["except"].Value) : null;
+                var keepsThis = Regex.Match(m.Groups["except"].Value, "^it has this ability(?: and \"(?<quoted>[^\"]+)\")?$", Options);
+                var more = keepsThis.Groups["quoted"].Success ? ParseQuoted(keepsThis.Groups["quoted"].Value) : null;
+                if (keepsThis.Groups["quoted"].Success && more == null) return null;
+                var changes = keepsThis.Success ? p._scope.KeepsThisAbility = new CopyChanges() : m.Groups["except"].Success ? ParseCopyChanges(m.Groups["except"].Value) : null;
+                if (more != null) changes.Abilities.Include(more);
                 return m.Groups["except"].Success && changes == null ? null : new BecomeCopy(cards, original, changes, m.Groups["eot"].Success);
             }),
             new Rule("(?<cards>.+?) gains? (?<kind>protection|hexproof) from the color of your choice until end of turn", (p, m) => p.On(m, c =>

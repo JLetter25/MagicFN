@@ -880,6 +880,14 @@ namespace Commander.Tests
                 Card("Seek the Beast", "{1}{R}", "Instant — Adventure",
                     "Exile the top two cards of your library. Until your next end step, you may play those cards.")),
             TestCards.TwoFaced("transform",
+                Card("Ratchet, Field Medic", "{2}{W}", "Legendary Artifact Creature — Robot",
+                    "More Than Meets the Eye {1}{W} (You may cast this card converted for {1}{W}.)\nLifelink\nWhenever you gain life, you may convert " +
+                    "Ratchet. When you do, return target artifact card with mana value less than or equal to the amount of life you gained this turn from " +
+                    "your graveyard to the battlefield tapped.", "2", "4"),
+                Card("Ratchet, Rescue Racer", "", "Legendary Artifact — Vehicle",
+                    "Living metal (During your turn, this Vehicle is also a creature.)\nLifelink\nWhenever one or more nontoken artifacts you control are " +
+                    "put into a graveyard from the battlefield, convert Ratchet. This ability triggers only once each turn.", "1", "4")),
+            TestCards.TwoFaced("transform",
                 Card("Reckless Stormseeker", "{2}{R}", "Creature — Human Werewolf",
                     "At the beginning of combat on your turn, target creature you control gets +1/+0 and gains haste until end of turn.\nDaybound (If a player " +
                     "casts no spells during their own turn, it becomes night next turn.)", "2", "3"),

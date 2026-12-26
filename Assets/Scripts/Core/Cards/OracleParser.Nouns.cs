@@ -47,7 +47,7 @@ namespace Commander.Core.Cards
             @"(?:each )?with power (?<above>greater than its base power)|" +
             @"with (?<basic>a basic land type)|" +
             @"with (?<stat>power|toughness|mana value) (?<number>\d+|X)(?<limit> or less| or greater|)|" +
-            @"with (?<stat>power|toughness|mana value) (?<limit>less|greater) than(?<orequal> or equal to)? (?<than>[^,]+)|" +
+            @"with (?<stat>power|toughness|mana value) (?<limit>less|greater) than(?<orequal> or equal to)? (?<than>(?!X from )[^,]+)|" +
             @"with (?<counter>(?:an? |one or more |(?<nocounter>no ))?(?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters?) on (?:it|them)|with (?<keyword>(?!(?:power|toughness|mana value) |[a-z ]*? (?:from|in) )[a-z ]+)|without (?<without>[a-z ]+)|" +
             @"that(?:'s| is| are) (?<colors>(?:white|blue|black|red|green|colorless|multicolored)(?:(?:, or |, | or )(?:white|blue|black|red|green|colorless|multicolored))*)|" +
             @"that (?<did>was dealt damage|were dealt damage|entered(?: the battlefield)?(?: under your control)?|attacked) this turn|named (?<name>~|[A-Z][^ ,]*(?: (?!in |from |you |with |that )[^ ,]+)*)|" +
@@ -221,7 +221,7 @@ namespace Commander.Core.Cards
         private bool AddLimit(Match match, Noun noun, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             Amount limit;
-            if (match.Groups["than"].Success)
+            if (match.Groups["than"].Success && match.Groups["than"].Value != "X")
             {
                 limit = Regex.IsMatch(match.Groups["than"].Value, "^(?:~'s|the|your|that (?:creature|land|permanent|artifact|card|token)'s) ", Options) || IsAboutEvent(match.Groups["than"].Value) ? ParseExpression(match.Groups["than"].Value) : null;
                 // What the limit is about has to be the same for every card, wherever the phrase is used.
@@ -588,7 +588,7 @@ namespace Commander.Core.Cards
             if (text == "thirty" || text == "forty" || text == "fifty") return text == "thirty" ? 30 : text == "forty" ? 40 : 50;
             if (int.TryParse(text, out var number)) return number;
             if (text == "a" || text == "an") return 1;
-            return text == "twenty" ? 20 : text == "ninety-nine" ? 99 : Array.IndexOf(words, text);
+            return text == "twenty" ? 20 : text == "twenty-five" ? 25 : text == "ninety-nine" ? 99 : Array.IndexOf(words, text);
         }
 
         private Amount ParseNumber(string text)

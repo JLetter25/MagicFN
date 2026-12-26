@@ -38,7 +38,17 @@ namespace Commander.Core.State
 
         internal int GetCounters(string type) => _counters.TryGetValue(type, out var count) ? count : 0;
 
-        internal void ChangeCounters(string type, int amount) => _counters[type] = Math.Max(0, GetCounters(type) + amount);
+        internal void ChangeCounters(string type, int amount)
+        {
+            if (type == CounterType.Energy && amount < 0) EnergyLostThisTurn += Math.Min(GetCounters(type), -amount);
+            _counters[type] = Math.Max(0, GetCounters(type) + amount);
+        }
+
+        /// <summary>How much energy was paid or lost this turn.</summary>
+        internal int EnergyLostThisTurn { get; set; }
+
+        /// <summary>The names of all cards that this player has cycled this game.</summary>
+        internal List<string> Cycled { get; } = new List<string>();
 
         /// <summary>For ascend: true for the rest of the game once this player has controlled ten permanents.</summary>
         public bool HasCitysBlessing { get; internal set; }
@@ -101,10 +111,22 @@ namespace Commander.Core.State
             k.StartsWith(Keyword.ProtectionFrom, StringComparison.OrdinalIgnoreCase) && Quality.Matches(k.Substring(Keyword.ProtectionFrom.Length), source, PlayerId));
 
         /// <summary>For "You have no maximum hand size."</summary>
-        public bool HasNoMaximumHandSize => HasNoMaximumHandSizeForever || Game.FindStatics(this, s => s.RemovesMaximumHandSize).Any() || Game.FindStatics(s => s.RemovesMaximumHandSize && s.IsForEveryone).Any();
+        public bool HasNoMaximumHandSize => FindMaximumHandSize() == null;
 
         /// <summary>Seven, unless something changes it.</summary>
-        public int HandSizeLimit => Math.Max(0, (Game.FindStatics(this, s => s.SetsHandSize != null).LastOrDefault()?.SetsHandSize ?? MaximumHandSize) + Game.FindStatics(s => s.MaximumHandSize != 0).Where(s => Cards.RuleChange.IsAbout(s.Ability.HandSizeOf, s.ControllerId, PlayerId)).Sum(s => s.Ability.MaximumHandSize));
+        public int HandSizeLimit => Math.Max(0, FindMaximumHandSize() ?? int.MaxValue);
+
+        /// <summary>What changes it applies in the order in which it began (613.11), so the last one that says how large it is decides. Null for no maximum.</summary>
+        private int? FindMaximumHandSize()
+        {
+            var size = HasNoMaximumHandSizeForever ? (int?)null : MaximumHandSize;
+            foreach (var one in Game.FindStatics(s => s.RemovesMaximumHandSize || s.SetsHandSize != null || s.MaximumHandSize != 0).OrderBy(s => s.Source.Timestamp))
+            {
+                if (one.Ability.RemovesMaximumHandSize ? !one.Ability.IsForEveryone && one.ControllerId != PlayerId : !Cards.RuleChange.IsAbout(one.Ability.HandSizeOf, one.ControllerId, PlayerId)) continue;
+                size = one.Ability.RemovesMaximumHandSize ? null : one.Ability.SetsHandSize != null ? one.Ability.SetsHandSize.Evaluate(new Effects.EffectContext(Game, one.Source, one.ControllerId)) : size + one.Ability.MaximumHandSize;
+            }
+            return size;
+        }
 
         /// <summary>For "for the rest of the game".</summary>
         internal bool HasNoMaximumHandSizeForever { get; set; }
@@ -143,6 +165,24 @@ namespace Commander.Core.State
         internal bool HasDecidedMulligan { get; set; }
         internal int CardsToPutOnBottom { get; set; }
         internal bool HasPassedPriority { get; set; }
+
+        /// <summary>Forgets the game so far, because it begins anew. Whoever has lost it does not come back.</summary>
+        internal void Restart(int life)
+        {
+            (Life, PoisonCounters, EnergyLostThisTurn, Speed, TimesTempted, LandsPlayedThisTurn, SpellsCastThisGame, TurnsTaken, TurnsToSkip, MulligansTaken, CardsToPutOnBottom) = (life, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            (HasCitysBlessing, HasEnduringStory, HasNoMaximumHandSizeForever, AttemptedDrawFromEmptyLibrary, HasKeptHand, HasDecidedMulligan, HasPassedPriority) = (false, false, false, false, false, false, false);
+            (RingBearerChoice, ReasonToLose) = (null, null);
+            foreach (var zone in _zones.Values) zone.Clear();
+            _commanderTax.Clear();
+            _commanderDamage.Clear();
+            _counters.Clear();
+            Cycled.Clear();
+            CompletedDungeons.Clear();
+            AttackedInLastTurn.Clear();
+            TurnControls.Clear();
+            StepsToSkip.Clear();
+            ManaPool.Clear();
+        }
 
         /// <summary>The stack is shared by all players, so it is not available here.</summary>
         public IReadOnlyList<CardInstance> GetZone(ZoneType zone) => _zones[zone];

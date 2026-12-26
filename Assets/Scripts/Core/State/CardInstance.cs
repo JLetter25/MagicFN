@@ -183,6 +183,9 @@ namespace Commander.Core.State
         /// <summary>For face-down permanents: the face that is up again when it is turned.</summary>
         internal int FaceWhenUp { get; set; }
 
+        /// <summary>A copy that lasts until this is turned face down, and what it was before that. Null for all others.</summary>
+        internal (CardCharacteristics Copy, CardCharacteristics Before)? CopyWhileFaceUp { get; set; }
+
         /// <summary>For Classes. Every other permanent stays at 1.</summary>
         public int ClassLevel { get; internal set; } = 1;
 
@@ -270,6 +273,9 @@ namespace Commander.Core.State
 
         /// <summary>The life that was paid or noted as this permanent entered, or noted later.</summary>
         internal int NotedNumber { get; set; }
+
+        /// <summary>Who chose it, for a permanent that only tells the player who did.</summary>
+        internal int? NotedBy { get; set; }
 
         /// <summary>The creature that was chosen as this permanent entered.</summary>
         internal (int CardId, int ZoneChanges)? NotedCard { get; set; }
@@ -360,7 +366,19 @@ namespace Commander.Core.State
         }
 
         /// <summary>The same without an exchanged text box, which copies don't get (707.2).</summary>
-        internal CardCharacteristics FaceToCopy => (IsFaceDown ? null : CopiedFace) ?? GetFace(CurrentFaceIndex);
+        internal CardCharacteristics FaceToCopy
+        {
+            get
+            {
+                if (CopiedFace == null) return GetFace(CurrentFaceIndex);
+                if (!IsFaceDown) return CopiedFace;
+                // What it costs to turn it up is written on what it will be then (702.37e).
+                if (_copyFaceDown.Up != CopiedFace || _copyFaceDown.Index != CurrentFaceIndex) _copyFaceDown = (CopiedFace, CurrentFaceIndex, CardCharacteristics.OfFaceDown(CopiedFace, CurrentFaceIndex));
+                return _copyFaceDown.Down;
+            }
+        }
+
+        private (CardCharacteristics Up, int Index, CardCharacteristics Down) _copyFaceDown;
 
         private CardCharacteristics _textBox;
         private (CardCharacteristics Before, CardCharacteristics After) _faceWithText;
@@ -615,6 +633,7 @@ namespace Commander.Core.State
             MonstrousX = 0;
             IsManifested = false;
             FaceWhenUp = 0;
+            CopyWhileFaceUp = null;
             RegenerationShields = 0;
             IsExiledIfDying = false;
             IsExiledWhenLeaving = false;
@@ -624,6 +643,7 @@ namespace Commander.Core.State
             ChosenType = null;
             ChosenPlayerId = null;
             NotedNumber = 0;
+            NotedBy = null;
             NotedCard = null;
             _pairedWithId = null;
             _mergedCards.Clear();

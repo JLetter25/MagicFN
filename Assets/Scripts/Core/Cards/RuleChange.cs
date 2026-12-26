@@ -190,6 +190,9 @@ namespace Commander.Core.Cards
         /// <summary>"All cards that aren't on the battlefield, spells, and permanents are colorless."</summary>
         EverythingIsColorless,
 
+        /// <summary>All cards in all zones are also the color that was chosen for the source.</summary>
+        EverythingIsChosenColor,
+
         /// <summary>These permanents can't be the targets of what a player does with the sources in <see cref="RuleChange.OtherCards"/>.</summary>
         CannotBeTargeted,
 
@@ -408,6 +411,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For SpendsManaAsAnyColor: only to activate abilities. <see cref="ForSpells"/> is only to cast spells.</summary>
         internal bool ForAbilities { get; set; }
+
+        /// <summary>For SpendsManaAsAnyColor: only mana of this color counts as every color. Null for all mana.</summary>
+        internal ManaType? SpendsOnly { get; set; }
+
+        /// <summary>For the top card of the library of one certain player, to see it or to play it. Null for one's own.</summary>
+        internal int? LibraryOf { get; set; }
 
         /// <summary>For AttackLimit: the player's planeswalkers can't be attacked either.</summary>
         internal bool IncludesPlaneswalkers { get; set; }

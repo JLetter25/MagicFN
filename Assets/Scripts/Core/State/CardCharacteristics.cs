@@ -66,25 +66,28 @@ namespace Commander.Core.State
         }
 
         /// <summary>A copy of another face with exceptions.</summary>
-        private CardCharacteristics(CardCharacteristics original, CopyChanges changes, string ownName)
+        private CardCharacteristics(CardCharacteristics original, CopyChanges changes, CardCharacteristics self)
         {
-            Name = changes.KeepsName ? ownName ?? original.Name : original.Name;
+            var size = changes.KeepsSize ? self : null;
+            Name = changes.KeepsName ? self?.Name ?? original.Name : original.Name;
             ManaCost = changes.HasNoManaCost ? null : original.ManaCost;
             OracleText = changes.MoreText == null ? original.OracleText : original.OracleText + "\n" + changes.MoreText;
             Colors = changes.Colors == null ? original.Colors : changes.AddsColors ? original.Colors.Union(changes.Colors).ToArray() : changes.Colors;
-            Power = changes.Power ?? original.Power;
-            Toughness = changes.Toughness ?? original.Toughness;
-            Loyalty = original.Loyalty;
-            HasLoyaltyX = original.HasLoyaltyX;
+            Power = changes.Power ?? size?.Power ?? original.Power;
+            Toughness = changes.Toughness ?? size?.Toughness ?? original.Toughness;
+            Loyalty = changes.Loyalty ?? original.Loyalty;
+            HasLoyaltyX = original.HasLoyaltyX && changes.Loyalty == null;
             Defense = original.Defense;
-            HasVariableToughness = original.HasVariableToughness && changes.Toughness == null;
+            Form = changes.Form;
+            HasVariableToughness = original.HasVariableToughness && changes.Toughness == null && size == null;
             _types = original._types.Where(t => (!changes.ReplacesCardTypes || t == "Legendary" || t == "Snow" || t == "Basic") && (!changes.IsNotLegendary || t != "Legendary") && !(changes.ReplacesCreatureTypes && Subtypes.IsCreatureType(t))).Union(changes.AddTypes).ToArray();
             TypeLine = WriteTypeLine(_types);
             Behavior = original.Behavior.With(changes.Abilities);
+            if (changes.LosesSoulbond) Behavior.Triggers.RemoveAll(t => t.Text.StartsWith("Soulbond", StringComparison.Ordinal));
             if (changes.VanishingIfMissing > 0 && !original.Behavior.HasVanishing) Suspend.AddVanishing(Behavior, changes.VanishingIfMissing, "Vanishing " + changes.VanishingIfMissing);
             if (!_types.Contains("Land")) Behavior.ManaOptions.RemoveAll(o => o.IsOfLandType);
-            if (changes.Power != null) Behavior.Power = null;
-            if (changes.Toughness != null) Behavior.Toughness = null;
+            if (changes.Power != null || size != null) Behavior.Power = null;
+            if (changes.Toughness != null || size != null) Behavior.Toughness = null;
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 
@@ -116,6 +119,9 @@ namespace Commander.Core.State
 
         /// <summary>For battles.</summary>
         public int Defense { get; }
+
+        /// <summary>What was chosen for "As ~ enters, it becomes your choice of ...", such as "a 3/3 creature with flying". Null for all others.</summary>
+        internal string Form { get; }
 
         /// <summary>True for toughness such as "*", which needs the card's own rules text to work out.</summary>
         public bool HasVariableToughness { get; }
@@ -159,11 +165,21 @@ namespace Commander.Core.State
             return cache[place] ?? (cache[place] = faceIndex >= SpecialFace.First ? CreateSpecial(card, faceIndex) : Create(card, faceIndex));
         }
 
+        /// <summary>What a card looks like while it is face down.</summary>
+        /// <param name="up">What it is when it is turned face up: the printed card, or what it is a copy of.</param>
+        /// <param name="faceIndex">One of the face-down ones of <see cref="SpecialFace"/>.</param>
+        internal static CardCharacteristics OfFaceDown(CardCharacteristics up, int faceIndex)
+        {
+            if (faceIndex == SpecialFace.FaceDownForest) return Build(FaceDown.LandName, "", "Land — Forest", "", Array.Empty<string>(), FaceDown.CreateForest(up));
+            var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
+            return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(up, hasWard), "2", "2");
+        }
+
+        private static CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string power = null, string toughness = null) =>
+            new CardCharacteristics(name, mana, typeLine, text, colors, power, toughness, null, null, behavior);
+
         private static CardCharacteristics CreateSpecial(CardDefinition card, int faceIndex)
         {
-            CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string power = null, string toughness = null) =>
-                new CardCharacteristics(name, mana, typeLine, text, colors, power, toughness, null, null, behavior);
-
             var (left, right) = (Of(card, 0), card.CardFaces.Length > 1 ? Of(card, 1) : null);
             switch (faceIndex)
             {
@@ -175,10 +191,8 @@ namespace Commander.Core.State
                     return Build("", "", left.TypeLine, "", Array.Empty<string>(), Doors.CreateLocked(left, right));
                 case SpecialFace.FaceDown:
                 case SpecialFace.FaceDownWithWard:
-                    var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
-                    return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(left, hasWard), "2", "2");
                 case SpecialFace.FaceDownForest:
-                    return Build(FaceDown.LandName, "", "Land — Forest", "", Array.Empty<string>(), FaceDown.CreateForest(left));
+                    return OfFaceDown(left, faceIndex);
                 case SpecialFace.Alternate:
                     var alternate = left.Behavior.Alternate;
                     return Build(left.Name, alternate.ManaCost ?? left.ManaCost.Text, alternate.FindTypeLine(left), alternate.Text ?? left.OracleText, Array.Empty<string>(),
@@ -212,7 +226,8 @@ namespace Commander.Core.State
         }
 
         /// <param name="changes">Null for no changes.</param>
-        internal CardCharacteristics With(CopyChanges changes, string ownName = null) => changes == null ? this : new CardCharacteristics(this, changes, ownName);
+        /// <param name="self">What becomes the copy, for changes that keep something of it.</param>
+        internal CardCharacteristics With(CopyChanges changes, CardCharacteristics self = null) => changes == null ? this : new CardCharacteristics(this, changes, self);
 
         internal CardCharacteristics WithTextOf(CardCharacteristics other) => new CardCharacteristics(this, other);
 

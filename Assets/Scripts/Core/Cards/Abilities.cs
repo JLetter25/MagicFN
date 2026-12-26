@@ -45,6 +45,10 @@ namespace Commander.Core.Cards
         public IReadOnlyList<Mode> Modes { get; }
         public int MinimumModes { get; internal set; } = 1;
         public int MaximumModes { get; internal set; } = 1;
+
+        /// <summary>For "choose one at random": nobody chooses, but it is still known before anybody can respond.</summary>
+        internal bool PicksModeAtRandom { get; set; }
+
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
 
@@ -59,6 +63,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "choose up to X, where X is the number of Lesson cards in your graveyard", or null.</summary>
         internal Amount ModeCount { get; set; }
+
+        /// <summary>For "Choose X. You may choose the same mode more than once."</summary>
+        internal bool ChoosesXModes { get; set; }
 
         /// <summary>For "choose up to five {P} worth of modes", or null.</summary>
         internal int? MaximumWorth { get; set; }
@@ -85,8 +92,8 @@ namespace Commander.Core.Cards
         /// <summary>Together with <see cref="MoreModesIf"/>, for "choose both instead" without "you may".</summary>
         internal bool NeedsMoreModes { get; set; }
 
-        internal int GetMinimumModes(EffectContext context) => NeedsMoreModes && MoreModesIf?.IsMet(context) == true ? MaximumModes : MinimumModes;
-        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : ModeCount != null ? System.Math.Min(MaximumModes, ModeCount.Evaluate(context)) : !HasOwnPlayerForEachMode ? MaximumModes
+        internal int GetMinimumModes(EffectContext context) => ChoosesXModes ? context.X : NeedsMoreModes && MoreModesIf?.IsMet(context) == true ? MaximumModes : MinimumModes;
+        internal int GetMaximumModes(EffectContext context) => ChoosesXModes ? context.X : MoreModesIf?.IsMet(context) == false ? 1 : ModeCount != null ? System.Math.Min(MaximumModes, ModeCount.Evaluate(context)) : !HasOwnPlayerForEachMode ? MaximumModes
             : System.Math.Min(MaximumModes, Modes.SelectMany(m => m.Targets.Where(t => t.Players != null)).SelectMany(t => Targeting.GetLegalTargets(t, context)).Where(t => t.PlayerId != null).Distinct().Count());
 
         public bool IsModal => Modes.Count > 1;
@@ -157,6 +164,9 @@ namespace Commander.Core.Cards
         /// <summary>Who may activate it besides its controller: nobody, "any player", or instead of the controller "only your opponents".</summary>
         /// <summary>"Activate only once." It works again only when the card becomes a new object.</summary>
         internal bool IsOnlyOnceEver { get; set; }
+
+        /// <summary>For an X in the cost that nobody chooses, because the ability says what it is.</summary>
+        internal Amount OnlyX { get; set; }
         internal bool IsForOthers { get; set; }
         internal bool IsOnlyForOthers { get; set; }
         public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
@@ -352,6 +362,12 @@ namespace Commander.Core.Cards
         /// <summary>A card was exiled. The player is its owner.</summary>
         PutIntoExile,
 
+        /// <summary>Permanents that phase out together have the same moment. They never leave the battlefield by it.</summary>
+        PhasesOut,
+
+        /// <summary>For "Whenever you reveal ... this way" after "You may reveal the first card you draw each turn": the owner is asked, and nothing else triggers it.</summary>
+        RevealsFirstDraw,
+
         /// <summary>An ability of a creature triggered because that creature attacked. The item is that ability.</summary>
         CausesTrigger,
 
@@ -364,6 +380,9 @@ namespace Commander.Core.Cards
 
         /// <summary>A player exiled a card face down to cast it later for its foretell cost.</summary>
         Foretells,
+
+        /// <summary>A player gains control of a permanent. PlayerId is who loses it, and DoneBy who gets it.</summary>
+        ChangesControl,
 
         /// <summary>A player has won a clash.</summary>
         WinsClash
@@ -672,6 +691,9 @@ namespace Commander.Core.Cards
         /// <summary>For "enchanted land is the chosen color".</summary>
         internal bool SetsChosenColor { get; set; }
 
+        /// <summary>For "in addition to their other colors".</summary>
+        internal bool AddsColors { get; set; }
+
         /// <summary>Abilities in quotation marks, as in "Lands you control have '{T}: Add one mana of any color.'"</summary>
         public CardBehavior Abilities { get; internal set; }
 
@@ -766,7 +788,7 @@ namespace Commander.Core.Cards
         internal Side HandSizeOf { get; set; } = Side.You;
 
         /// <summary>For "your maximum hand size is five".</summary>
-        internal int? SetsHandSize { get; set; }
+        internal Amount SetsHandSize { get; set; }
         public int ExtraLandPlays { get; internal set; }
         public RuleChange Rule { get; internal set; }
 

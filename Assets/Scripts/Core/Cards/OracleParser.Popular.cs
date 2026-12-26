@@ -132,13 +132,21 @@ namespace Commander.Core.Cards
             })
         };
 
+        /// <summary>Several different targets that may be players. Whoever says "no target" for one is not asked for the ones after it.</summary>
+        /// <param name="count">How many there can be.</param>
+        /// <param name="needed">How many there have to be.</param>
+        /// <param name="isX">Whether X limits their number.</param>
+        private void AddAnyTargets(int count, int needed, bool isX = false)
+        {
+            // The same filter for all of them shows that they belong together.
+            var cards = TargetSpec.AnyTarget.Cards;
+            for (var i = 0; i < count; i++) _scope.Targets.Add(new TargetSpec("any target", cards) { Players = Side.Any, IsDistinct = true, IsOptional = i >= needed, CanStop = true, NeedsX = isX ? i + 1 : 0 });
+        }
+
         private Effect DamageEach(Amount amount, int count, bool isX)
         {
             var start = _scope.Targets.Count;
-            for (var i = 0; i < count; i++)
-            {
-                _scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = true, CanStop = true, NeedsX = isX ? i + 1 : 0 });
-            }
+            AddAnyTargets(count, 0, isX);
             var steps = Enumerable.Range(start, count).Select(i => (Effect)new DealDamage(amount, i)).ToArray();
             return new Sequence(steps);
         }

@@ -146,7 +146,8 @@ namespace Commander.Core.Engine
                     Zone = ZoneType.Stack,
                     CurrentFaceIndex = spell.CurrentFaceIndex,
                     CopiedFace = changes == null ? spell.CopiedFace : spell.Face.With(changes),
-                    SpellX = original.X
+                    SpellX = original.X,
+                    ChosenType = spell.ChosenType
                 };
                 State.AddCard(card);
             }
@@ -204,6 +205,7 @@ namespace Commander.Core.Engine
         {
             var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
             item.Memory?.RestoreAmounts(context);
+            context.Pay(item.PaidCards);
             return context;
         }
 

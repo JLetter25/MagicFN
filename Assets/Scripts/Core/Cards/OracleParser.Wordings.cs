@@ -561,7 +561,7 @@ namespace Commander.Core.Cards
                 var amount = p.ParseExpression(m.Groups["what"].Value);
                 return amount == null ? null : new ForEachPlayer(who, new DealDamage(amount, null, PlayerSet.Deciding));
             })),
-            new Rule("(?<from>~|it) deals (?<n>#) damage divided as you choose among (?<cards>(?:any number of|one or two|one, two, or three|up to (?:two|three)) (?:other )?target.*)", (p, m) =>
+            new Rule("(?<from>~|it) deals (?<n>#) damage divided as you choose among (?<cards>(?:any number of|one or two|one, two, or three|up to (?<most>two|three|four|five|six|seven|eight|nine|ten)) (?:other )?target.*)", (p, m) =>
             {
                 var number = p.ParseNumber(m.Groups["n"].Value);
                 var text = m.Groups["cards"].Value;
@@ -569,9 +569,9 @@ namespace Commander.Core.Cards
                 if (Regex.IsMatch(text, " targets?$", Options))
                 {
                     // Any targets, which may be players.
-                    var count = text.Contains("three") ? 3 : text.Contains("two") ? 2 : 6;
+                    var count = m.Groups["most"].Success ? WordIn(m, "most") : text.Contains("three") ? 3 : text.Contains("two") ? 2 : 6;
                     var start = p._scope.Targets.Count;
-                    for (var i = 0; i < count; i++) p._scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = i > 0 || text.StartsWith("up", StringComparison.OrdinalIgnoreCase), CanStop = true });
+                    p.AddAnyTargets(count, text.StartsWith("up", StringComparison.OrdinalIgnoreCase) ? 0 : 1);
                     return p.Divide(number, start);
                 }
                 var first = p._scope.Targets.Count;
@@ -804,7 +804,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) : null)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) ?? ReadFrom(OwnAmounts, "the number of " + text) : null)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {

@@ -271,6 +271,9 @@ namespace Commander.Core.Effects
         /// <summary>For cards that enter the battlefield.</summary>
         public bool IsTapped { get; internal set; }
 
+        /// <summary>For "if ..., put that card onto the battlefield instead": where else a card goes, or null to leave it.</summary>
+        internal Func<CardInstance, EffectContext, ZoneType?> Instead { get; set; }
+
         /// <summary>For "two basic land cards that share a land type".</summary>
         internal bool MustShareLandType { get; set; }
 
@@ -294,7 +297,7 @@ namespace Commander.Core.Effects
                     var options = Searching.FindCards(context, searcher, player).Except(found).Where(c => _filter.Matches(c, context) &&
                         (!MustShareLandType || found.All(f => new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }.Any(t => f.Face.HasType(t) && c.Face.HasType(t))))).GroupBy(c => c.Name).Select(g => g.First()).ToList();
                     if (options.Count == 0) break;
-                    var place = _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
+                    var place = Instead != null ? "into your hand or onto the battlefield" : _destinations[i] == ZoneType.Battlefield ? "onto the battlefield" : _destinations[i] == ZoneType.Hand ? "into your hand" : _destinations[i] == ZoneType.Graveyard ? "into your graveyard" : _destinations[i] == ZoneType.Exile ? "into exile" : "on top of your library";
                     var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, searcher, player), $"{context.Source.Name}: search for {Wording.One(_filter.Text)} to put {place}{(_destinations.Length > 1 ? $" ({i + 1} of up to {_destinations.Length})" : "")}.", options, "Find {0}", "Find nothing");
                     yield return ask;
                     if (ask.CardId == null) break;
@@ -302,12 +305,13 @@ namespace Commander.Core.Effects
                 }
 
                 Searching.GiveAway(context, searcher, player, found);
-                var toTop = found.Where((_, i) => _destinations[i] == ZoneType.Library).ToList();
-                var toBattlefield = found.Where((_, i) => _destinations[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
+                var places = found.Select((card, i) => Instead?.Invoke(card, context) ?? _destinations[i]).ToList();
+                var toTop = found.Where((_, i) => places[i] == ZoneType.Library).ToList();
+                var toBattlefield = found.Where((_, i) => places[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
                 foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, _ => searcher.PlayerId, IsTapped)) yield return request;
                 for (var i = 0; i < found.Count; i++)
                 {
-                    if (_destinations[i] != ZoneType.Library && _destinations[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, _destinations[i]);
+                    if (places[i] != ZoneType.Library && places[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, places[i]);
                     context.Selected.Add(found[i].InstanceId);
                 }
                 context.Game.ReportSearch(searcher.PlayerId);

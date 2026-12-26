@@ -67,7 +67,12 @@ namespace Commander.Core.Engine
                 var isFirstThisTurn = !State.History.Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId);
                 Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player), Drawn = card });
                 if (!isFirstThisTurn || card.Zone != ZoneType.Hand) continue;
-                State.Miracles.AddRange(card.Effective.Triggers.Where(t => t.Zone == ZoneType.Hand).Select(t => (card, card.ZoneChangeCount, t)));
+                State.Miracles.AddRange(card.Effective.Triggers.Where(t => t.Zone == ZoneType.Hand).Select(t => (card, card.ZoneChangeCount, t, card)));
+                var seen = new TriggerEvent(TriggerType.RevealsFirstDraw) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = player.PlayerId };
+                foreach (var source in player.Battlefield.ToList())
+                {
+                    State.Miracles.AddRange(source.Effective.Triggers.Where(t => IsTriggered(t, source, seen)).Select(t => (card, card.ZoneChangeCount, t, source)));
+                }
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
@@ -79,14 +84,14 @@ namespace Commander.Core.Engine
         /// <summary>Miracle: the ability only triggers when the card is revealed as it is drawn, so nobody else has to know about it (702.94a).</summary>
         private void AskAboutMiracle()
         {
-            var (card, count, miracle) = State.Miracles[0];
+            var (card, count, _, source) = State.Miracles[0];
             var player = State.GetPlayer(card.OwnerId);
             if (card.Zone != ZoneType.Hand || card.ZoneChangeCount != count || player.HasLost)
             {
                 State.Miracles.RemoveAt(0);
                 return;
             }
-            Ask(ChoiceType.Miracle, player, $"You have drawn {card.Name}. Reveal it, to cast it for its miracle cost?", new[]
+            Ask(ChoiceType.Miracle, player, $"You have drawn {card.Name}. Reveal it{(source == card ? ", to cast it for its miracle cost" : $" for {source.Name}")}?", new[]
             {
                 new ChoiceOption("Reveal it", value: 1), new ChoiceOption("Keep it hidden")
             }, card.InstanceId);
@@ -587,6 +592,12 @@ namespace Commander.Core.Engine
         {
             if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
             var abandoned = new List<CardInstance>();
+            // Looked at before anything changes, because abilities of these permanents trigger for whoever controlled them until now.
+            foreach (var card in State.Battlefield.ToList())
+            {
+                var controllerId = FindController(card);
+                if (controllerId != card.ControllerId && !State.GetPlayer(controllerId).HasLost) Trigger(new TriggerEvent(TriggerType.ChangesControl) { Card = card, PlayerId = card.ControllerId, DoneBy = controllerId });
+            }
             foreach (var card in State.Battlefield.ToList())
             {
                 var controllerId = FindController(card);

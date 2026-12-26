@@ -97,6 +97,8 @@ namespace Commander.Core.Cards
             var targets = _scope.Targets.ToArray();
             // An X that the second part explains itself is no question for the first one.
             var usesX = _scope.UsesX && _scope.X == outer.X;
+            // "Except it has this ability" is about the whole ability, and not only about what follows "when you do".
+            outer.KeepsThisAbility = outer.KeepsThisAbility ?? _scope.KeepsThisAbility;
             _scope = outer;
             _scope.UsesX |= usesX;
             return then == null ? null : new WhenYouDo("When you do, " + text, new Mode(text, then, targets));

@@ -181,6 +181,9 @@ namespace Commander.Core.Effects
         internal ManaCost InsteadOfMana { get; set; }
         internal string Name { get; set; }
 
+        /// <summary>For "That copy costs {2} less to cast."</summary>
+        internal Amount CostsLess { get; set; }
+
         /// <summary>For "by discarding a card rather than paying its mana cost".</summary>
         internal Cost Extra { get; set; }
         public bool ExilesAfterwards { get; set; }
@@ -204,7 +207,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, ExilesAfterwards = ExilesAfterwards, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {
@@ -327,6 +330,9 @@ namespace Commander.Core.Effects
         public bool MayChooseTargets { get; set; }
         public CopyChanges Changes { get; set; }
 
+        /// <summary>The same for changes that depend on the spell, such as "has starting loyalty X".</summary>
+        internal Func<StackItem, CopyChanges> FindChanges { get; set; }
+
         /// <summary>For "If it's a permanent spell, the copy gains haste".</summary>
         internal bool OnlyPermanentsChange { get; set; }
 
@@ -334,7 +340,7 @@ namespace Commander.Core.Effects
         {
             var original = _find(context);
             if (original == null) yield break;
-            var changes = OnlyPermanentsChange && !context.State.GetCard(original.SourceCardId).Face.IsPermanent ? null : Changes;
+            var changes = OnlyPermanentsChange && !context.State.GetCard(original.SourceCardId).Face.IsPermanent ? null : FindChanges?.Invoke(original) ?? Changes;
             var count = _count.Evaluate(context);
             var usual = count;
             if (count > 0 && original.Kind == StackItemKind.Spell) count += context.State.FindRules(RuleType.CopiesSpellsMore, context.Controller).Count();

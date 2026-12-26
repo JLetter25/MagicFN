@@ -73,6 +73,15 @@ namespace Commander.Core.Effects
         /// <summary>For "for each player, target creature that player controls": it is only left out when there is none.</summary>
         internal bool IsNeededIfPossible { get; set; }
 
+        /// <summary>
+        /// For "target creature of an opponent's choice": the players of whom one chooses this target, with the targets that were chosen
+        /// before it. Null when the controller of the spell or ability chooses, as usual.
+        /// </summary>
+        internal Func<EffectContext, IReadOnlyList<GameTarget>, IEnumerable<int>> ChosenBy { get; set; }
+
+        /// <summary>For "of an opponent's choice they control".</summary>
+        internal bool OnlyOwnOfChooser { get; set; }
+
         /// <summary>For "X target creatures": the third of them is chosen when X is at least 3. 0 when X does not matter.</summary>
         internal int NeedsX { get; set; }
 

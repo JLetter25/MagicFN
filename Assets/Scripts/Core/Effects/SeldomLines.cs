@@ -79,8 +79,8 @@ namespace Commander.Core.Effects
                     yield return ask;
                     isUp = ask.IsYes;
                 }
-                if (isUp) c.Game.TurnFaceUp(card.InstanceId);
-                else c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
+                if (!isUp) c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
+                else foreach (var request in c.Game.TurnFaceUp(card.InstanceId)) yield return request;
             }
         }
 
@@ -413,7 +413,7 @@ namespace Commander.Core.Effects
             if (opponents.Count == 0) yield break;
             var ask = new ChoiceRequest(ChoiceType.Player, c.ControllerId, $"{c.Source.Name}: which opponent do you choose? Nobody else is told.", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), c.Source.InstanceId);
             yield return ask;
-            if (c.IsSourceStillThere) c.Source.NotedNumber = ask.Value + 1;
+            if (c.IsSourceStillThere) (c.Source.NotedNumber, c.Source.NotedBy) = (ask.Value + 1, c.ControllerId);
             c.Game.Write($"{c.Controller.Name} secretly chooses an opponent for {c.Source.Name}.");
         }
 

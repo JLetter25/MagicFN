@@ -345,7 +345,7 @@ namespace Commander.Core.Effects
         {
             foreach (var original in (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Take(1).ToList())
             {
-                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face.Name), _isUntilEndOfTurn, Lasts, context.ControllerId);
+                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face), _isUntilEndOfTurn, Lasts, context.ControllerId);
             }
         }
     }

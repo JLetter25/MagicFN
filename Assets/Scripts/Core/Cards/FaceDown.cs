@@ -84,7 +84,7 @@ namespace Commander.Core.Cards
         }
 
         private static ActivatedAbility CreateTurn(string text, Cost cost, bool withCounter, Condition condition) =>
-            new ActivatedAbility(text, cost, new Mode(text, new Act(c => c.Game.TurnFaceUp(c.Source.InstanceId, c.X, withCounter))))
+            new ActivatedAbility(text, cost, new Mode(text, new Script(c => c.Game.TurnFaceUp(c.Source.InstanceId, c.X, withCounter))))
             {
                 IsSpecialAction = true, IsTurnUp = true, Condition = condition
             };

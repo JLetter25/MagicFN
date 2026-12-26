@@ -74,7 +74,7 @@ namespace Commander.Core.Cards
         private static Condition HasCharges(int number) => new Condition($"{number} or more charge counters", c => c.Source.GetCounters(CounterType.Charge) >= number);
 
         private static readonly Regex Priced = new Regex($@"^(?<name>Spree|Tiered)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
-        private static readonly Regex Repeated = new Regex(@"^Choose (?<n>two|three|four|five)\. You may choose the same mode more than once\.\n(?<modes>.+)$", Options | RegexOptions.Singleline);
+        private static readonly Regex Repeated = new Regex(@"^Choose (?<n>two|three|four|five|X)\. You may choose the same mode more than once\.\n(?<modes>.+)$", Options | RegexOptions.Singleline);
         private static readonly Regex PricedMode = new Regex($@"^(?:\+ |[A-Z][^.\n]*? — )(?<cost>{Mana}) — (?<text>.+)$", Options);
 
         /// <summary>Spells whose modes cost something, or can be chosen more than once.</summary>
@@ -84,6 +84,8 @@ namespace Commander.Core.Cards
             var priced = Priced.Match(line);
             var repeated = Repeated.Match(line);
             if (!priced.Success && !repeated.Success) return false;
+            var isX = repeated.Groups["n"].Value == "X";
+            if (isX && !_hasX) return false;
             var modes = new List<Mode>();
             foreach (var option in (priced.Success ? priced : repeated).Groups["modes"].Value.Split('\n').Select(m => m.TrimStart('•', ' ')))
             {
@@ -91,13 +93,14 @@ namespace Commander.Core.Cards
                 if (priced.Success && !parts.Success) return false;
                 _scope = new Scope();
                 var effect = ParseEffect(parts.Success ? parts.Groups["text"].Value : option);
-                if (effect == null || (_scope.UsesX && !_hasX)) return false;
+                if (effect == null || (_scope.UsesX && !_hasX && _scope.X == null)) return false;
                 modes.Add(new Mode(option, effect, _scope.Targets.ToArray()) { Cost = parts.Success ? ManaCost.Parse(parts.Groups["cost"].Value) : null });
             }
             var ability = new SpellAbility(line, modes.ToArray());
             if (repeated.Success)
             {
-                ability.MinimumModes = ability.MaximumModes = ParseWord(repeated.Groups["n"].Value.ToLowerInvariant());
+                ability.MinimumModes = ability.MaximumModes = isX ? 1 : ParseWord(repeated.Groups["n"].Value.ToLowerInvariant());
+                ability.ChoosesXModes = isX;
                 ability.MayRepeatModes = true;
             }
             else if (priced.Groups["name"].Value == "Spree")
@@ -142,7 +145,9 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, $@"^(?<name>[a-z]+(?: ninjutsu)?)(?: (?<n>\d+))?(?: (?<cost>{Mana})|—(?<cost>.+?)\.?)$", Options);
             if (!match.Success) return false;
             var cost = ParseCost(match.Groups["cost"].Value);
-            if (cost == null || cost.HasX || cost.TapsSource || cost.SacrificesSource) return false;
+            // X in a foretell cost is chosen as the spell is cast, so "it" can be used in the text of the spell.
+            var isForetellX = _isSeldom && cost?.Mana?.XCount > 0 && match.Groups["name"].Value.Equals("foretell", StringComparison.OrdinalIgnoreCase);
+            if (cost == null || (cost.HasX && !isForetellX) || cost.TapsSource || cost.SacrificesSource) return false;
             var isOnlyMana = WithoutManaIsEmpty(cost);
             var number = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 0;
             var isFast = _typeLine.Contains("Instant") || _behavior.Keywords.Contains(Keyword.Flash);
@@ -262,6 +267,8 @@ namespace Commander.Core.Cards
             if (!gift.Success || !(typeLine.Contains("Instant") || typeLine.Contains("Sorcery"))) return null;
             // "If the gift was promised, do this, and until your next turn, do that": both parts need the promise.
             var text = Regex.Replace(Gift.Replace(oracleText, "").Trim(), @"(If the gift was promised, )([^.]+), and (until your next turn, )", "$1$2. $1$3", Options);
+            // "Put a counter on it if the gift was promised" says the same in the other order.
+            text = Regex.Replace(text, @"(?<=^|\. |\n)([A-Z][^.\n]*?) if the gift was promised\.", m => $"If the gift was promised, {char.ToLowerInvariant(m.Groups[1].Value[0])}{m.Groups[1].Value.Substring(1)}.");
             string Rewrite(bool isPromised) => string.Join("\n", text.Split('\n').Select(line =>
             {
                 while (Promised.Match(line) is Match match && match.Success)

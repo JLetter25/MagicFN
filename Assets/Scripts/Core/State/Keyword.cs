@@ -95,7 +95,7 @@ namespace Commander.Core.State
         /// <summary>Can't block, and is sacrificed at end of combat when it attacks.</summary>
         public const string Decayed = "Decayed";
 
-        /// <summary>For encore, with the number of the player that it has to attack.</summary>
+        /// <summary>For encore, with the number of the player that it has to attack, or the numbers of several of whom it attacks one.</summary>
         internal const string MustAttackPlayer = "Attacks player ";
         /// <summary>For "target creature blocks it this turn if able", with the number of the attacking card.</summary>
         internal const string MustBlockCard = "Blocks card ";
@@ -196,6 +196,12 @@ namespace Commander.Core.State
                     {
                         var limit = int.Parse(number.Groups[1].Value);
                         return number.Groups[2].Value == "less" ? (Func<CardInstance, int, bool>)((c, _) => c.ManaValue <= limit) : (c, _) => c.ManaValue >= limit;
+                    }
+                    var exact = System.Text.RegularExpressions.Regex.Match(quality, @"^mana value (\d+)$");
+                    if (exact.Success)
+                    {
+                        var value = int.Parse(exact.Groups[1].Value);
+                        return (c, _) => c.ManaValue == value;
                     }
                     var marked = System.Text.RegularExpressions.Regex.Match(quality, "^permanents with ([a-z]+) counters on them$");
                     if (marked.Success) return (c, _) => c.Zone == ZoneType.Battlefield && c.GetCounters(marked.Groups[1].Value) > 0;

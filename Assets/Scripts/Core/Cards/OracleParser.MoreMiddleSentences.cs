@@ -361,7 +361,7 @@ namespace Commander.Core.Cards
             {
                 p._scope.UsesX = true;
                 var first = p._scope.Targets.Count;
-                for (var i = 0; i < MaximumTargets; i++) p._scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = true, CanStop = true });
+                p.AddAnyTargets(MaximumTargets, 0);
                 return new Act(c =>
                 {
                     var targets = c.Targets.Skip(first).Where(t => !t.IsNone).ToList();

@@ -44,7 +44,7 @@ namespace Commander.Core.Engine
 
         private readonly int _playerId;
         private readonly HashSet<(int CardId, int ZoneChanges)> _tried = new HashSet<(int, int)>();
-        private int _turn;
+        private (int Game, int Number) _turn;
 
         public BasicBot(int playerId)
         {
@@ -55,9 +55,9 @@ namespace Commander.Core.Engine
         public GameAction Choose(GameState state)
         {
             if (state.DecisionPlayerId != _playerId) return Idle(state);
-            if (_turn != state.TurnNumber)
+            if (_turn != (state.Restarts, state.TurnNumber))
             {
-                _turn = state.TurnNumber;
+                _turn = (state.Restarts, state.TurnNumber);
                 _tried.Clear();
                 _uses.Clear();
             }
@@ -167,8 +167,9 @@ namespace Commander.Core.Engine
                 var sensible = Enumerable.Range(0, ability.Modes.Count).Select(i => (Index: i, Targets:
                     ChooseTargets(ability.Modes[i].Targets, ability.IsModal ? ability.Modes[i].Text : face.OracleText, context))).Where(m => m.Targets != null).Take(needed).ToList();
                 if (sensible.Count < needed) return null;
-                if (ability.IsModal) modes = sensible.Select(m => m.Index).ToList();
-                targets = sensible.SelectMany(m => m.Targets).ToList();
+                // How many modes there are depends on X, so the game asks for them.
+                if (ability.IsModal && !ability.ChoosesXModes) modes = sensible.Select(m => m.Index).ToList();
+                if (!ability.ChoosesXModes) targets = sensible.SelectMany(m => m.Targets).ToList();
             }
             else if (face.Behavior.Enchant != null)
             {

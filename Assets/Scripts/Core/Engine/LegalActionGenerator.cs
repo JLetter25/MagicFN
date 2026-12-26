@@ -284,8 +284,9 @@ namespace Commander.Core.Engine
             cards.AddRange(player.Graveyard.Where(c => c.PlayableFaces.Any(i => c.GetFace(i).Behavior.PlaysFromGraveyardIf != null)));
             var rules = state.FindRules(RuleType.PlayFromZone, player).ToList();
             cards.AddRange(rules.Where(r => r.Ability.Rule.OnlyExiledWithIt).SelectMany(r => OracleParser.FindExiledWith(state, r.Source)));
-            foreach (var zone in rules.Where(r => r.Ability.Rule.OfAnyOwner).Select(r => r.Ability.Rule.Zone.Value).Distinct()) cards.AddRange(state.LivingPlayers.Where(p => p != player).SelectMany(p => p.GetZone(zone)));
-            foreach (var zone in rules.Where(r => !r.Ability.Rule.OnlyExiledWithIt).Select(r => r.Ability.Rule.Zone.Value).Distinct())
+            cards.AddRange(rules.Where(r => r.Ability.Rule.LibraryOf != null).SelectMany(r => state.GetPlayer(r.Ability.Rule.LibraryOf.Value).Library.Take(1)));
+            foreach (var zone in rules.Where(r => r.Ability.Rule.OfAnyOwner && r.Ability.Rule.LibraryOf == null).Select(r => r.Ability.Rule.Zone.Value).Distinct()) cards.AddRange(state.LivingPlayers.Where(p => p != player).SelectMany(p => p.GetZone(zone)));
+            foreach (var zone in rules.Where(r => !r.Ability.Rule.OnlyExiledWithIt && r.Ability.Rule.LibraryOf == null).Select(r => r.Ability.Rule.Zone.Value).Distinct())
             {
                 cards.AddRange(zone == ZoneType.Library ? player.Library.Take(1) : player.GetZone(zone));
             }

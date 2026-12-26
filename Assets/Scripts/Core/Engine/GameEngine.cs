@@ -100,12 +100,17 @@ namespace Commander.Core.Engine
             {
                 State.StartingPlayerId = _options.StartingPlayerId ?? State.Random.Next(State.Players.Count);
                 WriteLog($"{State.GetPlayer(State.StartingPlayerId).Name} goes first.");
-                foreach (var player in State.TurnOrderFrom(State.StartingPlayerId))
-                {
-                    State.Random.Shuffle(player.MutableZone(ZoneType.Library));
-                    DrawCards(player, OpeningHandSize);
-                }
+                DealOpeningHands();
             });
+        }
+
+        private void DealOpeningHands()
+        {
+            foreach (var player in State.TurnOrderFrom(State.StartingPlayerId))
+            {
+                State.Random.Shuffle(player.MutableZone(ZoneType.Library));
+                DrawCards(player, OpeningHandSize);
+            }
         }
 
         /// <summary>The only way to change a running game. An action that is not allowed changes nothing.</summary>
@@ -212,7 +217,8 @@ namespace Commander.Core.Engine
             while (!State.IsGameOver && State.Decision == DecisionType.None)
             {
                 CountStep();
-                if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
+                if (_restart != null) Restart();
+                else if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
                 else if (State.Miracles.Count > 0) AskAboutMiracle();
                 else if (_process != null) ContinueProcess();
                 else if (HasCardsToReturn()) ReturnNextExiledCards();

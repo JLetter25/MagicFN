@@ -112,7 +112,7 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> PutFaceDownAsForest(int cardId, int controllerId);
 
         /// <summary>Nothing happens to a permanent that is face up already. Instants and sorceries stay face down.</summary>
-        void TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
+        IEnumerable<ChoiceRequest> TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
         void TurnFaceDown(int cardId);
 
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
@@ -204,6 +204,11 @@ namespace Commander.Core.Engine
         /// <summary>Exiles cards face down.</summary>
         void ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo = null);
 
+        /// <summary>Ends this game and begins a new one with the same cards.</summary>
+        /// <param name="playerId">Who goes first, and who gets the cards that stay in exile.</param>
+        /// <param name="staysInExile">These come onto the battlefield before the first turn.</param>
+        void RestartGame(int playerId, IReadOnlyList<int> staysInExile);
+
         /// <summary>For "Level 2" on a Class.</summary>
         void SetClassLevel(int cardId, int level);
 
@@ -265,7 +270,7 @@ namespace Commander.Core.Engine
         void SetPrepared(int cardId, bool isPrepared);
 
         /// <summary>For paradigm: puts a copy of a card into exile, from where it can be cast. It is gone soon if nobody does.</summary>
-        CardInstance CopyInExile(int cardId, int playerId);
+        CardInstance CopyCard(int cardId, int playerId, ZoneType zone = ZoneType.Exile);
 
         /// <summary>Unlocks one half of a Room. Nothing happens when it is unlocked already.</summary>
         void UnlockDoor(int cardId, int half);

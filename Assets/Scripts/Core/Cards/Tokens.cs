@@ -104,6 +104,9 @@ namespace Commander.Core.Cards
             }
         }
 
+        /// <summary>An Aura token that is no Role.</summary>
+        internal static CardDefinition Aura(string name, State.ManaType color, string text) => OfColors(Create(name, "Token Enchantment — Aura", text), color.ToString());
+
         /// <summary>A token that is no creature.</summary>
         internal static CardDefinition Thing(string name, string typeLine, string text) => Create(name, typeLine, text);
 

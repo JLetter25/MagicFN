@@ -308,7 +308,7 @@ namespace Commander.Core.Effects
             if (player == null) yield break;
             var cards = player.Library.Take(Math.Max(0, c.X)).ToList();
             c.Game.MoveCards(cards.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
-            var count = cards.Count(o => o.Zone == ZoneType.Exile && o.Face.Colors.Contains(colors[ask.Value].Item2));
+            var count = cards.Count(o => o.Zone == ZoneType.Exile && o.Effective.Colors.Contains(colors[ask.Value].Item2));
             for (var i = 0; i < count; i++) foreach (var request in then.Run(c)) yield return request;
         }
 
@@ -749,7 +749,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: Turn a permanent face up?", cards, "Turn up {0}", "Turn up nothing");
             yield return ask;
-            if (ask.CardId is int id) c.Game.TurnFaceUp(id);
+            if (ask.CardId is int id) foreach (var request in c.Game.TurnFaceUp(id)) yield return request;
         }
 
         /// <summary>"Reveal target face-down permanent. If it's a creature card, you may turn it face up."</summary>
@@ -761,7 +761,7 @@ namespace Commander.Core.Effects
             if (!card.GetFace(0).HasType("Creature")) yield break;
             var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: Turn {card.Definition.Name} face up?", card.InstanceId, "Turn it face up", "Leave it face down");
             yield return ask;
-            if (ask.IsYes) c.Game.TurnFaceUp(card.InstanceId);
+            if (ask.IsYes) foreach (var request in c.Game.TurnFaceUp(card.InstanceId)) yield return request;
         }
 
         /// <summary>"Sacrifice X Zombies, then reveal cards until you reveal that many Zombie creature cards. Put them onto the battlefield."</summary>

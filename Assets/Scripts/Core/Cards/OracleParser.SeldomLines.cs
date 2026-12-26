@@ -179,11 +179,7 @@ namespace Commander.Core.Cards
                 }) : null),
             new Rule(@"the next spell you cast this turn has cascade", (p, m) =>
                 new SetUpTrigger("Cascade.", new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, new CardFilter("spells")) { Player = Side.You }, new DigForSpell(Amount.ManaValueOf(CardSet.TriggerCard).Plus(-1), isDiscover: false)) { IsOnlyThisTurn = true }),
-            new Rule(@"that spell gains rebound", (p, m) => !p._scope.IsAboutCastSpell ? null : new Act(c =>
-            {
-                if (!(c.Trigger?.Card is CardInstance spell) || spell.Zone != ZoneType.Stack) return;
-                c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"{spell.Name} has rebound.") { Rule = new RuleChange(RuleType.SpellsHaveKeyword) { Player = Side.You, Cards = Fixed(new[] { spell }, "that spell"), Keyword = Keyword.Rebound } }, Duration.EndOfTurn);
-            })),
+            new Rule(@"that spell gains rebound", (p, m) => !p._scope.IsAboutCastSpell ? null : new Act(GiveRebound)),
             new Rule(@"the exiled card's owner may cast that card without paying its mana cost", (p, m) => p._isSpell ? null : new CastNow(CardSet.ExiledWithSource) { Who = PlayerSet.OwnerOf(CardSet.ExiledWithSource) }),
             new Rule(@"that player taps an untapped (?<what>[^.]+?) they control for each (?<n>.+)", (p, m) =>
             {
@@ -573,7 +569,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^on costs other than spells from your hand$", Options)) return new ManaRestriction("not to cast spells from your hand", p => p.Spell == null || (p.SpellCard != null && p.SpellCard.Zone != ZoneType.Hand)) { AllowsOtherCosts = true };
             if (Regex.IsMatch(text, "^to turn permanents face up$", Options)) return new ManaRestriction("only " + text, p => p.AbilitySource?.IsFaceDown == true);
             return !Regex.IsMatch(text, @"^to cast a spell that's one or more colors without \{X\} in its mana cost$", Options) ? null
-                : new ManaRestriction("only " + text, p => p.Spell != null && p.Spell.Colors.Any(o => o != ManaType.C) && !(p.Spell.ManaCost?.XCount > 0));
+                : new ManaRestriction("only " + text, p => p.Spell != null && p.SpellColors.Any(o => o != ManaType.C) && !(p.Spell.ManaCost?.XCount > 0));
         }
 
         private static readonly Regex OrFromGraveyard = new Regex(@"^(?<main>.+\.) This ability triggers only if ~ is on the battlefield or if ~ is in your graveyard and (?<if>[^.]+)\.$", Options);

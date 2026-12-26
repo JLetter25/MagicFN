@@ -102,6 +102,16 @@ namespace Commander.Core.Cards
 
         /// <summary>For "except his name is ~": the card that enters as the copy keeps its own name.</summary>
         internal bool KeepsName { get; set; }
+        internal bool LosesSoulbond { get; set; }
+
+        /// <summary>For "its power and toughness are equal to ~'s": the card that enters as the copy keeps its own size.</summary>
+        internal bool KeepsSize { get; set; }
+
+        /// <summary>For "has starting loyalty X".</summary>
+        internal int? Loyalty { get; set; }
+
+        /// <summary>What was chosen for a card that "becomes your choice of" several things, for the player. Null for a copy of something.</summary>
+        internal string Form { get; set; }
 
         /// <summary>The kind of counter for "except it enters with X additional +1/+1 counters on it".</summary>
         internal string CountersOfX { get; set; }
@@ -131,6 +141,9 @@ namespace Commander.Core.Cards
         /// <summary>For "any creature card in a graveyard".</summary>
         internal ZoneType Zone { get; set; } = ZoneType.Battlefield;
 
+        /// <summary>For "exile two creature cards from graveyards": it copies one, and gets +1/+1 counters for the power of the other.</summary>
+        internal bool ExilesTwo { get; set; }
+
         /// <summary>Null for an exact copy.</summary>
         public CopyChanges Changes { get; }
 
@@ -139,6 +152,9 @@ namespace Commander.Core.Cards
 
         /// <summary>It enters tapped when it copies something.</summary>
         public bool IsTapped { get; internal set; }
+
+        /// <summary>For "enters or is turned face up". Such a copy ends when the permanent is turned face down.</summary>
+        internal bool AlsoWhenTurnedUp { get; set; }
     }
 
     /// <summary>
@@ -176,6 +192,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For multikicker, replicate and squad: the extra cost can be paid any number of times.</summary>
         internal bool IsRepeatable { get; set; }
+
+        /// <summary>For "This spell costs {2} less to cast for each permanent sacrificed this way."</summary>
+        internal int LessEachTime { get; set; }
 
         /// <summary>For sneak: the spell can be cast then, even if it is no instant.</summary>
         internal bool IsAnyTime { get; set; }
@@ -216,6 +235,9 @@ namespace Commander.Core.Cards
         /// <summary>For permanents that may enter as a copy of another one.</summary>
         public CopyRule EntersAsCopy { get; internal set; }
 
+        /// <summary>For "As ~ enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or ...". Null for all others.</summary>
+        internal IReadOnlyList<CopyChanges> EntersAsOneOf { get; set; }
+
         /// <summary>
         /// For "As this enters, choose a creature type": the types to choose from. Null when nothing is chosen.
         /// </summary>
@@ -223,6 +245,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "If this would be put into a graveyard from anywhere, shuffle it into its owner's library instead."</summary>
         public bool ShufflesInsteadOfGraveyard { get; internal set; }
+
+        /// <summary>For spells that ask how much {S} was spent on them.</summary>
+        internal bool CountsSnowMana { get; set; }
 
         /// <summary>For "You may cast this card from exile."</summary>
         internal bool IsCastFromExile { get; set; }
@@ -376,6 +401,7 @@ namespace Commander.Core.Cards
                 Spell = Spell,
                 Enters = Enters,
                 EntersAsCopy = EntersAsCopy,
+                EntersAsOneOf = EntersAsOneOf,
                 ChoosesTypeFrom = ChoosesTypeFrom,
                 ChoosesPlayer = ChoosesPlayer,
                 Notes = Notes,

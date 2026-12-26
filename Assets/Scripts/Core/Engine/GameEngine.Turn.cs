@@ -82,6 +82,12 @@ namespace Commander.Core.Engine
                     StartProcess(order[0], BeginInPlay(order));
                     return;
                 }
+                if (State.KeptByRestart is (int PlayerId, IReadOnlyList<int> CardIds) kept)
+                {
+                    State.KeptByRestart = null;
+                    StartProcess(State.GetPlayer(kept.PlayerId), ReturnKeptCards(kept.PlayerId, kept.CardIds));
+                    return;
+                }
                 BeginTurn(order[0]);
                 return;
             }
@@ -118,14 +124,14 @@ namespace Commander.Core.Engine
             StartControl(player, isCombat: false);
             State.IsExtraTurn = isExtraTurn;
             if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
-            foreach (var other in State.Players) other.LandsPlayedThisTurn = 0;
+            foreach (var other in State.Players) (other.LandsPlayedThisTurn, other.EnergyLostThisTurn) = (0, 0);
             // Wherever they are: permanents may be phased out, and some abilities work in a graveyard.
             foreach (var card in State.Cards.Concat(State.Emblems)) card.ForgetUses();
             ForgetTurn(before);
             State.LastActivePlayerId = before;
             State.ExtraPhases.Clear();
             State.StepAfterExtraPhases = null;
-            (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep) = (0, 0, false);
+            (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep, State.BlocksChosenBy) = (0, 0, false, null);
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(d => d.IsUntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
@@ -346,7 +352,7 @@ namespace Commander.Core.Engine
                         var defender = State.GetPlayer(defenders[0]);
                         if (!defender.HasLost && LegalActionGenerator.GetPossibleBlocks(State, defender.PlayerId).Count > 0)
                         {
-                            if (State.Combat.BlocksChosenBy is int chooser && !State.GetPlayer(chooser).HasLost)
+                            if ((State.Combat.BlocksChosenBy ?? State.BlocksChosenBy) is int chooser && !State.GetPlayer(chooser).HasLost)
                             {
                                 StartProcess(State.GetPlayer(chooser), ChooseBlocks(chooser, defender));
                                 return;
@@ -514,11 +520,11 @@ namespace Commander.Core.Engine
                     break;
 
                 case ChoiceType.Miracle:
-                    var (drawn, _, miracle) = State.Miracles[0];
+                    var (drawn, _, ability, source) = State.Miracles[0];
                     State.Miracles.RemoveAt(0);
                     if (option.Value == 0) break;
                     WriteLog($"{player.Name} reveals {drawn.Name}.");
-                    AddTrigger(miracle, drawn, new TriggerEvent(TriggerType.DrawsCard) { Card = drawn, PlayerId = player.PlayerId, Amount = 1 });
+                    AddTrigger(ability, source, new TriggerEvent(source == drawn ? TriggerType.DrawsCard : TriggerType.RevealsFirstDraw) { Card = drawn, PlayerId = player.PlayerId, Amount = 1 });
                     break;
 
                 case ChoiceType.CommanderRedirect:

@@ -68,11 +68,20 @@ namespace Commander.Core.Effects
             _other = other;
         }
 
-        protected override void Apply(EffectContext context)
+        private List<CardInstance> FindBoth(EffectContext context)
         {
             var cards = _one.Find(context).Concat(_other?.Find(context) ?? Enumerable.Empty<CardInstance>()).Where(c => c.Zone == ZoneType.Battlefield).Distinct().ToList();
+            return cards.Count == 2 && cards[0].ControllerId != cards[1].ControllerId ? cards : null;
+        }
+
+        /// <summary>It is all or nothing (701.12a and 701.12b).</summary>
+        internal override bool IsPossible(EffectContext context) => FindBoth(context) != null;
+
+        protected override void Apply(EffectContext context)
+        {
+            var cards = FindBoth(context);
             context.Selected.Clear();
-            if (cards.Count != 2 || cards[0].ControllerId == cards[1].ControllerId) return;
+            if (cards == null) return;
             var controllers = cards.Select(c => c.ControllerId).ToList();
             for (var i = 0; i < 2; i++)
             {

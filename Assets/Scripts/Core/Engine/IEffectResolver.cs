@@ -261,6 +261,9 @@ namespace Commander.Core.Engine
         void Shuffle(int playerId);
         void Transform(int cardId);
 
+        /// <summary>False when it has only one side, has turned over since the ability went on the stack, or something keeps it from turning over.</summary>
+        bool CanTransform(int cardId);
+
         /// <summary>For flip cards. It cannot be undone.</summary>
         void Flip(int cardId);
 

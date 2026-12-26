@@ -171,7 +171,7 @@ namespace Commander.Core.Effects
         public bool TakesFound { get; set; }
 
         /// <summary>False when nothing fits, so that nobody is asked about it.</summary>
-        public bool CanTake(EffectContext c) => c.Pile != null && (TakesFound ? c.Selected.Any(c.Pile.IsThere) : c.Pile.Rest.Any(o => _kinds.Any(k => k.Filter.Matches(o, c))));
+        internal override bool IsPossible(EffectContext c) => c.Pile != null && (TakesFound ? c.Selected.Any(c.Pile.IsThere) : c.Pile.Rest.Any(o => _kinds.Any(k => k.Filter.Matches(o, c))));
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext c)
         {

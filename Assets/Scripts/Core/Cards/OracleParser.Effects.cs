@@ -51,7 +51,7 @@ namespace Commander.Core.Cards
                 var have = Regex.Match(m.Groups["first"].Value, "^have (?<who>that player|target opponent|target player|each opponent) lose (?<rest>.+)$", Options);
                 var first = p.ParseSentence(have.Success ? $"{have.Groups["who"].Value} loses {have.Groups["rest"].Value}" : m.Groups["first"].Value);
                 var then = first == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : p.Then(m, new OptionalMay(m.Groups["first"].Value + "?", new Sequence(first, then)));
+                return then == null ? null : p.Then(m, new OptionalMay(m.Groups["first"].Value + "?", new IfYouDo(first, then)));
             }),
             new Rule(@"(?<who>that player|its controller) may pay (?<cost>[^.]+)\. If (?:the player|that player|they) (?:doesn't|don't), (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {

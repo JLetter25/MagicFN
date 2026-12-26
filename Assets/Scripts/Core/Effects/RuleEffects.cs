@@ -259,6 +259,8 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
+        internal override bool IsPossible(EffectContext context) => _who.Find(context).Any(p => p.Library.Count > 0);
+
         protected override void Apply(EffectContext context)
         {
             var count = Math.Max(0, _count.Evaluate(context));
@@ -335,6 +337,8 @@ namespace Commander.Core.Effects
 
         /// <summary>For "If it's a permanent spell, the copy gains haste".</summary>
         internal bool OnlyPermanentsChange { get; set; }
+
+        internal override bool IsPossible(EffectContext context) => _find(context) != null;
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {

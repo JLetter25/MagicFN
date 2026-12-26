@@ -322,10 +322,7 @@ namespace Commander.Core.Cards
                 var who = ParsePlayers(match.Groups["who"].Value);
                 var cards = who == null ? null : ParseCards(match.Groups["cards"].Value);
                 var duration = match.Groups["now"].Success ? Duration.EndOfTurn : Duration.Permanent;
-                return cards == null ? null : new Act(c =>
-                {
-                    if (who.Find(c).FirstOrDefault() is PlayerState player) c.Game.AddContinuousEffect(new ContinuousEffect(cards.Find(c), new Modification(), duration, c.ControllerId) { NewControllerId = player.PlayerId });
-                });
+                return cards == null ? null : new GainControl(cards, duration) { Who = who };
             }
             match = UntilNextTurn.Match(text);
             if (match.Success && ParseUntilWhenever(Regex.Replace(match.Groups["rest"].Value, "^when(?:ever)? ", "", Options), text) is SetUpTrigger later)

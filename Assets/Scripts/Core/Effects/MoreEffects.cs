@@ -18,6 +18,11 @@ namespace Commander.Core.Effects
             _do = act;
         }
 
+        /// <summary>What it takes to do this, if that is not always possible.</summary>
+        internal Func<EffectContext, bool> Needs { get; set; }
+
+        internal override bool IsPossible(EffectContext context) => Needs?.Invoke(context) != false;
+
         protected override void Apply(EffectContext context) => _do(context);
     }
 
@@ -30,6 +35,11 @@ namespace Commander.Core.Effects
         {
             _run = run;
         }
+
+        /// <summary>What it takes to do this, if that is not always possible.</summary>
+        internal Func<EffectContext, bool> Needs { get; set; }
+
+        internal override bool IsPossible(EffectContext context) => Needs?.Invoke(context) != false;
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context) => _run(context);
     }

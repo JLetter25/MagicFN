@@ -132,7 +132,7 @@ namespace Commander.Table3D
             HasLost = player.HasLost;
             IsActive = state.TurnNumber > 0 && !state.IsGameOver && state.ActivePlayerId == id;
             IsDeciding = !state.IsGameOver && state.DeciderId == id;
-            Details = GetDetails(state, player);
+            Details = GetDetails(state, player, isRevealed && !isHandOpen);
 
             TableCard Single(CardInstance card) => TableCard.FaceUp(state, id, new[] { card }, viewerId);
             CommandZone = player.CommandZone.Select(Single).ToList();
@@ -162,7 +162,7 @@ namespace Commander.Table3D
         /// <summary>How many cards the player has in the hand and library.</summary>
         public string Sizes => $"Hand {Hand.Count}, Library {Library?.Count ?? 0}";
 
-        /// <summary>Poison, commander damage, commander tax, any mana, other counters, and what the player is or has.</summary>
+        /// <summary>Poison, commander damage, commander tax, any mana, other counters, what the player is or has, and a hand that is revealed.</summary>
         public string Details { get; internal set; }
 
         public IReadOnlyList<TableCard> CommandZone { get; internal set; }
@@ -197,7 +197,8 @@ namespace Commander.Table3D
         /// <summary>The most letters of a commander's name while there are several.</summary>
         private const int MostName = 13;
 
-        private static string GetDetails(GameState state, PlayerState player)
+        /// <param name="showsHand">For a hand that everybody may see, because the table has no place for the cards in it.</param>
+        private static string GetDetails(GameState state, PlayerState player, bool showsHand)
         {
             var details = new List<string>();
             if (player.ControlledById is int other) details.Add($"Controlled by {state.GetPlayer(other).Name}");
@@ -224,6 +225,7 @@ namespace Commander.Table3D
             if (state.IsNight is bool isNight) details.Add(isNight ? "Night" : "Day");
             if (player.Speed > 0) details.Add($"Speed {player.Speed}");
             if (player.TimesTempted > 0) details.Add($"Tempted by the Ring {player.TimesTempted}");
+            if (showsHand && player.Hand.Count > 0) details.Add("Hand: " + string.Join(" / ", player.Hand.Select(c => c.Name)));
             return string.Join(", ", details);
         }
 

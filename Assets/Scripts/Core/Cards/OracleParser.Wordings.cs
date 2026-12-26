@@ -383,7 +383,7 @@ namespace Commander.Core.Cards
             new Rule("exile (?:your|their) hand", (p, m) =>
             {
                 var who = p._who;
-                return new ExilePermanent(new CardSet("the hand", c => who.Find(c).SelectMany(o => o.Hand)));
+                return new ExilePermanent(new CardSet("the hand", c => who.Find(c).SelectMany(o => o.Hand)) { IsWhole = true });
             }),
             new Rule("gain control of all (?<what>[^,]+?) (?:they|you) own", (p, m) =>
             {
@@ -526,7 +526,7 @@ namespace Commander.Core.Cards
                         x.LastAmount += counter.Value;
                     }
                 }
-            }), allowGroups: true)),
+            }) { Needs = c.IsThere }, allowGroups: true)),
             new Rule("(?<cards>target .+?|that creature|it) becomes? (?<colors>white|blue|black|red|green|colorless)(?<eot> until end of turn)?", (p, m) =>
             {
                 var colors = ParseColor(m.Groups["colors"].Value) is ManaType color ? new[] { color } : new ManaType[0];

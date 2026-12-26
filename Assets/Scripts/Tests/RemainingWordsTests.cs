@@ -346,7 +346,7 @@ namespace Commander.Tests
             game.ResolveStack();
             Assert.That(derevi.Zone, Is.EqualTo(ZoneType.Battlefield));
             game.Say("Forest (P1)");
-            game.ResolveStack("Yes", "Tap");
+            game.ResolveStack("Yes");
             Assert.That(land.IsTapped, Is.True);
         }
 

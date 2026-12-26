@@ -64,8 +64,8 @@ namespace Commander.Core.Cards
                 else if (cost != null) p._scope.Mention(null);
                 var whenYouDo = p.ParseWhenYouDo(m.Groups["then"].Value);
                 if (whenYouDo == null) return null;
-                if (!may) return new Sequence(first, whenYouDo);
-                return new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", new Sequence(first, whenYouDo)) { Cost = cost };
+                if (!may) return new IfYouDo(first, whenYouDo);
+                return new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", new IfYouDo(first, whenYouDo)) { Cost = cost };
             }),
             new Rule(@"Repeat the following process (?<n>#) times\. (?<then>.+)", (p, m) =>
             {

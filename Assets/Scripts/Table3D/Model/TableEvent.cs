@@ -36,7 +36,10 @@ namespace Commander.Table3D
         ControlChanged,
 
         /// <summary>A permanent phased "out" or "in", which is the text.</summary>
-        Phased
+        Phased,
+
+        /// <summary>Somebody flipped a coin or rolled dice. The card is what says so, and the target what it is for.</summary>
+        Chance
     }
 
     /// <summary>
@@ -75,6 +78,9 @@ namespace Commander.Table3D
 
         /// <summary>What an ability does, why a player is out or a permanent dies, or the kind of counter.</summary>
         public string Text { get; set; } = "";
+
+        /// <summary>What the coin or the dice showed. Null for everything else.</summary>
+        public TableChance Chance { get; set; }
 
         /// <summary>For combat damage.</summary>
         public bool IsCombat { get; set; }
@@ -220,7 +226,24 @@ namespace Commander.Table3D
                 case PermanentsPhased phased:
                     foreach (var id in phased.CardIds) yield return new TableEvent(TableEventKind.Phased, state.GetCard(id).ControllerId) { Card = Show(id), Text = phased.IsOut ? "out" : "in" };
                     break;
+                case CoinFlipped coin:
+                    yield return FromChance(coin.PlayerId, coin.SourceCardId, coin.Subject, new TableChance(0, coin.Coins.Select(c => new ChancePiece(c.IsHeads ? 1 : 0, c.IsIgnored)).ToList(), Array.Empty<int>())
+                    {
+                        CalledHeads = coin.CalledHeads, HasWon = coin.HasWon
+                    });
+                    break;
+                case DiceRolled roll:
+                    yield return FromChance(roll.PlayerId, roll.SourceCardId, roll.Subject,
+                        new TableChance(roll.Sides, roll.Dice.Select(d => new ChancePiece(d.Number, d.IsIgnored)).ToList(), roll.Results) { IsChange = roll.IsChange });
+                    break;
                 case PlayerLost lost: yield return new TableEvent(TableEventKind.PlayerOut, lost.PlayerId) { Text = lost.Reason }; break;
+            }
+
+            TableEvent FromChance(int playerId, int sourceId, GameTarget subject, TableChance chance)
+            {
+                var source = state.GetCard(sourceId);
+                var isKnown = source.HasLeftGame || (source.Zone != ZoneType.Library && source.IsKnownTo(_viewerId));
+                return Aim(new TableEvent(TableEventKind.Chance, playerId) { Card = isKnown ? Show(sourceId) : null, Chance = chance }, new[] { subject });
             }
 
             TableEvent FromAbility(TableEventKind kind, StackItem item)

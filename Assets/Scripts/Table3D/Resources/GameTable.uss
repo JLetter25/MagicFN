@@ -392,6 +392,24 @@
     opacity: 0.45;
 }
 
+/* Gray glass over the cards of a player who is out while others play on. */
+.veil {
+    position: absolute;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background-color: rgba(58, 62, 74, 0.66);
+}
+
+.veil-text {
+    padding: 4px 16px;
+    border-radius: 14px;
+    background-color: rgba(8, 10, 19, 0.9);
+    color: var(--muted);
+    font-size: 20px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
 .player-picture {
     flex-shrink: 0;
     width: 34px;
@@ -761,6 +779,12 @@
     translate: -50% -50%;
 }
 
+/* A coin that was won, or what a die shows, at the card that it is for. */
+.flash--good {
+    background-color: rgba(24, 122, 78, 0.96);
+    box-shadow: 0 0 26px 6px rgba(112, 217, 164, 0.6);
+}
+
 .flash--shot {
     width: 22px;
     height: 22px;
@@ -865,4 +889,97 @@
     -unity-text-align: upper-center;
     white-space: normal;
     color: var(--text);
+}
+
+/* Coins and dice in the middle of the table. Nothing here takes clicks. The colors come from Look.uss. */
+.chance-place {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.chance {
+    flex-direction: row;
+    align-items: center;
+    max-width: 90%;
+    padding: 16px 22px;
+    border-width: 2px;
+    border-radius: 18px;
+    border-color: var(--accent);
+    background-color: rgb(8, 10, 19);
+    box-shadow: 0 0 34px rgba(0, 0, 0, 0.7);
+}
+
+.chance-card {
+    width: 143px;
+    height: 200px;
+    flex-shrink: 0;
+    margin: 0 10px;
+}
+
+.chance-rows {
+    flex-shrink: 1;
+    min-width: 260px;
+    margin: 0 14px;
+}
+
+.chance-row {
+    align-items: center;
+    margin: 4px 0;
+}
+
+.chance-title,
+.chance-reason,
+.chance-result,
+.chance-name {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.chance-title {
+    font-size: 20px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.chance-reason,
+.chance-name {
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.chance-name {
+    max-width: 90px;
+    font-size: 12px;
+}
+
+.chance-pieces {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    margin: 14px 0 8px 0;
+}
+
+.chance-piece {
+    align-items: center;
+    margin: 0 6px;
+}
+
+.chance-result {
+    font-size: 26px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.chance-result--won {
+    color: var(--good);
+}
+
+.chance-result--lost {
+    color: var(--danger);
 }

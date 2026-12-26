@@ -175,13 +175,15 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- Coins
 
-        /// <summary>Later parts find how many came up heads as "that many".</summary>
+        /// <summary>Later parts find how many came up heads, or how many were won, as "that many".</summary>
         public static IEnumerable<ChoiceRequest> FlipSeveral(EffectContext c, int count)
         {
-            var heads = 0;
-            for (var i = 0; i < count; i++) if (FlipCoin.Flip(c)) heads++;
-            c.LastAmount = heads;
-            yield break;
+            // "The number of coins that came up heads", or "the number of flips you won".
+            var flips = new CoinFlips(c, isCalled: c.Source.Face.OracleText.IndexOf("came up heads", StringComparison.OrdinalIgnoreCase) < 0);
+            foreach (var request in flips.Call(count)) yield return request;
+            var good = 0;
+            for (var i = 0; i < count; i++) if (flips.Flip()) good++;
+            c.LastAmount = good;
         }
     }
 }

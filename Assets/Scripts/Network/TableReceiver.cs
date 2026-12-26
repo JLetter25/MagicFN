@@ -204,8 +204,20 @@ namespace Commander.Network
         {
             Card = ReadOptionalCard(), TargetCard = ReadOptionalCard(), TargetPlayerId = _reader.ReadOptional(),
             FromZone = (ZoneType)_reader.ReadByte(), ToZone = (ZoneType)_reader.ReadByte(), Amount = _reader.ReadInt32(), Text = _reader.ReadString(),
-            IsCombat = _reader.ReadBoolean(), IsRoutine = _reader.ReadBoolean()
+            IsCombat = _reader.ReadBoolean(), IsRoutine = _reader.ReadBoolean(), Chance = _reader.ReadBoolean() ? ReadChance() : null
         };
+
+        private TableChance ReadChance()
+        {
+            var chance = new TableChance(_reader.ReadInt32(), _reader.ReadList(() => new ChancePiece(_reader.ReadInt32(), _reader.ReadBoolean())), _reader.ReadList(_reader.ReadInt32))
+            {
+                CalledHeads = ReadAnswer(), HasWon = ReadAnswer(), IsChange = _reader.ReadBoolean()
+            };
+            var isRight = chance.Pieces.Count > 0 && (chance.IsCoin ? chance.Results.Count == 0 : chance.Results.Count > 0);
+            return isRight ? chance : throw new InvalidDataException("A coin or a die is wrong.");
+        }
+
+        private bool? ReadAnswer() => _reader.ReadOptional() is int number ? number != 0 : (bool?)null;
 
         private void ReadOffers(TableNews news)
         {

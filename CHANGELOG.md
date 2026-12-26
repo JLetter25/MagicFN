@@ -52,6 +52,7 @@ Changes are first listed under Unreleased. To make a version:
   - **An ability that names the Equipment, Aura or other permanent which gives it means that one and nothing else** (201.5a). Blazing Torch and Ninja's Kunai deal their damage themselves, Trusty Boomerang comes
     back instead of the creature, and Rakdos Riteknife gets the blood counters. Two permanents with the same name on one creature are no longer mixed up, and copies of the tokens of Gutter Grime and Saproling Burst
     count on the right one.
+  - The tokens of Rekindling Phoenix and Deathpact Angel find the card that they return, the Wolf of Sound the Call grows with each card of that name, and Food Fight counts itself.
   - Costs that name one card say so without an article, such as "Sacrifice Blazing Torch", and the game does not ask which one.
   - **What was really lost counts, and not what somebody was meant to lose** (608.2c). Gray Merchant of Asphodel, Exsanguinate, Kokusho, the Evening Star, extort, Debt to the Deathless and others give you
     twice as much life with Bloodletter of Aclazotz, and nothing for a player whose life total cannot change.

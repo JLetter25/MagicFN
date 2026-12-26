@@ -472,9 +472,9 @@ namespace Commander.Core.Cards
             if (_name.Length > 0)
             {
                 // What the equipped creature can do is not done by this card, so "Sacrifice Rock" there is not its own sacrifice. "This creature" there is the one that
-                // got the ability, so the name is this card and not the same.
+                // got the ability, so the name is this card and not the same. "Target card named Rekindling Phoenix" is any card with that name.
                 line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) || GivesToAnother.IsMatch(Regex.Replace(line.Substring(0, quote.Index), "\"[^\"]*\"", ""))
-                    ? quote.Value.Replace(_name, "the permanent named \u0001") : quote.Value);
+                    ? quote.Value.Replace("named " + _name, "named \u0001").Replace(_name, "the permanent named \u0001") : quote.Value);
                 // A Rat token is called Rat, but "each other Rat" is not about its name.
                 line = !_typeLine.Contains("Creature") || !_typeLine.Split(' ').Contains(_name) ? line.Replace(_name, "~")
                     : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target|the permanent named) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);

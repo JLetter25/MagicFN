@@ -339,5 +339,85 @@ namespace Commander.Tests
                 }
             }
         }
+
+        // ---------------------------------------------------------------- Any card with that name
+
+        [Test]
+        public void RekindlingPhoenixRisesFromItsEmber()
+        {
+            var game = new TestGame(2).Main();
+            var phoenix = game.Put(0, Real("Rekindling Phoenix"));
+            var bear = game.Put(0, Bear, ZoneType.Graveyard);
+            Effects(game).Destroy(new[] { phoenix.InstanceId });
+            game.Notice();
+            game.ResolveStack();
+            var ember = game.Named(0, "Elemental").Single();
+            Assert.That((ember.Power, ember.Toughness), Is.EqualTo((0, 1)));
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.ResolveStack();
+            Assert.That((phoenix.Zone, phoenix.HasKeyword("Haste"), bear.Zone, game.Named(0, "Elemental").Count), Is.EqualTo((ZoneType.Battlefield, true, ZoneType.Graveyard, 0)));
+        }
+
+        [Test]
+        public void TheEmberStaysWithoutAPhoenixInTheGraveyard()
+        {
+            // "If you don't have a card named Rekindling Phoenix in your graveyard, the Elemental token's ability is immediately removed from the stack after it triggers and you won't
+            // sacrifice the token."
+            var game = new TestGame(2).Main();
+            var phoenix = game.Put(0, Real("Rekindling Phoenix"));
+            game.Put(0, Bear, ZoneType.Graveyard);
+            Effects(game).Destroy(new[] { phoenix.InstanceId });
+            game.Notice();
+            game.ResolveStack();
+            game.Engine.MoveCard(phoenix, ZoneType.Exile);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            Assert.That((game.State.Stack.Count, game.Named(0, "Elemental").Count), Is.EqualTo((0, 1)));
+        }
+
+        [Test]
+        public void DeathpactAngelIsAnyCardWithThatName()
+        {
+            // "The card named Deathpact Angel that you return to the battlefield doesn't necessarily have to be the same one that created the token you sacrificed."
+            var game = new TestGame(2).Main();
+            var angel = game.Put(0, Real("Deathpact Angel"));
+            var (other, bear) = (game.Put(0, Real("Deathpact Angel"), ZoneType.Graveyard), game.Put(0, Bear, ZoneType.Graveyard));
+            Effects(game).Destroy(new[] { angel.InstanceId });
+            game.Notice();
+            game.ResolveStack();
+            game.Engine.MoveCard(angel, ZoneType.Exile);
+            var cleric = game.Named(0, "Cleric").Single();
+            cleric.SummoningSickness = false;
+            game.GiveMana(0, "CCCWBB");
+            game.Submit(new ActivateAbility(0, cleric.InstanceId, 0));
+            game.ResolveStack();
+            Assert.That((other.Zone, bear.Zone, cleric.Zone), Is.EqualTo((ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Graveyard)));
+        }
+
+        [Test]
+        public void TheWolfHearsEveryCall()
+        {
+            // "First a 1/1 token is created, then the Sound the Call card is put into your graveyard, which makes the token 2/2."
+            var game = new TestGame(2).Main();
+            game.Resolve(0, Real("Sound the Call"), "CCG");
+            var wolf = game.Named(0, "Wolf").Single();
+            Assert.That((wolf.Power, wolf.Toughness), Is.EqualTo((2, 2)));
+            game.Put(1, Real("Sound the Call"), ZoneType.Graveyard);
+            game.Put(1, Bear, ZoneType.Graveyard);
+            Assert.That((wolf.Power, wolf.Toughness), Is.EqualTo((3, 3)));
+        }
+
+        [TestCase(1, 2)]
+        [TestCase(2, 3)]
+        public void FoodFightCountsPermanentsWithItsName(int fights, int damage)
+        {
+            var game = new TestGame(2).Main();
+            for (var i = 0; i < fights; i++) game.Put(0, Real("Food Fight"));
+            game.Put(1, Real("Food Fight"));
+            var wand = game.Put(0, MockDecks.Card("Wand", "{1}", "Artifact", ""));
+            game.GiveMana(0, "CC");
+            game.Submit(new ActivateAbility(0, wand.InstanceId, 0, new[] { GameTarget.Player(1) }));
+            game.ResolveStack();
+            Assert.That((wand.Zone, Life(game, 1)), Is.EqualTo((ZoneType.Graveyard, 40 - damage)));
+        }
     }
 }

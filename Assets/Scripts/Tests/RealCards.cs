@@ -4397,6 +4397,9 @@ namespace Commander.Tests
                 "cost and put a +1/+1 counter on it.)", "3", "3"),
             Card("Death's Shadow", "{B}", "Creature — Avatar",
                 "This creature gets -X/-X, where X is your life total.", "13", "13"),
+            Card("Deathpact Angel", "{3}{W}{B}{B}", "Creature — Angel",
+                "Flying\nWhen this creature dies, create a 1/1 white and black Cleric creature token. It has \"{3}{W}{B}{B}, {T}, Sacrifice this token: " +
+                "Return a card named Deathpact Angel from your graveyard to the battlefield.\"", "5", "5"),
             Card("Debt to the Deathless", "{X}{W}{W}{B}{B}", "Sorcery",
                 "Each opponent loses two times X life. You gain life equal to the life lost this way."),
             Card("Decimate", "{2}{R}{G}", "Sorcery",
@@ -6661,6 +6664,9 @@ namespace Commander.Tests
             Card("Food Chain", "{2}{G}", "Enchantment",
                 "Exile a creature you control: Add X mana of any one color, where X is 1 plus the exiled creature's mana value. Spend this mana only to cast " +
                 "creature spells."),
+            Card("Food Fight", "{1}{R}", "Enchantment",
+                "Artifacts you control have \"{2}, Sacrifice this artifact: It deals damage to any target equal to 1 plus the number of permanents named " +
+                "Food Fight you control.\""),
             Card("Footfall Crater", "{R}", "Enchantment — Aura",
                 "Enchant land\nEnchanted land has \"{T}: Target creature gains trample and haste until end of turn.\"\nCycling {1} ({1}, Discard this card: " +
                 "Draw a card.)"),
@@ -13443,6 +13449,9 @@ namespace Commander.Tests
                 "shuffle.)\nFlying\nAt the beginning of each end step, if your team gained life this turn, create two 1/1 white Warrior creature tokens.", "4", "4"),
             Card("Regrowth", "{1}{G}", "Sorcery",
                 "Return target card from your graveyard to your hand."),
+            Card("Rekindling Phoenix", "{2}{R}{R}", "Creature — Phoenix",
+                "Flying\nWhen this creature dies, create a 0/1 red Elemental creature token with \"At the beginning of your upkeep, sacrifice this token " +
+                "and return target card named Rekindling Phoenix from your graveyard to the battlefield. It gains haste until end of turn.\"", "4", "3"),
             Card("Relentless Assault", "{2}{R}{R}", "Sorcery",
                 "Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase."),
             Card("Relentless Rats", "{1}{B}{B}", "Creature — Rat",
@@ -14170,6 +14179,8 @@ namespace Commander.Tests
             Card("Soulfire Grand Master", "{1}{W}", "Creature — Human Monk",
                 "Lifelink\nInstant and sorcery spells you control have lifelink.\n{2}{U/R}{U/R}: The next time you cast an instant or sorcery spell from " +
                 "your hand this turn, put that card into your hand instead of into your graveyard as it resolves.", "2", "2"),
+            Card("Sound the Call", "{2}{G}", "Sorcery",
+                "Create a 1/1 green Wolf creature token. It has \"This token gets +1/+1 for each card named Sound the Call in each graveyard.\""),
             Card("Sound the Trumpets", "{1}{U}{U}", "Instant",
                 "Counter target spell. If that spell's mana value was 2 or less, recruit. (Draw a card, then discard a card. If you discarded a nonland " +
                 "card, create a 1/1 white Human Soldier creature token.)"),

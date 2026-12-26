@@ -112,6 +112,12 @@ namespace Commander.Tests
                     "Gateway, you gain 5 life, untap Azor's Gateway, and transform it."),
                 Card("Sanctum of the Sun", "", "Legendary Land",
                     "(Transforms from Azor's Gateway.)\n{T}: Add X mana of any one color, where X is your life total.")),
+            TestCards.TwoFaced("transform",
+                Card("Azusa's Many Journeys", "{1}{G}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — You may play an additional land this turn.\nII — You gain 3 life.\n" +
+                    "III — Exile this Saga, then return it to the battlefield transformed under your control."),
+                Card("Likeness of the Seeker", "", "Enchantment Creature — Human Monk",
+                    "Whenever this creature becomes blocked, untap up to three lands you control.", "3", "3")),
             TestCards.TwoFaced("adventure",
                 Card("Beanstalk Giant", "{6}{G}", "Creature — Giant",
                     "Beanstalk Giant's power and toughness are each equal to the number of lands you control.", "*", "*"),
@@ -963,6 +969,12 @@ namespace Commander.Tests
                     "deals 1 damage to each opponent.\" Then if you control four or more Wizards, transform Kuja.", "3", "4"),
                 Card("Trance Kuja, Fate Defied", "", "Legendary Creature — Avatar Wizard",
                     "Flare Star — If a Wizard you control would deal damage to a permanent or player, it deals double that damage instead.", "4", "6")),
+            TestCards.TwoFaced("transform",
+                Card("Legion's Landing", "{W}", "Legendary Enchantment",
+                    "When Legion's Landing enters, create a 1/1 white Vampire creature token with lifelink.\nWhen you attack with three or more creatures, " +
+                    "transform Legion's Landing."),
+                Card("Adanto, the First Fort", "", "Legendary Land",
+                    "(Transforms from Legion's Landing.)\n{T}: Add {W}.\n{2}{W}, {T}: Create a 1/1 white Vampire creature token with lifelink.")),
             TestCards.TwoFaced("split",
                 Card("Life", "{G}", "Sorcery",
                     "All lands you control become 1/1 creatures until end of turn. They're still lands."),
@@ -1494,6 +1506,13 @@ namespace Commander.Tests
                 Card("Avatar Yangchen", "", "Legendary Creature — Avatar",
                     "Flying\nWhenever you cast your second spell each turn, airbend up to one other target nonland permanent. (Exile it. While it's exiled, its owner " +
                     "may cast it for {2} rather than its mana cost.)", "4", "5")),
+            TestCards.TwoFaced("transform",
+                Card("The Restoration of Eiganjo", "{2}{W}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Search your library for a basic Plains card, reveal it, put it into " +
+                    "your hand, then shuffle.\nII — You may discard a card. When you do, return target permanent card with mana value 2 or less from your graveyard " +
+                    "to the battlefield tapped.\nIII — Exile this Saga, then return it to the battlefield transformed under your control."),
+                Card("Architect of Restoration", "", "Enchantment Creature — Fox Monk",
+                    "Vigilance\nWhenever this creature attacks or blocks, create a 1/1 colorless Spirit creature token.", "3", "4")),
             TestCards.TwoFaced("transform",
                 Card("Thing in the Ice", "{1}{U}", "Creature — Horror",
                     "Defender\nThis creature enters with four ice counters on it.\nWhenever you cast an instant or sorcery spell, remove an ice counter from this " +

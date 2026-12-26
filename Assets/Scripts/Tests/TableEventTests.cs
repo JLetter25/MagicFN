@@ -35,7 +35,39 @@ namespace Commander.Tests
             Assert.That(Tell(test, test.Events).Lines.Select(l => l.Text), Has.Member("Fencing Ace deals 2 damage to Bot 1"));
         }
 
+        [Test]
+        public void TheStoryTellsWhatPhasesOutAndIn()
+        {
+            var test = new TestGame(2).Main();
+            for (var i = 0; i < 2; i++) test.Put(0, RealCards.Real("Breezekeeper"));
+            test.Events.Clear();
+            test.AdvanceTo(TurnStep.Upkeep, 1);
+            test.AdvanceTo(TurnStep.Upkeep, 0);
+            Assert.That(Tell(test, test.Events).Lines.Select(l => l.Text), Has.Member("2 x Breezekeeper phase out"));
+            Assert.That(new TableView(test.State, 1).Seats[0].Details, Does.Contain("Phased out: Breezekeeper / Breezekeeper"));
+            test.Events.Clear();
+            test.AdvanceTo(TurnStep.Upkeep, 1);
+            test.AdvanceTo(TurnStep.Upkeep, 0);
+            Assert.That(Tell(test, test.Events).Lines.Select(l => l.Text), Has.Member("2 x Breezekeeper phase in"));
+        }
+
         // ---------------------------------------------------------------- Hidden cards
+
+        [Test]
+        public void AFaceDownCreatureStaysUnknownWhenItPhasesOut()
+        {
+            var test = new TestGame(2).Main();
+            var hydra = test.Put(0, RealCards.Real("Hooded Hydra"), ZoneType.Hand);
+            test.GiveMana(0, "CCC");
+            test.Submit(new CastSpell(0, hydra.InstanceId, faceIndex: hydra.PlayableFaces.Last()));
+            test.ResolveStack();
+            test.Events.Clear();
+            ((IGameEffects)test.Engine).PhaseOut(new[] { hydra.InstanceId });
+            test.Pass(); // Events arrive after an action.
+            Assert.That(hydra.Zone, Is.EqualTo(ZoneType.PhasedOut));
+            Assert.That(string.Join(" ", Tell(test, test.Events, viewer: 1).Lines.Select(l => l.Text)), Does.Contain("phases out").And.Not.Contain("Hydra"));
+            Assert.That(new TableView(test.State, 1).Seats[0].Details, Does.Contain("Phased out: ").And.Not.Contain("Hydra"));
+        }
 
         [Test]
         public void NobodyLearnsWhatAnotherPlayerDraws()

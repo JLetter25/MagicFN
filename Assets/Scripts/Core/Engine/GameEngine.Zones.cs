@@ -46,9 +46,12 @@ namespace Commander.Core.Engine
                 card.Zone = ZoneType.PhasedOut;
             }
             State.Touch();
-            if (leaving.Count > 0) WriteLog($"{string.Join(", ", leaving.Select(c => c.Name))} {(leaving.Count == 1 ? "phases" : "phase")} out.");
+            if (leaving.Count > 0) RaisePhasing(leaving, isOut: true);
             foreach (var card in leaving) Trigger(new TriggerEvent(TriggerType.PhasesOut) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }
+
+        private void RaisePhasing(IReadOnlyCollection<CardInstance> cards, bool isOut) =>
+            Raise(new PermanentsPhased(cards.Select(c => c.InstanceId).ToList(), isOut), $"{string.Join(", ", cards.Select(c => c.Name))} {(cards.Count == 1 ? "phases" : "phase")} {(isOut ? "out" : "in")}.");
 
         /// <summary>Without the cards of players who have left the game, who took them along (702.26k).</summary>
         private List<CardInstance> FindPhasedOut() => State.Players.SelectMany(p => p.MutableZone(ZoneType.PhasedOut)).Where(c => !c.HasLeftGame).ToList();
@@ -92,7 +95,7 @@ namespace Commander.Core.Engine
                 if (card.IsPrepared) AddPreparedCopy(card);
             }
             State.Touch();
-            WriteLog($"{string.Join(", ", returning.Select(c => c.Name))} {(returning.Count == 1 ? "phases" : "phase")} in.");
+            RaisePhasing(returning, isOut: false);
             var moment = new object();
             foreach (var card in returning) Trigger(new TriggerEvent(TriggerType.PhasesIn) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }

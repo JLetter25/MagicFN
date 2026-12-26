@@ -203,6 +203,19 @@ namespace Commander.Core.Engine
         public int ControllerId { get; }
     }
 
+    /// <summary>Permanents phased out or in. By that they have not left the battlefield or entered it (702.26d).</summary>
+    public sealed class PermanentsPhased : GameEvent
+    {
+        internal PermanentsPhased(IReadOnlyList<int> cardIds, bool isOut)
+        {
+            CardIds = cardIds;
+            IsOut = isOut;
+        }
+
+        public IReadOnlyList<int> CardIds { get; }
+        public bool IsOut { get; }
+    }
+
     public sealed class CardTransformed : GameEvent
     {
         internal CardTransformed(int cardId, int faceIndex)

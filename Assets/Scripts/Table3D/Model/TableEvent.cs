@@ -30,7 +30,10 @@ namespace Commander.Table3D
         CountersChanged,
 
         /// <summary>A permanent now belongs to the side of another player.</summary>
-        ControlChanged
+        ControlChanged,
+
+        /// <summary>A permanent phased "out" or "in", which is the text.</summary>
+        Phased
     }
 
     /// <summary>
@@ -198,6 +201,9 @@ namespace Commander.Table3D
                     break;
                 case ControlChanged control:
                     yield return new TableEvent(TableEventKind.ControlChanged, control.ControllerId) { Card = Show(control.CardId) };
+                    break;
+                case PermanentsPhased phased:
+                    foreach (var id in phased.CardIds) yield return new TableEvent(TableEventKind.Phased, state.GetCard(id).ControllerId) { Card = Show(id), Text = phased.IsOut ? "out" : "in" };
                     break;
                 case PlayerLost lost: yield return new TableEvent(TableEventKind.PlayerOut, lost.PlayerId) { Text = lost.Reason }; break;
             }

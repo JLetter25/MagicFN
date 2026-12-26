@@ -108,6 +108,7 @@ namespace Commander.Table3D
                 case TableEventKind.LifeChanged: return a.Amount > 0 == b.Amount > 0;
                 case TableEventKind.CountersChanged: return a.Text == b.Text && a.Amount > 0 == b.Amount > 0 && IdOf(a.Card) == IdOf(b.Card);
                 case TableEventKind.ControlChanged: return true;
+                case TableEventKind.Phased: return a.Text == b.Text;
                 default: return false;
             }
         }
@@ -146,6 +147,7 @@ namespace Commander.Table3D
                     var number = Math.Abs(total);
                     return total == 0 ? null : $"{one.Card?.Name} {(total > 0 ? "gets" : "loses")} {(number == 1 ? "a" : number.ToString())} {one.Text} {(number == 1 ? "counter" : "counters")}";
                 case TableEventKind.ControlChanged: return $"{Who(one.PlayerId, "take")} control of {names}";
+                case TableEventKind.Phased: return $"{names} {(group.Count == 1 ? "phases" : "phase")} {one.Text}";
                 case TableEventKind.CardMoved: return one.IsRoutine ? null : TellMove(group, names);
                 default: return null;
             }

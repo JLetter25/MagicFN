@@ -249,8 +249,8 @@ namespace Commander.Table3D
             else if (damage.Count > 1) details.Add($"{string.Join(" / ", damage.Select(d => d.Value))} damage from {string.Join(" / ", damage.Select(d => Wording.Shorten(GetShortName(state, d.Key), MostName)))}");
             details.AddRange(player.CommanderTaxByCardId.Where(t => t.Value > 0)
                 .Select(t => player.CommanderTaxByCardId.Count == 1 ? $"Tax {t.Value}" : $"Tax {t.Value} on {GetShortName(state, t.Key)}"));
-            var phasedOut = state.Cards.Count(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId);
-            if (phasedOut > 0) details.Add($"Phased out {phasedOut}");
+            var away = state.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId && !c.HasLeftGame).ToList();
+            if (away.Count > 0) details.Add(away.Count < 3 ? $"Phased out: {string.Join(" / ", away.Select(c => c.Name))}" : $"Phased out {away.Count}");
             var hidden = player.Exile.Count(c => c.IsHidden);
             if (hidden > 0) details.Add($"Exiled face down {hidden}");
             if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");

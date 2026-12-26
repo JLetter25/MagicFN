@@ -392,6 +392,9 @@ namespace Commander.Core.Cards
         /// <summary>Once for each pair: the card is the attacker, and the source the blocker.</summary>
         IsBlockedBy,
 
+        /// <summary>The same seen from the other side: the card is the blocker, and the source the attacker. Not for what is put onto the battlefield blocking (509.4).</summary>
+        BlocksCreature,
+
         /// <summary>All damage that a player was dealt at one moment.</summary>
         PlayerIsDealtDamage,
         PlayerBecomesTarget,

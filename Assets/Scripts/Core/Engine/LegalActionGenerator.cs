@@ -169,6 +169,17 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>
+        /// Whether it makes a difference for the player of this turn to go on to a combat phase, seen from a main phase: a creature can attack, a card has added a combat, or one of
+        /// their abilities triggers as combat begins, which may well give them an attacker (Helm of the Host).
+        /// </summary>
+        public static bool CanGoToCombat(GameState state, int playerId)
+        {
+            var combats = state.CombatsAhead;
+            return combats > 0 && (combats > 1 || state.CombatsThisTurn > 0 || GetPossibleAttacks(state, playerId).Count > 0 ||
+                state.Ask(() => GameEngine.IsAwaited(state, playerId, new TriggerEvent(TriggerType.BeginningOfCombat) { PlayerId = playerId })));
+        }
+
+        /// <summary>
         /// Every pair of a blocker and an attacker it could block. An attacker with menace is included, although
         /// it takes two blockers.
         /// </summary>

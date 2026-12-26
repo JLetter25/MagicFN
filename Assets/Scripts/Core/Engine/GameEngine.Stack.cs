@@ -25,10 +25,24 @@ namespace Commander.Core.Engine
                 if (when == happened.Type && happened.Card.Zone == ZoneType.Battlefield && !happened.Card.Effective.HasLostAbilities) ((IGameEffects)this).DoAsItHappens(happened.Card, does);
             }
             FireDelayedTriggers(happened);
-            var sources = State.Battlefield.Concat(State.Emblems).ToList();
-            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
-            sources.AddRange(State.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && (c.HasGainedSuspend || c.Face.Behavior.Triggers.Concat(c.Given?.Triggers ?? Enumerable.Empty<TriggeredAbility>()).Any(t => t.Zone == ZoneType.Exile))));
-            sources.AddRange(State.LivingPlayers.SelectMany(p => p.CommandZone).Where(c => c != happened.Card && !c.IsEmblem && c.Face.Behavior.Triggers.Any(t => t.IsAlsoInCommandZone)));
+            foreach (var (ability, source, place) in FindListeners(State, happened))
+            {
+                if (IsTriggered(ability, source, happened, source.Effective.FindGrant(place))) AddTrigger(ability, source, happened);
+            }
+        }
+
+        /// <summary>Whether a player has an ability that waits for something that has not happened yet, such as the beginning of combat. Its "if" may still keep it from triggering.</summary>
+        internal static bool IsAwaited(GameState state, int playerId, TriggerEvent coming) =>
+            state.DelayedTriggers.Any(d => d.ControllerId == playerId && d.Ability.When.Type == coming.Type) ||
+            FindListeners(state, coming).Any(l => l.Source.ControllerId == playerId && WaitsFor(state, l.Ability, l.Source, coming));
+
+        /// <summary>All abilities that an event could set off where their cards are now, with their places among the abilities of these cards.</summary>
+        private static IEnumerable<(TriggeredAbility Ability, CardInstance Source, int Place)> FindListeners(GameState state, TriggerEvent happened)
+        {
+            var sources = state.Battlefield.Concat(state.Emblems).ToList();
+            sources.AddRange(state.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
+            sources.AddRange(state.LivingPlayers.SelectMany(p => p.Exile).Where(c => c != happened.Card && !c.IsHidden && (c.HasGainedSuspend || c.Face.Behavior.Triggers.Concat(c.Given?.Triggers ?? Enumerable.Empty<TriggeredAbility>()).Any(t => t.Zone == ZoneType.Exile))));
+            sources.AddRange(state.LivingPlayers.SelectMany(p => p.CommandZone).Where(c => c != happened.Card && !c.IsEmblem && c.Face.Behavior.Triggers.Any(t => t.IsAlsoInCommandZone)));
             // A spell can trigger when it is cast itself, and a card when it is discarded.
             if (happened.Card != null && happened.Card.Zone != ZoneType.Battlefield && !happened.Card.IsEmblem) sources.Add(happened.Card);
             foreach (var source in sources)
@@ -41,7 +55,7 @@ namespace Commander.Core.Engine
                     if ((ability.Zone == ZoneType.Graveyard) != (source.Zone == ZoneType.Graveyard) && (source != happened.Card || ability.Zone == ZoneType.Graveyard)) continue;
                     if (ability.Zone == ZoneType.Hand || (ability.Zone == ZoneType.Exile ? source.Zone != ZoneType.Exile : source.Zone == ZoneType.Exile && source != happened.Card)) continue;
                     if (source.Zone == ZoneType.Command && !source.IsEmblem && source != happened.Card && !ability.IsAlsoInCommandZone) continue;
-                    if (IsTriggered(ability, source, happened, looks.FindGrant(i))) AddTrigger(ability, source, happened);
+                    yield return (ability, source, i);
                 }
             }
         }

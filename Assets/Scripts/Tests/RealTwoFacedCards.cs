@@ -453,6 +453,12 @@ namespace Commander.Tests
                 Card("Gnarled Grovestrider", "", "Creature — Treefolk",
                     "Vigilance\nOther creatures you control have vigilance.", "3", "6")),
             TestCards.TwoFaced("transform",
+                Card("Dowsing Dagger", "{2}", "Artifact — Equipment",
+                    "When this Equipment enters, target opponent creates two 0/2 green Plant creature tokens with defender.\nEquipped creature gets +2/+1.\n" +
+                    "Whenever equipped creature deals combat damage to a player, you may transform this Equipment.\nEquip {2}"),
+                Card("Lost Vale", "", "Land",
+                    "(Transforms from Dowsing Dagger.)\n{T}: Add three mana of any one color.")),
+            TestCards.TwoFaced("transform",
                 Card("Dowsing Device", "{1}{R}", "Artifact",
                     "Whenever this artifact or another artifact you control enters, up to one target creature you control gets +1/+0 and gains haste until end of " +
                     "turn. Then transform this artifact if you control four or more artifacts."),

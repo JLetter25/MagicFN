@@ -262,27 +262,28 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   (`WhoActsTests`). It changes only `Core` and tests. New on the screen are only the answer "All of them" and a question about who draws, which old apps can show too, so `Protocol.Version` stays 10.
 - Pull request 83 makes 122 more cards Full, all but one that were left of places 7,001 to 10,500, with the rules that they need and corrections for cards that worked before (`CHANGELOG.md` lists them).
   `Protocol.Version` is 11, because a guest is asked new questions and is shown open hands and top cards.
-- After 0.15.0, pull request 85 compares the finished cards ranked 8,201 to 9,300 with their official rulings (`RulingTests8201To9300`). When several players choose, all of them do it before
+- Version 0.16.0 has pull requests 85 to 90. `Protocol.Version` is still 11, so it can play with 0.15.0.
+- Pull request 85 compares the finished cards ranked 8,201 to 9,300 with their official rulings (`RulingTests8201To9300`). When several players choose, all of them do it before
   anything happens (`Effect.ForAll`, `IGameEffects.PayTogether`, `EachUnless`). It changes only `Core`, tests and one line of `WordHelp`. The questions are of the kinds that old apps know, so
-  `Protocol.Version` stays 11. Not compiled in Unity yet.
+  `Protocol.Version` stays 11.
 - Pull request 86 builds rules that `RULES.md` listed as missing, shortened or different: exert and enlist while attackers are declared, combat damage divided freely (`CombatChoiceTests`),
   copies with all faces (`CopiedFacesTests`, `FaceSet`), split cards and names (`SplitCardTests`, `CardNames`), the order of cards that go somewhere together (`CardOrderTests`,
   `CardOrders`), and several players who do something at once (`TogetherTests`). Every search goes through `Searching`, and tokens that are made together through `GameEngine.CreateTokens`.
-  New questions are sent as text like all others, so `Protocol.Version` stays 11. The new questions were looked at with the skill `run-magicfn`. Not compiled in Unity yet.
+  New questions are sent as text like all others, so `Protocol.Version` stays 11. The new questions were looked at with the skill `run-magicfn`.
 - Pull request 87 compares the finished cards ranked 9,301 to 10,500 with their official rulings (`RulingTests9301To10500`), so those of all 10,500 are read now. Attacks have to do as much as
   possible of what creatures are told (`ActionRules`), costs are worked out without the card that is cast (`GameState.Without`), permanents that enter together do not see each other as they
   enter (`GameState.Before`), counters are moved with `IGameEffects.MoveCounters`, and `DealDamage` says how much was really dealt. It changes only `Core` and tests, and guests are asked
-  nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  nothing of a new kind, so `Protocol.Version` stays 11.
 - Pull request 88 lets the player whom something happens to choose between several effects that change it (616.1, `ReplacementOrderTests`). Cards that move and permanents that are destroyed are
   a `HeldEvent` until everything about them is decided (`GameEngine.Moves.cs`, `GameEngine.Replacements.cs`). Effects override `Do` instead of `Run`, see "Good to know". The questions are new kinds
-  that are sent as text, so `Protocol.Version` stays 11. They were looked at with the skill `run-magicfn`. Not compiled in Unity yet.
+  that are sent as text, so `Protocol.Version` stays 11. They were looked at with the skill `run-magicfn`.
 - Pull request 89 decides what becomes of damage before any of it is dealt (`GameEngine.Damage.cs`): the order of effects that change it (616.1), which damage a shield
   stops (615.7), and damage that is dealt to something else (614.9). `OracleParser.DamageForNow.cs` reads such effects from their parts, `DamageShield` is one that is used up, and
   `DamageRedirectionTests`, `DamageShieldTests` and `DamageMomentTests` follow the official rulings. `ChoiceType` has three new kinds, which are sent as text, so `Protocol.Version` stays 11.
 - Pull request 90 makes 73 more cards Full, so all but one of the 10,500 most played are (`MoreMiddleWordsTests.Tenth.cs` to `.Eighteenth.cs`). With them came mana that other cards add or change
   (`ExtraManaTests`), cards that went somewhere else than into the graveyard (`MovedElsewhereTests`), other tokens instead of those you create (`TokenKind`), and cards that look for others outside the
   game. Reading a deck takes about a sixth of the time, because .NET keeps the patterns of the text reader now (`OracleParser.KeptPatterns`). Guests are asked nothing of a new kind, so `Protocol.Version`
-  stays 11. The new questions were looked at with the skill `run-magicfn`. Not compiled in Unity yet.
+  stays 11. The new questions were looked at with the skill `run-magicfn`.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

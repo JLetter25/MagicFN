@@ -32,6 +32,16 @@ Changes are first listed under Unreleased. To make a version:
     Grave). The game puts them on the bottom of a large library in any order unless you stop at every step (E).
   - The legend rule happens at the same moment as other deaths, so a creature that dies then still sees the other legend leave.
   - When several players search, scry, get tokens or counters, or pay life for something, all of them choose first (Scheming Symmetry, Orzhov Advokist, Killing Wave, Kozilek).
+  - When several effects change the same thing, the player it happens to chooses between them: the Zombie of Kalitas or the void counter of Dauthi Voidwalker, buyback or rebound, Progenitus into the library
+    or into exile, which of two Umbras is destroyed, regeneration or an Umbra. You are only asked when more than one answer can be good for you. Rest in Peace no longer takes the extra turn of
+    Ugin's Nexus away, and Feather, the Redeemed also returns a spell that was cast with flashback.
+  - Numbers are worked out in the best order: Xorn adds a Treasure before Academy Manufactor makes one of each, and Vorinclex of an opponent halves your counters when that costs the least.
+  - Cards that go to a hand or library together with a commander wait until its owner has decided, and then all of them leave at the same moment (Evacuation). That also works when the commander is
+    countered (Remand), drawn, or shuffled into the library (Chaos Warp).
+  - Dredge mills, and so does the cost of Millikin, so "whenever you mill" and Bruvac count for them.
+  - What Banisher Priest and similar cards have exiled is back at once when they die of damage, before anybody can do anything.
+  - What you put on top of your library with Library of Leng is not named in the log, and does not count as a discarded creature or land card.
+  - Life, counters and power stop at 100 million, so that endless doubling no longer makes them negative.
   - Opposition Agent, Aven Mindcensor and Leonin Arbiter count for every card that searches a library, such as Doomsday, Intuition and Long-Term Plans.
   - Tokens of several kinds enter together (Wurmcoil Engine, Farmer Cotton). What an effect says about its tokens, such as tapped or with counters, also counts for tokens that
     Chatterfang or Peregrin Took add. Two Academy Manufactors make three of each. An Incubator enters with its counters, so Doubling Season counts for them.

@@ -28,7 +28,7 @@ namespace Commander.Core.Effects
 
         private Cost For(int x) => Cost.OfMana(Symbol == null ? _cost.Replace("{X}", "{" + x + "}") : string.Concat(Enumerable.Repeat(Symbol, x)));
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Paying nothing for X would be allowed, but does nothing on any of these cards.
             var possible = Enumerable.Range(1, Most).TakeWhile(x => context.Game.CouldPay(context.ControllerId, For(x), context.Source)).ToList();
@@ -59,7 +59,7 @@ namespace Commander.Core.Effects
 
         public static PlayerSet Chosen => new PlayerSet("the chosen player", c => c.ChosenPlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             context.ChosenPlayerId = null;
             var players = _among.Find(context);
@@ -81,7 +81,7 @@ namespace Commander.Core.Effects
     /// <summary>For bolster: a creature you control with the least toughness, or tied for it (701.39).</summary>
     internal sealed class ChooseWeakest : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             context.Selected.Clear();
             var creatures = context.Controller.Battlefield.Where(c => c.IsCreature).ToList();
@@ -96,7 +96,7 @@ namespace Commander.Core.Effects
     /// <summary>"For each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter" (701.56).</summary>
     internal sealed class TimeTravel : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = context.Controller.Battlefield.Where(c => c.GetCounters(CounterType.Time) > 0).Concat(context.Controller.Exile.Where(c => c.IsSuspended)).ToList();
             var changes = new List<(int CardId, int Change)>();
@@ -125,7 +125,7 @@ namespace Commander.Core.Effects
         /// <param name="card">The exiled card, or null for the one that the ability belongs to.</param>
         public CastCopyFromExile(CardInstance card = null) => _card = card;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var copy = context.Game.CopyCard((_card ?? context.Source).InstanceId, context.ControllerId);
             foreach (var request in new CastNow(new CardSet(copy.Name, _ => new[] { copy })).Run(context)) yield return request;

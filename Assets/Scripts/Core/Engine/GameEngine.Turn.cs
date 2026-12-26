@@ -543,21 +543,11 @@ namespace Commander.Core.Engine
                     break;
 
                 case ChoiceType.LibraryInstead:
-                    if (option.CardId is int saved) State.HeldMoves[0].ToLibrary.Add(State.GetCard(saved));
-                    else State.HeldMoves[0].Done.Add(player.PlayerId);
-                    break;
-
+                case ChoiceType.InsteadOfGraveyard:
+                case ChoiceType.InsteadOfDestruction:
                 case ChoiceType.CommanderRedirect:
-                    var move = State.CommanderMoves[0];
-                    State.CommanderMoves.RemoveAt(0);
-                    var moving = State.GetCard(move.CardId);
-                    if (optionIndex == 0) MoveCard(moving, ZoneType.Command, text: $"{moving.Name} goes to the command zone instead.");
-                    else
-                    {
-                        MoveCard(moving, move.Destination, move.ToBottom);
-                        // It goes there together with the others, so it is one of those that can be arranged.
-                        if (moving.Zone == ZoneType.Library) State.OpenOrders.FirstOrDefault(o => o.OwnerId == moving.OwnerId && o.Zone == ZoneType.Library && o.IsBottom == move.ToBottom)?.Add(moving);
-                    }
+                    _heldQuestion.Answer(option);
+                    _heldQuestion = null;
                     break;
 
                 case ChoiceType.CardOrder:

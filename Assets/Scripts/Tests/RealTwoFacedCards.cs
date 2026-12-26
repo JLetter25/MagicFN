@@ -191,6 +191,11 @@ namespace Commander.Tests
                 Card("Tecutlan, the Searing Rift", "", "Legendary Land — Cave",
                     "(Transforms from Brass's Tunnel-Grinder.)\n{T}: Add {R}.\nWhenever you cast a permanent spell using mana produced by Tecutlan, discover X, " +
                     "where X is that spell's mana value.")),
+            TestCards.TwoFaced("adventure",
+                Card("Brazen Borrower", "{1}{U}{U}", "Creature — Faerie Rogue",
+                    "Flash\nFlying\nThis creature can block only creatures with flying.", "3", "1"),
+                Card("Petty Theft", "{1}{U}", "Instant — Adventure",
+                    "Return target nonland permanent an opponent controls to its owner's hand.")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Bridgeworks Battle", "{2}{G}", "Sorcery",
                     "Target creature you control gets +2/+2 until end of turn. It fights up to one target creature you don't control. (Each deals damage equal to " +
@@ -1053,6 +1058,13 @@ namespace Commander.Tests
                 Card("Temple of Cyclical Time", "", "Land",
                     "(Transforms from Ojer Pakpatiq, Deepest Epoch.)\n{T}: Add {U}. Remove a time counter from this land.\n{2}{U}, {T}: Transform this land. Activate " +
                     "only if it has no time counters on it and only as a sorcery.")),
+            TestCards.TwoFaced("transform",
+                Card("Ojer Taq, Deepest Foundation", "{4}{W}{W}", "Legendary Creature — God",
+                    "Vigilance\nIf one or more creature tokens would be created under your control, three times that many of those tokens are created " +
+                    "instead.\nWhen Ojer Taq dies, return it to the battlefield tapped and transformed under its owner's control.", "6", "6"),
+                Card("Temple of Civilization", "", "Land",
+                    "(Transforms from Ojer Taq, Deepest Foundation.)\n{T}: Add {W}.\n{2}{W}, {T}: Transform this land. Activate only if you attacked with " +
+                    "three or more creatures this turn and only as a sorcery.")),
             TestCards.TwoFaced("transform",
                 Card("Optimus Prime, Hero", "{3}{U}{R}{W}", "Legendary Artifact Creature — Robot",
                     "More Than Meets the Eye {2}{U}{R}{W} (You may cast this card converted for {2}{U}{R}{W}.)\nAt the beginning of each end step, bolster " +

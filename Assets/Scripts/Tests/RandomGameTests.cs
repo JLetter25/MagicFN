@@ -99,7 +99,8 @@ namespace Commander.Tests
                 var library = Enumerable.Range(0, 60).Select(_ => Cards[random.Next(Cards.Length)]).Concat("WUBRG".SelectMany(c => Enumerable.Repeat(MockDecks.BasicLand(c), 8)));
                 return new PlayerSeat("P" + i, new[] { commander }, library);
             }).ToList();
-            return new GameEngine(seed, seats);
+            // In some of them all cards that move wait, as if somebody had to decide about them.
+            return new GameEngine(seed, seats, new GameOptions { HoldsMoves = seed % 4 == 3 });
         }
 
         /// <summary>Casts and uses something most of the time, passes now and then, and very rarely concedes.</summary>

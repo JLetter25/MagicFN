@@ -60,7 +60,7 @@ namespace Commander.Table3D
         /// <summary>These questions come from the rules of the game and not from a card.</summary>
         private static bool IsFromTheRules(ChoiceType type) => type == ChoiceType.Mulligan || type == ChoiceType.PutCardOnBottom || type == ChoiceType.DiscardToHandSize ||
             type == ChoiceType.LegendRule || type == ChoiceType.CommanderReturn || type == ChoiceType.CommanderRedirect || type == ChoiceType.LibraryInstead || type == ChoiceType.Miracle ||
-            type == ChoiceType.CombatDamage;
+            type == ChoiceType.CombatDamage || type == ChoiceType.InsteadOfGraveyard || type == ChoiceType.InsteadOfDestruction;
 
         private static string ExplainType(GameState state, PendingChoice choice)
         {
@@ -76,6 +76,8 @@ namespace Commander.Table3D
                 case ChoiceType.CommanderReturn: return "From the command zone you can cast it again, for {2} more each time. Elsewhere it stays until a card brings it back.";
                 case ChoiceType.CommanderRedirect: return "From the command zone you can cast it again, for {2} more each time.";
                 case ChoiceType.LibraryInstead: return "On top of the library it is the next card that you draw, instead of a new one. The last one that you choose is the first to be drawn.";
+                case ChoiceType.InsteadOfGraveyard: return "Several effects say where it goes instead of a graveyard, and only one of them can happen. Whoever controls the card chooses, or its owner.";
+                case ChoiceType.InsteadOfDestruction: return "Several things can save it. Only the one that you choose is used up, and the others can still save it later.";
                 case ChoiceType.Miracle: return "This only works for the first card that you draw in a turn, and only right now. The others see the card if you reveal it.";
                 case ChoiceType.TriggerOrder: return "It hardly ever matters. Press Any Order to leave it to the game.";
                 case ChoiceType.PhyrexianPayment: return "Each of these symbols costs one mana or 2 life.";
@@ -137,6 +139,8 @@ namespace Commander.Table3D
                 case ChoiceType.CommanderReturn:
                 case ChoiceType.CommanderRedirect: return "decides whether the commander goes to the command zone";
                 case ChoiceType.LibraryInstead: return "decides whether a permanent goes back to a library instead of the graveyard";
+                case ChoiceType.InsteadOfGraveyard: return "decides where a card goes instead of a graveyard";
+                case ChoiceType.InsteadOfDestruction: return "decides what saves a permanent from being destroyed";
                 case ChoiceType.CastingOption: return $"chooses how to cast {card ?? "a spell"}";
                 case ChoiceType.Target: return $"chooses a target{about}";
                 case ChoiceType.Mode: return $"chooses one of the options{about}";

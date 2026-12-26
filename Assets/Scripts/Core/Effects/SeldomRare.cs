@@ -33,7 +33,7 @@ namespace Commander.Core.Effects
         public static void EndDifferently(EffectContext c, SpellEnd end)
         {
             if (!(c.Trigger?.Item is StackItem spell) || spell.Kind != StackItemKind.Spell || !c.State.Stack.Contains(spell)) return;
-            end.OnlyAsItResolves = true;
+            (end.OnlyAsItResolves, end.ControllerId, end.Cause) = (true, c.ControllerId, c.Source.Name);
             c.State.GetCard(spell.SourceCardId).Ends.Add(end);
         }
 
@@ -192,6 +192,7 @@ namespace Commander.Core.Effects
             }
             if (chosen.Count == 0) yield break;
             c.Game.Sacrifice(chosen.Select(o => o.InstanceId).ToList());
+            if (c.State.IsMoveOpen) yield return null;
             c.LastAmount = chosen.Count;
             foreach (var request in then.Run(c)) yield return request;
         }

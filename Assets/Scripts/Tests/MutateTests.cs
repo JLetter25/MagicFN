@@ -228,6 +228,20 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void AMergedPermanentReturnsWithoutItsCommander()
+        {
+            var game = Start();
+            var ox = game.Put(0, Ox, isCommander: true);
+            var card = Mutate(game, "Gemrazer", "CGG", ox);
+            game.ResolveStack("Gemrazer on top");
+            game.Cast(0, RulesText.Instant("Return target permanent to its owner's hand."), "G", TestGame.On(ox));
+            game.PassAround();
+            Assert.That(ox.Zone, Is.EqualTo(ZoneType.Battlefield));
+            game.Choose(ChoiceType.CommanderRedirect, "Put it into the command zone", 0);
+            Assert.That((ox.Zone, card.Zone), Is.EqualTo((ZoneType.Command, ZoneType.Hand)));
+        }
+
+        [Test]
         public void OnlyTheCommanderAmongThePartsGoesToTheCommandZone()
         {
             var game = Start();

@@ -86,19 +86,6 @@ namespace Commander.Core.Effects
             }
         }
 
-        /// <summary>Puts permanents beneath the top cards of their owners' libraries.</summary>
-        public static void Bury(EffectContext c, CardSet cards, int count)
-        {
-            foreach (var card in cards.Find(c).ToList())
-            {
-                c.Game.MoveCard(card.InstanceId, ZoneType.Library);
-                if (card.Zone != ZoneType.Library) continue;
-                var library = c.State.GetPlayer(card.OwnerId).Library;
-                var above = library.Where(o => o != card).Take(count).ToList();
-                c.Game.ArrangeLibraryTop(card.OwnerId, Ids(above.Append(card)));
-            }
-        }
-
         /// <summary>"Attacks during its controller's next combat phase if able."</summary>
         public static void MakeAttackNext(EffectContext c, CardSet cards)
         {

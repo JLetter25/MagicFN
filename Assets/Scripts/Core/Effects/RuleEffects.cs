@@ -209,7 +209,7 @@ namespace Commander.Core.Effects
         /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
         public Amount MaximumManaValue { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var maximum = MaximumManaValue?.Evaluate(context);
             var cards = _cards.Find(context).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
@@ -342,7 +342,7 @@ namespace Commander.Core.Effects
         private readonly Effect _tapping;
         public Enlist(Effect tapping) => _tapping = tapping;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var untapped = context.State.GetPlayer(context.ControllerId).Battlefield.Where(c => c.IsCreature && !c.IsTapped).ToList();
             foreach (var request in _tapping.Run(context)) yield return request;
@@ -400,7 +400,7 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context) => _find(context) is StackItem item && (OnlyTarget == null ||
             (OnlyTarget(context) is CardInstance aim && context.Game.CouldOnlyTarget(item, context.ControllerId, GameTarget.Card(aim.InstanceId))));
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var original = _find(context);
             var aim = OnlyTarget?.Invoke(context);
@@ -449,7 +449,7 @@ namespace Commander.Core.Effects
         /// <summary>For "change the target": it only stays when there is no other legal one.</summary>
         public bool MustChange { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var item = StackTargets.Find(context, _target);
             if (item == null) yield break;

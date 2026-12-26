@@ -22,7 +22,7 @@ namespace Commander.Core.Effects
             _effect = effect;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var times = _times.Evaluate(context);
             for (var i = 0; i < times; i++)
@@ -38,7 +38,7 @@ namespace Commander.Core.Effects
         private readonly Effect _effect;
         public ForEachSelected(Effect effect) => _effect = effect;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var id in context.Selected.ToList())
             {
@@ -72,7 +72,7 @@ namespace Commander.Core.Effects
         /// <summary>For "for each blight counter on it, each opponent ...": how often each of them chooses. Nothing can be chosen twice.</summary>
         internal Amount Times { get; set; } = 1;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var (before, times, players) = (context.DecidingPlayerId, Times.Evaluate(context), _who.Find(context).ToList());
             var (payments, refused) = (new List<Outcome>(), new List<(PlayerState Player, int Times)>());
@@ -93,6 +93,7 @@ namespace Commander.Core.Effects
             }
             context.DecidingPlayerId = before;
             context.Game.PayTogether(payments);
+            if (context.State.IsMoveOpen) yield return null;
             for (var i = 1; refused.Any(r => r.Times >= i); i++)
             {
                 foreach (var request in RunFor(refused.Where(r => r.Times >= i).Select(r => r.Player).ToList(), _otherwise, context)) yield return request;
@@ -146,7 +147,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsPossible(EffectContext context) => _first.IsPossible(context);
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             for (var times = _first.Put(context); times > 0; times--) foreach (var request in _then.Run(context)) yield return request;
         }
@@ -163,7 +164,7 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = _count.Evaluate(context);
             foreach (var player in _who.Find(context))
@@ -187,7 +188,7 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = _count.Evaluate(context);
             foreach (var player in _who.Find(context))
@@ -232,7 +233,7 @@ namespace Commander.Core.Effects
             _to = to;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var players = _to.Find(context);
             var cards = _cards.Find(context);
@@ -325,7 +326,7 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = _cards.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList();
             var announced = context.Targets.Zip(context.Shares, (t, share) => (Card: cards.FirstOrDefault(c => c.InstanceId == t.CardId), Share: share)).Where(t => t.Card != null && t.Share > 0).ToList();
@@ -413,7 +414,7 @@ namespace Commander.Core.Effects
         /// <summary>For "It can't be blocked by creatures of that color this turn."</summary>
         public bool AlsoCannotBeBlocked { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var names = new[] { "white", "blue", "black", "red", "green" };
             var ask = new ChoiceRequest(ChoiceType.Color, context.ControllerId, $"{context.Source.Name}: choose a color.", names.Select((n, i) => new ChoiceOption(n, value: i)), context.Source.InstanceId);
@@ -439,12 +440,13 @@ namespace Commander.Core.Effects
         private readonly CardFilter _cards;
         public SwapWithGraveyard(CardFilter cards) => _cards = cards;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var exiled = context.State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => _cards.Matches(c, context)).ToList();
             context.Game.MoveCards(exiled.Select(c => c.InstanceId).ToList(), ZoneType.Exile);
             var counts = exiled.ToDictionary(c => c, c => c.ZoneChangeCount);
             context.Game.Sacrifice(context.State.Battlefield.Where(c => _cards.Matches(c, context)).Select(c => c.InstanceId).ToList());
+            if (context.State.IsMoveOpen) yield return null;
             var returning = exiled.Where(c => c.Zone == ZoneType.Exile && c.ZoneChangeCount == counts[c]).Select(c => c.InstanceId).ToList();
             foreach (var request in context.Game.PutOntoBattlefieldTogether(returning, card => card.OwnerId, false)) yield return request;
         }
@@ -462,7 +464,7 @@ namespace Commander.Core.Effects
             _to = to;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             context.Selected.Clear();
@@ -494,7 +496,7 @@ namespace Commander.Core.Effects
         /// <summary>For "and the other on the bottom of your library in any order".</summary>
         internal bool IsRestOnBottom { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             var cards = player.Library.Take(_count).ToList();
@@ -525,7 +527,7 @@ namespace Commander.Core.Effects
         private readonly Amount _count;
         public KeepOneOnTop(Amount count) => _count = count;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = context.Controller.Library.Take(_count.Evaluate(context)).ToList();
             if (cards.Count == 0) yield break;
@@ -541,7 +543,7 @@ namespace Commander.Core.Effects
         private readonly int _more;
         public ExchangeHand(int more) => _more = more;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             var chosen = new List<int>();
@@ -564,7 +566,7 @@ namespace Commander.Core.Effects
         private readonly CardSet _cards;
         public SplitInHalf(CardSet cards) => _cards = cards;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var original in _cards.Recall(context).Select(context.Remember).ToList())
             {
@@ -588,7 +590,7 @@ namespace Commander.Core.Effects
             _filter = filter;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var chosen = new List<int>();
             var others = new List<PlayerState>();
@@ -612,7 +614,7 @@ namespace Commander.Core.Effects
     /// <summary>"You may draw two additional cards. If you do, choose two cards in your hand drawn this turn. For each of them, pay 4 life or put it on top of your library."</summary>
     internal sealed class SylvanLibrary : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             var may = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: draw two additional cards?", context.Source.InstanceId, "Draw two cards", "No");
@@ -651,7 +653,7 @@ namespace Commander.Core.Effects
         private readonly int _sides;
         public RollDie(int sides) => _sides = sides;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var request in RollDice.Roll(context, 1, _sides)) yield return request;
             context.LastAmount = context.DieResult;
@@ -661,7 +663,7 @@ namespace Commander.Core.Effects
     /// <summary>"Look at the top three cards of your library. Put one of them into your hand, one on the bottom, and exile one. You may play the exiled card this turn."</summary>
     internal sealed class SortThree : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
             var cards = player.Library.Take(3).ToList();
@@ -682,9 +684,11 @@ namespace Commander.Core.Effects
     internal sealed class PutIntoLibraryAt : SimpleEffect
     {
         private readonly CardSet _cards;
-        private readonly int _position;
+        private readonly Amount _position;
 
-        public PutIntoLibraryAt(CardSet cards, int position)
+        /// <param name="cards">Permanents, spells or cards anywhere.</param>
+        /// <param name="position">Counted from the top, where the first card is 1.</param>
+        public PutIntoLibraryAt(CardSet cards, Amount position)
         {
             _cards = cards;
             _position = position;
@@ -692,13 +696,8 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var card in _cards.Find(context))
-            {
-                var above = context.State.GetPlayer(card.OwnerId).Library.Take(_position - 1).Select(c => c.InstanceId).ToList();
-                context.Game.MoveCard(card.InstanceId, ZoneType.Library);
-                // A token that is a copy, or a commander that goes elsewhere, is not there.
-                if (card.Zone == ZoneType.Library) context.Game.ArrangeLibraryTop(card.OwnerId, above.Concat(new[] { card.InstanceId }).ToList());
-            }
+            var above = Math.Max(0, _position.Evaluate(context) - 1);
+            foreach (var card in _cards.Find(context).ToList()) context.Game.PutBeneath(card.InstanceId, above);
         }
     }
 
@@ -717,7 +716,7 @@ namespace Commander.Core.Effects
             _to = to;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var from = _from.Find(context).FirstOrDefault();
             var to = _to.Find(context).FirstOrDefault();

@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commander.Core.Models;
+
+namespace Commander.Core.State
+{
+    /// <summary>
+    /// Something that is about to happen, while somebody still has to decide about it. Nothing of it has happened yet, so that all of it can
+    /// happen at the same moment. Whatever comes after it waits, see <see cref="GameState.IsMoveOpen"/>.
+    /// </summary>
+    internal abstract class HeldEvent
+    {
+        private readonly IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> _cards;
+
+        protected HeldEvent(IEnumerable<CardInstance> cards, object moment)
+        {
+            _cards = cards.Distinct().Select(c => (c, c.ZoneChangeCount)).ToList();
+            Moment = moment ?? new object();
+        }
+
+        /// <summary>The same for everything that happens together, for "whenever one or more ...".</summary>
+        public object Moment { get; }
+
+        /// <summary>Those that are still the same objects as when it began. A token that has left the battlefield goes nowhere any more (111.8).</summary>
+        public List<CardInstance> FindCards() => _cards.Where(c => c.Card.ZoneChangeCount == c.ZoneChangeCount && !c.Card.HasLeftGame && !(c.Card.IsToken && c.Card.Game.StrayTokens.Contains(c.Card))).Select(c => c.Card).ToList();
+
+        public bool Contains(CardInstance card) => _cards.Any(c => c.Card == card && c.ZoneChangeCount == card.ZoneChangeCount);
+    }
+
+    /// <summary>Cards that go to another zone at the same moment.</summary>
+    internal sealed class CardMove : HeldEvent
+    {
+        public CardMove(IEnumerable<CardInstance> cards, ZoneType destination, object moment = null) : base(cards, moment)
+        {
+            Destination = destination;
+        }
+
+        public ZoneType Destination { get; }
+
+        /// <summary>For libraries: all of them go to the bottom.</summary>
+        public bool ToBottom { get; set; }
+
+        /// <summary>For libraries: these go to the bottom, and the others on top. Null for none.</summary>
+        public IReadOnlyCollection<CardInstance> Under { get; set; }
+
+        /// <summary>For libraries: nobody may arrange them.</summary>
+        public bool IsInOrder { get; set; }
+
+        /// <summary>For libraries: how many cards lie on top of it afterwards, for "third from the top".</summary>
+        public int CardsAbove { get; set; }
+
+        /// <summary>The cards are discarded, so that madness counts.</summary>
+        public bool IsDiscard { get; set; }
+
+        /// <summary>The spell that has just resolved, when it is the card that moves, for what happens to it "as it resolves". Null for all others.</summary>
+        public StackItem Resolved { get; set; }
+
+        /// <summary>What follows as soon as the cards have moved, before anything else happens. Null for nothing.</summary>
+        public Action WhenDone { get; set; }
+
+        /// <summary>For the battlefield and the stack: the face that is up, and who controls it if that is not its owner.</summary>
+        public int FaceIndex { get; set; }
+
+        public int? ControllerId { get; set; }
+
+        // What has been decided so far.
+
+        /// <summary>What goes on top of a library instead of into a graveyard, the topmost card last.</summary>
+        public List<CardInstance> OnTop { get; } = new List<CardInstance>();
+
+        /// <summary>The players who want to put no more cards on a library.</summary>
+        public List<int> Done { get; } = new List<int>();
+
+        /// <summary>Which of several things happens to a card instead of going to a graveyard, by what makes it different from the others.</summary>
+        public Dictionary<CardInstance, object> Chosen { get; } = new Dictionary<CardInstance, object>();
+
+        /// <summary>For commanders on their way to a hand or library: whether they go to the command zone instead.</summary>
+        public Dictionary<CardInstance, bool> ToCommandZone { get; } = new Dictionary<CardInstance, bool>();
+
+        /// <summary>Whose library is shuffled right afterwards.</summary>
+        public HashSet<int> Shuffled { get; } = new HashSet<int>();
+    }
+
+    /// <summary>Permanents that would be destroyed by an effect at the same moment.</summary>
+    internal sealed class Destruction : HeldEvent
+    {
+        public Destruction(IEnumerable<CardInstance> cards, bool canRegenerate, object moment = null) : base(cards, moment)
+        {
+            CanRegenerate = canRegenerate;
+        }
+
+        public bool CanRegenerate { get; }
+
+        /// <summary>For permanents that more than one thing can save: which one does.</summary>
+        public Dictionary<CardInstance, Substitute> Chosen { get; } = new Dictionary<CardInstance, Substitute>();
+    }
+
+    /// <summary>What a permanent loses instead of being destroyed.</summary>
+    internal sealed class Substitute
+    {
+        /// <summary>The shield that it got by "regenerate it".</summary>
+        public static readonly Substitute Regeneration = new Substitute(null);
+
+        /// <summary>A shield counter. It only helps against effects (122.1c).</summary>
+        public static readonly Substitute ShieldCounter = new Substitute(null);
+
+        /// <param name="umbra">The Aura with umbra armor that is destroyed instead, or null for the two above.</param>
+        public Substitute(CardInstance umbra) => Umbra = umbra;
+
+        public CardInstance Umbra { get; }
+    }
+}

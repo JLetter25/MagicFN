@@ -67,43 +67,82 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>
-        /// What a player creates after all "... instead". They may choose in which order these count (616.1), and this is the one that gives the
-        /// most: other tokens join in, then something else takes their place, and at the end the numbers go up.
+        /// What a player creates after all "... instead". They choose in which order these count (616.1). That is not asked: this is the order that
+        /// gives the most, such as another Treasure before each Treasure becomes a Clue, a Food and a Treasure.
         /// </summary>
         private List<NewTokens> ReplaceTokens(PlayerState player, IEnumerable<NewTokens> wanted)
         {
-            var kinds = wanted.ToList();
+            var effects = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
+            // What multiplies all tokens is always best at the end.
+            var multipliers = effects.Where(e => e.Times > 1 && !e.OnlyCreatureTokens && e.OnlyTokenName == null).ToList();
+            var others = effects.Where(e => !multipliers.Contains(e)).ToList();
+            List<NewTokens> best = null;
+            var most = -1L;
+            Try(Join(wanted), others);
+            foreach (var kind in best) kind.Count = multipliers.Aggregate(kind.Count, Change);
+            LoopGuard.Check(nameof(GameLimits.Permanents), Numbers.Add(State.Battlefield.Count(), best.Sum(k => k.Count)), _guard.Limits.Permanents, DescribeSituation);
+            return best;
+
+            void Try(List<NewTokens> kinds, List<ReplacementEffect> left)
+            {
+                // All of them have to be used, but one can come into play only because of another. The same one twice does not make another order.
+                var next = left.Where(e => kinds.Any(k => IsReplacedBy(k, e))).ToList();
+                if (next.Count == 0)
+                {
+                    var worth = kinds.Sum(k => k.Count * GetWorth(k));
+                    if (worth > most) (best, most) = (kinds, worth);
+                    return;
+                }
+                // With more than a few, all the orders would take too long.
+                foreach (var effect in left.Count > MostTokenEffects ? next.OrderBy(GetRank).Take(1) : next.GroupBy(DescribeEffect).Select(g => g.First()).ToList())
+                {
+                    var rest = left.ToList();
+                    rest.Remove(effect);
+                    Try(Replace(kinds, effect), rest);
+                }
+            }
+        }
+
+        private const int MostTokenEffects = 6;
+
+        private static bool IsReplacedBy(NewTokens kind, ReplacementEffect effect) =>
+            effect.OneOfEach != null ? effect.OneOfEach.Contains(kind.Face.Name)
+            : effect.InsteadToken != null && effect.OnlyTokenName == null ? kind.Face.TypeLine.Contains("Creature")
+            : (effect.OnlyTokenName == null || kind.Face.Name == effect.OnlyTokenName) && (!effect.OnlyCreatureTokens || kind.Face.TypeLine.Contains("Creature")) &&
+                (effect.OnlyWithTokensOf == null || kind.Face.TypeLine.Contains(effect.OnlyWithTokensOf));
+
+        /// <summary>Applies one effect to everything that is created at the same time.</summary>
+        private static List<NewTokens> Replace(List<NewTokens> kinds, ReplacementEffect effect)
+        {
             var isTapped = kinds[0].IsTapped;
-            var replacements = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
-            void Join(ReplacementEffect more)
-            {
-                var with = kinds.Where(k => more.OnlyWithTokensOf == null || k.Face.TypeLine.Contains(more.OnlyWithTokensOf)).Sum(k => k.Count);
-                if (with > 0) kinds.Add(ToTokens(more.ExtraToken, more.IsExtraForEach ? with : 1, isTapped));
-            }
+            var (own, others) = (kinds.Where(k => IsReplacedBy(k, effect)).ToList(), kinds.Where(k => !IsReplacedBy(k, effect)));
+            if (effect.OneOfEach != null) return Join(others.Concat(own.SelectMany(k => effect.OneOfEach.Select(name => name == k.Face.Name ? k : ToTokens(Tokens.FindArtifact(name), k.Count, k.IsTapped)))));
+            if (effect.InsteadToken != null) return Join(others.Concat(own.Select(k => ToTokens(effect.InsteadToken, k.Count, k.IsTapped))));
+            if (effect.ExtraToken != null) return Join(kinds.Append(ToTokens(effect.ExtraToken, effect.IsExtraForEach ? own.Sum(k => k.Count) : 1, isTapped)));
+            // "Those tokens plus an additional Treasure token" counts once for all Treasures.
+            return Join(kinds.Select(k => new NewTokens(k.Definition, k.Face, !own.Contains(k) ? k.Count : Change(k.Count, effect) - (k == own[0] ? 0 : effect.Plus), k.IsTapped, k.Original)));
+        }
 
-            foreach (var more in replacements.Where(r => r.ExtraToken != null && !r.IsExtraForEach)) Join(more);
-            foreach (var each in replacements.Where(r => r.OneOfEach != null))
-            {
-                kinds = kinds.SelectMany(k => each.OneOfEach.Contains(k.Face.Name) ? each.OneOfEach.Select(name => name == k.Face.Name ? k : ToTokens(Tokens.FindArtifact(name), k.Count, isTapped)) : new[] { k }).ToList();
-            }
-            foreach (var more in replacements.Where(r => r.ExtraToken != null && r.IsExtraForEach)) Join(more);
-            foreach (var other in replacements.Where(r => r.InsteadToken != null))
-            {
-                bool IsReplaced(NewTokens k) => other.OnlyTokenName == null ? k.Face.TypeLine.Contains("Creature") : k.Face.Name == other.OnlyTokenName;
-                kinds = kinds.Select(k => IsReplaced(k) ? ToTokens(other.InsteadToken, k.Count, isTapped) : k).ToList();
-            }
-
-            // "Plus an additional Treasure token" counts once for all Treasures.
+        /// <summary>Adds up tokens of the same kind.</summary>
+        private static List<NewTokens> Join(IEnumerable<NewTokens> kinds)
+        {
             var result = new List<NewTokens>();
             foreach (var kind in kinds)
             {
                 if (result.Find(kind.IsSameAs) is NewTokens same) same.Count += kind.Count;
-                else result.Add(kind);
+                else result.Add(new NewTokens(kind.Definition, kind.Face, kind.Count, kind.IsTapped, kind.Original));
             }
-            foreach (var kind in result) kind.Count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, kind.Count, token: kind.Face);
-            LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + result.Sum(k => k.Count), _guard.Limits.Permanents, DescribeSituation);
             return result;
         }
+
+        /// <summary>A rough idea of what a token is worth, for the choice between two orders: a creature by its size, and a Treasure more than a Food.</summary>
+        private static long GetWorth(NewTokens kind) => kind.Face.IsCreature ? 2 + kind.Face.Power + kind.Face.Toughness : kind.Face.Name == "Treasure" ? 4 : 3;
+
+        /// <summary>Other tokens join in, then something else takes their place.</summary>
+        private static int GetRank(ReplacementEffect effect) => effect.Plus > 0 ? 0 : effect.ExtraToken != null && !effect.IsExtraForEach ? 1 : effect.OneOfEach != null ? 2 : effect.ExtraToken != null ? 3 : effect.InsteadToken != null ? 4 : 5;
+
+        private static object DescribeEffect(ReplacementEffect effect) =>
+            (effect.Times, effect.Plus, effect.OnlyTokenName, effect.OnlyCreatureTokens, effect.OnlyWithTokensOf, effect.IsExtraForEach, effect.ExtraToken?.Name, effect.InsteadToken?.Name, effect.OneOfEach?.Count);
 
         /// <summary>For cards that no deck has. The picture is all of a definition that is ever filled in later, and says nothing about the rules.</summary>
         private void AddPicture(CardDefinition definition)

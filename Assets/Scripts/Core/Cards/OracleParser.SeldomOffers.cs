@@ -387,7 +387,7 @@ namespace Commander.Core.Cards
             new Rule(@"You may search your library for an? (?<what>[a-z]+ card) and reveal it\. Put it onto the battlefield if its mana value is (?<n>\d+) or less\. Otherwise, put it into your hand\. If you search your library this way, shuffle\.", (p, m) =>
                 p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => SeldomOffer.SearchAndPlace(c, filter, int.Parse(m.Groups["n"].Value))) : null),
             new Rule(@"Exile cards from the top of your library until you exile a nonland card, then put that card into your hand\. If the card's mana value is (?<n>\d+) or greater, repeat this process\. ~ deals 1 damage to you for each card put into your hand this way\.", (p, m) =>
-                new Act(c => SeldomOffer.DigForMore(c, int.Parse(m.Groups["n"].Value)))),
+                new Script(c => SeldomOffer.DigForMore(c, int.Parse(m.Groups["n"].Value)))),
             new Rule(@"Reveal cards from the top of your library until you reveal an? (?<what>[a-z ]+? card)\. Put that card onto the battlefield and the rest on the bottom of your library in a random order\. ~ deals damage to you equal to the number of cards revealed this way\.", (p, m) =>
                 p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => SeldomOffer.Reshape(c, filter)) : null),
             new Rule(@"You get \{E\}\. You may pay one or more \{E\}\. If you do, each creature you control with power equal to the amount of \{E\} paid this way gains indestructible until end of turn\.", (p, m) =>

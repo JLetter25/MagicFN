@@ -598,6 +598,9 @@ namespace Commander.Core.Cards
         /// <summary>For ExileInsteadOfGraveyard: what else happens then to the permanent that does it, for the one that is exiled as it last was.</summary>
         internal System.Action<Engine.IGameEffects, CardInstance, CardSnapshot> ExilesFor { get; set; }
 
+        /// <summary>For ExileInsteadOfGraveyard: whether it does anything else than exiling the card.</summary>
+        internal bool HasMore => CounterType != null || AlsoGainsLife > 0 || WhenDone != null || AlsoCreates != null || AfterExile != null || ExilesFor != null;
+
         // For tokens.
         public string OnlyTokenName { get; internal set; }
         public bool OnlyCreatureTokens { get; internal set; }

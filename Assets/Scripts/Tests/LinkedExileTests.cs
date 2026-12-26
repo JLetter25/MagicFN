@@ -61,6 +61,21 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void TheCardIsBackBeforeAnybodyCanDoAnything()
+        {
+            // 610.3: right after the event, also when that is a state-based action such as lethal damage.
+            var game = new TestGame().Main();
+            var bear = game.Put(1, TestGame.Bear);
+            game.Put(2, TestGame.Bear);
+            var priest = game.Resolve(0, RulesText.Creature(2, 2, "When this creature enters, exile target creature an opponent controls until this creature leaves the battlefield."), "G");
+            game.Choose(ChoiceType.Target, "Bear (P1)", 0);
+            game.ResolveStack();
+            Assert.That(bear.Zone, Is.EqualTo(ZoneType.Exile));
+            game.Resolve(0, RulesText.Instant("~ deals 3 damage to target creature."), "G", TestGame.On(priest));
+            Assert.That((priest.Zone, bear.Zone), Is.EqualTo((ZoneType.Graveyard, ZoneType.Battlefield)));
+        }
+
+        [Test]
         public void TheCardComesBackWhenThePlayerLeavesTheGame()
         {
             var game = new TestGame().Main();

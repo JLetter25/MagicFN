@@ -86,21 +86,12 @@ namespace Commander.Core.Cards
             if (TwiceRadiation.IsMatch(text) && _scope.ThatMuch != null) return new AddPlayerCounters(_scope.ThatPlayer ?? PlayerSet.TriggerPlayer, CounterType.Rad, _scope.ThatMuch.Times(2));
             if (PutsEachBelow.IsMatch(text) && _scope.Those is CardSet those)
             {
-                return new Act(c =>
-                {
-                    foreach (var card in those.Find(c).ToList()) TailScripts.PutBelowTheTop(c, card, 3);
-                });
+                return new PutIntoLibraryAt(those, 3);
             }
             if (PutsBelow.IsMatch(text))
             {
                 _scope.Targets.Add(new TargetSpec("target spell or nonland permanent", new CardFilter("nonland permanent") { NoneOf = new[] { "Land" } }) { AlsoSpells = new CardFilter("spell") });
-                var target = CardSet.Target(_scope.Targets.Count - 1);
-                return new Act(c =>
-                {
-                    if (!(target.Find(c).FirstOrDefault() is CardInstance card)) return;
-                    if (card.Zone == ZoneType.Stack) c.Game.TakeFromStack(card.InstanceId, ZoneType.Library);
-                    TailScripts.PutBelowTheTop(c, card, 2);
-                });
+                return new PutIntoLibraryAt(CardSet.Target(_scope.Targets.Count - 1), 2);
             }
             if (ThatOnesEndStep.IsMatch(text))
             {
@@ -286,13 +277,7 @@ namespace Commander.Core.Cards
                 return new Script(c =>
                 {
                     var left = Pin(c, cards);
-                    return new SetUpTrigger("The cards that are still exiled go to the graveyard.", new TriggerCondition(TriggerType.EndStep), new Script(x =>
-                    {
-                        var moved = left.Find(x).ToList();
-                        x.Game.MoveCards(moved.Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
-                        var count = moved.Count(o => o.Zone == ZoneType.Graveyard && o.OwnerId == x.ControllerId);
-                        return token == null || count == 0 ? Enumerable.Empty<ChoiceRequest>() : new CreateToken(token, count, PlayerSet.You).Run(x);
-                    })).Run(c);
+                    return new SetUpTrigger("The cards that are still exiled go to the graveyard.", new TriggerCondition(TriggerType.EndStep), new Script(x => SceneScripts.BuryRest(x, left, token))).Run(c);
                 });
             }),
             new Rule(@"At the beginning of your next end step, ~ deals (?<n>\d+) damage to each opponent for each of those cards that are still exiled\.", (p, m) =>

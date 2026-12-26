@@ -12,19 +12,30 @@ namespace Commander.Core.Effects
     /// copy of a card.
     /// </summary>
     /// <remarks>
-    /// Run is an iterator so that an effect can stop in the middle to ask a player something: it yields the
+    /// Do is an iterator so that an effect can stop in the middle to ask a player something: it yields the
     /// question, and reads the answer from it when the engine continues. Null only lets the engine finish what it
-    /// has begun, such as asking where a commander goes.
+    /// has begun, such as asking where a commander goes. Whatever looks at cards that it has just moved or destroyed
+    /// has to do that first: "if (context.State.IsMoveOpen) yield return null;".
     /// </remarks>
     public abstract class Effect
     {
-        public abstract IEnumerable<ChoiceRequest> Run(EffectContext context);
+        protected abstract IEnumerable<ChoiceRequest> Do(EffectContext context);
+
+        /// <summary>All that is asked about the cards it moves is answered before the next effect, which can depend on it.</summary>
+        public IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var request in Do(context)) yield return request;
+            if (context.State.IsMoveOpen) yield return null;
+        }
 
         /// <summary>
         /// Whether a player may choose to do this. Nobody can choose what is impossible (608.2d), so "you may exile it. If you do, ..."
         /// does nothing when "it" is gone.
         /// </summary>
         internal virtual bool IsPossible(EffectContext context) => true;
+
+        /// <summary>False when nobody has to choose anything for it, so that what comes after it does not depend on such a choice.</summary>
+        internal virtual bool HasChoice => true;
 
         /// <summary>
         /// Whether this can be done by all of <see cref="PlayerSet.Deciding"/> at once: everybody chooses first, and then it happens at the
@@ -69,9 +80,11 @@ namespace Commander.Core.Effects
     /// <summary>An effect that never has to ask anything.</summary>
     public abstract class SimpleEffect : Effect
     {
+        internal sealed override bool HasChoice => false;
+
         protected abstract void Apply(EffectContext context);
 
-        public sealed override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected sealed override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             Apply(context);
             yield break;
@@ -93,11 +106,11 @@ namespace Commander.Core.Effects
 
         /// <summary>Without a choice at the beginning, one possible step is enough. After one, the others are about what was chosen.</summary>
         internal override bool IsPossible(EffectContext context) =>
-            Steps.Count == 0 || Steps[0].IsPossible(context) || (Steps[0] is SimpleEffect && Steps.Skip(1).Any(step => step.IsPossible(context)));
+            Steps.Count == 0 || Steps[0].IsPossible(context) || (!Steps[0].HasChoice && Steps.Skip(1).Any(step => step.IsPossible(context)));
 
         internal override bool IsForGroup => Steps.All(step => step.IsForGroup);
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var step in Steps)
             {
@@ -128,7 +141,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsPossible(EffectContext context) => Parts.Count == 0 || Parts[0].IsPossible(context);
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var part in Parts)
             {
@@ -161,7 +174,7 @@ namespace Commander.Core.Effects
             _change = change;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var hasChanged = false;
             context.Game.AsItEnters = card =>
@@ -205,7 +218,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsPossible(EffectContext context) => (_condition.IsMet(context) ? _then : _otherwise)?.IsPossible(context) != false;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context) =>
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context) =>
             (_condition.IsMet(context) ? _then : _otherwise)?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
     }
 
@@ -234,7 +247,7 @@ namespace Commander.Core.Effects
         internal OptionalMay With(Condition condition, Effect instead) =>
             new OptionalMay(_question, new Conditional(condition, instead, _effect)) { Who = Who, IsOncePerTurn = IsOncePerTurn, Cost = Cost };
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (IsOncePerTurn && context.WasDone(this)) yield break;
             var question = _question.Replace("~", context.Source.Name);
@@ -262,6 +275,7 @@ namespace Commander.Core.Effects
                 if (payment.IsSuccess) doing.Add((player, payment));
             }
             if (Cost != null && players.Count > 1) context.Game.PayTogether(doing.Select(d => d.Payment).ToList());
+            if (context.State.IsMoveOpen) yield return null;
             if (IsOncePerTurn && doing.Count > 0) context.NoteDone(this);
 
             foreach (var together in _effect.IsForGroup ? new[] { doing } : doing.Select(d => new List<(PlayerState Player, Outcome Payment)> { d }))
@@ -312,7 +326,7 @@ namespace Commander.Core.Effects
             _otherwise = otherwise;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var payment = new Outcome();
             var cost = _findCost(context).For(context);
@@ -348,7 +362,7 @@ namespace Commander.Core.Effects
             _modes = modes;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var player in _who.Find(context))
             {

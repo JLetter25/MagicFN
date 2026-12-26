@@ -37,7 +37,7 @@ namespace Commander.Core.Effects
 
         public static implicit operator Amount(int number) => new Amount(number.ToString(), _ => number);
 
-        public int Evaluate(EffectContext context) => _evaluate(context);
+        public int Evaluate(EffectContext context) => Numbers.Limit(_evaluate(context));
 
         public static Amount CountOf(CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>
             new Amount("the number of " + filter.Text, c => filter.FindIn(zone, c).Count());
@@ -64,8 +64,8 @@ namespace Commander.Core.Effects
         public static Amount GreatestPowerOf(CardFilter filter) =>
             new Amount("the greatest power among " + filter.Text, c => filter.FindIn(ZoneType.Battlefield, c).Select(card => card.Power).DefaultIfEmpty(0).Max());
 
-        public Amount Times(int factor) => new Amount($"{factor} x {Text}", c => factor * _evaluate(c));
-        public Amount Times(Amount factor) => new Amount($"{Text} x {factor.Text}", c => _evaluate(c) * factor.Evaluate(c));
+        public Amount Times(int factor) => new Amount($"{factor} x {Text}", c => Numbers.Multiply(_evaluate(c), factor));
+        public Amount Times(Amount factor) => new Amount($"{Text} x {factor.Text}", c => Numbers.Multiply(_evaluate(c), factor.Evaluate(c)));
 
         /// <summary>For "it gets +1/+1 for each other creature": other than what gets it, and not than the source of the ability.</summary>
         internal Amount OtherThanReceiver() => new Amount(Text, c =>
@@ -79,7 +79,7 @@ namespace Commander.Core.Effects
         internal Amount NotNegative() => new Amount(Text, c => Math.Max(0, _evaluate(c)));
         public Amount Negate() => new Amount("-" + Text, c => -_evaluate(c));
         internal Amount Half(bool roundsUp) => new Amount("half " + Text, c => (Math.Max(0, _evaluate(c)) + (roundsUp ? 1 : 0)) / 2);
-        public Amount Plus(int number) => new Amount($"{Text} + {number}", c => _evaluate(c) + number);
+        public Amount Plus(int number) => new Amount($"{Text} + {number}", c => Numbers.Add(_evaluate(c), number));
 
         public override string ToString() => Text;
     }

@@ -22,7 +22,7 @@ namespace Commander.Core.Effects
             _count = count;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = _count.Evaluate(context);
             if (count <= 0) yield break;
@@ -77,15 +77,6 @@ namespace Commander.Core.Effects
             c.Selected.Add(card.InstanceId);
             if (toHand) c.Game.MoveCard(card.InstanceId, ZoneType.Hand);
             else foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, isTapped)) yield return request;
-        }
-
-        /// <summary>"Into its owner's library third from the top". With fewer cards there, it is the last one. (401.7)</summary>
-        public static void PutBelowTheTop(EffectContext c, CardInstance card, int place)
-        {
-            c.Game.MoveCard(card.InstanceId, ZoneType.Library);
-            if (card.Zone != ZoneType.Library) return;
-            var top = c.State.GetPlayer(card.OwnerId).Library.Take(place).Select(o => o.InstanceId).Where(id => id != card.InstanceId).ToList();
-            c.Game.ArrangeLibraryTop(card.OwnerId, top.Append(card.InstanceId).ToList());
         }
 
         /// <summary>"Exile cards from the top of your library until you exile cards with total mana value 4 or greater."</summary>

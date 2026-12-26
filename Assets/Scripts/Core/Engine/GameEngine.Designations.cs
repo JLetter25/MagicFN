@@ -124,8 +124,7 @@ namespace Commander.Core.Engine
         void IGameEffects.AddPlayerCounters(int playerId, string type, int amount)
         {
             var player = State.GetPlayer(playerId);
-            if (amount > 0) amount = ChangePlayerCounters(player, amount, type);
-            if (amount > 0 && type == CounterType.Energy) amount = ReplaceAmount(ReplacementType.GetEnergy, playerId, null, amount);
+            if (amount > 0) amount = CountCounters(player, type, amount);
             if (amount == 0 || player.HasLost) return;
             player.ChangeCounters(type, amount);
             if (type == CounterType.Rad && FindDesignation(player, Designations.Radiation) == null) AddDesignation(player, Designations.Radiation);

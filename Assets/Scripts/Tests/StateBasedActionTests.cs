@@ -245,8 +245,10 @@ namespace Commander.Tests
             CardInstance commander = null;
             var game = ResolveEffect((_, effects) => effects.DrawCards(1, 3), g =>
             {
-                commander = g.Put(1, CommanderCard("Boss", 5), isCommander: true);
-                g.Engine.MoveCard(commander, ZoneType.Library);
+                commander = g.Put(1, CommanderCard("Boss", 5), ZoneType.Library, isCommander: true);
+                var library = g.Player(1).MutableZone(ZoneType.Library);
+                library.Remove(commander);
+                library.Insert(0, commander);
             });
             Assert.That(game.Player(1).Hand, Has.Count.EqualTo(9));
             game.Choose(1);

@@ -240,6 +240,7 @@ namespace Commander.Core.Effects
             var before = chosen.ToDictionary(o => o.Card.InstanceId, o => o.Card.ZoneChangeCount);
             foreach (var (player, card) in chosen.Where(o => o.Card.Zone == ZoneType.Hand)) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, new[] { card.InstanceId })) yield return request;
             c.Game.Sacrifice(Ids(chosen.Select(o => o.Card).Where(o => o.Zone == ZoneType.Battlefield)));
+            if (c.State.IsMoveOpen) yield return null;
             var lands = chosen.Count(o => o.Card.Zone == ZoneType.Graveyard && o.Card.ZoneChangeCount == before[o.Card.InstanceId] + 1 && o.Card.Face.IsLand);
             foreach (var request in Draws.Take(c, c.ControllerId, lands)) yield return request;
         }
@@ -363,6 +364,7 @@ namespace Commander.Core.Effects
             foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which {filter.Text} do you sacrifice?", "Sacrifice {0}", picked => c.Controller.Battlefield.Where(o => filter.Matches(o, c)).Except(picked), chosen, most)) yield return request;
             if (chosen.Count == 0) yield break;
             c.Game.Sacrifice(Ids(chosen));
+            if (c.State.IsMoveOpen) yield return null;
             var many = chosen.Count(o => o.Zone != ZoneType.Battlefield);
             if (many == 0) yield break;
             c.LastAmount = many;
@@ -412,6 +414,7 @@ namespace Commander.Core.Effects
             yield return ask;
             if (!(ask.CardId is int id)) yield break;
             c.Game.MoveCard(id, ZoneType.Hand);
+            if (c.State.IsMoveOpen) yield return null;
             if (c.State.TryGetCard(id, out var card) && card.Zone == ZoneType.Battlefield) yield break;
             foreach (var request in then.Run(c)) yield return request;
         }
@@ -446,6 +449,7 @@ namespace Commander.Core.Effects
             IEnumerable<ChoiceRequest> Return(EffectContext x)
             {
                 if (x.IsSourceStillThere && x.Source.ControllerId == x.ControllerId) x.Game.Sacrifice(new[] { x.Source.InstanceId });
+                if (x.State.IsMoveOpen) yield return null;
                 if (dead.Zone == ZoneType.Exile && dead.ZoneChangeCount == changes) foreach (var request in x.Game.PutOntoBattlefield(dead.InstanceId, x.ControllerId, true)) yield return request;
             }
         }
@@ -661,7 +665,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Demonlord Belzenlok.</summary>
-        public static void DigForMore(EffectContext c, int least)
+        public static IEnumerable<ChoiceRequest> DigForMore(EffectContext c, int least)
         {
             var hits = 0;
             while (true)
@@ -677,6 +681,7 @@ namespace Commander.Core.Effects
                 var last = seen[seen.Count - 1];
                 if (last.Face.IsLand || last.Zone != ZoneType.Exile) break;
                 c.Game.MoveCard(last.InstanceId, ZoneType.Hand);
+                if (c.State.IsMoveOpen) yield return null;
                 if (last.Zone == ZoneType.Hand) hits++;
                 if (last.ManaValue < least) break;
             }

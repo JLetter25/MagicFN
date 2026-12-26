@@ -225,7 +225,7 @@ namespace Commander.Core.Cards
             ["you may destroy up to three target noncreature permanents. For each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant creature token."] = p =>
             {
                 for (var i = 0; i < 3; i++) p._scope.Targets.Add(new TargetSpec("up to three target noncreature permanents", new CardFilter("noncreature permanent") { NoneOf = new[] { "Creature" } }) { IsOptional = true, IsDistinct = true });
-                return new Act(c => SingleCards.Terastodon(c, Tokens.Creature("Elephant", 3, 3, new[] { "G" })));
+                return new Script(c => SingleCards.Terastodon(c, Tokens.Creature("Elephant", 3, 3, new[] { "G" })));
             },
             // Koma, Cosmos Serpent
             ["Tap target permanent. Its activated abilities can't be activated this turn."] = p =>
@@ -291,13 +291,7 @@ namespace Commander.Core.Cards
             ["Until end of turn, each Elf creature you control has base power and toughness 5/5 and becomes a Dinosaur in addition to its other creature types."] = p =>
                 new ChangeUntilEot(CardSet.All(p.Kind("Elf creatures you control")), _ => new Modification { SetPower = 5, SetToughness = 5, AddTypes = new[] { "Dinosaur" } }),
             // Blood Money
-            ["Destroy all creatures. For each nontoken creature destroyed this way, you create a tapped Treasure token."] = p => new Act(c =>
-            {
-                var all = c.State.Battlefield.Where(o => o.IsCreature).ToList();
-                c.Game.Destroy(all.Select(o => o.InstanceId).ToList());
-                var count = all.Count(o => !o.IsToken && o.Zone != ZoneType.Battlefield);
-                if (count > 0) c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), count, true);
-            }),
+            ["Destroy all creatures. For each nontoken creature destroyed this way, you create a tapped Treasure token."] = p => new Script(SingleCards.BloodMoney),
             // Ardenn, Intrepid Archaeologist. No Aura of the engine can be attached to a player this way, so only permanents are offered.
             ["create a tapped colorless land token named Everywhere that is every basic land type."] = p => new CreateToken(Tokens.Thing("Everywhere", "Token Land — Plains Island Swamp Mountain Forest", ""), 1) { IsTapped = true },
             // Tezzeret the Seeker
@@ -670,15 +664,7 @@ namespace Commander.Core.Cards
                 p.When(line, new TriggerCondition(TriggerType.MainPhase) { Player = Side.You }, new Script(SingleCards.CarpetOfFlowers), new Condition("you haven't added mana with it this turn", c => !c.Source.WasUsedThisTurn(nameof(SingleCards.CarpetOfFlowers))));
             },
             // Dark Depths
-            ["When ~ has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.StateHolds, TriggerSubject.Source) { Fits = (_, c) => c.Source.GetCounters("ice") == 0 }, new Act(c =>
-            {
-                if (!c.IsSourceStillThere || c.Source.ControllerId != c.ControllerId) return;
-                c.Game.Sacrifice(new[] { c.Source.InstanceId });
-                if (c.Source.Zone == ZoneType.Battlefield) return;
-                var token = Tokens.Creature("Avatar", 20, 20, new[] { "B" }, "Flying, indestructible", new[] { "Legendary" });
-                token.Name = "Marit Lage";
-                c.Game.CreateTokens(c.ControllerId, token, 1, false);
-            })),
+            ["When ~ has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.StateHolds, TriggerSubject.Source) { Fits = (_, c) => c.Source.GetCounters("ice") == 0 }, new Script(SingleCards.ThawDarkDepths)),
             // Primordial Hydra
             ["~ has trample as long as it has ten or more +1/+1 counters on it."] = (p, line) => p.Read("As long as ~ has ten or more +1/+1 counters on it, it has trample."),
             // Mirror Box

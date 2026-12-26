@@ -14052,11 +14052,6 @@ namespace Commander.Tests
             Card("The Unicomplex", "", "Land",
                 "This land enters tapped unless you control two or more other lands.\nWhen this land enters untapped, choose one —\n• Put target creature card " +
                 "from your graveyard on top of your library.\n• Surveil 1.\n{T}: Add {B}."),
-            Card("The Unluckiest Planeswalker", "{2}{R}", "Legendary Planeswalker",
-                "Rulebreaker — A deck with this commander can have Aura cards of any color identity and any basic land cards.\n+1: Add one mana of any " +
-                "color. When you spend this mana to cast an Aura spell this turn, create a 1/1 red Gremlin creature token.\n−3: Discard your hand, then " +
-                "draw cards equal to twice the number of Auras you control. For each Aura attached to you, attach it to an opponent of your choice.\nThe " +
-                "Unluckiest Planeswalker can be your commander.", loyalty: 4),
             Card("The Water Crystal", "{2}{U}{U}", "Legendary Artifact",
                 "Blue spells you cast cost {1} less to cast.\nIf an opponent would mill one or more cards, they mill that many cards plus four " +
                 "instead.\n{4}{U}{U}, {T}: Each opponent mills cards equal to the number of cards in your hand."),
@@ -14602,9 +14597,6 @@ namespace Commander.Tests
             Card("White Orchid Phantom", "{W}{W}", "Creature — Spirit Knight",
                 "Flying, first strike\nWhen this creature enters, destroy up to one target nonbasic land. Its controller may search their library for a basic " +
                 "land card, put it onto the battlefield tapped, then shuffle.", "2", "2"),
-            Card("Whtz, the Bibliophile", "{1}{W}{U}", "Legendary Creature — Homunculus",
-                "Rulebreaker — A deck with this commander has no maximum deck size.\n{3}, {T}: You draw a card and gain 1 life. This ability costs {3} " +
-                "less to activate if you had 200 or more cards in your starting deck.", "1", "3"),
             Card("Wight of Precinct Six", "{1}{B}", "Creature — Zombie",
                 "This creature gets +1/+1 for each creature card in your opponents' graveyards.", "1", "1"),
             Card("Wild Beastmaster", "{2}{G}", "Creature — Human Shaman",

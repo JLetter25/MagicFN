@@ -27,7 +27,7 @@ namespace Commander.Core.Cards
             (@"\bReturn to the battlefield tapped (all [^.]+? cards in your graveyard that were put there from (?:anywhere|the battlefield) this turn)\b", "Return $1 to the battlefield tapped"),
             (@"\bSacrifice those creatures at the beginning of the next end step\b", "Sacrifice them at the beginning of the next end step"),
             (@"\bSacrifice any number of artifacts, creatures, and(?:/or)? lands\.", "Sacrifice any number of artifacts or creatures or lands you control."),
-            (@"\bThe next (creature|[a-z]+) spell you cast this turn can be cast as though it had flash\. That spell can't be countered\. That creature enters with", "The next $1 spell you cast this turn can be cast as though it had flash. The next $1 spell you cast this turn can't be countered. When you next cast a creature spell this turn, that creature enters with"),
+            (@"\bThe next (creature|[a-z]+) spell you cast this turn can be cast as though it had flash\. That spell can't be countered\. That creature enters with", "The next $1 spell you cast this turn can be cast as though it had flash. The next $1 spell you cast this turn can't be countered. The next $1 spell you cast this turn enters with"),
             (@"\bThis turn, (each creature you control enters with [^.]+)\.", "$1 this turn."),
             (@"\b(if ~ attacked this turn, (?:return|exile|sacrifice|untap|tap)) it\b", "$1 ~"),
             (@"\bThis mana can't be spent to cast spells from your hand\.", "Spend this mana only on costs other than spells from your hand."),

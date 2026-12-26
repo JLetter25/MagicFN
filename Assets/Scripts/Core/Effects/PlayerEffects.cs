@@ -188,8 +188,7 @@ namespace Commander.Core.Effects
             if (context.DecidingPlayers != null && IsForGroup)
             {
                 var hits = _players.Find(context).Select(p => (Target: GameTarget.Player(p.PlayerId), Amount: Math.Max(0, context.EvaluateFor(p, _amount)))).ToList();
-                context.Game.DealDamage(source.InstanceId, hits);
-                context.LastAmount = hits.Sum(h => h.Amount);
+                context.LastAmount = context.Game.DealDamage(source.InstanceId, hits);
                 return;
             }
             var amount = _amount.Evaluate(context);
@@ -198,9 +197,10 @@ namespace Commander.Core.Effects
             if (_cards != null) targets.AddRange(_cards.Find(context).Select(c => GameTarget.Card(c.InstanceId)));
             if (_players != null) targets.AddRange(_players.Find(context).Select(p => GameTarget.Player(p.PlayerId)));
             targets.RemoveAll(t => t.IsNone);
-            if (SpillsOver) context.Game.DealDamage(source.InstanceId, targets.SelectMany(t => t.CardId is int id ? Spill(source, context.State.GetCard(id), amount) : new[] { (t, amount) }).ToList());
-            else context.Game.DealDamage(source.InstanceId, targets, amount);
-            context.LastAmount = Math.Max(0, amount) * targets.Count;
+            // For "the damage dealt this way", which can be more or less than it was meant to be.
+            context.LastAmount = SpillsOver
+                ? context.Game.DealDamage(source.InstanceId, targets.SelectMany(t => t.CardId is int id ? Spill(source, context.State.GetCard(id), amount) : new[] { (t, amount) }).ToList())
+                : context.Game.DealDamage(source.InstanceId, targets, amount);
         }
     }
 

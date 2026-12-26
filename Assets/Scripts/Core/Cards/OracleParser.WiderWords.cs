@@ -354,7 +354,11 @@ namespace Commander.Core.Cards
                 {
                     // Counted by seat, so that it stays the same player when another one leaves.
                     Where = (card, c) => number < c.State.Players.Count && (isGrave ? card.OwnerId : card.ControllerId) == (c.ControllerId + number) % c.State.Players.Count && filter.Matches(card, c)
-                }, isGrave ? ZoneType.Graveyard : ZoneType.Battlefield) { IsOptional = true, IsNeededIfPossible = !match.Groups["upto"].Success });
+                }, isGrave ? ZoneType.Graveyard : ZoneType.Battlefield)
+                {
+                    IsOptional = true, IsNeededIfPossible = !match.Groups["upto"].Success,
+                    IsRequired = match.Groups["upto"].Success ? (Func<EffectContext, bool>)null : c => number < c.State.Players.Count && !c.State.GetPlayer((c.ControllerId + number) % c.State.Players.Count).HasLost
+                });
             }
             var count = seats - first;
             var all = new CardSet("those permanents", c => Enumerable.Range(start, count).SelectMany(i => CardSet.Target(i).Find(c)).ToList(), c => Enumerable.Range(start, count).SelectMany(i => CardSet.Target(i).Recall(c)).ToList());

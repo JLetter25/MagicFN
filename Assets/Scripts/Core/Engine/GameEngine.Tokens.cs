@@ -57,7 +57,8 @@ namespace Commander.Core.Engine
             var entered = new List<CardInstance>();
             foreach (var player in players.Where(p => !p.HasLost && originals.Count > 0 && each > 0))
             {
-                var kinds = ReplaceTokens(player, originals.Select(o => new NewTokens(State.GetCard(o.CardId).Definition, o.Face.With(changes), each, isTapped, o)));
+                // The definition of a face-down card must not tell others what it is.
+                var kinds = ReplaceTokens(player, originals.Select(o => new NewTokens(o.IsFaceDown ? FaceDown.GetPublicDefinition(o.Face) : State.GetCard(o.CardId).Definition, o.Face.With(changes), each, isTapped, o)));
                 foreach (var kind in kinds.Where(k => k.Original != null)) foreach (var request in PutCopies(player, kind, changes, entered)) yield return request;
                 foreach (var kind in kinds.Where(k => k.Original == null)) PutTokens(player, kind, entered);
             }

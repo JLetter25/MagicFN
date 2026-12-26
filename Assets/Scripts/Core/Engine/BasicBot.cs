@@ -258,7 +258,8 @@ namespace Commander.Core.Engine
         private GameAction Attack(GameState state)
         {
             var player = state.GetPlayer(_playerId);
-            var possible = LegalActionGenerator.GetPossibleAttacks(state, _playerId).Where(a => a.Target.PlayerId != null).ToList();
+            var all = LegalActionGenerator.GetPossibleAttacks(state, _playerId);
+            var possible = all.Where(a => a.Target.PlayerId != null).ToList();
             if (possible.Count == 0) return LegalActionGenerator.GetLegalActions(state, _playerId).First();
             var attackers = possible.Select(a => a.AttackerId).Distinct().Select(state.GetCard).ToList();
             // Whoever has the most life comes first, and then the next in turn order, so that the bots do not gang up on one player.
@@ -305,6 +306,8 @@ namespace Commander.Core.Engine
                 var list = chosen.OrderByDescending(a => forced.Contains(a.Attacker)).ThenByDescending(a => a.Attacker.Power)
                     .Select(a => new AttackDeclaration(a.Attacker.InstanceId, GameTarget.Player(a.Defender.PlayerId))).ToList();
                 if (!isFinal) AttackPlaneswalkers(state, list);
+                // What has to attack and can't attack a player.
+                list.InsertRange(0, forced.Where(f => list.All(a => a.AttackerId != f.InstanceId)).SelectMany(f => all.Where(a => a.AttackerId == f.InstanceId).Take(1)).ToList());
                 for (; list.Count > 0; list.RemoveAt(list.Count - 1))
                 {
                     // Too many of them may cost more than there is mana.

@@ -42,13 +42,16 @@ namespace Commander.Core.Engine
 
         GameState State { get; }
 
-        void DealDamage(int sourceCardId, GameTarget target, int amount);
+        /// <returns>How much was really dealt, after everything that adds to damage or prevents it.</returns>
+        int DealDamage(int sourceCardId, GameTarget target, int amount);
 
         /// <summary>Deals this much to each of them at the same time.</summary>
-        void DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
+        /// <returns>How much was really dealt to all of them together.</returns>
+        int DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
 
         /// <summary>Deals a different amount to each of them at the same time.</summary>
-        void DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
+        /// <returns>How much was really dealt to all of them together.</returns>
+        int DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
         /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
@@ -67,6 +70,12 @@ namespace Commander.Core.Engine
         /// <summary>A negative amount removes counters.</summary>
         /// <param name="byPlayerId">Who puts them there, when that is not the player whose spell or ability resolves.</param>
         void AddCounters(int cardId, string counterType, int amount, int? byPlayerId = null);
+
+        /// <summary>
+        /// Moves counters from one permanent to another, and says how many. When one of the two parts is not possible, such as for a permanent that
+        /// cannot have counters, nothing happens (122.5).
+        /// </summary>
+        int MoveCounters(int fromId, int toId, string counterType, int count = 1);
 
         /// <summary>False while something says that it cannot get counters of this kind.</summary>
         bool CanGetCounters(int cardId, string counterType);
@@ -120,6 +129,9 @@ namespace Commander.Core.Engine
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
 
+        /// <summary>Whether a card would enter if this player put it onto the battlefield: an Aura needs something that it can enchant, and other cards nothing (303.4g).</summary>
+        bool HasSomethingToEnchant(int cardId, int controllerId);
+
         /// <summary>The same for cards that enter at the same time, so that their abilities see each other enter.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped);
 
@@ -165,6 +177,9 @@ namespace Commander.Core.Engine
         /// <summary>Remembers which cards an ability of a permanent has exiled, and whether they come back when it leaves.</summary>
         /// <param name="isOver">For "until an opponent becomes the monarch": looked at again and again, and the cards return as soon as it is true.</param>
         void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver = null);
+
+        /// <summary>Returns what was exiled until something left the battlefield that has left it by now, which happens in the middle of an effect, too (610.3).</summary>
+        IEnumerable<ChoiceRequest> ReturnExiledCards();
 
         /// <summary>Puts cards that are already on top of a library into this order, without moving them between zones.</summary>
         void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);

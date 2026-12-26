@@ -114,7 +114,7 @@ namespace Commander.Core.Engine
             {
                 return false;
             }
-            if (when.Fits?.Invoke(happened, context) == false) return false;
+            if (when.Fits?.Invoke(happened, context) == false || (ability.DoneOnce != null && context.WasDone(ability.DoneOnce))) return false;
             return FitsHistory(when, source, happened, context) && EffectContext.ForEvent(State, source, happened).Allows(ability) &&
                    (!when.IsOncePerMoment || IsNewMoment(ability, when, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(ability.SharedLimit ?? ability));
         }
@@ -341,7 +341,12 @@ namespace Commander.Core.Engine
             {
                 if (target.AbilityId is int abilityId && State.Stack.All(i2 => i2.Id != abilityId)) return GameTarget.None;
                 if (target.CardId is int id && (!State.TryGetCard(id, out var card) || card.ZoneChangeCount != item.TargetZoneChanges[i])) return GameTarget.None;
-                if (i < item.TargetSpecs.Count) return Targeting.GetError(item.TargetSpecs[i], target, context) == null ? target : GameTarget.None;
+                if (i < item.TargetSpecs.Count)
+                {
+                    // "That player" is the one who was chosen, also when they are no longer a legal target themselves.
+                    context.Targets = item.Targets.Skip(item.TargetSpecs[i].Start).ToList();
+                    return Targeting.GetError(item.TargetSpecs[i], target, context) == null ? target : GameTarget.None;
+                }
                 return target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost ? GameTarget.None : target;
             }).ToList();
         }

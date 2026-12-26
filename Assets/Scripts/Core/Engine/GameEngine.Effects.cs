@@ -200,6 +200,9 @@ namespace Commander.Core.Engine
         private bool CannotGetCounters(CardInstance card, string type) => State.FindRules(RuleType.CannotGetCounters).Any(r =>
             r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
 
+        private bool CannotLoseCounters(CardInstance card, string type) => State.FindRules(RuleType.KeepsCounters).Any(r =>
+            string.Equals(r.Ability.Rule.CounterType, type, StringComparison.OrdinalIgnoreCase) && r.Fits(r.Ability.Rule.Cards, card));
+
         /// <summary>
         /// Counters that no effect puts there, but a cost, damage or the start of a main phase. "If you would put" counts for them
         /// too, and "if an effect would put" does not (614.16).
@@ -211,7 +214,7 @@ namespace Commander.Core.Engine
         private void ChangeCounters(CardInstance card, string type, int amount, int? doneBy = null)
         {
             if (amount > 0 && CannotGetCounters(card, type)) return;
-            if (amount < 0 && State.FindRules(RuleType.KeepsCounters).Any(r => string.Equals(r.Ability.Rule.CounterType, type, StringComparison.OrdinalIgnoreCase) && r.Fits(r.Ability.Rule.Cards, card))) return;
+            if (amount < 0 && CannotLoseCounters(card, type)) return;
             var before = card.GetCounters(type);
             card.AddCounters(type, amount);
             var after = card.GetCounters(type);
@@ -393,7 +396,8 @@ namespace Commander.Core.Engine
         /// <param name="hits">What deals the damage, a player or a permanent, and how much.</param>
         /// <param name="isCombatDamage">Whether it comes from fighting in the combat damage step.</param>
         /// <param name="lastKnown">The only source as it last was, if it has left the battlefield since. Its keywords still count.</param>
-        private void DealDamageTogether(IEnumerable<(CardInstance Source, GameTarget Target, int Amount)> hits, bool isCombatDamage, CardSnapshot lastKnown = null)
+        /// <returns>How much was dealt to all of them together, after everything that adds to damage or prevents it.</returns>
+        private int DealDamageTogether(IEnumerable<(CardInstance Source, GameTarget Target, int Amount)> hits, bool isCombatDamage, CardSnapshot lastKnown = null)
         {
             var prevented = new List<PreventedDamage>();
             var all = hits.Select(h => (h.Source, Target: Redirect(h.Source, h.Target, isCombatDamage), h.Amount)).ToList()
@@ -410,6 +414,7 @@ namespace Commander.Core.Engine
             var dealtToPlayers = new Dictionary<int, int>();
             var dealtToCards = new Dictionary<CardInstance, (int Amount, int Excess, CardInstance Source, int? DoneBy)>();
             var lost = _lostTogether = new Dictionary<int, int>();
+            var dealtInAll = 0;
             _rescued.Clear();
             var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
@@ -439,6 +444,7 @@ namespace Commander.Core.Engine
 
                 // Lifelink is part of the damage itself and does not use the stack.
                 var total = dealt.Sum(h => h.Amount);
+                dealtInAll += total;
                 if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(lastKnown?.ControllerId ?? card.ControllerId), total);
                 foreach (var type in isCombatDamage ? new[] { TriggerType.DealsDamage, TriggerType.DealsCombatDamage } : new[] { TriggerType.DealsDamage })
                 {
@@ -465,6 +471,7 @@ namespace Commander.Core.Engine
             foreach (var pair in lost) Trigger(new TriggerEvent(TriggerType.LoseLife) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment });
             foreach (var pair in dealtToPlayers) Trigger(new TriggerEvent(TriggerType.PlayerIsDealtDamage) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment, IsCombatDamage = isCombatDamage });
             FinishPrevention(prevented);
+            return dealtInAll;
         }
 
         /// <summary>Damage beyond what is lethal, or beyond the loyalty or defense counters. The greatest of these counts (120.4a).</summary>
@@ -627,19 +634,19 @@ namespace Commander.Core.Engine
 
         private List<CardInstance> FindCards(IReadOnlyList<int> ids) => ids.Select(State.GetCard).Where(c => !c.HasLeftGame).ToList();
 
-        void IGameEffects.DealDamage(int sourceCardId, GameTarget target, int amount) =>
+        int IGameEffects.DealDamage(int sourceCardId, GameTarget target, int amount) =>
             ((IGameEffects)this).DealDamage(sourceCardId, new[] { target }, amount);
 
-        void IGameEffects.DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount)
+        int IGameEffects.DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount)
         {
             var source = State.GetCard(sourceCardId);
-            DealDamageTogether(targets.Select(t => (source, t, amount)), isCombatDamage: false, FindLastKnown(source));
+            return DealDamageTogether(targets.Select(t => (source, t, amount)), isCombatDamage: false, FindLastKnown(source));
         }
 
-        void IGameEffects.DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits)
+        int IGameEffects.DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits)
         {
             var source = State.GetCard(sourceCardId);
-            DealDamageTogether(hits.Select(h => (source, h.Target, h.Amount)), isCombatDamage: false, FindLastKnown(source));
+            return DealDamageTogether(hits.Select(h => (source, h.Target, h.Amount)), isCombatDamage: false, FindLastKnown(source));
         }
 
         /// <summary>
@@ -693,6 +700,18 @@ namespace Commander.Core.Engine
             {
                 ChangeCounters(card, counterType, card.Zone == ZoneType.Battlefield ? CountCounters(card, counterType, amount, ActingPlayerId) : amount);
             });
+        }
+
+        int IGameEffects.MoveCounters(int fromId, int toId, string counterType, int count)
+        {
+            var (from, to) = (State.GetCard(fromId), State.GetCard(toId));
+            count = Math.Min(count, from.GetCounters(counterType));
+            if (count <= 0 || from == to || from.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield) return 0;
+            if (CannotGetCounters(to, counterType) || CannotLoseCounters(from, counterType)) return 0;
+            IGameEffects game = this;
+            game.AddCounters(fromId, counterType, -count);
+            game.AddCounters(toId, counterType, count);
+            return count;
         }
 
         void IGameEffects.TakeFromStack(int cardId, ZoneType destination)

@@ -170,7 +170,7 @@ namespace Commander.Core.Engine
                 {
                     Attachments = card.FindAttachments().ToList(), AttachedIds = State.Battlefield.Where(o => o.AttachedToId == card.InstanceId).Select(o => o.InstanceId).ToList()
                 };
-                if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host)) snapshot.Host = (host, host.ZoneChangeCount);
+                if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host) && host.Zone == ZoneType.Battlefield) snapshot.Host = (host, host.ZoneChangeCount);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment, CrafterId = _crafterId });
                 EndLinkedExiles(card);

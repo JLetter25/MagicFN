@@ -275,6 +275,7 @@ namespace Commander.Core.Cards
                 var card = p._scope.It ?? p._scope.That;
                 var count = p.ParseExpression(m.Groups["n"].Value);
                 if (card == null || count == null) return null;
+                p._scope.Mention(CardSet.Selected);
                 p._scope.Those = CardSet.Selected;
                 return new ExileTop(PlayerSet.OwnerOf(card), count);
             }),

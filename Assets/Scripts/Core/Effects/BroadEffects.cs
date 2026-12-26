@@ -163,8 +163,7 @@ namespace Commander.Core.Effects
                 Enumerable.Range(0, most + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
             yield return ask;
             if (ask.Value == 0) yield break;
-            c.Game.AddCounters(c.Source.InstanceId, CounterType.PlusOnePlusOne, -ask.Value);
-            c.Game.AddCounters(target.InstanceId, CounterType.PlusOnePlusOne, ask.Value);
+            c.Game.MoveCounters(c.Source.InstanceId, target.InstanceId, CounterType.PlusOnePlusOne, ask.Value);
         }
 
         /// <summary>"Return this card from your graveyard to the battlefield attached to target creature."</summary>

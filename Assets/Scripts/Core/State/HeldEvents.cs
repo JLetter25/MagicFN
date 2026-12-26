@@ -22,8 +22,8 @@ namespace Commander.Core.State
         /// <summary>The same for everything that happens together, for "whenever one or more ...".</summary>
         public object Moment { get; }
 
-        /// <summary>Those that are still the same objects as when it began.</summary>
-        public List<CardInstance> FindCards() => _cards.Where(c => c.Card.ZoneChangeCount == c.ZoneChangeCount && !c.Card.HasLeftGame).Select(c => c.Card).ToList();
+        /// <summary>Those that are still the same objects as when it began. A token that has left the battlefield goes nowhere any more (111.8).</summary>
+        public List<CardInstance> FindCards() => _cards.Where(c => c.Card.ZoneChangeCount == c.ZoneChangeCount && !c.Card.HasLeftGame && !(c.Card.IsToken && c.Card.Game.StrayTokens.Contains(c.Card))).Select(c => c.Card).ToList();
 
         public bool Contains(CardInstance card) => _cards.Any(c => c.Card == card && c.ZoneChangeCount == card.ZoneChangeCount);
     }

@@ -238,7 +238,7 @@ namespace Commander.Core.Engine
             List<AttackDeclaration> FindForced(bool isAttacking)
             {
                 var ids = ActionRules.GetForcedAttackers(state, playerId, isAttacking).Select(c => c.InstanceId).ToList();
-                return attacks.Where(a => ids.Contains(a.AttackerId) && a.Target.PlayerId != null).GroupBy(a => a.AttackerId).Select(g => g.First()).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
+                return attacks.Where(a => ids.Contains(a.AttackerId)).GroupBy(a => a.AttackerId).Select(g => g.OrderBy(a => a.Target.PlayerId == null).First()).Take(ActionRules.GetCombatLimit(state, "attack")).ToList();
             }
 
             var (always, whenAttacking) = (FindForced(false), FindForced(true));

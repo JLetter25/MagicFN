@@ -46,6 +46,16 @@ namespace Commander.Core.Effects
         /// <summary>What it does to <see cref="PlayerSet.Deciding"/>, in words for a button. Null when it does something else.</summary>
         internal virtual string DescribeForDeciding(EffectContext context) => null;
 
+        /// <summary>
+        /// What comes before the next instruction, because that one may depend on it: whoever has to decide where a card goes does so, and
+        /// what was exiled until something left the battlefield returns (610.3).
+        /// </summary>
+        internal static IEnumerable<ChoiceRequest> CatchUp(IGameEffects game)
+        {
+            if (game.State.IsMoveOpen) yield return null;
+            foreach (var request in game.ReturnExiledCards()) yield return request;
+        }
+
         /// <summary>Lets several players do this, together if it can be done together. The active player is the first (101.4).</summary>
         internal static IEnumerable<ChoiceRequest> RunFor(IReadOnlyCollection<PlayerState> all, Effect effect, EffectContext context)
         {
@@ -102,7 +112,11 @@ namespace Commander.Core.Effects
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            foreach (var step in Steps) foreach (var request in step.Run(context)) yield return request;
+            foreach (var step in Steps)
+            {
+                foreach (var request in CatchUp(context.Game)) yield return request;
+                foreach (var request in step.Run(context)) yield return request;
+            }
         }
     }
 
@@ -134,6 +148,7 @@ namespace Commander.Core.Effects
                 // Who has to do it does as much as possible, but that is not enough for the rest.
                 var isPossible = part.IsPossible(context);
                 foreach (var request in part.Run(context)) yield return request;
+                foreach (var request in CatchUp(context.Game)) yield return request;
                 if (!isPossible) yield break;
             }
             foreach (var request in _then.Run(context)) yield return request;
@@ -234,7 +249,7 @@ namespace Commander.Core.Effects
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            if (IsOncePerTurn && context.Source.WasUsedThisTurn(this)) yield break;
+            if (IsOncePerTurn && context.WasDone(this)) yield break;
             var question = _question.Replace("~", context.Source.Name);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();
@@ -261,7 +276,7 @@ namespace Commander.Core.Effects
             }
             if (Cost != null && players.Count > 1) context.Game.PayTogether(doing.Select(d => d.Payment).ToList());
             if (context.State.IsMoveOpen) yield return null;
-            if (IsOncePerTurn && doing.Count > 0) context.Source.UseOncePerTurn(this);
+            if (IsOncePerTurn && doing.Count > 0) context.NoteDone(this);
 
             foreach (var together in _effect.IsForGroup ? new[] { doing } : doing.Select(d => new List<(PlayerState Player, Outcome Payment)> { d }))
             {
@@ -403,9 +418,12 @@ namespace Commander.Core.Effects
                 // "The amount of {E} paid this way" can be in the next line of the same spell.
                 if (paid != null) context.ChosenNumber = paid.Value;
                 start += mode.Targets.Count;
+                foreach (var request in Effect.CatchUp(game)) yield return request;
                 foreach (var request in mode.Effect.Run(context)) yield return request;
                 paid = context.ChosenNumber;
             }
+            // All of it happens before the spell or ability is over.
+            foreach (var request in Effect.CatchUp(game)) yield return request;
         }
     }
 }

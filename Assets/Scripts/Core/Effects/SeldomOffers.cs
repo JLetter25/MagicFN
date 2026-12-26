@@ -32,9 +32,6 @@ namespace Commander.Core.Effects
         public static IEnumerable<string> FindOpenDoors(PlayerState player) =>
             player.Battlefield.Where(o => o.IsRoom).SelectMany(o => Enumerable.Range(0, 2).Where(o.IsUnlocked).Select(half => o.Doors[half].Name));
 
-        /// <summary>The attacking creature that an ability is about: the permanent itself, or the one that it equips or enchants.</summary>
-        public static CardInstance FindAttacker(EffectContext c) => c.Source.IsCreature ? c.Source : c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var host) ? host : null;
-
         /// <summary>For Lavalanche: a player or planeswalker, and all creatures of that player or of the planeswalker's controller.</summary>
         public static void Sweep(EffectContext c, GameTarget target, int amount)
         {
@@ -46,8 +43,7 @@ namespace Commander.Core.Effects
         /// <summary>For Nuka-Nuke Launcher.</summary>
         public static void Irradiate(EffectContext c)
         {
-            var attacker = FindAttacker(c);
-            if (!(c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == attacker?.InstanceId) is AttackingCreature attack) || !(attack.DefendingPlayerId is int id)) return;
+            if (!(c.Trigger?.PlayerId is int id)) return;
             var (state, victim) = (c.State, c.State.GetPlayer(id));
             var last = victim.TurnsTaken + 1;
             bool IsOver() => victim.TurnsTaken > last || (victim.TurnsTaken == last && state.ActivePlayerId != id);
@@ -325,11 +321,11 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Dragon's Approach. The spell itself is still on the stack.</summary>
-        public static IEnumerable<ChoiceRequest> ExileNamesakes(EffectContext c, int count, Effect then)
+        public static IEnumerable<ChoiceRequest> ExileNamesakes(EffectContext c, string name, int count, Effect then)
         {
-            var others = c.Controller.Graveyard.Where(o => o.HasNameOf(c.Source)).Take(count).ToList();
+            var others = c.Controller.Graveyard.Where(o => o.IsNamed(name)).Take(count).ToList();
             if (others.Count < count || c.Source.Zone != ZoneType.Stack) yield break;
-            var ask = AskWhether(c, $"exile this spell and {count} cards named {c.Source.Name} from your graveyard?", "Exile them", "Don't");
+            var ask = AskWhether(c, $"exile this spell and {count} cards named {name} from your graveyard?", "Exile them", "Don't");
             yield return ask;
             if (!ask.IsYes) yield break;
             foreach (var request in new ExilePermanent(CardSet.Source).Run(c)) yield return request;

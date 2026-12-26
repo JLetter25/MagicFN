@@ -245,9 +245,9 @@ namespace Commander.Tests
             game.Resolve(0, TestCards.RaiseTheAlarm, "WW");
             var token = game.Player(0).Battlefield.First();
             game.Engine.MoveCard(token, zone);
-            Assert.That(game.Player(0).GetZone(zone), Has.Member(token), "It arrives there first.");
+            Assert.That((token.Zone, token.HasLeftGame), Is.EqualTo((zone, false)), "It arrives there first.");
+            Assert.That(game.Player(0).GetZone(zone), Has.No.Member(token), "But it is not a card, so nobody finds it among the cards there.");
             game.Pass();
-            Assert.That(game.Player(0).GetZone(zone), Has.No.Member(token));
             Assert.That(token.HasLeftGame, Is.True);
             game.ResolveStack();
             Assert.That(game.Player(1).Life, Is.EqualTo(40 + deaths));

@@ -127,7 +127,8 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"(?<cards>target creature|that creature) becomes forced to block ~ this turn", (p, m) => p.On(m, cards => new Act(c =>
             {
-                if (!(SeldomOffer.FindAttacker(c) is CardInstance attacker)) return;
+                // The creature that attacked, also when the Equipment that says it is somewhere else by now.
+                if (!(c.Trigger?.Card is CardInstance attacker)) return;
                 c.Game.AddContinuousEffect(new ContinuousEffect(cards.Find(c), new Modification { Keywords = new[] { Keyword.MustBlockCard + attacker.InstanceId } }, Duration.EndOfTurn, c.ControllerId));
             }))),
             new Rule(@"the base power and toughness of (?<cards>[^.]+?) becomes? equal to ~'s power and toughness until end of turn", (p, m) => p.On(m, cards => new Act(c =>
@@ -239,9 +240,7 @@ namespace Commander.Core.Cards
             new Rule(@"you may move an? (?<type>[a-z]+) counter from ~ onto (?<to>that [a-z]+)", (p, m) => p._scope.That is CardSet that ? new OptionalMay("Move a counter?", new Act(c =>
             {
                 var type = m.Groups["type"].Value.ToLowerInvariant();
-                if (!c.IsSourceStillThere || c.Source.GetCounters(type) == 0 || !(that.Find(c).FirstOrDefault() is CardInstance to) || !c.Game.CanGetCounters(to.InstanceId, type)) return;
-                c.Game.AddCounters(c.Source.InstanceId, type, -1);
-                c.Game.AddCounters(to.InstanceId, type, 1);
+                if (c.IsSourceStillThere && that.Find(c).FirstOrDefault() is CardInstance to) c.Game.MoveCounters(c.Source.InstanceId, to.InstanceId, type);
             })) : null),
             new Rule(@"you may activate loyalty abilities of ~ twice this turn rather than only once", (p, m) => new Act(c =>
                 c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.LoyaltyTwice) { Player = Side.You, Cards = Fixed(CardSet.Source.Find(c), "it") } }, Duration.EndOfTurn))),
@@ -275,7 +274,7 @@ namespace Commander.Core.Cards
         {
             // Of two things joined by "then", only both together can be chosen.
             new Rule(@"You may (?<all>[^.]+, then [^.]+)\. Do this only once each turn\.", (p, m) =>
-                p.ParseEffect(Wording.Capitalize(m.Groups["all"].Value) + ".") is Effect all ? new OptionalMay(Wording.Capitalize(m.Groups["all"].Value) + "?", all) { IsOncePerTurn = true } : null),
+                p.ParseEffect(Wording.Capitalize(m.Groups["all"].Value) + ".") is Effect all ? p.DoOnce(new OptionalMay(Wording.Capitalize(m.Groups["all"].Value) + "?", all)) : null),
             new Rule(@"You may exile ~ from your graveyard\. If you do, (?<then>.+)", (p, m) =>
                 p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value)) is Effect then ? new Script(c => SeldomOffer.ExileItself(c, then)) : null),
             new Rule(@"You may pay (?<cost>(?:\{[^}]+\})+) if (?<if>[^.]+)\. (?<then>When you do, .+)", (p, m) =>
@@ -359,7 +358,7 @@ namespace Commander.Core.Cards
             new Rule(@"You may exile any number of cards from your graveyard with (?<n>[a-z]+) or more card types among them\. If you do, put a permanent card from among them onto the battlefield with an? (?<type>[a-z]+) counter on it\.", (p, m) =>
                 ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is int n && n > 0 ? new Script(c => SeldomOffer.ExileForDelirium(c, n, m.Groups["type"].Value.ToLowerInvariant())) : null),
             new Rule(@"You may exile ~ and (?<n>[a-z]+) cards named ~ from your graveyard\. If you do, (?<then>.+)", (p, m) =>
-                ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is int n && n > 0 && p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value)) is Effect then ? new Script(c => SeldomOffer.ExileNamesakes(c, n, then)) : null),
+                ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is int n && n > 0 && p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value)) is Effect then ? new Script(c => SeldomOffer.ExileNamesakes(c, p._name, n, then)) : null),
             new Rule(@"Tap all creatures target player controls\. You may pay any amount of \{E\}\. If you do, choose up to that many creatures tapped this way\. Put a stun counter on each of them\.", (p, m) =>
             {
                 var who = p.AddPlayerTarget(TargetSpec.Player);

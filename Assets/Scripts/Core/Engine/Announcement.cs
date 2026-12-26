@@ -769,29 +769,81 @@ namespace Commander.Core.Engine
 
         private ManaPlanner CreatePlanner(int x)
         {
-            // Permanents such as Treasures may have to stay for the rest of the cost.
-            var canSacrifice = Costs.All(c => c.Sacrifice == null && (c.Gathering == null || c.Gathering.Kind == CostKind.ExileFromGraveyard));
-            var reserved = FindReserved();
+            // What was picked to be tapped has to stay untapped, and everything else at least where it is.
+            var untapped = new HashSet<CardInstance>(Reserved.Concat(FindPicked(CostKind.Tap)));
+            var staying = new HashSet<CardInstance>(FindPicked(CostKinds));
+            if (Costs.Any(c => c.TapsSource)) untapped.Add(Card);
+            if (Costs.Any(c => c.NeedsSource)) staying.Add(Card);
             // The same counters cannot pay twice either.
             var takesCounters = Costs.Any(c => c.RemovesCounterType != null || c.TakesCountersFrom != null);
-            return new ManaPlanner(State, Player, use => !(use.Option.TakesCard ? reserved.Contains(use.Card) : takesCounters && use.Option.Extra != null) && (use.Option.Help != null || (TapsForMana && (canSacrifice || !use.Leaves))),
-                FindHelpers(), ChosenHelpers != null, FindMostTapHelpers(x), Costs.Sum(c => GetLife(c, x)), Begun);
+            bool MayUse(CardUse use) => !(use.Option.TakesCard ? untapped.Contains(use.Card) || (use.Leaves && staying.Contains(use.Card)) : takesCounters && use.Option.Extra != null);
+            return new ManaPlanner(State, Player, use => (TapsForMana || use.Option.Help != null) && MayUse(use), FindHelpers(), ChosenHelpers != null, FindMostTapHelpers(x), FindRest(x), Begun);
         }
 
         /// <summary>The card whose ability is activated, or null for anything else that is paid for.</summary>
         internal CardInstance Begun => Ability is ActivatedAbility used && !used.IsNoAbility ? Card : null;
 
-        /// <summary>What must not be tapped for mana, because the rest of the cost needs it.</summary>
-        private IReadOnlyCollection<CardInstance> FindReserved()
+        private IEnumerable<CardInstance> FindPicked(params CostKind[] kinds) => CostCards.Where(c => kinds.Contains(c.Kind)).Select(c => State.GetCard(c.CardId));
+
+        /// <summary>What the cost takes besides mana: what the player has picked for it, and what still has to be possible.</summary>
+        private RestOfCost FindRest(int x)
         {
-            var reserved = Reserved.ToList();
-            if (Costs.Any(c => c.TapsSource || c.SacrificesSource)) reserved.Add(Card);
-            // A Treasure cannot be sacrificed for mana and be exiled as well.
-            reserved.AddRange(CostCards.Where(c => c.Kind == CostKind.ExilePermanent).Select(c => State.GetCard(c.CardId)).Where(c => c.Effective.ManaOptions.Any(o => o.SacrificesSource)));
-            // Before anything has been picked, it is enough that somehow there are enough of them.
-            reserved.AddRange(CostCards.Where(c => c.Kind == CostKind.Tap).Select(c => State.GetCard(c.CardId)));
-            foreach (var cost in Costs.Where(c => c.TapCount > 0 && CostCards.Count == 0)) reserved.AddRange(GetCostOptions(cost, CostKind.Tap).OrderBy(c => c.Effective.ManaOptions.Count).Take(cost.TapCount));
-            return reserved;
+            var rest = new RestOfCost { Life = Costs.Sum(c => GetLife(c, x)) };
+            rest.Leaving.UnionWith(FindPicked(CostKind.Sacrifice, CostKind.ReturnToHand, CostKind.ExilePermanent));
+            if (Costs.Any(c => c.TakesSource) && Card.Zone == ZoneType.Battlefield) rest.Leaving.Add(Card);
+            var (tapped, others) = (FindOpenParts(x, CostKind.Tap), FindOpenParts(x, CostKind.Sacrifice, CostKind.ReturnToHand, CostKind.ExilePermanent, CostKind.Untap, CostKind.Blight, CostKind.Unattach));
+            foreach (var cost in Costs.Where(c => c.Gathering != null && !HasGathered && !c.Gathering.IsEnough(FindPicked(c.Gathering.Kind).ToList(), Context)))
+            {
+                // How many the player is going to pick for it is not known before.
+                (cost.Gathering.Kind == CostKind.Tap ? tapped : others).Add((FindHere(FindToGather(cost)), 0));
+            }
+            foreach (var cost in Costs.Where(c => c.Craft != null && !HasMaterials))
+            {
+                // Cards from the graveyard are just as good.
+                var spare = cost.Craft.CountSpare(FindPicked(CostKind.ExilePermanent, CostKind.ExileFromGraveyard).Count(), FindCraftMaterials(), Context, out var wanted);
+                others.Add((FindHere(wanted), Math.Min(FindHere(wanted).Count, spare)));
+            }
+            rest.Add(tapped, true);
+            rest.Add(others, false);
+            return rest;
+
+            static List<CardInstance> FindHere(IEnumerable<CardInstance> cards) => cards.Where(c => c.Zone == ZoneType.Battlefield).ToList();
+        }
+
+        /// <summary>For each part of the cost of these kinds that has not been picked: which permanents fit, and how many more than needed.</summary>
+        private List<(IReadOnlyList<CardInstance> Cards, int Spare)> FindOpenParts(int x, params CostKind[] kinds)
+        {
+            var parts = new List<(IReadOnlyList<CardInstance>, int)>();
+            foreach (var kind in kinds)
+            {
+                // One part after the other is picked.
+                var picked = CostCards.Count(c => c.Kind == kind);
+                foreach (var cost in Costs)
+                {
+                    var open = cost.GetCount(kind, x);
+                    var done = Math.Min(open, picked);
+                    (open, picked) = (open - done, picked - done);
+                    if (open > 0) parts.Add((GetCostOptions(cost, kind).ToList(), Math.Max(0, CountCostOptions(cost, kind) - open)));
+                }
+            }
+            return parts;
+        }
+
+        /// <summary>Leaves out what cannot be picked for the cost because the mana for it could not be made any more, such as the only Treasure besides the lands.</summary>
+        /// <returns>All of them if that is so for each, because then something else is missing.</returns>
+        internal List<CardInstance> LeaveOutNeeded(CostKind kind, List<CardInstance> cards)
+        {
+            bool LeavesEnough(CardInstance card)
+            {
+                if (card.Zone != ZoneType.Battlefield || card.Effective.ManaOptions.Count == 0) return true;
+                CostCards.Add((kind, card.InstanceId));
+                var isEnough = CanPayNow;
+                CostCards.RemoveAt(CostCards.Count - 1);
+                return isEnough;
+            }
+            if (Mana == null) return cards;
+            var kept = State.Ask(() => cards.Where(LeavesEnough).ToList());
+            return kept.Count > 0 ? kept : cards;
         }
 
         /// <summary>The mana to spend with the current choices, or null.</summary>

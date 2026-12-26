@@ -3434,6 +3434,9 @@ namespace Commander.Tests
             Card("Crested Sunmare", "{3}{W}{W}", "Creature — Horse",
                 "Other Horses you control have indestructible.\nAt the beginning of each end step, if you gained life this turn, create a 5/5 white Horse " +
                 "creature token.", "5", "5"),
+            Card("Crop Rotation", "{G}", "Instant",
+                "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for a land card, put that card onto the battlefield, then " +
+                "shuffle."),
             Card("Crosis's Catacombs", "", "Land — Lair",
                 "When this land enters, sacrifice it unless you return a non-Lair land you control to its owner's hand.\n{T}: Add {U}, {B}, or {R}."),
             Card("Crown of Skemfar", "{2}{G}{G}", "Enchantment — Aura",
@@ -3886,6 +3889,9 @@ namespace Commander.Tests
             Card("Deadly Brew", "{B}{G}", "Sorcery",
                 "Each player sacrifices a creature or planeswalker of their choice. If you sacrificed a permanent this way, you may return another permanent card " +
                 "from your graveyard to your hand."),
+            Card("Deadly Dispute", "{1}{B}", "Instant",
+                "As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw two cards and create a Treasure token. (It's an artifact with " +
+                "\"{T}, Sacrifice this token: Add one mana of any color.\")"),
             Card("Deadly Tempest", "{4}{B}{B}", "Sorcery",
                 "Destroy all creatures. Each player loses life equal to the number of creatures they controlled that were destroyed this way."),
             Card("Deadpool, Trading Card", "{2}{B}{R}", "Legendary Creature — Mutant Mercenary Hero",
@@ -7234,6 +7240,8 @@ namespace Commander.Tests
             Card("Haytham Kenway", "{2}{W}{U}", "Legendary Creature — Human Knight",
                 "Protection from Assassins\nOther Knights you control get +2/+2 and have protection from Assassins.\nWhen Haytham Kenway enters, for each " +
                 "opponent, exile up to one target creature that player controls until Haytham Kenway leaves the battlefield.", "3", "3"),
+            Card("Haywire Mite", "{1}", "Artifact Creature — Insect",
+                "When this creature dies, you gain 2 life.\n{G}, Sacrifice this creature: Exile target noncreature artifact or noncreature enchantment.", "1", "1"),
             Card("Hazduhr the Abbot", "{3}{W}{W}", "Legendary Creature — Human Cleric",
                 "{X}, {T}: The next X damage that would be dealt this turn to target white creature you control is dealt to Hazduhr instead.", "2", "5"),
             Card("Haze of Rage", "{1}{R}", "Sorcery",
@@ -10101,6 +10109,8 @@ namespace Commander.Tests
             Card("Memnarch", "{7}", "Legendary Artifact Creature — Wizard",
                 "{1}{U}{U}: Target permanent becomes an artifact in addition to its other types. (This effect lasts indefinitely.)\n{3}{U}: Gain control of " +
                 "target artifact. (This effect lasts indefinitely.)", "4", "5"),
+            Card("Memnite", "{0}", "Artifact Creature — Construct",
+                "", "1", "1"),
             Card("Memorial Vault", "{3}{R}", "Artifact",
                 "{T}, Sacrifice another artifact: Exile the top X cards of your library, where X is one plus the mana value of the sacrificed artifact. You " +
                 "may play those cards this turn."),
@@ -10907,6 +10917,9 @@ namespace Commander.Tests
             Card("Nasty End", "{1}{B}", "Instant",
                 "As an additional cost to cast this spell, sacrifice a creature.\nDraw two cards. If the sacrificed creature was legendary, draw three cards " +
                 "instead."),
+            Card("Natural Order", "{2}{G}{G}", "Sorcery",
+                "As an additional cost to cast this spell, sacrifice a green creature.\nSearch your library for a green creature card, put it onto the " +
+                "battlefield, then shuffle."),
             Card("Nature's Chosen", "{G}", "Enchantment — Aura",
                 "Enchant creature you control\n{0}: Untap enchanted creature. Activate only during your turn and only once each turn.\nTap enchanted " +
                 "creature: Untap target artifact, creature, or land. Activate only if enchanted creature is white and untapped and only once each turn."),
@@ -12748,6 +12761,9 @@ namespace Commander.Tests
             Card("Trace of Abundance", "{R/W}{G}", "Enchantment — Aura",
                 "Enchant land\nEnchanted land has shroud. (It can't be the target of spells or abilities.)\nWhenever enchanted land is tapped for mana, its " +
                 "controller adds an additional one mana of any color."),
+            Card("Trading Post", "{4}", "Artifact",
+                "{1}, {T}, Discard a card: You gain 4 life.\n{1}, {T}, Pay 1 life: Create a 0/1 white Goat creature token.\n{1}, {T}, Sacrifice a creature: Return " +
+                "target artifact card from your graveyard to your hand.\n{1}, {T}, Sacrifice an artifact: Draw a card."),
             Card("Trait Doctoring", "{U}", "Sorcery",
                 "Change the text of target permanent by replacing all instances of one color word with another or one basic land type with another until " +
                 "end of turn.\nCipher (Then you may exile this spell card encoded on a creature you control. Whenever that creature deals combat damage to " +
@@ -12930,6 +12946,8 @@ namespace Commander.Tests
                 "If a Lizard, Mouse, Otter, or Raccoon you control would deal damage to a permanent or player, it deals that much damage plus 1 instead.", "3", "3"),
             Card("Vampire Hexmage", "{B}{B}", "Creature — Vampire Shaman",
                 "First strike\nSacrifice this creature: Remove all counters from target permanent.", "2", "1"),
+            Card("Vampiric Rites", "{B}", "Enchantment",
+                "{1}{B}, Sacrifice a creature: You gain 1 life and draw a card."),
             Card("Vandalblast", "{R}", "Sorcery",
                 "Destroy target artifact you don't control.\nOverload {4}{R} (You may cast this spell for its overload cost. If you do, change \"target\" in " +
                 "its text to \"each.\")"),
@@ -12961,6 +12979,8 @@ namespace Commander.Tests
             Card("Vibranium Strike Gauntlets", "{4}", "Artifact — Equipment",
                 "Flash\nWhen this Equipment enters, attach it to target creature you control.\nEquipped creature gets +3/+0 and has trample and \"Whenever this " +
                 "creature deals combat damage to a player, draw a card.\"\nEquip {3}"),
+            Card("Village Rites", "{B}", "Instant",
+                "As an additional cost to cast this spell, sacrifice a creature.\nDraw two cards."),
             Card("Viridian Longbow", "{1}", "Artifact — Equipment",
                 "Equipped creature has \"{T}: This creature deals 1 damage to any target.\"\nEquip {3} ({3}: Attach to target creature you control. Equip only " +
                 "as a sorcery.)"),

@@ -29,6 +29,8 @@ Changes are first listed under Unreleased. To make a version:
   - It never kills you. The damage of City of Brass, Manabarbs and Burning Earth counts, also when something doubles or triples it.
   - Cards that make mana without being tapped, or that do something besides, are used when nothing else is enough: Vivi Ornitier, Pentad Prism, Druids' Repository, Grove of the Burnwillows, Yuna,
     Grand Summoner and others. Before, you had to use them yourself.
+  - Treasures pay for spells and abilities that also need a sacrifice, such as Deadly Dispute, Village Rites and Trading Post, and only the Treasures that are left over. Before, you had to use
+    them yourself first. What you cannot do without is not offered as the sacrifice. A creature that is sacrificed anyway is tapped for its mana before that.
 - **Other cards change what mana abilities cost** (605.3, 601.2f), such as Training Grounds, Heartstone, Blossoming Tortoise, Forensic Gadgeteer, Tezzeret, Betrayer of Flesh for the first ability of
   an artifact in a turn, and K'rrik for {B}. The buttons show the price and the mana as they are now, such as "Tap Cabal Coffers for {B} x 4 (pay {1})".
 - **What a spell costs is certain before the mana is made for it** (601.2f), so a Treasure that makes it cheaper can still be sacrificed for it.

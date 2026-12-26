@@ -680,7 +680,7 @@ namespace Commander.Core.Engine
                 var kinds = Announcement.CostKinds.Select(k => (Kind: k, Verb: VerbOf(k), Count: cost.GetCount(k, a.X)));
                 foreach (var kind in kinds.SelectMany(k => Enumerable.Repeat(k, k.Count)))
                 {
-                    var cards = a.GetCostOptions(cost, kind.Kind).ToList();
+                    var cards = a.LeaveOutNeeded(kind.Kind, a.GetCostOptions(cost, kind.Kind).ToList());
                     if (cards.Count == 0) yield break;
                     var isBuried = kind.Kind == CostKind.FromExile;
                     var options = cards.Select(c => new ChoiceOption(isBuried ? $"Put {c.Name} into its owner's graveyard" : $"{kind.Verb} {c.Name}", c.InstanceId)).ToList();
@@ -764,7 +764,7 @@ namespace Commander.Core.Engine
             a.HasGathered = false;
             while (true)
             {
-                var cards = gathering.FindNext(chosen, a.FindToGather(cost).ToList(), a.Context);
+                var cards = a.LeaveOutNeeded(gathering.Kind, gathering.FindNext(chosen, a.FindToGather(cost).ToList(), a.Context));
                 var isEnough = gathering.IsEnough(chosen, a.Context);
                 if (cards.Count == 0)
                 {

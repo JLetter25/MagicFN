@@ -13,12 +13,12 @@ namespace Commander.Network
         /// Raise this whenever a message changes. Players with different numbers cannot play together, and are told so. Other
         /// differences between two versions do not matter, because only the host's game knows the rules.
         /// </summary>
-        public const int Version = 11;
+        public const int Version = 12;
 
         /// <summary>In bytes. A large table takes a few thousand.</summary>
         internal const int LongestMessage = 2 * 1024 * 1024;
 
-        /// <summary>The first word of every guest, which never changes.</summary>
+        /// <summary>The first word of every guest. It never changes, not even with the name of the game, so that older apps are told what is wrong.</summary>
         internal const string Greeting = "MagicFN";
 
         /// <summary>Both sides send something at least this often, in seconds.</summary>

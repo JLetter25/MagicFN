@@ -74,7 +74,7 @@ namespace Commander.Table3D
             if (_endedGame == _game && (_isEndFinal || !isFinal)) return;
             _endedGame = _game;
             _isEndFinal = isFinal;
-            _endPanel.Open(view, _commanders, NameOf, canPlayAgain: !IsOnlineGame);
+            _endPanel.Open(view, _game.GetStats(), _commanders, NameOf, canPlayAgain: !IsOnlineGame);
         }
     }
 }

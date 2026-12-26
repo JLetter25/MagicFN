@@ -1,8 +1,10 @@
-# MagicFN
+<img src=".github/banner.svg" alt="ManaFN" width="640">
+
+# ManaFN
 
 [![Tests](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml/badge.svg)](https://github.com/JLetter25/MagicFN/actions/workflows/tests.yml)
 
-A desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play with friends on
+ManaFN (called MagicFN up to version 0.16.0) is a desktop game for playing the Commander format of Magic: The Gathering, made with Unity. You play with friends on
 other computers, against simple bots, or both. The game enforces the rules and carries out the cards, so nobody moves cards by hand. Decks come from
 [Archidekt](https://archidekt.com), and card data and images from [Scryfall](https://scryfall.com).
 
@@ -18,7 +20,7 @@ all. [CHANGELOG.md](CHANGELOG.md) says which version this is and what each versi
 | Main menu | Play, play online, decks, settings, help, the version and updates. A screen for the match follows, with saved decks, a look through each deck, and who plays which deck. |
 | Card table | A full game against bots, with card images, automatic mana, a moment to respond when an answer makes sense, and explanations for new players. |
 | Bots | They play lands and spells, attack and block, use abilities, equipment and vehicles, and respond with instants and counterspells. They play simply, but they finish their games. |
-| Settings | The rules of a match, such as starting life, time to respond, a bracket limit, banned cards, mulligans, a turn timer, commander damage and poison, and your own volume and picture. The lobby shows the rules next to the deck. |
+| Settings | The rules of a match, such as starting life, time to respond, a bracket limit, banned cards, mulligans, a turn timer, commander damage and poison, and your own volume, picture and monitor. The lobby shows the rules next to the deck. |
 | Sound | Simple sounds and music that the game works out itself. |
 | Cards | **Partly.** See below. |
 | Online play | **New.** Host a game for up to three friends, or join one with a code. A lost connection can come back. See below for its limits. |
@@ -54,7 +56,7 @@ To run the game inside the Unity editor, which can also [make the app](#make-an-
 5. Select **Play This Deck**, choose the number of bots, and select **Start Game**.
 
 At the table, **B** shows the full board, **1** to **4** one player, and **F** a free view: scroll to zoom, and drag to move.
-**L** shows the full log, **H** how to play, and **Escape** opens the settings. **Space** presses the large button.
+**L** shows the full log, **S** the stats of the turn and the game, **H** how to play, and **Escape** opens the settings. **Space** presses the large button.
 
 When somebody does something that you can answer, your cards glow for a moment. **W** stops the time. For full control, **E** makes
 the game stop at every step in which you can do something, also after your own spells. It then also asks what hardly ever matters: how a creature
@@ -89,7 +91,7 @@ Services, with Relay turned on for it at [cloud.unity.com](https://cloud.unity.c
 
 ### Make an app for friends
 
-1. In Unity, select **MagicFN > Build App for Friends** in the menu at the top. The first time takes a while.
+1. In Unity, select **ManaFN > Build App for Friends** in the menu at the top. The first time takes a while.
 2. The folder `Builds` opens, with a zip file for Mac and one for Windows. Send your friend the one they need.
 
 The Windows one is only made when **Windows Build Support (Mono)** is installed: Unity Hub > Installs > Add modules.
@@ -98,7 +100,7 @@ The app is not signed by a developer known to Apple or Microsoft, so your friend
 in the zip file says what to do:
 
 - **Mac:** open the app once, then go to System Settings > Privacy & Security and select Open Anyway.
-- **Windows:** extract the zip file, open `MagicFN.exe`, then select More info and Run anyway. With Smart App Control on,
+- **Windows:** extract the zip file, open `ManaFN.exe`, then select More info and Run anyway. With Smart App Control on,
   Windows does not allow it at all.
 
 ### Publish a new version

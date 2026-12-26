@@ -1,9 +1,9 @@
 ---
 name: run-magicfn
-description: Build, run, start, drive, play, test and screenshot the MagicFN app on Linux without Unity. Use when asked to run MagicFN, take a screenshot of the menu or table, click through a game, check that code in Client, Table3D or Relay compiles, try an online game between two players, or see what a card does.
+description: Build, run, start, drive, play, test and screenshot the ManaFN app on Linux without Unity. Use when asked to run ManaFN, take a screenshot of the menu or table, click through a game, check that code in Client, Table3D or Relay compiles, try an online game between two players, or see what a card does.
 ---
 
-MagicFN is a Unity game, and there is no Unity here. `driver.py` takes the newest published Windows app from GitHub Releases,
+ManaFN is a Unity game, and there is no Unity here. `driver.py` takes the newest published Windows app from GitHub Releases,
 compiles the C# code of this working tree into it, and runs it with Wine on a virtual screen. `Bridge.cs` is compiled in too, and
 lets the driver read the screen and use the mouse. So you see the real app with your changes, and you click the real buttons.
 
@@ -108,6 +108,7 @@ With Unity: open `Assets/Scenes/GameTable.unity` and press Play. That is not pos
 
 - **Card pictures are missing** unless the network allows `cards.scryfall.io`. Cards are then colored frames with their name.
   That is not a mistake in your change. Adding decks needs `archidekt.com`; the ready-made decks work without it.
+- **Light and sparks are missing** when the published app is older than `TableEffects.shader`, because only Unity can put a shader into an app. Arrows and lifted cards are there without it.
 - **The version on the screen** is that of the published app, whatever the working tree is.
 - **Drawing is slow without a graphics card** (6 pictures per second at 1080p), and the game counts at most 0.1 seconds per picture. The bridge therefore
   draws only every 30th frame, and all of them for a screenshot. So this cannot tell you how smooth an animation is.

@@ -46,6 +46,8 @@ namespace Commander.Network
         /// <summary>The number of each offer, for telling the host which one was chosen.</summary>
         public Dictionary<TableAction, int> Offers;
         public CombatChoice Combat;
+        public List<ShownCard> ShownCards;
+        public TableStats Stats;
 
         /// <summary>Why cards cannot be played, by card.</summary>
         public Dictionary<int, string> PlayProblems;
@@ -76,8 +78,17 @@ namespace Commander.Network
             ReadSituation(news);
             ReadOffers(news);
             ReadCombat(news);
+            var players = news.View.Seats.Count;
+            news.Stats = new TableStats(ReadStats(players), ReadStats(players), ReadStats(players));
             return news;
         }
+
+        private IReadOnlyList<PlayerStats> ReadStats(int players) => Enumerable.Range(0, players).Select(_ =>
+        {
+            var numbers = _reader.ReadList(_reader.ReadInt32);
+            if (numbers.Count != PlayerStats.Kinds.Count) throw new InvalidDataException("The numbers of a player are wrong.");
+            return new PlayerStats(numbers);
+        }).ToList();
 
         private void ReadView(TableNews news)
         {
@@ -105,7 +116,9 @@ namespace Commander.Network
             CommandZone = _reader.ReadList(ReadCard),
             Hand = _reader.ReadList(ReadCard),
             FrontRow = _reader.ReadList(ReadCard),
+            SideRow = _reader.ReadList(ReadCard),
             BackRow = _reader.ReadList(ReadCard),
+            Mana = _reader.ReadList(() => ((ManaType)_reader.ReadByte(), _reader.ReadInt32())),
             Library = ReadOptionalCard(),
             Graveyard = ReadOptionalCard(),
             Exile = ReadOptionalCard()
@@ -128,10 +141,18 @@ namespace Commander.Network
             card.Notes = _reader.ReadList(_reader.ReadString);
             card.Reasons = _reader.ReadList(_reader.ReadString);
             card.StatsTrend = _reader.ReadByte() - 1;
+            card.Marks = _reader.ReadList(() => new AbilityMark(ReadSymbol(), _reader.ReadBoolean()));
+            card.IsTucked = _reader.ReadBoolean();
             card.Colors = _reader.ReadList(() => (ManaType)_reader.ReadByte());
             card.IsTapped = _reader.ReadBoolean();
             card.IsCommander = _reader.ReadBoolean();
             return card;
+        }
+
+        private AbilitySymbol ReadSymbol()
+        {
+            var number = _reader.ReadByte();
+            return number < AbilitySymbols.All.Count ? AbilitySymbols.All[number] : throw new InvalidDataException("There is no such symbol.");
         }
 
         private Face ReadFace()
@@ -201,6 +222,8 @@ namespace Commander.Network
             news.Plays = offers.Skip(answers).Take(plays).ToList();
             news.Mana = offers.Skip(answers + plays).ToList();
             news.AnswerCards = news.Answers.ToDictionary(a => a, _ => ReadOptionalCard());
+            news.ShownCards = _reader.ReadList(() => new ShownCard(ReadCard(), _reader.ReadString(), _reader.ReadBoolean()));
+            if (news.ShownCards.Any(s => !s.Card.IsFaceUp)) throw new InvalidDataException("A card to look at is face down.");
             news.PlayProblems = ReadReasons();
         }
 

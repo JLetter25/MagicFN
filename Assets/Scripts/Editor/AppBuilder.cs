@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using Commander.Services;
 using UnityEditor;
 using UnityEditor.Analytics;
 using UnityEditor.Build;
@@ -15,33 +16,34 @@ using Debug = UnityEngine.Debug;
 namespace Commander.Editor
 {
     /// <summary>
-    /// Makes the app for people without Unity: one zip file for Mac and one for Windows, in the folder Builds. Each has a
+    /// Makes the app for people without Unity: one zip file for Mac and one for Windows, in the folder Builds, and both once
+    /// more for apps with the old name of the game. Each has a
     /// note about opening it. The app is not signed by a known developer, so both systems warn about it.
     /// </summary>
     public static class AppBuilder
     {
-        private const string MenuPath = "MagicFN/Build App for Friends";
+        private const string MenuPath = "ManaFN/Build App for Friends";
         private const string OutputFolder = "Builds";
         private const string NoteName = "Read me first.txt";
 
         private const string MacNote =
-@"Opening MagicFN on a Mac
+@"Opening ManaFN on a Mac
 
 The Mac warns you, because this app is not registered with Apple. Only open it if
 you got it from somebody you trust.
 
-1. Move MagicFN to your Applications folder.
+1. Move ManaFN to your Applications folder.
 2. Double-click it. The Mac says that it cannot check the app. Select Done.
-3. Open System Settings > Privacy & Security, and scroll down to MagicFN.
+3. Open System Settings > Privacy & Security, and scroll down to ManaFN.
    Select Open Anyway, and confirm it. You only need to do this once.
 ";
 
         private const string WindowsNote =
-@"Opening MagicFN on Windows
+@"Opening ManaFN on Windows
 
 1. Right-click the zip file and select Extract All. The game does not work from
    inside the zip file, and needs all the files next to it.
-2. Double-click MagicFN.exe.
+2. Double-click ManaFN.exe.
 3. Windows may say that it protected your PC, because this app is not registered with
    Microsoft. Only go on if you got it from somebody you trust: select More info,
    then Run anyway.
@@ -58,13 +60,13 @@ Joining a friend
 2. Enter the code that your friend has sent you, and select Join.
 3. Select a deck on the left, and then Play This Deck. Your friend starts the game.
 
-Everybody needs the same version of MagicFN. It gets new versions by itself, and installs
+Everybody needs the same version of ManaFN. It gets new versions by itself, and installs
 them when you quit.
 
 The first game needs an internet connection, to download the cards.
 To close the game, select Quit in the main menu.
 
-MagicFN is an unofficial project made by a fan. It is not made, approved or supported
+ManaFN is an unofficial project made by a fan. It is not made, approved or supported
 by Wizards of the Coast. Magic: The Gathering, its cards and their pictures are the
 property of Wizards of the Coast LLC. Card data and pictures come from Scryfall, and
 decks from Archidekt. Neither of them is part of this project.
@@ -94,7 +96,7 @@ decks from Archidekt. Neither of them is part of this project.
             {
                 // Otherwise a Mac may make an app for ARM processors, which does not start on most PCs.
                 EditorUserBuildSettings.SetPlatformSettings(BuildPipeline.GetBuildTargetName(BuildTarget.StandaloneWindows64), "Architecture", "x64");
-                files.Add(Build(BuildTarget.StandaloneWindows64, "Windows", ".exe", WindowsNote));
+                Build(files, BuildTarget.StandaloneWindows64, "Windows", ".exe", WindowsNote);
             }
             else
             {
@@ -109,16 +111,16 @@ decks from Archidekt. Neither of them is part of this project.
                 // Also for friends with an older Mac.
                 UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
 #endif
-                files.Add(Build(BuildTarget.StandaloneOSX, "Mac", ".app", MacNote));
+                Build(files, BuildTarget.StandaloneOSX, "Mac", ".app", MacNote);
             }
             if (files.Count == 0) throw new BuildFailedException("Neither Mac nor Windows Build Support is installed. Add one in Unity Hub: Installs > Add modules.");
-            foreach (var file in files) Debug.Log($"Ready to send: {file}");
+            foreach (var file in files) Debug.Log($"Made: {file}");
             return files;
         }
 
         private static bool IsInstalled(BuildTarget target) => BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target);
 
-        private static string Build(BuildTarget target, string system, string extension, string note)
+        private static void Build(List<string> files, BuildTarget target, string system, string extension, string note)
         {
             // The zip file has one folder, so that nothing is spread over the downloads of the person who opens it.
             var work = Path.GetFullPath(Path.Combine(OutputFolder, system));
@@ -148,7 +150,33 @@ decks from Archidekt. Neither of them is part of this project.
             var zip = Path.GetFullPath(Path.Combine(OutputFolder, $"{Application.productName}-{Application.version}-{system}.zip"));
             File.Delete(zip);
             Compress(folder, zip);
-            return zip;
+            files.Add(zip);
+            AddForOldApps(files, work, folder, system, extension);
+        }
+
+        /// <summary>
+        /// The same app once more under the name that it had up to version 0.16.0, because those apps look for exactly that
+        /// when they update themselves. They no longer can once the repository has its new name, so this can go then.
+        /// </summary>
+        private static void AddForOldApps(List<string> files, string work, string folder, string system, string extension)
+        {
+            var name = Application.productName;
+            var oldFolder = Path.Combine(work, ReleasePage.OldName);
+            Directory.Move(folder, oldFolder);
+            Rename(oldFolder, name + extension, ReleasePage.OldName + extension);
+            // The program for Windows finds its data by its own name.
+            if (extension == ".exe") Rename(oldFolder, name + "_Data", ReleasePage.OldName + "_Data");
+            var zip = Path.GetFullPath(Path.Combine(OutputFolder, $"{ReleasePage.OldName}-{Application.version}-{system}.zip"));
+            File.Delete(zip);
+            Compress(oldFolder, zip);
+            files.Add(zip);
+        }
+
+        private static void Rename(string folder, string from, string to)
+        {
+            var path = Path.Combine(folder, from);
+            if (File.Exists(path)) File.Move(path, Path.Combine(folder, to));
+            else Directory.Move(path, Path.Combine(folder, to)); // An app of a Mac is a folder.
         }
 
         private static void Compress(string folder, string zip)

@@ -27,6 +27,7 @@ namespace Commander.Table3D
         {
             _art = art;
             styleSheets.Add(Resources.Load<StyleSheet>(StyleSheetResource));
+            styleSheets.Add(StatsPanel.Styles);
             AddToClassList("end");
             name = "end";
 
@@ -54,10 +55,11 @@ namespace Commander.Table3D
         }
 
         /// <param name="view">The table as it is now.</param>
+        /// <param name="stats">The numbers of the game.</param>
         /// <param name="commanders">By player.</param>
         /// <param name="nameOf">What to call a player.</param>
         /// <param name="canPlayAgain">False when that is not up to you alone.</param>
-        public void Open(TableView view, IReadOnlyDictionary<int, CardDefinition> commanders, Func<int, string> nameOf, bool canPlayAgain)
+        public void Open(TableView view, TableStats stats, IReadOnlyDictionary<int, CardDefinition> commanders, Func<int, string> nameOf, bool canPlayAgain)
         {
             var end = new TableEnd(view, nameOf, othersPlayOn: !canPlayAgain);
             _title.text = end.Title;
@@ -78,6 +80,7 @@ namespace Commander.Table3D
                 _art.Show(picture, commanders.TryGetValue(seat.PlayerId, out var commander) ? commander : null);
                 player.Add(new Label(nameOf(seat.PlayerId)), "end-name");
                 player.Add(new Label(end.Describe(seat)), "end-result");
+                StatsPanel.AddRows(player, stats.Game[seat.PlayerId]);
             }
             style.display = DisplayStyle.Flex;
             // Added after the first layout, so that it fades in.

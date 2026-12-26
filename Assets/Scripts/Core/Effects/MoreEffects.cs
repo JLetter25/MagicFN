@@ -545,8 +545,8 @@ namespace Commander.Core.Effects
         {
             foreach (var player in _whose.Find(context))
             {
-                var names = _find(player).Select(c => c.Name).ToList();
-                if (names.Count > 0) yield return new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: you see {string.Join(", ", names)}.", new[] { new ChoiceOption("OK") }, context.Source.InstanceId);
+                var cards = _find(player).ToList();
+                if (cards.Count > 0) yield return new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: you see {string.Join(", ", cards.Select(c => c.Name))}.", new[] { new ChoiceOption("OK") }, context.Source.InstanceId).Showing(cards);
             }
         }
     }
@@ -570,7 +570,7 @@ namespace Commander.Core.Effects
             var you = context.Controller;
             var cards = you.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
             if (cards.Count == 0) yield break;
-            var ask = ChoiceRequest.ForCards(you.PlayerId, $"{context.Source.Name}: put one onto the battlefield?", cards.Where(c => _filter.Matches(c, context)), "Put {0} onto the battlefield", "None of them");
+            var ask = ChoiceRequest.ForCards(you.PlayerId, $"{context.Source.Name}: put one onto the battlefield?", cards.Where(c => _filter.Matches(c, context)), "Put {0} onto the battlefield", "None of them").Showing(cards);
             yield return ask;
             CardInstance taken = null;
             if (ask.CardId is int id)

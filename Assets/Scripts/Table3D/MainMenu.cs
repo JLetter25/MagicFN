@@ -75,7 +75,7 @@ namespace Commander.Table3D
 
             var middle = this.Add(new VisualElement(), "home-middle");
             var left = middle.Add(new VisualElement(), "home-left");
-            left.Add(new Label("MagicFN"), "home-title");
+            left.Add(new Wordmark());
             left.Add(new Label("Commander"), "home-format");
             _continue = AddEntry(left, "continue-game", "Continue Game", "Back to the table", actions.Continue);
             _lobby = AddEntry(left, "open-lobby", "Back to the Lobby", "Where everybody chooses a deck", actions.Play);

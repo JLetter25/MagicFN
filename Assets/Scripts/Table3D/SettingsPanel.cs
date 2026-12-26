@@ -156,6 +156,7 @@ namespace Commander.Table3D
             AddSwitch("Explain words", _local.ExplainsWords, value => ChangeLocal(() => _local.ExplainsWords = value), "What the words on the card you point at mean.");
             AddChoices("Animations", new[] { (0, "Off"), (1, "Normal"), (2, "Fast") }, () => _local.AnimationSpeed, value => ChangeLocal(() => _local.AnimationSpeed = value),
                 "How cards move. The game waits until they have arrived.");
+            AddSwitch("Special effects", _local.ShowsEffects, value => ChangeLocal(() => _local.ShowsEffects = value), "Light and sparks for spells, hits and large moments, and a table that shakes a little. The game never waits for them.");
             AddSwitch("Update by itself", _local.UpdatesItself, value => ChangeLocal(() => _local.UpdatesItself = value), "Gets new versions from GitHub, and installs them when you quit.");
             if (_local.UpdatesItself)
             {
@@ -201,6 +202,17 @@ namespace Commander.Table3D
                 _local.IsFullscreen = value;
                 _onDisplayChange();
             });
+            var monitors = FindMonitors();
+            if (monitors.Count > 1)
+            {
+                // The one that the game is on is marked, also after it was moved there in another way.
+                var names = LocalSettings.NameMonitors(monitors.Select(m => (m.name, m.width, m.height)));
+                AddChoices("Monitor", names.Select((n, i) => (i, n)).ToArray(), () => monitors.IndexOf(Screen.mainWindowDisplayInfo), value =>
+                {
+                    _local.SetMonitor(monitors[value].name, value);
+                    _onDisplayChange();
+                }, "Where the game is shown, now and when it starts.");
+            }
             // Buttons, because Unity's own list opens outside of the window, without our look, and over other settings.
             var monitor = Screen.mainWindowDisplayInfo;
             var resolutions = LocalSettings.ChooseSizes(Screen.resolutions.Select(r => (r.width, r.height)), monitor.width, monitor.height, (_local.Width, _local.Height));
@@ -209,6 +221,20 @@ namespace Commander.Table3D
                 _local.SetResolution(value.Width, value.Height);
                 _onDisplayChange();
             }, "Automatic is the sharpest. A window is never larger than the screen.");
+        }
+
+        /// <summary>All monitors, in the order of the computer.</summary>
+        internal static List<DisplayInfo> FindMonitors()
+        {
+            var monitors = new List<DisplayInfo>();
+            Screen.GetDisplayLayout(monitors);
+            return monitors;
+        }
+
+        /// <summary>After the window has moved, which takes a moment.</summary>
+        public void ShowDisplay()
+        {
+            if (_tab == Tab.Display) Rebuild();
         }
 
         private static float GetScale(int percent) => ScreenScale.Find(Screen.width, Screen.height, percent);

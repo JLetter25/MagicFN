@@ -56,10 +56,10 @@ namespace Commander.Table3D
             square.AddBox(new Rect(-0.5f, -0.5f, 1, 1), Vector2.zero, Color.white);
             _backgroundMesh = square.ToMesh();
             _backgroundMaterial = FlatShapes.CreateMaterial(picture == null ? Color.white : PictureColor, picture == null ? _ownBackground : picture);
-            _background = FlatShapes.CreateObject("Background", _root.transform, _backgroundMesh, _backgroundMaterial, -2).transform;
+            _background = FlatShapes.CreateObject("Background", _root.transform, _backgroundMesh, _backgroundMaterial, -3).transform;
             _placeMesh = new Mesh { hideFlags = HideFlags.DontSave };
             _placeMaterial = FlatShapes.CreateMaterial(Color.white);
-            FlatShapes.CreateObject("Places", _root.transform, _placeMesh, _placeMaterial, -1);
+            FlatShapes.CreateObject("Places", _root.transform, _placeMesh, _placeMaterial, -2);
         }
 
         /// <summary>Lights a mat without a picture in the colors of your commander.</summary>
@@ -107,6 +107,7 @@ namespace Commander.Table3D
                         AddOrnament(shapes, places[i].center);
                         break;
                     case MatArea.Lands:
+                    case MatArea.Support:
                         shapes.AddBox(places[i], Vector2.one * Corner, RowColor);
                         break;
                     case MatArea.Hand:

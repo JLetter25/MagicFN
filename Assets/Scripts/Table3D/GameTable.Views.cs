@@ -90,6 +90,7 @@ namespace Commander.Table3D
                 else if (e.keyCode == KeyCode.F) ShowFree();
                 else if (e.keyCode == KeyCode.L) ToggleLog();
                 else if (e.keyCode == KeyCode.H) _help.Open();
+                else if (e.keyCode == KeyCode.S) OpenStats();
                 else if (e.keyCode == KeyCode.E) ToggleEveryStep();
                 else if (e.keyCode == KeyCode.W) StopTime();
                 else if (e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha4) LookAt(e.keyCode - KeyCode.Alpha1);
@@ -166,10 +167,11 @@ namespace Commander.Table3D
         private void PlaceCamera()
         {
             var scale = _pixelsPerUnit * _view.Zoom;
-            var middle = GetScreenMiddle() / scale;
-            var place = new Vector3(_view.X + middle.x, CameraHeight, _view.Z + middle.y);
-            tableCamera.orthographic = true;
-            tableCamera.orthographicSize = _root.worldBound.height / scale / 2;
+            var middle = FindCameraPlace();
+            var place = new Vector3(middle.x, CameraHeight, middle.y);
+            // What lies on the table is where it would be without perspective.
+            tableCamera.orthographic = false;
+            tableCamera.fieldOfView = 2 * Mathf.Atan(_root.worldBound.height / scale / 2 / CameraHeight) * Mathf.Rad2Deg;
             tableCamera.clearFlags = CameraClearFlags.SolidColor;
             tableCamera.backgroundColor = Backdrop.Edge;
             tableCamera.transform.SetPositionAndRotation(transform.TransformPoint(place), transform.rotation * Quaternion.Euler(90, 0, 0));
@@ -180,13 +182,13 @@ namespace Commander.Table3D
         private Vector2 ToTableArea(float x, float z)
         {
             var scale = _pixelsPerUnit * _view.Zoom;
-            return _tableArea.layout.size / 2 + new Vector2((x - _view.X) * scale, (_view.Z - z) * scale);
+            return _tableArea.layout.size / 2 + new Vector2((x - _view.X - _effects.Shake.x) * scale, (_view.Z + _effects.Shake.y - z) * scale);
         }
 
         private Vector2 ToTable(Vector2 place)
         {
             var way = (place - _tableArea.layout.size / 2) / (_pixelsPerUnit * _view.Zoom);
-            return new Vector2(_view.X + way.x, _view.Z - way.y);
+            return new Vector2(_view.X + way.x + _effects.Shake.x, _view.Z - way.y + _effects.Shake.y);
         }
     }
 }

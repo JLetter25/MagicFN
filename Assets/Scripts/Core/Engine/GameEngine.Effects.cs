@@ -32,6 +32,7 @@ namespace Commander.Core.Engine
                 _isDrawing = false;
                 card.DrawnOnTurn = State.TurnNumber;
                 if (State.Step == TurnStep.Setup) continue;
+                Raise(new CardDrawn(player.PlayerId));
                 var isFirstThisTurn = !State.History.Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId);
                 Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player), Drawn = card });
                 if (!isFirstThisTurn || card.Zone != ZoneType.Hand) continue;

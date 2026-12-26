@@ -80,6 +80,31 @@ namespace Commander.Core.Engine
         public ZoneType To { get; }
     }
 
+    /// <summary>Follows the move of a card that was drawn. The cards of an opening hand do not count.</summary>
+    public sealed class CardDrawn : GameEvent
+    {
+        internal CardDrawn(int playerId)
+        {
+            PlayerId = playerId;
+        }
+
+        public int PlayerId { get; }
+    }
+
+    public sealed class CreatureDied : GameEvent
+    {
+        internal CreatureDied(int cardId, int controllerId)
+        {
+            CardId = cardId;
+            ControllerId = controllerId;
+        }
+
+        public int CardId { get; }
+
+        /// <summary>Who controlled it on the battlefield.</summary>
+        public int ControllerId { get; }
+    }
+
     public sealed class CardTapped : GameEvent
     {
         internal CardTapped(int cardId, bool isTapped)
@@ -313,15 +338,19 @@ namespace Commander.Core.Engine
 
     public sealed class DamageDealt : GameEvent
     {
-        internal DamageDealt(int sourceCardId, GameTarget target, int amount, bool isCombatDamage)
+        internal DamageDealt(int sourceCardId, int sourceControllerId, GameTarget target, int amount, bool isCombatDamage)
         {
             SourceCardId = sourceCardId;
+            SourceControllerId = sourceControllerId;
             Target = target;
             Amount = amount;
             IsCombatDamage = isCombatDamage;
         }
 
         public int SourceCardId { get; }
+
+        /// <summary>Who controlled the source at that moment.</summary>
+        public int SourceControllerId { get; }
         public GameTarget Target { get; }
         public int Amount { get; }
         public bool IsCombatDamage { get; }

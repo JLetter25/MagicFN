@@ -54,6 +54,7 @@ namespace Commander.Network
             WriteSituation();
             WriteOffers();
             WriteCombat();
+            WriteStats(_game.GetStats());
             return _writer.ToMessage();
         }
 
@@ -92,10 +93,24 @@ namespace Commander.Network
             _writer.WriteList(seat.CommandZone, WriteCard);
             _writer.WriteList(seat.Hand, WriteCard);
             _writer.WriteList(seat.FrontRow, WriteCard);
+            _writer.WriteList(seat.SideRow, WriteCard);
             _writer.WriteList(seat.BackRow, WriteCard);
+            _writer.WriteList(seat.Mana, mana =>
+            {
+                _writer.Write((byte)mana.Type);
+                _writer.Write(mana.Count);
+            });
             WriteOptionalCard(seat.Library);
             WriteOptionalCard(seat.Graveyard);
             WriteOptionalCard(seat.Exile);
+        }
+
+        private void WriteStats(TableStats stats)
+        {
+            foreach (var part in new[] { stats.Turn, stats.LastTurn, stats.Game })
+            {
+                for (var i = 0; i < part.Count; i++) _writer.WriteList(part[(_seat + i) % part.Count].Numbers, _writer.Write);
+            }
         }
 
         private void WriteOptionalCard(TableCard card)
@@ -116,6 +131,12 @@ namespace Commander.Network
             _writer.WriteList(card.Notes, _writer.Write);
             _writer.WriteList(card.Reasons, _writer.Write);
             _writer.Write((byte)(card.StatsTrend + 1));
+            _writer.WriteList(card.Marks, mark =>
+            {
+                _writer.Write((byte)AbilitySymbols.IndexOf(mark.Symbol));
+                _writer.Write(mark.IsGiven);
+            });
+            _writer.Write(card.IsTucked);
             _writer.WriteList(card.Colors, c => _writer.Write((byte)c));
             _writer.Write(card.IsTapped);
             _writer.Write(card.IsCommander);
@@ -206,6 +227,12 @@ namespace Commander.Network
             });
             // Only questions can be about cards that are not on the table, such as those in the guest's library.
             foreach (var answer in answers) WriteOptionalCard(_game.GetCard(answer));
+            _writer.WriteList(_game.GetShownCards(), shown =>
+            {
+                WriteCard(shown.Card);
+                _writer.Write(shown.Note);
+                _writer.Write(shown.IsAsked);
+            });
             _writer.WriteList(_game.GetPlayProblems(), WriteReason);
         }
 
@@ -233,7 +260,7 @@ namespace Commander.Network
                 _writer.Write(fact.IsAttackingYou);
             });
             var you = _game.GetView().Seats[_game.NearSeat];
-            var idle = you.FrontRow.Concat(you.BackRow).Select(c => (Id: c.CardIds[0], Reason: combat.ExplainWhyNot(c.CardIds[0]))).Where(c => c.Reason != null).ToList();
+            var idle = you.Battlefield.Select(c => (Id: c.CardIds[0], Reason: combat.ExplainWhyNot(c.CardIds[0]))).Where(c => c.Reason != null).ToList();
             _writer.WriteList(idle, WriteReason);
         }
 

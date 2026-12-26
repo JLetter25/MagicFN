@@ -69,12 +69,13 @@ namespace Commander.Tests
         [Test]
         public void LocalSettingsAreRemembered()
         {
-            var local = new LocalSettings { IsFullscreen = false, UpdatesItself = false, GetsBetas = false, FrameRate = 144, InterfaceSize = 120, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
+            var local = new LocalSettings { IsFullscreen = false, UpdatesItself = false, ShowsEffects = false, GetsBetas = false, FrameRate = 144, InterfaceSize = 120, Volume = 10, MusicVolume = 0, EffectsVolume = 55 };
             local.SetResolution(1920, 1080);
             local.Turn(SoundType.BoardWipe, false);
             var copy = LocalSettings.FromText(local.ToText());
             Assert.That(copy.ToText(), Is.EqualTo(local.ToText()));
             Assert.That(copy.UpdatesItself, Is.False);
+            Assert.That(copy.ShowsEffects, Is.False);
             Assert.That(copy.GetsBetas, Is.False);
             Assert.That(LocalSettings.FromText(new LocalSettings().ToText()).GetsBetas, Is.Null);
             Assert.That((copy.Width, copy.FrameRate, copy.IsOn(SoundType.BoardWipe), copy.IsOn(SoundType.Instant)), Is.EqualTo((1920, 144, false, true)));
@@ -103,6 +104,25 @@ namespace Commander.Tests
                 Is.EqualTo((1, MatchSettings.MostCommanderDamage, MatchSettings.ShortestTurn, 0)));
             var local = LocalSettings.FromText("volume=500\nframe-rate=1\nwidth=800");
             Assert.That((local.Volume, local.FrameRate, local.Width), Is.EqualTo((100, LocalSettings.SlowestFrameRate, 0)));
+        }
+
+        [Test]
+        public void TheChosenMonitorIsFoundAgain()
+        {
+            var local = new LocalSettings();
+            Assert.That(local.FindMonitor(new[] { "Dell", "LG" }), Is.Null, "Nobody has chosen one.");
+            local.SetMonitor("LG = 27|4K", 2);
+            local = LocalSettings.FromText(local.ToText());
+            Assert.That(local.FindMonitor(new[] { "LG = 27|4K", "Dell", "LG = 27|4K" }), Is.EqualTo(2), "Two can have the same name.");
+            Assert.That(local.FindMonitor(new[] { "LG = 27|4K", "Dell" }), Is.EqualTo(0), "The others can have changed.");
+            Assert.That(local.FindMonitor(new[] { "Dell", "Acer", "Asus" }), Is.Null, "It is not connected.");
+        }
+
+        [Test]
+        public void MonitorsHaveNamesThatHelp()
+        {
+            Assert.That(LocalSettings.NameMonitors(new[] { ("DELL U2720Q", 3840, 2160), (@"\\.\DISPLAY2", 1920, 1080), (null, 1280, 720) }),
+                Is.EqualTo(new[] { "1: DELL U2720Q, 3840 x 2160", "2: 1920 x 1080", "3: 1280 x 720" }));
         }
 
         [TestCase(1600, 900, 1f)]

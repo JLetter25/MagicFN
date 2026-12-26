@@ -220,7 +220,7 @@ namespace Commander.Table3D
 
         public GameState State => _engine.State;
         public override IReadOnlyList<string> Log => _engine.Log;
-        public override TableView GetView() => new TableView(State, _seat) { NearSeat = NearSeat };
+        protected override TableView FindView() => new TableView(State, _seat) { NearSeat = NearSeat };
 
         /// <summary>
         /// While you control a player, their cards lie in front of you. Your own come back when you can do something with them.
@@ -242,8 +242,25 @@ namespace Commander.Table3D
         }
 
         /// <summary>Scry and surveil ask about a card in the library. It is shown only if the question already names it.</summary>
-        private bool IsKnownFromQuestion(CardInstance card) => card.Zone != ZoneType.Library ||
+        private bool IsKnownFromQuestion(CardInstance card) => card.Zone != ZoneType.Library || IsNamedInQuestion(card);
+
+        private bool IsNamedInQuestion(CardInstance card) =>
             State.PendingChoice.Prompt.Contains(card.Name) || State.PendingChoice.Options.Any(o => o.Label.Contains(card.Name));
+
+        protected internal override IReadOnlyList<ShownCard> GetShownCards()
+        {
+            if (YourDecision != DecisionType.Choice) return Array.Empty<ShownCard>();
+            var choice = State.PendingChoice;
+            ShownCard Show(CardInstance card, string note) => new ShownCard(TableCard.FaceUp(State, card.OwnerId, new[] { card }, _seat), note, card.InstanceId == choice.CardId);
+            if (choice.Shown.Count > 0) return choice.Shown.Where(s => State.TryGetCard(s.CardId, out _)).Select(s => Show(State.GetCard(s.CardId), s.Note)).ToList();
+            if (!(choice.CardId is int id) || !State.TryGetCard(id, out var subject)) return Array.Empty<ShownCard>();
+            var isHidden = subject.Zone == ZoneType.Library || subject.Zone == ZoneType.Hand;
+            if (isHidden ? !IsNamedInQuestion(subject) : !subject.IsKnownTo(_seat)) return Array.Empty<ShownCard>();
+            var one = Show(subject, "");
+            return TableQuestion.IsOpen(one.Card, NearSeat) ? Array.Empty<ShownCard>() : new[] { one };
+        }
+
+        public override TableStats GetStats() => _events.GetStats(State);
 
         public override IReadOnlyList<TableCard> GetCards(TableCard pile) =>
             pile.CardIds.Select(id => TableCard.FaceUp(State, pile.SeatId, new[] { State.GetCard(id) }, _seat)).ToList();

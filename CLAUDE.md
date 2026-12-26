@@ -1,4 +1,4 @@
-# MagicFN
+# ManaFN
 
 A Unity game for playing the Commander format of Magic: The Gathering with 2 to 4 players. You play against basic
 bots, with friends on other computers, or both. Unity version: **6000.7.1f1**. The language
@@ -59,18 +59,36 @@ Bots take the free places, and are there to test against. They only have to play
   of an opponent stands for that player. Nothing is sent before you confirm it, and arrows show it. See `CombatPicks`.
 - **Animations explain the game and never decide it.** `TableMotion` compares two layouts and gets what happened between them as
   `TableEvent`s, which name no card that the viewer may not know. The game waits while cards move. The settings can turn it off.
+- **Large moments look great, and simple things stay quick** (Javon, 2026-12-26). Light and sparks (`TableEffect`) only decorate: the game never waits for them, lands and abilities are quiet, and most of the
+  light is under the cards, so that they can be read. The pictures of cards are not colored, cut or dissolved, because Scryfall does not allow that. All effects are our own shapes, without official symbols.
+- **The camera has perspective, but looks straight down,** so what lies on the table is where it would be without it. Only `CardLift.Height` makes a card look closer. `GameTable.Project` finds where a lifted card
+  is on the screen, for its texts.
 - **The side panel tells what everybody did** since your last turn (`TableStory`). The full log is behind L.
+- **Cards you look at are shown and not only named.** An effect that lets a player look at cards passes them to its question with `ChoiceRequest.Showing`, with a note for what was decided about each.
+  `TableQuestion.Shown` has those that the viewer may see. `ShownCardTests` checks it. A new effect of this kind needs it too.
+- **Stats do not stop the game.** `TableStats` counts from the events of the engine. One line under the turn banner and in the side panel sums up a turn, S opens `StatsPanel`, and the end screen has the
+  whole game. That it does not stop is Claude's reading of the friend's wish for "a stats screen at the end of turn" (2026-12-26). Javon has not confirmed it.
 - **Cards you can play glow**, and one click plays them. Lands are tapped for mana automatically.
 - **The board is seen straight from above.** Your own cards are large enough to read, opponents are small at the top, and
   the card you point at is shown large at the side. B is the full board, 1 to 4 one player, and F a free view with zoom.
   When you suddenly need your own cards, such as for a response, the full board comes back.
+- **Numbers count now.** The toughness on a creature is what is left of it this turn (`CardInstance.ToughnessLeft`), and red when it is damaged. `CardReasons` says how much damage it was.
+- **Ability symbols are our own.** `AbilitySymbols` has the outlines, `AbilityBadge` draws them. Wizards' policy does not allow the official symbols. A golden edge means that another card gives the ability.
+  The order of the list is sent to guests, so a change of it raises `Protocol.Version`.
+- **Each kind of card has its row:** creatures, planeswalkers and battles (`SeatView.FrontRow`), other artifacts and enchantments (`SideRow`), and lands (`BackRow`). What is attached lies partly under its host
+  (`TableCard.IsTucked`), on the host's side. Tokens, lands and the side row share a place when they look the same (`SeatView.FindLook`), and `Table.Divide` parts such a stack while you choose attacks and blocks.
 - **Large screens show more, and not only the same in larger.** `ScreenScale` decides how many pixels a unit of the interface
   takes. The layout is made for 1920 x 1080 and up. Creatures shrink by their number, then lie in two or three rows, and never
   change because they are tapped. The table has no row for the stack: it appears at the right end of your creatures (`TableLayout`).
 - **One look for all screens.** `Look.uss` has the colors, type, buttons and fields, and its first lines list the classes. Use
   them for new screens instead of new colors. The layout stays simple, with few windows, for new and experienced players.
-- **Apps for friends** are made by `AppBuilder` (MagicFN > Build App for Friends), and only `GameTable` is in them. Never commit
+- **Apps for friends** are made by `AppBuilder` (ManaFN > Build App for Friends), and only `GameTable` is in them. Never commit
   a build. Wizards' Fan Content Policy does not allow their cards in other games, so sharing it is Javon's choice, and Releases is the only place.
+- **The game is called ManaFN** since 2026-12-26 (Javon's choice). Up to version 0.16.0 it was MagicFN, which was too close to a trademark of Wizards. The logo is a crown of three crystals, our own drawing:
+  `Wordmark` in the menu, `Assets/Icon/AppIcon.png` and `.github/banner.svg`, so change all three together. The old name stays only where something depends on it: the app id, `Protocol.Greeting`,
+  Unity's cloud project, the skill `run-magicfn`, and what is needed for older apps. `EarlierName` finds decks and settings saved under it. `AppBuilder` makes every zip file under both names, because apps up to 0.16.0 look for the old
+  one, and an installed app keeps its file name (`AppPlace`). **Renaming the repository on GitHub ends updates for apps up to 0.16.0**, which accept downloads only from the old address. So do that after they
+  have updated. Then `AddForOldApps`, its files in `Tools/publish.sh`, and the old address in `ReleasePage.Address` and `README.md` can go. Newer apps find the page by its number.
 - **The company name (`DefaultCompany`) and the app id (`com.jletter25.magicfn`) stay.** They name the folders with saved decks,
   so other names would lose them. On a Mac the app and the Unity editor have different folders, so each has its own decks.
 - **The app updates itself from GitHub Releases.** Javon chose on 2026-12-25 that finished versions go on that public page. `Updater` in
@@ -136,6 +154,9 @@ Javon wants a simple, modern look now. Art and details made for this game come l
 | Free-for-all or Two-Headed Giant | Free-for-all is the game now. Two-Headed Giant: later, a large change of the rules |
 | Own settings: volume, sound effects, music, and each kind of sound (creature, damage to creatures, damage to players, board wipe, instant, sorcery) | Done in the settings |
 | Display: resolution and frame rate limit | Done in the settings |
+| Choosing the monitor (2026-12-26) | Done in the settings, only shown when there is more than one |
+| Scry shows the card, and not only its name (2026-12-26) | Done, for everything that looks at hidden cards |
+| Stats at the end of a turn: cards drawn, damage dealt and taken, creatures cast, tokens made (2026-12-26) | Done, without stopping the game |
 | Chat settings | Later, with a chat |
 
 ### Step 3B, checked on 2026-12-25
@@ -215,7 +236,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 96 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 98 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -287,19 +308,26 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   stays 11. The new questions were looked at with the skill `run-magicfn`.
 - After 0.16.0, pull request 92 decides for all attackers together, and for all blockers, what they have to do (508.1d, 509.1c). `AttackDemands` and `BlockDemands` look for what meets the most demands
   without breaking a restriction, and `GainNetwork` works that out. `CombatDemandTests` compares them on random boards with a plain count of all attacks and blocks. It changes only `Core`, `Table3D/Model`
-  and one line of `Client`, and guests are sent nothing new, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  and one line of `Client`, and guests are sent nothing new, so `Protocol.Version` stays 11.
 - Pull request 93 builds more rules that `RULES.md` listed as missing or different: phasing (`PhasingTests`), who may look at hidden cards (`HiddenCardTests`), who chooses for a player who has left
   (`PlayersWhoLeftTests`, `ChoiceRequest.OrSomebodyElse`), battles without a protector, mana abilities that do more than add mana (`UnusualManaAbilityTests`, `ActivatedAbility.IsManaAbility`), draws that
-  are not possible, and damage of attackers that share a blocker (`CombatDivision`). The new questions are sent as text, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  are not possible, and damage of attackers that share a blocker (`CombatDivision`). The new questions are sent as text, so `Protocol.Version` stays 11.
 - Pull request 94 tests popular cards that meet (`StapleInteractionTests`), and every ability, amount and condition of the 10,500 most played cards that no test and no watched game had used
   before (`QuietPartTests`). A throwaway build that noted what was ever used found those. With them came 22 corrections, which `CHANGELOG.md` lists. It changes only `Core`, tests and
-  `Commander.Tools`, and guests are asked nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  `Commander.Tools`, and guests are asked nothing of a new kind, so `Protocol.Version` stays 11.
 - Pull request 95 builds text that changes (612: `TextChange`, `CardInstance.ChangeText`, `TextChangeTests`), "when" with any condition, attacks that depend on whom you attack, sectors
   (`GameEngine.Sectors.cs`), limits for counters, and what cannot happen (614.17: `Effect.IsPossible` and `GameState.CanGainLife`). `OracleParser.RareRules.cs` has the wordings, only for lines that nothing
-  else explains, and `UnusualRuleTests` and `ReplacementRuleTests` the tests. A new question (`ChoiceType.Sector`) is sent as text, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  else explains, and `UnusualRuleTests` and `ReplacementRuleTests` the tests. A new question (`ChoiceType.Sector`) is sent as text, so `Protocol.Version` stays 11.
 - Pull request 96 is a new automatic payment: `ManaPlanner` finds the best way to pay out of all there are, and leaves as much as possible for the other cards in the hand. `ManaPlannerTests` compares it
   on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
-  mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11.
+- The branch `claude/project-thread-vo0mfr` makes the animations three-dimensional: `ArrowObjects`, `EffectLayer`, `TableMotion.Effects.cs` and `CardLift`. It changes only `Table3D`, and guests are sent nothing new, so
+  it does not change `Protocol.Version`. It compiled in Unity together with everything up to pull request 98, including 97, and was looked at there in scripted games. The free view, the look without special effects,
+  a built Mac app and a direct online game between two of them were checked with scripted play. Not tried by hand, and not measured how much work it is for the graphics card.
+- Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
+  cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-magicfn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.
+- Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-magicfn`. It shares `Protocol.Version` 12 with pull request 98.
+- On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -342,8 +370,8 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Core` | The rules engine. No Unity code. `State` is the game state, `Engine` the turns, stack, combat, legal actions, automatic mana (`Mana*.cs`), `BasicBot` and `PracticeDecks`, `Effects` what cards do, and `Cards` the parser that turns rules text into abilities (`OracleParser.*.cs`). |
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
-| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, the lobby, where decks and players are chosen, with `MatchPanel` for the rules of the match. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, `PlayerStats` the numbers of a turn and a game, and `TableMotion` moves the cards by it and finds the `TableEffect`s. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, the lobby, where decks and players are chosen, with `MatchPanel` for the rules of the match. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowObjects`. `GameTable.Story.cs` shows the animations and what happened, `GameTable.Effects.cs` with `EffectLayer` the light and sparks (drawn by `EffectMesh` and `TableEffects.shader`), and `GameTable.Help.cs` has the help and the keys for the buttons. `StatsPanel` is the window with the numbers. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |

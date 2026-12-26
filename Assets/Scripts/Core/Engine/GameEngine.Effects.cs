@@ -713,5 +713,7 @@ namespace Commander.Core.Engine
         }
 
         void IGameEffects.Write(string text) => WriteLog(text);
+
+        void IGameEffects.Show(GameEvent happened, string text) => Raise(happened, text);
     }
 }

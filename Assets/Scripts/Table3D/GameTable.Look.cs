@@ -54,6 +54,47 @@ namespace Commander.Table3D
             element.schedule.Execute(() => element.RemoveFromClassList(className)).StartingIn(HitTime);
         }
 
+        // ---------------------------------------------------------------- Players who are out while others play on
+
+        private readonly List<(VisualElement Root, int PlayerId)> _veils = new List<(VisualElement, int)>();
+
+        /// <summary>
+        /// Puts gray glass over everything that belonged to them. Their cards still lie there, and pointing at one shows it as usual. Whoever looks
+        /// at one player closely wants to see the cards, so there is none then.
+        /// </summary>
+        private void ShowVeils(TableView view)
+        {
+            var gone = view.Seats.Count(s => !s.HasLost) < 2 || _view.Seat != null ? new List<int>() : view.Seats.Where(s => s.HasLost).Select(s => s.PlayerId).ToList();
+            for (var i = _veils.Count - 1; i >= 0; i--)
+            {
+                if (gone.Contains(_veils[i].PlayerId)) continue;
+                _veils[i].Root.RemoveFromHierarchy();
+                _veils.RemoveAt(i);
+            }
+            foreach (var id in gone.Where(id => _veils.All(v => v.PlayerId != id)))
+            {
+                var veil = new VisualElement { name = "veil", pickingMode = PickingMode.Ignore };
+                veil.AddToClassList("veil");
+                veil.Add(new Label("Out of the game") { pickingMode = PickingMode.Ignore }, "veil-text");
+                _tableArea.Add(veil);
+                _veils.Add((veil, id));
+            }
+            // Above the cards, whose labels may be added later, and below everything else.
+            foreach (var (veil, _) in _veils) veil.PlaceInFront(_cardLabels[_cardLabels.Count - 1].Root);
+        }
+
+        private void PlaceVeils()
+        {
+            foreach (var (veil, id) in _veils)
+            {
+                var areas = _layout.Areas.Where(a => a.PlayerId == id && a.Area != MatArea.Hand).ToList();
+                veil.style.display = areas.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                if (areas.Count == 0) continue;
+                var topLeft = ToTableArea(areas.Min(a => a.Left), areas.Max(a => a.Top));
+                SetBounds(veil, new Rect(topLeft, ToTableArea(areas.Max(a => a.Right), areas.Min(a => a.Bottom)) - topLeft));
+            }
+        }
+
         // ---------------------------------------------------------------- The end
 
         private void AddEndPanel(VisualElement root)

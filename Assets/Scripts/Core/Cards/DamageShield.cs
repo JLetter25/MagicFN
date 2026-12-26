@@ -32,6 +32,9 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>Whether this is what deals the damage. A permanent spell is also the permanent that it becomes.</summary>
+        /// <summary>Whether it is this card as it is now.</summary>
+        public bool Is(CardInstance card) => card == _card && (card.ZoneChangeCount == _zoneChanges || (_isPermanentSpell && card.ZoneChangeCount == _zoneChanges + 1));
+
         public bool Deals(DamagePart part) => part.Source == _card && (part.ZoneChangeCount == _zoneChanges || (_isPermanentSpell && part.ZoneChangeCount == _zoneChanges + 1));
     }
 

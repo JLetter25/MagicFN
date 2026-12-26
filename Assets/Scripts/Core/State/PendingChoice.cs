@@ -64,6 +64,9 @@ namespace Commander.Core.State
         /// <summary>Which of several cards that go to the same place of a library or to the same graveyard lies above the others.</summary>
         CardOrder,
 
+        /// <summary>Heads or tails, before a coin is flipped.</summary>
+        CoinCall,
+
         /// <summary>Which other player is asked to help pay for a spell with assist.</summary>
         Assistant,
 

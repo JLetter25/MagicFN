@@ -63,7 +63,7 @@ namespace Commander.Core.Effects
             if (!(who.Find(c).FirstOrDefault() is PlayerState other)) yield break;
             for (var round = 0; round < 100; round++)
             {
-                var tails = new[] { c.Controller, other }.Where(p => !FlipCoin.Flip(c, p)).ToList();
+                var tails = new[] { c.Controller, other }.Where(p => !new CoinFlips(c, p, isCalled: false).Flip()).ToList();
                 if (tails.Count == 0) yield break;
                 c.Game.DealDamage(c.Source.InstanceId, tails.Select(p => GameTarget.Player(p.PlayerId)).ToList(), 1);
                 if (c.State.IsMoveOpen) yield return null;

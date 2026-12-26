@@ -130,6 +130,15 @@
     color: rgb(84, 54, 12);
 }
 
+/* Ends the online game. */
+.home-entry.home-entry--leave {
+    border-color: rgba(255, 125, 125, 0.6);
+}
+
+.home-entry--leave > .home-entry-name {
+    color: var(--danger);
+}
+
 .home-small {
     flex-direction: row;
     flex-shrink: 0;

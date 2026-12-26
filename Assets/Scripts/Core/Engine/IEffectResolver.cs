@@ -287,7 +287,7 @@ namespace Commander.Core.Engine
 
         /// <summary>Puts the counters on it and makes it monstrous, unless it is already.</summary>
         void BecomeMonstrous(int cardId, int counters);
-        void Saddle(int cardId, IReadOnlyList<int> by);
+        void Saddle(int cardId, IReadOnlyList<(int CardId, int ZoneChanges)> by);
 
         /// <summary>Makes it day or night. Permanents with daybound and nightbound turn over.</summary>
         void SetNight(bool isNight);

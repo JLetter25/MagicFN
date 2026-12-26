@@ -614,8 +614,8 @@ namespace Commander.Core.Cards
                 less = (cheaper.Groups["turn"].Success ? new Amount("your turn", c => c.State.ActivePlayerId == c.ControllerId ? 1 : 0) : ParseCount(cheaper.Groups["each"].Value))?.Times(int.Parse(cheaper.Groups["n"].Value));
                 if (less == null) return false;
             }
-            Func<CardInstance, EffectContext, int> lessForTarget = null;
-            if (_isSeldom && Take(CostsAmountLess, out var cheaperBy) && (less = ParseAbilityReduction(cheaperBy, out lessForTarget)) == null && lessForTarget == null) return false;
+            (CardFilter Cards, int Less)? lessForTwo = null;
+            if (_isSeldom && Take(CostsAmountLess, out var cheaperBy) && (less = ParseAbilityReduction(cheaperBy, out lessForTwo)) == null && lessForTwo == null) return false;
 
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
@@ -630,7 +630,7 @@ namespace Commander.Core.Cards
                 OnlyColor = isOneColorOnX && ManaCost.TryParseColor(onX.Groups["color"].Value, out var paid) ? paid : (ManaType?)null,
                 Condition = condition,
                 CostsLess = less,
-                CostsLessForTarget = lessForTarget,
+                CostsLessForTwo = lessForTwo,
                 MinimumX = cannotBeZero ? 1 : 0,
                 CannotBeCopied = cannotBeCopied,
                 Zone = only != null && OnlyInExile.IsMatch(only.Groups["condition"].Value) ? ZoneType.Exile : FindZoneOfEffect(text) ?? FindZone(cost, costText)

@@ -119,7 +119,12 @@ namespace Commander.Core.Cards
             new Rule(@"(?<a>[^\n]+)\. If (?<if>[^,.]+), (?:(?<early>instead )(?<b>.+)|(?<b>[^.]+?) instead)\.", (p, m) => p.OneOrOther(m.Groups["a"].Value + ".", m.Groups["if"].Value, m.Groups["b"].Value + ".")),
             new Rule(@"(?<a>[^\n]+)\. (?<b>[^.]+?) instead if (?<if>[^.]+)\.", (p, m) => p.OneOrOther(m.Groups["a"].Value + ".", m.Groups["if"].Value, m.Groups["b"].Value + ".")),
             new Rule(@"Each (?<what>[a-z ]+?) card in your graveyard gains flashback until end of turn\. The flashback cost is equal to (?:its|that card's) mana cost\.", (p, m) =>
-                p.CreateGraveyardRule(m, null, exiles: true) is RuleChange rule ? new ChangeRules(new[] { new StaticAbility(m.Value) { Rule = rule } }, Duration.EndOfTurn) : null),
+            {
+                var noun = p.ParseNoun(m.Groups["what"].Value + " card");
+                if (noun == null || !noun.IsCard || noun.HasZone) return null;
+                // Only the ones that are there now (611.2c).
+                return new AllowPlaying(new CardSet("the cards in your graveyard", c => c.Controller.Graveyard.Where(o => noun.Filter.Matches(o, c))), Duration.EndOfTurn) { OnlySpells = true, ExilesAfterwards = true };
+            }),
             new Rule(@"~ deals X damage to each of up to (?<n>two|three) targets\.", (p, m) =>
             {
                 p._scope.UsesX = true;

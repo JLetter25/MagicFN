@@ -29,7 +29,7 @@ namespace Commander.Core.Cards
 
         private static readonly Rule[] FamilyPassages =
         {
-            new Rule($@"Flip a coin\. (?:If|When) you win the flip, (?<win>{Whole}){End}(?: (?:(?:If|When) you lose the flip|Otherwise), (?<lose>{Whole}){End})?(?<rest>.*)", (p, m) => p.ParseFlip(m, "win", "lose")),
+            new Rule($@"Flip a coin\. If you win the flip, (?<win>{Whole}){End}(?: (?:If you lose the flip|Otherwise), (?<lose>{Whole}){End})?(?<rest>.*)", (p, m) => p.ParseFlip(m, "win", "lose")),
             new Rule($@"Flip a coin\. If you lose the flip, (?<lose>{Whole}){End}(?: (?:If you win the flip|Otherwise), (?<win>{Whole}){End})?(?<rest>.*)", (p, m) => p.ParseFlip(m, "win", "lose")),
             new Rule($@"Flip (?<how>#) coins\. For each flip you (?<first>win|lose), (?<one>{Whole}){End}(?: For each flip you (?<second>win|lose), (?<two>{Whole}){End})?(?<rest>.*)", (p, m) => p.ParseFlips(m, p.ParseNumber(m.Groups["how"].Value))),
             new Rule($@"Flip a coin until you lose a flip\. For each flip you (?<first>win|won), (?<one>{Whole}){End}(?<rest>.*)", (p, m) => p.ParseFlips(m, null)),

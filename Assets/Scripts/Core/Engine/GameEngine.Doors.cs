@@ -95,7 +95,7 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.BecomesMonstrous) { Card = card, PlayerId = card.ControllerId, Amount = counters });
         }
 
-        void IGameEffects.Saddle(int cardId, IReadOnlyList<int> by)
+        void IGameEffects.Saddle(int cardId, IReadOnlyList<(int CardId, int ZoneChanges)> by)
         {
             var card = State.GetCard(cardId);
             if (card.Zone != ZoneType.Battlefield) return;

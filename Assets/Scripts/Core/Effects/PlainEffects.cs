@@ -15,8 +15,12 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> OrElse(EffectContext c, Effect may, Effect otherwise)
         {
             var before = c.State.Moves.Count;
+            var selected = c.Selected.ToList();
             foreach (var request in may.Run(c)) yield return request;
             if (c.State.Moves.Count > before) yield break;
+            // "It" is still the same card, also after it could not be put anywhere.
+            c.Selected.Clear();
+            c.Selected.AddRange(selected);
             foreach (var request in otherwise.Run(c)) yield return request;
         }
 

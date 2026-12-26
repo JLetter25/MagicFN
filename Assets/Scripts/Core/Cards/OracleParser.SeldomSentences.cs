@@ -50,10 +50,10 @@ namespace Commander.Core.Cards
         {
             // ------------------------------------------------------------ Copies
 
-            new Rule(@"(?<may>you may )?copy (?:it|~|that spell)(?: (?<twice>twice)| for each (?<each>[^.]+?))?(?<new>(?: and|,)(?: you)? may choose (?:new targets|a new target) for the cop(?:y|ies))?", (p, m) =>
+            new Rule(@"(?<may>you may )?copy (?<what>it|~|that spell)(?: (?<twice>twice)| for each (?<each>[^.]+?))?(?<new>(?: and|,)(?: you)? may choose (?:new targets|a new target) for the cop(?:y|ies))?", (p, m) =>
             {
                 var isOwn = p._isSpell && p._scope.It?.Text == CardSet.Source.Text;
-                if (!isOwn && (!p._scope.IsAboutCastSpell || p._scope.It?.Text != CardSet.TriggerCard.Text)) return null;
+                if (!isOwn && !p.IsSpellThatWasCast(m.Groups["what"].Value)) return null;
                 var count = m.Groups["twice"].Success ? 2 : m.Groups["each"].Success ? p.ParseCopyCount(m.Groups["each"].Value) : (Amount)1;
                 if (count == null) return null;
                 p._scope.Copied = new CopyOnStack(StackTargets.OfTrigger, count) { MayChooseTargets = m.Groups["new"].Success };

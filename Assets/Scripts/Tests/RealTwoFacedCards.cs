@@ -64,6 +64,11 @@ namespace Commander.Tests
                 Card("Avacyn, the Purifier", "", "Legendary Creature — Angel",
                     "Flying\nWhen this creature transforms into Avacyn, the Purifier, it deals 3 damage to each other creature and each opponent.", "6", "5")),
             TestCards.TwoFaced("transform",
+                Card("Arguel's Blood Fast", "{1}{B}", "Legendary Enchantment",
+                    "{1}{B}, Pay 2 life: Draw a card.\nAt the beginning of your upkeep, if you have 5 or less life, you may transform Arguel's Blood Fast."),
+                Card("Temple of Aclazotz", "", "Legendary Land",
+                    "(Transforms from Arguel's Blood Fast.)\n{T}: Add {B}.\n{T}, Sacrifice a creature: You gain life equal to the sacrificed creature's toughness.")),
+            TestCards.TwoFaced("transform",
                 Card("Arlinn Kord", "{2}{R}{G}", "Legendary Planeswalker — Arlinn",
                     "+1: Until end of turn, up to one target creature gets +2/+2 and gains vigilance and haste.\n0: Create a 2/2 green Wolf creature token. " +
                     "Transform Arlinn Kord.", loyalty: 3),
@@ -860,6 +865,12 @@ namespace Commander.Tests
                 Card("The Core", "", "Legendary Land",
                     "(Transforms from Matzalantli.)\nFathomless descent — {T}: Add X mana of any one color, where X is the number of permanent cards in your " +
                     "graveyard.")),
+            TestCards.TwoFaced("transform",
+                Card("Mayor of Avabruck", "{1}{G}", "Creature — Human Advisor Werewolf",
+                    "Other Human creatures you control get +1/+1.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.", "1", "1"),
+                Card("Howlpack Alpha", "", "Creature — Werewolf",
+                    "Each other creature you control that's a Werewolf or a Wolf gets +1/+1.\nAt the beginning of your end step, create a 2/2 green Wolf creature " +
+                    "token.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.", "3", "3")),
             TestCards.TwoFaced("split",
                 Card("Meat Locker", "{2}{U}", "Enchantment — Room",
                     "When you unlock this door, tap up to one target creature and put two stun counters on it. (If a permanent with a stun counter would become " +

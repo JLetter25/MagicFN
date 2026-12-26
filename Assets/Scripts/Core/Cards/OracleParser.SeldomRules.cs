@@ -224,7 +224,10 @@ namespace Commander.Core.Cards
                 if (what == null) return null;
                 _scope.Mention(CardSet.TriggerCard);
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-                return One(new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.Opponent, Fits = (e, c) => e.Card.ControllerId == e.PlayerId && what.Matches(e.Card, c) });
+                return new[] { TriggerType.ActivatesAbility, TriggerType.ActivatesManaAbility }.Select(type => new TriggerCondition(type)
+                {
+                    Player = Side.Opponent, Fits = (e, c) => (e.Snapshot?.ControllerId ?? e.Card.ControllerId) == e.PlayerId && what.MatchesSnapshot(e.Snapshot, c)
+                }).ToList();
             }
             match = AimedBySpells.Match(text);
             if (match.Success)
@@ -263,7 +266,8 @@ namespace Commander.Core.Cards
             if (UsesGraveyard.IsMatch(text))
             {
                 var cast = ParseEvent("you cast a spell from your graveyard");
-                return cast?.Append(new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, c) => (e.Item?.Ability as ActivatedAbility)?.Zone == ZoneType.Graveyard && e.Card.OwnerId == c.ControllerId }).ToList();
+                return cast?.Append(new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, c) => (e.Item?.Ability as ActivatedAbility)?.Zone == ZoneType.Graveyard && e.Card.OwnerId == c.ControllerId })
+                    .Append(new TriggerCondition(TriggerType.ActivatesManaAbility) { Player = Side.You, Fits = (e, c) => e.CameFrom == ZoneType.Graveyard && e.Card.OwnerId == c.ControllerId }).ToList();
             }
             match = ManyHurt.Match(text);
             if (match.Success)

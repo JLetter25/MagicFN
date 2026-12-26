@@ -268,7 +268,8 @@ namespace Commander.Core.Engine
         /// <param name="card">The card it happens to, if any.</param>
         /// <param name="except">Permanents whose abilities do not count, or null.</param>
         private IEnumerable<ReplacementEffect> FindReplacements(ReplacementType type, int playerId, CardInstance card, IReadOnlyCollection<CardInstance> except = null) =>
-            State.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true).Where(s =>
+            // As a permanent enters, its own effect counts only if it is about nothing but that permanent (614.12).
+            State.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true || (s.Source == card && s.Ability.Replacement.Cards?.IsItself == true)).Where(s =>
             {
                 var replacement = s.Ability.Replacement;
                 if (replacement.OnlyPlayers) return false;

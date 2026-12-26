@@ -109,6 +109,8 @@ namespace Commander.Core.Cards
                 {
                     if (cost.Exile != null) return false;
                     (cost.Exile, cost.ExileCount) = (noun.Filter, count);
+                    // The card decides which X there can be.
+                    cost.IsOfValueX = noun.LimitIsX && Regex.IsMatch(match.Groups["noun"].Value, " with mana value X from your hand$", Options);
                 }
                 else
                 {

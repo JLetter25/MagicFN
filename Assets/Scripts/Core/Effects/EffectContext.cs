@@ -27,6 +27,7 @@ namespace Commander.Core.Effects
             TimesPaid = card.TimesPaid;
             WasCast = card.WasCast;
             EnchantedPlayerId = card.AttachedToPlayerId;
+            HostId = card.AttachedToId;
             CastFrom = card.CastFrom;
             ManaSpent = card.ManaSpent;
             Looks = card.Effective;
@@ -36,6 +37,7 @@ namespace Commander.Core.Effects
             NotedCard = card.NotedCard;
             Attacks = card.AttackTarget;
             IsSaddled = card.IsSaddled;
+            SaddledBy = card.SaddledBy.ToList();
             IsMonstrous = card.IsMonstrous;
             Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
@@ -59,8 +61,10 @@ namespace Commander.Core.Effects
         internal (int CardId, int ZoneChanges)? NotedCard { get; }
         internal bool WasCast { get; }
         internal bool IsSaddled { get; }
+        internal IReadOnlyList<(int CardId, int ZoneChanges)> SaddledBy { get; }
         internal bool IsMonstrous { get; }
         internal int? EnchantedPlayerId { get; }
+        internal int? HostId { get; }
         internal ZoneType? CastFrom { get; }
         internal IReadOnlyList<ManaType> ManaSpent { get; }
 
@@ -130,6 +134,7 @@ namespace Commander.Core.Effects
             State = state;
             Source = source;
             ControllerId = controllerId;
+            SourceThen = sourceSnapshot;
             if (sourceSnapshot != null && sourceSnapshot.ZoneChangeCount != source.ZoneChangeCount) _snapshots[source.InstanceId] = sourceSnapshot;
         }
 
@@ -184,6 +189,9 @@ namespace Commander.Core.Effects
 
         /// <summary>The card that the spell or ability comes from.</summary>
         public CardInstance Source { get; }
+
+        /// <summary>While the targets of an ability on the stack are checked: that card as it was when the ability triggered or was used.</summary>
+        internal CardSnapshot SourceThen { get; }
         public int ControllerId { get; }
 
         /// <summary>

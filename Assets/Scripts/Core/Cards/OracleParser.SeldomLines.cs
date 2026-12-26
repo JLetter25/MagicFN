@@ -98,7 +98,6 @@ namespace Commander.Core.Cards
         }
 
         private static readonly Regex OwnsMarked = new Regex("^they own (?<n>[a-z]+) or more exiled cards with (?<type>[a-z]+) counters on them$", Options);
-        private static readonly Regex SecondLand = new Regex("^that player had another land enter the battlefield under their control this turn$", Options);
 
         private Condition ParseLineCondition(string text)
         {
@@ -109,10 +108,6 @@ namespace Commander.Core.Cards
                 return n < 1 ? null : new Condition(text, c => who.Find(c).Any(p => c.State.Cards.Count(o => o.Zone == ZoneType.Exile && o.OwnerId == p.PlayerId && o.GetCounters(type) > 0) >= n));
             }
             if (Regex.IsMatch(text, "^evidence was collected$", Options)) return ParseCondition("~'s additional cost was paid");
-            if (SecondLand.IsMatch(text))
-            {
-                return new Condition(text, c => c.Trigger?.Card is CardInstance land && c.State.History.Count(e => e.Type == TriggerType.EntersBattlefield && e.Snapshot?.Looks.HasType("Land") == true && e.Snapshot.ControllerId == c.Remember(land).ControllerId) > 1);
-            }
             return null;
         }
 
@@ -127,13 +122,11 @@ namespace Commander.Core.Cards
         /// <summary>"This ability costs {X} less to activate, where X is the greatest power among Wurms you control."</summary>
         private static readonly Regex CostsAmountLess = new Regex(@" This ability costs \{(?:X\} less to activate, where X is (?<x>[^.]+)|(?<n>\d+)\} less to activate if it targets (?<count>two) (?<what>[^.]+))\.", Options);
 
-        private Amount ParseAbilityReduction(Match m, out Func<CardInstance, EffectContext, int> forTarget)
+        private Amount ParseAbilityReduction(Match m, out (CardFilter Cards, int Less)? forTwo)
         {
-            forTarget = null;
+            forTwo = null;
             if (m.Groups["x"].Success) return ParseExpression(m.Groups["x"].Value);
-            // The first target is always one of these, so it is the other one that counts.
-            var (filter, n) = (ParsePermanents(m.Groups["what"].Value), int.Parse(m.Groups["n"].Value));
-            if (filter != null) forTarget = (target, c) => c.State.Battlefield.Contains(target) && filter.Matches(target, c) ? n : 0;
+            if (ParsePermanents(m.Groups["what"].Value) is CardFilter filter) forTwo = (filter, int.Parse(m.Groups["n"].Value));
             return null;
         }
 
@@ -230,7 +223,7 @@ namespace Commander.Core.Cards
             }) : null),
             new Rule(@"put (?<cards>target face-up exiled card) into its owner's graveyard", (p, m) =>
             {
-                p._scope.Targets.Add(new TargetSpec("target face-up exiled card", new CardFilter("face-up exiled card") { Where = (card, _) => !card.IsFaceDown }, ZoneType.Exile));
+                p._scope.Targets.Add(new TargetSpec("target face-up exiled card", new CardFilter("face-up exiled card") { Where = (card, _) => !card.IsHidden && !card.IsFaceDown }, ZoneType.Exile));
                 return new MoveToZone(CardSet.Target(p._scope.Targets.Count - 1), ZoneType.Graveyard);
             }),
             new Rule(@"put (?<cards>target [^.]+?) into its owner's library just beneath the top (?<n>X|#) cards of that library", (p, m) => p.On(m, cards => p.With(m, n => new Act(c => SeldomLine.Bury(c, cards, n.Evaluate(c)))))),
@@ -553,7 +546,7 @@ namespace Commander.Core.Cards
             {
                 foreach (var card in that.Find(c).ToList())
                 {
-                    if (card.Effective.HasType("Mount")) c.Game.Saddle(card.InstanceId, Array.Empty<int>());
+                    if (card.Effective.HasType("Mount")) c.Game.Saddle(card.InstanceId, Array.Empty<(int, int)>());
                     if (card.Effective.HasType("Vehicle")) c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = new[] { "Artifact", "Creature" } }, Duration.EndOfTurn, c.ControllerId));
                 }
             }) : null),

@@ -388,7 +388,8 @@ namespace Commander.Core.Effects
                 foreach (var request in ArrangeTop.Arrange(context, player, kept, order)) yield return request;
                 context.Game.MoveCards(away, _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
                 context.Game.ArrangeLibraryTop(player.PlayerId, order);
-                if (cards.Count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
+                // Also with an empty library, but not for "scry 0" (701.22b, 701.22d).
+                if (count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
             }
         }
     }

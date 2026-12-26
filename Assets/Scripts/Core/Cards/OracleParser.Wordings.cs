@@ -212,11 +212,10 @@ namespace Commander.Core.Cards
         {
             var cases = new List<(CardFilter, Effect, bool)>();
             Effect otherwise = null;
-            var isAlsoForNo = false;
             foreach (var sentence in SplitSentences(m.Groups["cases"].Value))
             {
                 var match = Regex.Match(sentence, @"^If it's (?:an? )?(?<what>[^,]+?), (?<may>you may )?(?:reveal it and )?(?<then>[^.]+)\.$", Options);
-                var last = Regex.Match(sentence, @"^(?<how>Otherwise|If you don't(?: put (?:it|the card|that card) (?:onto the battlefield|into your hand))?|If you didn't put it onto the battlefield), (?<may>you may )?(?<then>[^.]+)\.$", Options);
+                var last = Regex.Match(sentence, @"^(?:Otherwise|If you don't(?: put (?:it|the card|that card) (?:onto the battlefield|into your hand))?|If you didn't put it onto the battlefield), (?<may>you may )?(?<then>[^.]+)\.$", Options);
                 if (otherwise != null || (!match.Success && !last.Success)) return null;
                 _scope.Mention(CardSet.Selected);
                 if (match.Success)
@@ -230,13 +229,12 @@ namespace Commander.Core.Cards
                 }
                 else
                 {
-                    isAlsoForNo = !last.Groups["how"].Value.Equals("Otherwise", StringComparison.OrdinalIgnoreCase);
                     var then = ParseSentence(last.Groups["then"].Value);
                     if (then == null) return null;
                     otherwise = last.Groups["may"].Success ? new OptionalMay(Capitalize(last.Groups["then"].Value.Substring(0, 1)) + last.Groups["then"].Value.Substring(1) + "?", then) : then;
                 }
             }
-            return cases.Count == 0 ? null : new SortTopCard(m.Groups["how"].Value.Equals("Reveal", StringComparison.OrdinalIgnoreCase)) { Cases = cases.ToArray(), Otherwise = otherwise, IsAlsoForNo = isAlsoForNo };
+            return cases.Count == 0 ? null : new SortTopCard(m.Groups["how"].Value.Equals("Reveal", StringComparison.OrdinalIgnoreCase)) { Cases = cases.ToArray(), Otherwise = otherwise };
         }
 
         // ---------------------------------------------------------------- One sentence
@@ -905,19 +903,21 @@ namespace Commander.Core.Cards
                 var isOther = text.Contains("another");
                 return ParseRareEventOnce("you play a land", isOther);
             }
-            match = Regex.Match(text, "^(?<who>you|an opponent|a player) activates? an ability(?: of (?<what>.+?))?(?: that isn't a mana ability|, if it isn't a mana ability)?$", Options);
+            match = Regex.Match(text, "^(?<who>you|an opponent|a player) activates? an ability(?: of (?<what>.+?))?(?<nomana> that isn't a mana ability|, if it isn't a mana ability)?$", Options);
             if (match.Success)
             {
                 var filter = match.Groups["what"].Success ? ParsePermanents(Regex.Replace(match.Groups["what"].Value, "^an? ", "", Options)) : null;
                 if (match.Groups["what"].Success && filter == null) return null;
                 _scope.Mention(CardSet.TriggerCard);
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-                return One(new TriggerCondition(TriggerType.ActivatesAbility, filter == null ? TriggerSubject.Anything : TriggerSubject.Matching, filter)
-                {
-                    Player = ParseSide(match.Groups["who"].Value),
-                    // "A creature" is one on the battlefield, so cycling a creature card does not count.
-                    Fits = filter == null ? (Func<TriggerEvent, EffectContext, bool>)null : (e, c) => e.IsFromBattlefield
-                });
+                // Mana abilities count too, unless the card leaves them out.
+                return new[] { TriggerType.ActivatesAbility, TriggerType.ActivatesManaAbility }.Take(match.Groups["nomana"].Success ? 1 : 2)
+                    .Select(type => new TriggerCondition(type, filter == null ? TriggerSubject.Anything : TriggerSubject.Matching, filter)
+                    {
+                        Player = ParseSide(match.Groups["who"].Value),
+                        // "A creature" is one on the battlefield, so cycling a creature card does not count.
+                        Fits = filter == null ? (Func<TriggerEvent, EffectContext, bool>)null : (e, c) => e.IsFromBattlefield
+                    }).ToList();
             }
             if (Regex.IsMatch(text, "^you commit a crime$", Options)) return One(new TriggerCondition(TriggerType.CommitsCrime) { Player = Side.You });
             match = Regex.Match(text, @"^you put one or more (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters on (?<who>.+)$", Options);

@@ -469,9 +469,9 @@ namespace Commander.Core.Cards
                 p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, target));
                 return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
             }),
-            new Rule(@"(?<may>you may )?copy (?:that spell|it)(?:, except (?:the copy isn't|it isn't) (?<legend>legendary))?", (p, m) =>
+            new Rule(@"(?<may>you may )?copy (?<what>that spell|it)(?:, except (?:the copy isn't|it isn't) (?<legend>legendary))?", (p, m) =>
             {
-                if (!p._scope.IsAboutCastSpell || p._scope.It?.Text != CardSet.TriggerCard.Text) return null;
+                if (!p.IsSpellThatWasCast(m.Groups["what"].Value)) return null;
                 p._scope.Copied = new CopyOnStack(StackTargets.OfTrigger) { Changes = m.Groups["legend"].Success ? new CopyChanges { IsNotLegendary = true } : null };
                 return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
             }),

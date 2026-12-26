@@ -472,7 +472,7 @@ namespace Commander.Core.Cards
             }),
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) that shares? a creature type with the sacrificed creature", (p, m) => p._scope.Sacrificed is not CardSet sacrificed ? null
                 : (card, c) => sacrificed.Recall(c).Any(o => LibraryPiles.Share(card.Effective, c.Remember(o).Looks, "creature type"))),
-            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) that saddled (?:it|~) this turn", (p, m) => (card, c) => c.Source.SaddledBy.Contains(card.InstanceId)),
+            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) that saddled (?:it|~) this turn", (p, m) => (card, c) => c.Remember(c.Source).SaddledBy.Contains((card.InstanceId, card.ZoneChangeCount))),
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) that (?:are|is) (?<one>[A-Z][a-z]+)(?:,| and/or|, and/or) (?<two>[A-Z][a-z]+)", (p, m) =>
             {
                 var types = new[] { "one", "two" }.Select(g => Subtypes.Find(m.Groups[g].Value)).ToList();

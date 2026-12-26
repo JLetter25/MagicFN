@@ -44,6 +44,7 @@ namespace Commander.Core.Engine
                 yield break;
             }
 
+            var (before, from) = (new CardSnapshot(card), card.Zone);
             var receiver = player;
             if (option.IsForAnother)
             {
@@ -96,6 +97,7 @@ namespace Commander.Core.Engine
             var types = mana.Select(u => u.Type).ToList();
             Raise(new ManaAdded(receiver.PlayerId, card.InstanceId, types),
                 $"{player.Name} {(option.TapsSource ? "taps" : "uses")} {card.Name} for {ManaCost.Format(types)}{(receiver == player ? "" : " for " + receiver.Name)}.");
+            Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
             DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
             if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });

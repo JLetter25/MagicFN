@@ -295,7 +295,9 @@ namespace Commander.Core.Effects
         /// <summary>For Fortune, Loyal Steed.</summary>
         public static IEnumerable<ChoiceRequest> RideAway(EffectContext c)
         {
-            var riders = c.Source.SaddledBy.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Battlefield && o.IsCreature).ToList();
+            // Also when the Mount itself is gone.
+            var riders = c.Remember(c.Source).SaddledBy.Distinct().Select(r => (Card: c.State.GetCard(r.CardId), r.ZoneChanges))
+                .Where(r => r.Card.ZoneChangeCount == r.ZoneChanges && r.Card.Zone == ZoneType.Battlefield && r.Card.IsCreature).Select(r => r.Card).ToList();
             var going = CardSet.Source.Find(c).Where(o => o.Zone == ZoneType.Battlefield).Select(o => o.InstanceId).ToList();
             if (riders.Count > 0)
             {

@@ -167,6 +167,10 @@ namespace Commander.Core.Cards
         /// </summary>
         private CardSet ThatSpell => !_scope.IsAboutCastSpell || _scope.Targets.Where((t, i) => t.Zone == ZoneType.Stack && _scope.That?.Text == CardSet.Target(i).Text).Any() ? _scope.That : CardSet.TriggerCard;
 
+        /// <summary>For "whenever you cast a spell, copy it": whether these words mean that spell.</summary>
+        private bool IsSpellThatWasCast(string what) =>
+            _scope.IsAboutCastSpell && (what.StartsWith("that", StringComparison.OrdinalIgnoreCase) ? ThatSpell : _scope.It)?.Text == CardSet.TriggerCard.Text;
+
         /// <summary>Questions about a card that was mentioned, which look at how it was if it has moved on.</summary>
         private Condition ParseConditionAboutIt(string text)
         {

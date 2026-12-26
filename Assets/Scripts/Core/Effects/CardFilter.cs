@@ -23,6 +23,9 @@ namespace Commander.Core.Effects
 
         public string Text { get; }
 
+        /// <summary>Whether it means only the permanent with the ability.</summary>
+        internal bool IsItself => Text == "this";
+
         /// <summary>One of them, for a question to the player who controls them: "a creature", "another artifact".</summary>
         internal string One
         {

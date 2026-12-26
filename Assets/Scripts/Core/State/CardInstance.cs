@@ -243,7 +243,7 @@ namespace Commander.Core.State
 
         /// <summary>For Mounts: whether it was saddled this turn, and by which creatures.</summary>
         public bool IsSaddled { get; internal set; }
-        internal List<int> SaddledBy { get; } = new List<int>();
+        internal List<(int CardId, int ZoneChanges)> SaddledBy { get; } = new List<(int CardId, int ZoneChanges)>();
 
         /// <summary>Whether it has become monstrous, which can happen only once.</summary>
         public bool IsMonstrous { get; internal set; }

@@ -41,7 +41,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> ReturnCrafted(EffectContext c)
         {
             var (card, before) = (c.Source, c.Item?.SourceSnapshot);
-            if (before == null || card.IsToken || card.Zone != ZoneType.Exile || card.ZoneChangeCount != before.ZoneChangeCount + 1 || card.Definition.CardFaces.Length < 2) yield break;
+            if (before == null || card.IsToken || card.Zone != ZoneType.Exile || card.ZoneChangeCount != before.ZoneChangeCount + 1 || !card.IsDoubleFaced) yield break;
             // It is a new object once it is there, and has to know them while it enters.
             foreach (var paid in c.Paid.Where(p => p.Card.CardId != card.InstanceId))
             {

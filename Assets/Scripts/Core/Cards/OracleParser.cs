@@ -121,6 +121,9 @@ namespace Commander.Core.Cards
             public Amount X;
             public bool UsesX;
 
+            /// <summary>The cost of the ability has the X.</summary>
+            public bool IsXInCost;
+
             /// <summary>Targets depend on this X, so it has to be something that is known when they are chosen.</summary>
             public bool TargetsNeedX;
 
@@ -309,7 +312,7 @@ namespace Commander.Core.Cards
             var line = loyalty.Success ? $"{loyalty.Groups["cost"].Value}: {loyalty.Groups["text"].Value}" : text;
             seldomLines?.Add(line);
             parser.ParseLine(line);
-            WriteNames(parser._behavior, "this permanent");
+            parser.WriteNames("this permanent");
             return parser._behavior.UnimplementedLines.Count == 0 && parser._behavior.Enters == null && parser._behavior.ChoosesTypeFrom == null
                 ? parser._behavior : null;
         }
@@ -347,16 +350,16 @@ namespace Commander.Core.Cards
             }
             KeepRest();
             AddGraveyardOption();
-            WriteNames(_behavior, _name, _nameInTokens);
+            WriteNames(_name, _nameInTokens);
             return _behavior;
         }
 
-        /// <summary>Players read these texts, so they get the name back that was replaced by "~".</summary>
-        private static void WriteNames(CardBehavior behavior, string name, string shortName = null)
+        /// <summary>Players read these texts, so they get back the words of the card, and the name that was replaced by "~".</summary>
+        private void WriteNames(string name, string shortName = null)
         {
             // "Volo's Journal" of Volo, Itinerant Scholar is not called after the whole name.
-            string Fill(string text) => WithNames(Regex.Replace(text, "~(?='s [A-Z])", shortName ?? name, RegexOptions.CultureInvariant), name);
-            var abilities = new Ability[] { behavior.Spell }.Concat(behavior.CastingOptions.Select(o => o.Ability)).Concat(behavior.Activated).Concat(behavior.Triggers);
+            string Fill(string text) => WithNames(Regex.Replace(_printed.TryGetValue(text, out var printed) ? printed : text, "~(?=(?:'s)? [A-Z])", shortName ?? name, RegexOptions.CultureInvariant), name);
+            var abilities = new Ability[] { _behavior.Spell }.Concat(_behavior.CastingOptions.Select(o => o.Ability)).Concat(_behavior.Activated).Concat(_behavior.Triggers);
             foreach (var ability in abilities.Where(a => a != null))
             {
                 ability.Text = Fill(ability.Text);
@@ -485,8 +488,32 @@ namespace Commander.Core.Cards
             // Writers put the comma of a list inside the quotation marks.
             line = Regex.Replace(line, ",\"(?= )", ".\",");
             line = ThisCard.Replace(line, "~").Replace("enters the battlefield", "enters").Replace("enter the battlefield", "enter");
-            line = Reword(AbilityWord.Replace(line, ""));
-            return RewordCraftAndMeld(_isSeldom ? RewordSeldom(RewordMoreMiddle(line)) : line);
+            var printed = AbilityWord.Replace(line, "");
+            line = Reword(printed);
+            line = RewordCraftAndMeld(_isSeldom ? RewordSeldom(RewordMoreMiddle(line)) : line);
+            NotePrinted(line, printed);
+            return line;
+        }
+
+        /// <summary>For players who wonder why nothing from their sideboard is offered (903.11).</summary>
+        private const string NoCardsOutside = " (A Commander game has no cards outside the game.)";
+
+        /// <summary>What stands on the card, for each line and each mode that is read in other words.</summary>
+        private readonly Dictionary<string, string> _printed = new Dictionary<string, string>();
+
+        /// <param name="read">The line as it is read.</param>
+        /// <param name="printed">The line as it stands on the card, with "~" for the card itself.</param>
+        private void NotePrinted(string read, string printed)
+        {
+            if (read == printed) return;
+            const string outside = "outside the game";
+            if (printed.Contains(outside) && !read.Contains(outside)) printed += NoCardsOutside;
+            _printed[read] = printed;
+            var (parts, words) = (read.Split('\n'), printed.Split('\n'));
+            for (var i = 1; i < parts.Length && parts.Length == words.Length; i++)
+            {
+                if (parts[i] != words[i]) _printed[parts[i].TrimStart('•', ' ')] = words[i].TrimStart('•', ' ');
+            }
         }
 
         /// <summary>"Rosie Cotton" of Rosie Cotton of South Lane: as many words of the name as the text uses.</summary>
@@ -676,6 +703,7 @@ namespace Commander.Core.Cards
             (CardFilter Cards, int Less)? lessForTwo = null;
             if (_isSeldom && Take(CostsAmountLess, out var cheaperBy) && (less = ParseAbilityReduction(cheaperBy, out lessForTwo)) == null && lessForTwo == null) return false;
 
+            _scope.IsXInCost = cost.HasX;
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
             var ability = WithModes(new ActivatedAbility(line, cost, modes.ToArray())
@@ -746,7 +774,7 @@ namespace Commander.Core.Cards
                 usesX |= _scope.UsesX && _scope.X == null;
                 if (choose.Groups["own"].Success && _scope.Targets.Count(t => t.Players != null) != 1) return null;
                 foreach (var target in choose.Groups["own"].Success ? _scope.Targets.Where(t => t.Players != null) : Array.Empty<TargetSpec>()) target.IsDistinct = true;
-                modes.Add(new Mode(effect is OutsideTheGame ? option + " (A Commander game has no such cards.)" : option, effect, _scope.Targets.ToArray()));
+                modes.Add(new Mode(effect is OutsideTheGame ? option + NoCardsOutside : option, effect, _scope.Targets.ToArray()));
             }
             (_scope.UsesX, _scope.X) = (usesX, usesX ? null : _scope.X);
             switch (choose.Groups["count"].Value.ToLowerInvariant())

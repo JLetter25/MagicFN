@@ -353,12 +353,12 @@ namespace Commander.Core.Effects
         /// For "each player may search their library": what each of them is asked right before the search, or null. Whoever wants to also chooses
         /// what they find before the next player decides (101.4, and the ruling for Noble Benefactor, 2008-04-01).
         /// </summary>
-        private string _question;
+        private Question _question;
         private ICollection<PlayerState> _willing;
 
         /// <param name="question">For all players who may search.</param>
         /// <param name="willing">Gets those who do.</param>
-        internal SearchLibrary Asking(string question, ICollection<PlayerState> willing)
+        internal SearchLibrary Asking(Question question, ICollection<PlayerState> willing)
         {
             var copy = (SearchLibrary)MemberwiseClone();
             (copy._question, copy._willing) = (question, willing);
@@ -366,6 +366,10 @@ namespace Commander.Core.Effects
         }
 
         private static readonly string[] BasicLandTypes = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
+
+        /// <summary>The same search, but for as many cards as the number says for whoever searches. Null when that is not possible.</summary>
+        internal Effect Times(Amount number) =>
+            _destinations.Length != 1 || IsByYou || MustShareLandType || IsUpTo || Instead != null || Most != null ? null : new SearchForAmount(_filter, number, _destinations[0], IsTapped) { Who = Who };
 
         /// <summary>Who searches simply for "a card", without saying which kind, has to find one (rule 701.23d).</summary>
         private bool HasToFind => !IsUpTo && (_filter.Text == "card" || _filter.Text == "cards");
@@ -385,7 +389,7 @@ namespace Commander.Core.Effects
             {
                 if (_question != null)
                 {
-                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {_question}", context.Source.InstanceId);
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {_question.For(context, player)}", context.Source.InstanceId);
                     yield return ask;
                     context.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {context.Source.Name}.");
                     if (ask.IsYes) _willing.Add(player);
@@ -816,15 +820,15 @@ namespace Commander.Core.Effects
         public AddExtraTurn(PlayerSet who) => _who = who;
 
         /// <summary>What is said about "that turn", such as "During that turn, damage can't be prevented", by the sentence that says it.</summary>
-        internal Dictionary<string, Action<EffectContext, PlayerState>> AsItBegins { get; } = new Dictionary<string, Action<EffectContext, PlayerState>>();
+        internal Dictionary<string, Action<EffectContext, ExtraTurn>> AsItBegins { get; } = new Dictionary<string, Action<EffectContext, ExtraTurn>>();
 
         protected override void Apply(EffectContext context)
         {
             foreach (var player in _who.Find(context))
             {
-                context.Game.AddExtraTurn(player.PlayerId, () =>
+                context.Game.AddExtraTurn(player.PlayerId, turn =>
                 {
-                    foreach (var part in AsItBegins.Values) part(context, player);
+                    foreach (var part in AsItBegins.Values) part(context, turn);
                 });
             }
         }

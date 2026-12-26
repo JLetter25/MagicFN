@@ -244,7 +244,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 104 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 107 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -349,6 +349,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   `main` cannot play with 0.17.0. Looked at with the skill `run-manafn`, with the new styles put in by hand. The styles themselves have not been seen in Unity yet.
 - Pull request 106 makes Stop Hosting a red button in the lobby and offers it in the main menu, too (a friend of Javon could not find it). Guests are sent nothing new. Looked at with the skill `run-manafn`,
   with the new styles put in by hand, so the styles themselves have not been seen in Unity yet.
+- Pull request 107 corrects about 180 finished cards, and words that were not clear in about 200 more. Everything that was written for one card or a few was read next to the texts of the cards, and so was
+  the first third of the text reader. `QuietPartTests.Second.cs` and `.Third.cs` have a test for every kind of mistake (more than 200). New are extra turns that remember who gave them (`ExtraTurn`), crewing with
+  more creatures than necessary, and questions that name what they are about. Guests get them as text, so `Protocol.Version` stays 13. Not looked at on the screen, and not compiled in Unity yet.
 - On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
@@ -436,6 +439,10 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   prevented, `IGameEffects.DoAtOnce` starts an effect, and from its first question on it waits until there is time for it.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
+- **A question names what it is about:** "Copy Lightning Bolt?" and not "Copy it?". `OracleParser.Questions.cs` makes it from the sentence on the card (`AskWhether`, `WithNames`), and `Question` fills in the
+  names when it is asked. An effect that asks takes a `Question` and not a text.
+- **What somebody did belongs to whoever and whatever it was then** (113.7a, 400.7). `TriggerEvent.SourceThen` is the source as it was when it dealt damage, `EffectContext.WasDoneBySource` says whether this very
+  permanent did something, `StackItem.FindSource` finds what an ability came from, and `OracleParser.Together` which creatures attacked together with this trigger. Do not look at what is there now.
 - **Lasting effects change only permanents** (`ChangeUntilEot`), and colors of spells. What gives something to cards in a hand or a graveyard for a while adds a rule for exactly the cards that are
   there now, as `OracleParser.GiveInGraveyard` does.
 - **Players must never read "~",** which stands for the card's name in the parser. `TestGame.CheckWords` makes every test look for it in questions, answers and the log.
@@ -452,7 +459,6 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Cards:** see step 3B above. "As this enters, choose a land type", with all land types, is still missing.
 - **Face-down cards:** a changed app of a guest could compare the number of a face-down card with one it was shown before. The game itself shows nothing.
 - **Brackets:** combos of two cards are not found, and the bracket on Archidekt is not read.
-- **Rooftop Storm and Dracogenesis** make spells free only from the hand and the command zone.
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.

@@ -20,7 +20,6 @@ namespace Commander.Core.Cards
         private static readonly Regex LessForTarget = new Regex(@"^~ costs \{(?<n>\d+)\} less to cast if it targets (?<what>[^.]+)\.$", Options);
         private static readonly Regex MayPayAnyNumber = new Regex(@"^As an additional cost to cast ~, you may (?<verb>exile|sacrifice|tap) any number of (?<what>[^.]+?)\. ~ costs \{(?<n>\d+)\} less to cast for each (?:card|creature|permanent|artifact|land) (?:exiled|sacrificed|tapped) this way\.$", Options);
         private static readonly Regex LifeForOneSymbol = new Regex(@"^As an additional cost to cast (?<what>[a-z]+ permanent spells), you may pay 2 life\. Those spells cost \{(?<color>[WUBRG])\} less to cast if you paid life this way\. This effect reduces only the amount of [a-z]+ mana you pay\.$", Options);
-        private const int MostPaid = 12;
 
         private bool TryUnusualCost(string line)
         {
@@ -45,7 +44,7 @@ namespace Commander.Core.Cards
                 if (two == null || two.HasX || two.Mana != null || (two.SacrificeCount == 2 ? 1 : 0) + (two.ExileCount == 2 ? 1 : 0) + (two.TapCount == 2 ? 1 : 0) != 1) return false;
                 _behavior.CastingOptions.Add(new CastingOption("Pay more")
                 {
-                    Variants = c => Enumerable.Range(1, MostPaid).Select(n => new CastingOption($"{Capitalize(verb)} {n}")
+                    Variants = c => Enumerable.Range(1, (verb == "exile" ? c.Controller.Hand : c.Controller.Battlefield).Count(o => (two.Sacrifice ?? two.Exile ?? two.Tap).Matches(o, c))).Select(n => new CastingOption($"{Capitalize(verb)} {n}")
                     {
                         CostsLess = n * each,
                         Extra = verb == "sacrifice" ? new Cost { Sacrifice = two.Sacrifice, SacrificeCount = n } : verb == "exile" ? new Cost { Exile = two.Exile, ExileCount = n } : new Cost { Tap = two.Tap, TapCount = n }
@@ -122,7 +121,11 @@ namespace Commander.Core.Cards
                 var count = p.ParseNumber(m.Groups["n"].Value);
                 if (who == null || count == null) return null;
                 p._scope.Mention(CardSet.Selected);
-                return p.Then(m, new ExileFromTop(who, count, ParseWord(m.Groups["k"].Value.ToLowerInvariant())) { RestToGraveyard = m.Groups["where"].Value.StartsWith("into", StringComparison.OrdinalIgnoreCase) });
+                return p.Then(m, new ExileFromTop(who, count, ParseWord(m.Groups["k"].Value.ToLowerInvariant()))
+                {
+                    RestToGraveyard = m.Groups["where"].Value.StartsWith("into", StringComparison.OrdinalIgnoreCase),
+                    IsInAnyOrder = m.Groups["order"].Value.Equals("any", StringComparison.OrdinalIgnoreCase)
+                });
             })
         };
 

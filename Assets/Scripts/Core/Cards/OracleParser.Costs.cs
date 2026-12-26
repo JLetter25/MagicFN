@@ -302,7 +302,7 @@ namespace Commander.Core.Cards
                 DiscardsSource = cost.DiscardsSource, RemovesCounterType = cost.RemovesCounterType, RemovesCounterCount = cost.RemovesCounterCount, MillCount = cost.MillCount, LifeAmount = cost.LifeAmount,
                 PermanentExile = cost.PermanentExile, PermanentExileCount = cost.PermanentExileCount, Untap = cost.Untap, UntapCount = cost.UntapCount, UntapsSource = cost.UntapsSource,
                 ReturnsSource = cost.ReturnsSource, Blight = cost.Blight, Evidence = cost.Evidence, Energy = cost.Energy, PutsSourceOnBottom = cost.PutsSourceOnBottom,
-                TakesCountersFrom = cost.TakesCountersFrom, TakesCounterCount = cost.TakesCounterCount, TakesCounterType = cost.TakesCounterType
+                TakesCountersFrom = cost.TakesCountersFrom, TakesCountersFromOne = cost.TakesCountersFromOne, TakesCounterCount = cost.TakesCounterCount, TakesCounterType = cost.TakesCounterType
             };
             // A single sacrifice has its own place, because what it makes can depend on it.
             var isPlainSacrifice = extra.Text.Length > 0 && cost.Sacrifice != null && cost.SacrificeCount == 1 && extra.Text == new Cost { Sacrifice = cost.Sacrifice }.Text;

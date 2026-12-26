@@ -116,10 +116,7 @@ namespace Commander.Core.Cards
                 }) { IsOnlyThisCombat = m.Value.Contains("this combat") }) : null),
             new Rule(@"it's (?<look>an? \d+/\d+ [A-Za-z ]+? creature(?: with [a-z, ]+?)? in addition to its other types)", (p, m) => p.ParseBecoming("it becomes " + m.Groups["look"].Value)),
             new Rule(@"(?<who>its controller) searches their library for (?<what>[^,]+), puts it onto the battlefield tapped with a (?<type>[a-z]+) counter on it, then shuffles", (p, m) =>
-                p.ParseSentence($"{m.Groups["who"].Value} searches their library for {m.Groups["what"].Value}, puts it onto the battlefield tapped, then shuffles") is Effect search ? new Sequence(search, new Act(c =>
-                {
-                    foreach (var moved in c.MovedCards.Where(o => o.From == ZoneType.Library && o.To == ZoneType.Battlefield).ToList()) c.Game.AddCounters(moved.Card.CardId, m.Groups["type"].Value.ToLowerInvariant(), 1);
-                })) : null),
+                p.ParseSentence($"{m.Groups["who"].Value} searches their library for {m.Groups["what"].Value}, puts it onto the battlefield tapped, then shuffles") is Effect search ? EnterWith.Create(search, m.Groups["type"].Value.ToLowerInvariant(), 1) : null),
             new Rule(@"it fights up to one target creature you don't control with the same mana value", (p, m) =>
             {
                 var one = p._scope.It;
@@ -220,7 +217,7 @@ namespace Commander.Core.Cards
                 if (cost == null || cost.HasX) return null;
                 p._scope.It = p._scope.That = p._scope.Those = CardSet.Selected;
                 var then = p.ParseEffect(m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay(Wording.Capitalize(Regex.Replace(m.Groups["may"].Value, "^You may ", "", Options)) + "?", new Sequence(new Script(c => SeldomDeed.Choose(c, CardFilter.Creature, 1)), then)) { Cost = cost };
+                return then == null ? null : new OptionalMay(PutAsQuestion(PlayerSet.You, Regex.Replace(m.Groups["may"].Value, "^You may ", "", Options)), new Sequence(new Script(c => SeldomDeed.Choose(c, CardFilter.Creature, 1)), then)) { Cost = cost };
             }),
             new Rule(@"you may blight (?<n>\d+)\. If you do, (?<then>.+)", (p, m) =>
             {
@@ -233,7 +230,7 @@ namespace Commander.Core.Cards
                 if (!p._scope.IsAboutCastSpell || ParseKeywords(m.Groups["what"].Value) == null) return null;
                 var changes = new CopyChanges();
                 changes.Abilities.Keywords.AddRange(ParseKeywords(m.Groups["what"].Value));
-                return new OptionalMay("Copy that spell?", new CopyOnStack(StackTargets.OfTrigger) { MayChooseTargets = true, Changes = changes });
+                return MayCopy(new CopyOnStack(StackTargets.OfTrigger) { MayChooseTargets = true, Changes = changes });
             }),
             new Rule(@"(?<surveil>surveil \d+)\. If you put a card with mana value less than or equal to (?<n>[^.]+?) into your graveyard this way, put that card into your hand\.", (p, m) =>
             {

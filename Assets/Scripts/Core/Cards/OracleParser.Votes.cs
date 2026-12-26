@@ -52,15 +52,20 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^exile each permanent with the most votes or tied for most votes$", Options)) return new ExilePermanent(Vote.Winners);
             if (Regex.IsMatch(text, "^choose a permanent owned by the voter and gain control of it$", Options))
             {
-                var theirs = new CardFilter("permanent owned by the voter") { Where = (card, c) => card.OwnerId == c.DecidingPlayerId };
-                return new Sequence(new ChooseCards(PlayerSet.You, theirs, ZoneType.Battlefield, 1), new GainControl(CardSet.Selected, Duration.Permanent));
+                return new Script(c =>
+                {
+                    var voter = PlayerSet.Deciding.Find(c).First();
+                    var theirs = new CardFilter($"permanent owned by {voter.Name}") { Where = (card, _) => card.OwnerId == voter.PlayerId };
+                    return new Sequence(new ChooseCards(PlayerSet.You, theirs, ZoneType.Battlefield, 1), new GainControl(CardSet.Selected, Duration.Permanent)).Run(c);
+                });
             }
             if (_scope.IsVoteForPlayer && ParseReceivedVotes(text) is Effect received) return received;
             if (Regex.IsMatch(text, "^for each creature with one or more votes, put that many stun counters on it, then tap it$", Options)) return new Act(Vote.Stun);
             match = PerVote.Match(text);
-            if (!match.Success || FindVote(match.Groups["word"].Value) < 0) return null;
-            var effect = ParseClause(match.Groups["rest"].Value);
-            return effect == null ? null : new ForEachVote(FindVote(match.Groups["word"].Value), effect);
+            var choice = match.Success ? FindVote(match.Groups["word"].Value) : -1;
+            if (choice < 0) return null;
+            var (effect, isTogether) = ParseForEach(() => ParseClause(match.Groups["rest"].Value), CountVotes(choice));
+            return effect == null ? null : new ForEachVote(choice, effect) { IsTogether = isTogether };
         }
 
         /// <summary>What votes for players do.</summary>
@@ -79,8 +84,10 @@ namespace Commander.Core.Cards
         {
             var match = Regex.Match(text, "^(?<word>[a-z]+) votes?$", Options);
             var choice = match.Success ? FindVote(match.Groups["word"].Value) : -1;
-            return choice < 0 ? null : new Amount(text, c => c.Votes.Count(v => v.Choice == choice));
+            return choice < 0 ? null : CountVotes(choice);
         }
+
+        private static Amount CountVotes(int choice) => new Amount("the votes for it", c => c.Votes.Count(v => v.Choice == choice));
 
         private Condition ParseVoteCondition(string text)
         {

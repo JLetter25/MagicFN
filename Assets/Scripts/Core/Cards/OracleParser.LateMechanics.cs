@@ -183,7 +183,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var who = match.Groups["who"].Value.EndsWith("attacked this turn", StringComparison.OrdinalIgnoreCase)
-                    ? new PlayerSet("each player it attacked", c => c.State.LivingPlayers.Where(p => c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == c.Source && e.DoneTo == p.PlayerId)))
+                    ? new PlayerSet("each player it attacked", c => c.State.LivingPlayers.Where(p => c.State.History.Any(e => e.Type == TriggerType.Attacks && c.HappenedToSource(e) && e.DoneTo == p.PlayerId)))
                     : ParsePlayersWho(match.Groups["who"].Value);
                 return who == null ? null : new Act(c =>
                 {
@@ -257,7 +257,7 @@ namespace Commander.Core.Cards
             }
             if (TopToBottom.IsMatch(text) && _scope.That is CardSet top)
             {
-                return new OptionalMay("Put it on the bottom?", new Act(c => c.Game.MoveCards(top.Find(c).Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true)));
+                return new OptionalMay(AskWhether(PlayerSet.You, text.Substring("you may ".Length)), new Act(c => c.Game.MoveCards(top.Find(c).Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true)));
             }
             return null;
         }
@@ -328,7 +328,7 @@ namespace Commander.Core.Cards
                 p._scope.X = x;
                 var then = p.ParseEffect(m.Groups["then"].Value);
                 (p._scope.X, p._scope.UsesX) = before;
-                return then == null ? null : new Script(c => LateScripts.PayLifeFor(c, x, then));
+                return then == null ? null : new Script(c => LateScripts.PayLifeFor(c, x, then, Regex.IsMatch(m.Groups["then"].Value, "^(?:draw|gain) X ", Options)));
             }),
             new Rule(@"(?<may>You may )?sacrifice any number of (?<what>[^.,]+?)(?:, then|\. If you do,|(?<when>\. When you do,)) (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {

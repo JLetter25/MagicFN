@@ -192,7 +192,7 @@ namespace Commander.Core.Cards
             ["Reveal the top X cards of your library. You may put any number of permanent cards with mana value X or less from among them onto the battlefield. Then put all cards revealed this way that weren't put onto the battlefield into your graveyard."] = p => { p._scope.UsesX = true; return p.Run(SingleCards.GenesisWave); },
             // Thousand-Year Storm
             ["copy it for each other instant and sorcery spell you've cast before it this turn and you may choose new targets for the copies."] = p => new CopyOnStack(StackTargets.OfTrigger, new Amount("the spells before it", c =>
-                c.State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && (e.Card.Face.HasType("Instant") || e.Card.Face.HasType("Sorcery"))).TakeWhile(e => e.Item != c.Trigger?.Item).Count())) { MayChooseTargets = true },
+                c.State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && (e.Snapshot.Looks.HasType("Instant") || e.Snapshot.Looks.HasType("Sorcery"))).TakeWhile(e => e.Item != c.Trigger?.Item).Count())) { MayChooseTargets = true },
             // Adagia, Windswept Bastion
             ["Create a token that's a copy of target artifact or enchantment you control, except it's legendary."] = p =>
             {
@@ -290,7 +290,7 @@ namespace Commander.Core.Cards
             ["Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."] = p =>
                 new ChangeUntilEot(CardSet.All(p.Kind("artifacts you control")), _ => new Modification { SetPower = 5, SetToughness = 5, AddTypes = new[] { "Creature" } }),
             // Tree of Perdition
-            ["Exchange target opponent's life total with ~'s toughness."] = p => { p.AddPlayerTarget(TargetSpec.Opponent); return new Act(SingleCards.TreeOfPerdition); },
+            ["Exchange target opponent's life total with ~'s toughness."] = p => { p.AddPlayerTarget(TargetSpec.Opponent); return new Act(c => LateScripts.SwapLife(c, PlayerSet.Target().Find(c).FirstOrDefault(), false)); },
             // Monster Manual
             ["Mill five cards, then return a creature card milled this way to your hand."] = p => new Sequence(new Mill(PlayerSet.You, 5) { SelectsCards = true }, new Script(c => SingleCards.PutMilledIntoHand(c, o => o.Face.IsCreature, 1, false))),
             // Kwain, Itinerant Meddler
@@ -609,7 +609,7 @@ namespace Commander.Core.Cards
                 = (p, line) => p.When(line, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new Script(SingleCards.ClaimJumper), new Condition("an opponent controls more lands than you", SingleCards.HasFewestLands)),
             // Kazuul, Tyrant of the Cliffs
             ["Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."] = (p, line) => p.When(line,
-                new TriggerCondition(TriggerType.Attacks, TriggerSubject.Matching, new CardFilter("creature", "Creature") { Side = Side.Opponent }) { Fits = (e, c) => AttacksYou(e.Card, c) },
+                new TriggerCondition(TriggerType.Attacks, TriggerSubject.Matching, new CardFilter("creature", "Creature") { Side = Side.Opponent }) { Fits = (e, c) => e.PlayerId == c.ControllerId },
                 new UnlessPays(PlayerSet.ControllerOf(CardSet.TriggerCard), Cost.OfMana("{3}"), new CreateToken(Tokens.Creature("Ogre", 3, 3, new[] { "R" }), 1))),
             // Multani, Yavimaya's Avatar
             ["~ gets +1/+1 for each land you control and each land card in your graveyard."] = (p, line) =>
@@ -705,10 +705,9 @@ namespace Commander.Core.Cards
             }
         };
 
-        /// <summary>From the hand and the command zone, which is where spells are usually cast from.</summary>
         private void FreeSpells(string line, CardFilter spells)
         {
-            foreach (var zone in new[] { ZoneType.Hand, ZoneType.Command }) Always(line, new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = zone, ForSpells = true, IsFree = true, Cards = spells });
+            foreach (var rule in new RuleChange(RuleType.PlayFromZone) { Player = Side.You, ForSpells = true, IsFree = true, Cards = spells }.ForEveryZone()) Always(line, rule);
         }
     }
 }

@@ -242,6 +242,48 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>
+    /// "Return it to the battlefield with a +1/+1 counter on it." It has the counter as it enters (122.6a), so whatever looks at what enters sees it,
+    /// and what adds to counters does so once for all that it enters with.
+    /// </summary>
+    internal sealed class EnterWith : Effect
+    {
+        private readonly Effect _enter;
+        private readonly (string Type, Amount Count, CardFilter OnlyOn)[] _counters;
+
+        public static Effect Create(Effect enter, string type, Amount count, CardFilter onlyOn = null) => Create(enter, (type, count, onlyOn));
+
+        /// <summary>What returns only later, such as at the next end step, also gets its counters only then.</summary>
+        public static Effect Create(Effect enter, params (string Type, Amount Count, CardFilter OnlyOn)[] counters) =>
+            enter is SetUpTrigger later ? later.With(effect => new EnterWith(effect, counters)) : (Effect)new EnterWith(enter, counters);
+
+        private EnterWith(Effect enter, (string, Amount, CardFilter)[] counters)
+        {
+            _enter = enter;
+            _counters = counters;
+        }
+
+        internal override bool IsPossible(EffectContext context) => _enter.IsPossible(context);
+        internal override bool HasChoice => _enter.HasChoice;
+        internal override bool IsForGroup => _enter.IsForGroup;
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        {
+            // How many there are is certain before anything moves (608.2h).
+            var gets = _counters.Select(c => (c.Type, Amount: c.Count.Evaluate(context), c.OnlyOn)).Where(c => c.Amount > 0).ToList();
+            var before = context.Game.CountersForEntering;
+            context.Game.CountersForEntering = card => gets.Where(g => g.OnlyOn?.Matches(card, context) != false).Select(g => (g.Type, g.Amount)).Concat(before?.Invoke(card) ?? Array.Empty<(string, int)>());
+            try
+            {
+                foreach (var request in _enter.Run(context)) yield return request;
+            }
+            finally
+            {
+                context.Game.CountersForEntering = before;
+            }
+        }
+    }
+
     /// <summary>For "if ..., do this" and "... instead".</summary>
     public sealed class Conditional : Effect
     {
@@ -265,10 +307,10 @@ namespace Commander.Core.Effects
     /// <summary>"You may ..." and "You may pay ... If you do, ...".</summary>
     public sealed class OptionalMay : Effect
     {
-        private readonly string _question;
+        private readonly Question _question;
         private readonly Effect _effect;
 
-        public OptionalMay(string question, Effect effect)
+        public OptionalMay(Question question, Effect effect)
         {
             _question = question;
             _effect = effect;
@@ -290,7 +332,6 @@ namespace Commander.Core.Effects
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (IsOncePerTurn && context.WasDone(this)) yield break;
-            var question = _question.Replace("~", context.Source.Name);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();
             var players = Who.Find(context).ToList();
@@ -299,12 +340,13 @@ namespace Commander.Core.Effects
             if (Cost == null && players.Count > 1 && _effect.IsForGroup && (_effect is SearchLibrary || _effect is SearchForAmount))
             {
                 foreach (var player in players) did[player.PlayerId] = 0;
-                foreach (var request in SearchInTurn(context, players, question, did)) yield return request;
+                foreach (var request in SearchInTurn(context, players, did)) yield return request;
                 players.Clear();
             }
             foreach (var player in players)
             {
                 did[player.PlayerId] = 0;
+                var question = _question.For(context, player);
                 if (Cost == null)
                 {
                     if (!IsPossibleFor(player, context)) continue;
@@ -339,12 +381,12 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For searches, which belong to the decision: one player after the other says yes or no and finds something.</summary>
-        private IEnumerable<ChoiceRequest> SearchInTurn(EffectContext context, IReadOnlyCollection<PlayerState> players, string question, Dictionary<int, int> did)
+        private IEnumerable<ChoiceRequest> SearchInTurn(EffectContext context, IReadOnlyCollection<PlayerState> players, Dictionary<int, int> did)
         {
             var willing = new List<PlayerState>();
             context.DecidingPlayers = context.State.TurnOrderFrom(context.State.ActivePlayerId).Where(p => players.Contains(p) && IsPossibleFor(p, context)).Select(p => p.PlayerId).ToList();
             var search = _effect is SearchForAmount many ? many.Create(context) : (SearchLibrary)_effect;
-            foreach (var request in search.Asking(question, willing).Run(context)) yield return request;
+            foreach (var request in search.Asking(_question, willing).Run(context)) yield return request;
             context.DecidingPlayers = null;
             foreach (var player in willing) did[player.PlayerId] = 1;
             if (willing.Count > 0) context.DecidingPlayerId = willing[willing.Count - 1].PlayerId;

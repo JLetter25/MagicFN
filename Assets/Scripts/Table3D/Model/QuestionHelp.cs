@@ -98,8 +98,8 @@ namespace Commander.Table3D
                 case ChoiceType.CardOrder:
                     return choice.Prompt.Contains("graveyard") ? "Usually this does not matter, but one of the cards that you know of looks at how others lie in a graveyard."
                         : choice.Prompt.Contains("bottom") ? "You draw these only after all the others in your library, the highest one first." : "The card on top is the next one to be drawn.";
+                case ChoiceType.X when choice.Prompt.EndsWith("hoose X.", StringComparison.Ordinal): return "A higher X costs more and does more.";
                 case ChoiceType.CoinCall: return "If the coin comes up as you say, you win the flip. Both are equally likely.";
-                case ChoiceType.X: return "A higher X costs more mana and does more.";
                 case ChoiceType.Payment when canCancel && choice.Options.Count == 1: return "The mana that you have made stays until this step is over. You can still use it for something else.";
                 case ChoiceType.Payment when canCancel:
                     return "The price stays as it is now, whatever you give up for it. Choose what to make mana with. When you pay, the game taps your lands for the rest. " +

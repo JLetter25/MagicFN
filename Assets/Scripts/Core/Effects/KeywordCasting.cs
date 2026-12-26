@@ -24,7 +24,7 @@ namespace Commander.Core.Effects
                 PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = zoneChanges, Name = "Madness",
                 InsteadOfMana = cost.InsteadOfMana, Extra = cost.Extra
             };
-            if (context.Game.CanCast(player.PlayerId, card.InstanceId, permission, null))
+            if (context.Game.FindSidesToCast(player.PlayerId, card.InstanceId, permission, null).Count > 0)
             {
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"Cast {card.Name} for its madness cost ({cost.Name})?", card.InstanceId, "Cast " + card.Name, "Put it into your graveyard");
                 yield return ask;

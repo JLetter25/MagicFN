@@ -142,7 +142,7 @@ namespace Commander.Core.Cards
             if (what.Length > 0)
             {
                 // "Forestcycling" is written as one word, "Basic landcycling" as two.
-                var noun = ParseNoun(what.Trim() + " card");
+                var noun = ParseNoun(Regex.Replace(what.Trim(), "^Basic ", "basic ") + " card");
                 if (noun == null) return false;
                 effect = new SearchLibrary(noun.Filter, ZoneType.Hand);
             }

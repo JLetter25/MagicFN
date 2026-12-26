@@ -5454,7 +5454,7 @@ namespace Commander.Tests
             HandOver(game, 0);
             game.GiveMana(0, "UC");
             game.Submit(new CastSpell(0, exhale.InstanceId));
-            game.Say(beheld ? "Additional cost (behold 1 Dragon)" : "Normally");
+            game.Say(beheld ? "Additional cost (behold a Dragon)" : "Normally");
             while (game.State.PendingChoice != null) game.Choose(0);
             Effects(game).Destroy(new[] { dragon.InstanceId });
             game.GiveMana(1, new string('C', mana));
@@ -6928,7 +6928,7 @@ namespace Commander.Tests
         }
 
         [TestCase(true, "Reveal", 1)]
-        [TestCase(true, "Don't", 0)]
+        [TestCase(true, "Leave", 0)]
         [TestCase(false, "Reveal", 0)]
         public void QuestForUlasTempleMayLeaveTheCardHidden(bool isCreature, string answer, int counters)
         {

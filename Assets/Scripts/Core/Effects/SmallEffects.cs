@@ -13,7 +13,8 @@ namespace Commander.Core.Effects
     /// <summary>"You may pay {X}{R}. If you do, ...": the player chooses X while the ability resolves.</summary>
     internal sealed class PayAnyX : Effect
     {
-        private const int Most = 30;
+        /// <summary>More than anybody needs. Without it, endless mana would give an endless list of answers.</summary>
+        private const int Most = 200;
         private readonly string _cost;
         private readonly Effect _then;
 
@@ -26,17 +27,33 @@ namespace Commander.Core.Effects
         /// <summary>For "any amount of {R}", or null.</summary>
         public string Symbol { get; set; }
 
+        /// <summary>For "a card with mana value X", which may be 0. Everywhere else paying nothing is allowed as well, but does nothing.</summary>
+        public bool AllowsZero { get; set; }
+
+        /// <summary>What a player could pay of a cost with a number in it.</summary>
+        /// <param name="limit">For "where X is less than or equal to the amount of life you gained".</param>
+        public static List<int> FindPayable(EffectContext c, int playerId, Func<int, Cost> cost, int limit = Most, int least = 1) =>
+            Enumerable.Range(least, Math.Max(0, Math.Min(limit, Most) - least + 1)).TakeWhile(n => c.Game.CouldPay(playerId, cost(n), c.Source)).ToList();
+
         private Cost For(int x) => Cost.OfMana(Symbol == null ? _cost.Replace("{X}", "{" + x + "}") : string.Concat(Enumerable.Repeat(Symbol, x)));
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
-            // Paying nothing for X would be allowed, but does nothing on any of these cards.
-            var possible = Enumerable.Range(1, Most).TakeWhile(x => context.Game.CouldPay(context.ControllerId, For(x), context.Source)).ToList();
+            var possible = FindPayable(context, context.ControllerId, For, least: AllowsZero ? 0 : 1);
+            if (AllowsZero && _then is WhenYouDo then)
+            {
+                possible = possible.Where(x =>
+                {
+                    context.Item.X = x;
+                    return then.HasTargets(context);
+                }).ToList();
+                context.Item.X = 0;
+            }
             if (possible.Count == 0) yield break;
             var ask = new ChoiceRequest(ChoiceType.X, context.ControllerId, $"{context.Source.Name}: pay {(Symbol == null ? _cost : "any amount of " + Symbol)}? Choose X.",
-                new[] { new ChoiceOption("Pay nothing", value: 0) }.Concat(possible.Select(x => new ChoiceOption($"X = {x}", value: x))), context.Source.InstanceId);
+                new[] { new ChoiceOption(AllowsZero ? "Don't" : "Pay nothing", value: -1) }.Concat(possible.Select(x => new ChoiceOption($"X = {x}", value: x))), context.Source.InstanceId);
             yield return ask;
-            if (ask.Value == 0) yield break;
+            if (ask.Value < 0) yield break;
             var payment = new Outcome();
             foreach (var request in context.Game.Pay(context.ControllerId, For(ask.Value), $"Pay for X = {ask.Value}?", context.Source, payment)) yield return request;
             if (!payment.IsSuccess) yield break;

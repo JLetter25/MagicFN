@@ -52,6 +52,14 @@ namespace Commander.Core.Cards
             return cost;
         }
 
+        /// <summary>Both this and another cost.</summary>
+        internal Cost With(Cost other)
+        {
+            var cost = (Cost)MemberwiseClone();
+            cost.Also = Also?.With(other) ?? other;
+            return cost;
+        }
+
         /// <summary>For "pay X life".</summary>
         public bool IsLifeX { get; internal set; }
         public bool SacrificesSource { get; internal set; }
@@ -132,6 +140,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "remove two counters from among creatures you control": from which permanents. The player picks them one by one.</summary>
         public CardFilter TakesCountersFrom { get; internal set; }
+
+        /// <summary>For "remove X counters from a creature you control", without "among": all of them come from the same permanent.</summary>
+        public bool TakesCountersFromOne { get; internal set; }
         public int TakesCounterCount { get; internal set; }
         public bool TakesCounterX { get; internal set; }
 
@@ -254,8 +265,8 @@ namespace Commander.Core.Cards
             }
         }
 
-        /// <summary>"2 creatures", but "another creature" and not "1 another creature".</summary>
-        private static string Count(int count, CardFilter cards) => count == 1 && cards.Text.StartsWith("another ", StringComparison.OrdinalIgnoreCase) ? cards.Text : $"{count} {cards.Text}";
+        /// <summary>"a creature", "another creature" or "two creatures".</summary>
+        private static string Count(int count, CardFilter cards) => count == 1 ? Wording.One(cards.Text) : $"{Wording.Number(count)} {Wording.Several(cards.Text)}";
 
         public string Text => Describe(true);
 
@@ -275,26 +286,26 @@ namespace Commander.Core.Cards
             if (IsLifeX) parts.Add("X life");
             if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);
             if (SacrificesSource) parts.Add("sacrifice this");
-            if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Sacrifice.Text : Count(SacrificeCount, Sacrifice))}");
+            if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Wording.Several(Sacrifice.Text) : Count(SacrificeCount, Sacrifice))}");
             if (DiscardsSource) parts.Add("discard this");
             if (IsDiscardX) parts.Add($"discard X {Discard?.Text ?? "cards"}");
-            if (DiscardCount > 0) parts.Add($"discard {(Discard == null ? Wording.Count(DiscardCount, "card") : $"{DiscardCount} {Discard.Text}")}");
+            if (DiscardCount > 0) parts.Add($"discard {(Discard == null ? DiscardCount == 1 ? "a card" : Wording.Number(DiscardCount) + " cards" : Count(DiscardCount, Discard))}");
             if (ExileCount > 0) parts.Add($"exile {Count(ExileCount, Exile)}");
             if (GraveyardExileCount > 0) parts.Add($"exile {Count(GraveyardExileCount, GraveyardExile)}");
             if (PermanentExileCount > 0) parts.Add($"exile {Count(PermanentExileCount, PermanentExile)}");
-            if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X " + Tap.Text : Count(TapCount, Tap))}");
+            if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X " + Wording.Several(Tap.Text) : Count(TapCount, Tap))}");
             if (UntapCount > 0) parts.Add($"untap {Count(UntapCount, Untap)}");
-            if (IsGraveyardExileX) parts.Add($"exile X {GraveyardExile.Text}");
+            if (IsGraveyardExileX) parts.Add($"exile X {Wording.Several(GraveyardExile.Text)}");
             if (Blight > 0) parts.Add($"blight {Blight}");
             if (IsBlightX) parts.Add("blight X");
             if (Gives is var (player, life)) parts.Add($"{player.Name} gains {life} life");
             if (PutsSourceOnBottom) parts.Add("put this on the bottom of its owner's library");
             if (Evidence > 0) parts.Add($"collect evidence {Evidence}");
-            if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X counters" : Wording.Count(TakesCounterCount, (TakesCounterType + " counter").TrimStart()))} from {TakesCountersFrom.Text}");
-            if (FromExileCount > 0) parts.Add($"put {FromExileCount} {FromExile.Text} into the owner's graveyard");
+            if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X counters" : Wording.Count(TakesCounterCount, (TakesCounterType + " counter").TrimStart()))} from {(TakesCountersFrom.Text == "this" ? "this" : TakesCountersFromOne || TakesCounterCount == 1 ? Wording.One(TakesCountersFrom.Text) : "among " + Wording.Several(TakesCountersFrom.Text))}");
+            if (FromExileCount > 0) parts.Add($"put {Count(FromExileCount, FromExile)} into the owner's graveyard");
             if (ReturnsSource) parts.Add("return this to its owner's hand");
             if (TapPower > 0) parts.Add($"tap creatures with total power {TapPower} or more");
-            if (ReturnCount > 0) parts.Add($"return {ReturnCount} {Return.Text}");
+            if (ReturnCount > 0) parts.Add($"return {Count(ReturnCount, Return)} to {(ReturnCount == 1 ? "its owner's hand" : "their owner's hand")}");
             if (DiscardsHand) parts.Add("discard your hand");
             if (MillCount > 0) parts.Add($"mill {MillCount}");
             if (ExilesSource) parts.Add("exile this");
@@ -304,7 +315,7 @@ namespace Commander.Core.Cards
             if (LibraryCount > 0) parts.Add("put a card from your hand on top of your library");
             if (ExertsSource) parts.Add("exert this");
             if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
-            if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {RevealCount} {Reveal.Text}");
+            if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {Count(RevealCount, Reveal)}");
             if (UnattachesSource) parts.Add("unattach this");
             if (UsesGiver != null) parts.Add((GiverKind == CostKind.Unattach ? "unattach " : "exile ") + UsesGiver);
             if (Also != null) parts.Add(Also.Describe(withMana));

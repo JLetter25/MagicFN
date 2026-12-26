@@ -241,9 +241,8 @@ namespace Commander.Core.Cards
                 if (noun == null || !noun.IsSpell || (m.Groups["value"].Success && most == null)) return null;
                 var before = noun.Filter.Where;
                 if (most != null) noun.Filter.Where = (card, c) => before?.Invoke(card, c) != false && card.ManaValue <= most.Evaluate(new EffectContext(c.State, c.Source, c.ControllerId));
-                var limit = new object();
-                return new[] { ZoneType.Hand, ZoneType.Command }.Take(m.Groups["hand"].Success ? 1 : 2)
-                    .Select(zone => Rules(m, new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = zone, ForSpells = true, IsFree = true, Cards = noun.Filter, IsOncePerTurn = true, SharedLimit = limit })).ToArray();
+                var free = new RuleChange(RuleType.PlayFromZone) { Player = Side.You, ForSpells = true, IsFree = true, Cards = noun.Filter, IsOncePerTurn = true, SharedLimit = new object() };
+                return free.ForEveryZone().Where(rule => rule.Zone == ZoneType.Hand || !m.Groups["hand"].Success).Select(rule => Rules(m, rule)).ToArray();
             })
         };
 

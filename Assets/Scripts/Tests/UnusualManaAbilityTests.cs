@@ -128,7 +128,7 @@ namespace Commander.Tests
             generator.IsTapped = false;
             Effects(game).AddCounters(generator.InstanceId, "charge", 2);
             var green = new TapForMana(0, generator.InstanceId, 4);
-            Assert.That(green.Describe(game.State), Is.EqualTo("Tap Empowered Autogenerator for {G} x 3"));
+            Assert.That(green.Describe(game.State), Is.EqualTo("Tap Empowered Autogenerator for {G}{G}{G}"));
             game.Submit(green);
 
             Assert.That(game.State.Stack, Is.Empty);

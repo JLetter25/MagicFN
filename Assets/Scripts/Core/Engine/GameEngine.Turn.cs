@@ -112,7 +112,9 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Turn structure
 
-        private void BeginTurn(PlayerState player, bool isExtraTurn = false, Action asItBegins = null)
+        /// <param name="player">Whose turn it is.</param>
+        /// <param name="extraTurn">Null for a normal turn.</param>
+        private void BeginTurn(PlayerState player, ExtraTurn extraTurn = null)
         {
             _guard.Reset(nameof(GameLimits.TriggersPerTurn));
             var before = State.ActivePlayerId;
@@ -122,8 +124,8 @@ namespace Commander.Core.Engine
             State.ActivePlayerId = player.PlayerId;
             foreach (var other in State.Players) other.TurnControls.RemoveAll(c => c.IsRunning);
             StartControl(player, isCombat: false);
-            State.IsExtraTurn = isExtraTurn;
-            if (!isExtraTurn) State.LastNormalTurnPlayerId = player.PlayerId;
+            State.ThisExtraTurn = extraTurn;
+            if (extraTurn == null) State.LastNormalTurnPlayerId = player.PlayerId;
             foreach (var other in State.Players) (other.LandsPlayedThisTurn, other.EnergyLostThisTurn) = (0, 0);
             // Wherever they are: permanents may be phased out, and some abilities work in a graveyard.
             foreach (var card in State.Cards.Concat(State.Emblems)) card.ForgetUses();
@@ -134,8 +136,14 @@ namespace Commander.Core.Engine
             (State.MoreUpkeeps, State.MoreEndSteps, State.IsLoneUpkeep) = (0, 0, false);
             EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextTurn && controllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(d => d.Lasts == Duration.UntilYourNextTurn && (d.ControllerId == player.PlayerId || State.GetPlayer(d.ControllerId).HasLost));
-            asItBegins?.Invoke();
-            EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(isExtraTurn ? " (extra turn)" : "")} ---");
+            // What a player has controlled since the turn began can attack, also when there is no untap step (302.6). That goes for what is phased out, too (702.26d).
+            foreach (var card in player.Battlefield.Concat(FindPhasedOut().Where(c => c.ControllerId == player.PlayerId)))
+            {
+                card.IsNewThisTurn = card.SummoningSickness;
+                card.SummoningSickness = false;
+            }
+            extraTurn?.AsItBegins?.Invoke(extraTurn);
+            EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(extraTurn != null ? " (extra turn)" : "")} ---");
         }
 
         /// <summary>From now on somebody else makes the decisions of the player, if an effect has said so. The last one counts (724.1a).</summary>
@@ -144,7 +152,7 @@ namespace Commander.Core.Engine
             foreach (var control in player.TurnControls.Where(c => !c.IsRunning && c.IsOnlyForCombat == isCombat))
             {
                 control.IsRunning = true;
-                if (control.GivesExtraTurn) State.MutableExtraTurns.Add((player.PlayerId, null));
+                if (control.GivesExtraTurn) State.MutableExtraTurns.Add(new ExtraTurn(player.PlayerId));
             }
             if (player.ControlledById is int other) WriteLog($"{State.GetPlayer(other).Name} controls {player.Name} during this {(isCombat ? "combat" : "turn")}.");
         }
@@ -157,11 +165,11 @@ namespace Commander.Core.Engine
         {
             while (State.MutableExtraTurns.Count > 0)
             {
-                var (playerId, asItBegins) = State.MutableExtraTurns[State.MutableExtraTurns.Count - 1];
-                var player = State.GetPlayer(playerId);
+                var turn = State.MutableExtraTurns[State.MutableExtraTurns.Count - 1];
                 State.MutableExtraTurns.RemoveAt(State.MutableExtraTurns.Count - 1);
+                var player = State.GetPlayer(turn.PlayerId);
                 if (IsTurnSkipped(player, isExtraTurn: true)) continue;
-                BeginTurn(player, isExtraTurn: true, asItBegins);
+                BeginTurn(player, turn);
                 return;
             }
             var next = State.GetPlayer((State.LastNormalTurnPlayerId + 1) % State.Players.Count);
@@ -192,10 +200,9 @@ namespace Commander.Core.Engine
         private bool IsStepSkipped(TurnStep step)
         {
             var active = State.GetPlayer(State.ActivePlayerId);
-            if (active.HasLost || (!active.StepsToSkip.Contains(step) && !State.FindRules(RuleType.SkipsStep, active).Any(r => r.Ability.Rule.Step == step))) return false;
+            if (active.HasLost) return false;
             // What always skips it goes first, so that "skip your next ..." waits for one that would really happen.
-            if (!State.FindRules(RuleType.SkipsStep, active).Any(r => r.Ability.Rule.Step == step)) active.StepsToSkip.Remove(step);
-            return true;
+            return (step == TurnStep.Untap && State.ThisExtraTurn?.SkipsUntapStep == true) || State.FindRules(RuleType.SkipsStep, active).Any(r => r.Ability.Rule.Step == step) || active.StepsToSkip.Remove(step);
         }
 
         private void EnterStep(TurnStep step, string text = null)
@@ -318,8 +325,6 @@ namespace Commander.Core.Engine
             {
                 case TurnStep.Untap:
                     TakeTurnsPhasing(active);
-                    // What is still away has been under this player's control all the time (702.26d).
-                    foreach (var card in FindPhasedOut().Where(c => c.ControllerId == active.PlayerId)) card.SummoningSickness = false;
                     CheckDayAndNight();
                     foreach (var card in active.Battlefield.Where(c => active.StayTapped.Any(fits => fits(c)))) card.SkipsNextUntap = true;
                     active.StayTapped.Clear();
@@ -329,8 +334,6 @@ namespace Commander.Core.Engine
                     if (choosable.Count > 0 || limited.Count > 0) StartProcess(active, AskWhetherToUntap(active, choosable).Concat(ChooseWhatUntaps(active, limited)));
                     foreach (var card in active.Battlefield.ToList())
                     {
-                        card.IsNewThisTurn = card.SummoningSickness;
-                        card.SummoningSickness = false;
                         if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.IsHeldInUntapStep(active.PlayerId) && !choosable.Contains(card) && !limited.Any(l => l.Cards.Contains(card))) SetTapped(card, false);
                         card.SkipsNextUntap = false;
                     }
@@ -391,7 +394,10 @@ namespace Commander.Core.Engine
                     }
                     foreach (var attack in State.Combat.Attackers.Where(a => !a.IsBlocked).ToList())
                     {
-                        Trigger(new TriggerEvent(TriggerType.IsUnblocked) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, Moment = State.Combat });
+                        Trigger(new TriggerEvent(TriggerType.IsUnblocked)
+                        {
+                            Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, DoneTo = attack.Target.PlayerId, IsToPlaneswalker = attack.IsAtPlaneswalker, Moment = State.Combat
+                        });
                     }
                     break;
 

@@ -21,7 +21,8 @@ namespace Commander.Core.Cards
             new Rule(@"for each (?<other>other )?opponent, create (?<tapped>a tapped token|a token) that's a copy of (?<card>[^.]+?)(?: tapped and)? attacking that (?:opponent|player)(?<but>, except [^.]+)?", (p, m) =>
             {
                 var who = !m.Groups["other"].Success ? PlayerSet.Opponents : p._scope.ThatPlayer is PlayerSet not ? new PlayerSet("each other opponent", c => PlayerSet.Opponents.Find(c).Except(not.Find(c)).ToList()) : null;
-                if (who == null || p.ParseTokenCopy($"a tapped token that's a copy of {m.Groups["card"].Value}{m.Groups["but"].Value}") is not Effect create) return null;
+                if (who == null || p.ParseTokenCopy($"a tapped token that's a copy of {m.Groups["card"].Value}{m.Groups["but"].Value}") == null) return null;
+                var create = p._scope.ThoseTokens(new Amount("the number of them", c => who.Find(c).Count));
                 p._scope.Mention(CardSet.Selected);
                 p._scope.Those = CardSet.Selected;
                 return new Script(c => MiddleScripts.AttackEach(c, who, create));
@@ -155,8 +156,7 @@ namespace Commander.Core.Cards
                 p._scope.Those = CardSet.Selected;
                 return new Act(c =>
                 {
-                    var crew = c.State.History.Where(e => e.Type == TriggerType.ActivatesAbility && e.Card == c.Source && e.Item?.Ability is ActivatedAbility ability && ability.Cost.TapPower > 0)
-                        .SelectMany(e => e.Item.PaidCards.Where(o => o.Kind == CostKind.Tap)).Select(o => (Card: c.State.GetCard(o.Card.CardId), o.Card.ZoneChangeCount))
+                    var crew = FindCrewOf(c).Select(o => (Card: c.State.GetCard(o.CardId), o.ZoneChangeCount))
                         .Where(o => o.Card.Zone == ZoneType.Battlefield && o.Card.ZoneChangeCount == o.ZoneChangeCount).Select(o => o.Card.InstanceId).Distinct().ToList();
                     c.Game.MoveCards(crew, ZoneType.Exile);
                     c.Selected.Clear();
@@ -178,7 +178,11 @@ namespace Commander.Core.Cards
             {
                 if (c.Source.Zone == ZoneType.Stack) c.Game.CounterSpell(c.Source.InstanceId);
             })),
-            new Rule("exile ~ from your graveyard", (p, m) => new MoveToZone(new CardSet("it", c => new[] { c.Source }.Where(o => o.Zone == ZoneType.Graveyard && o.OwnerId == c.ControllerId)), ZoneType.Exile)),
+            new Rule("exile ~ from your graveyard", (p, m) =>
+            {
+                var it = p._scope.This;
+                return new MoveToZone(new CardSet("it", c => it.Find(c).Where(o => o.Zone == ZoneType.Graveyard && o.OwnerId == c.ControllerId)), ZoneType.Exile);
+            }),
             new Rule("that spell gains (?<one>deathtouch|lifelink)(?: and (?<two>deathtouch|lifelink))?", (p, m) => !p._scope.IsAboutCastSpell ? null : new Act(c =>
             {
                 var spell = c.Trigger?.Item == null ? null : c.State.GetCard(c.Trigger.Item.SourceCardId);
@@ -191,18 +195,10 @@ namespace Commander.Core.Cards
                     }, Duration.EndOfTurn);
                 }
             })),
-            new Rule("(?<put>(?:you may )?put an? .+? onto the battlefield(?: under your control)?) with (?<n>an?|two|three)(?: additional)? (?<type>[+-]1/[+-]1|[a-z]+) counters? on it", (p, m) =>
-            {
-                var put = p.ParseSentence(m.Groups["put"].Value);
-                if (put == null) return null;
-                p._scope.Mention(CardSet.Selected);
-                var isCount = m.Groups["n"].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase);
-                return new Script(c => MiddleScripts.PutWithCounters(c, put, m.Groups["type"].Value.ToLowerInvariant(), isCount ? 1 : WordIn(m, "n")));
-            }),
             new Rule("you may have (?<who>[^,.]+? you control) (?<does>(?:become|get|gain) .+)", (p, m) =>
             {
                 var does = p.ParseSentence($"{m.Groups["who"].Value} {m.Groups["does"].Value}");
-                return does == null ? null : new OptionalMay($"{Capitalize(m.Groups["who"].Value.Substring(0, 1))}{m.Groups["who"].Value.Substring(1)} {m.Groups["does"].Value}?", does);
+                return does == null ? null : new OptionalMay(PutAsQuestion(PlayerSet.You, m.Value.Substring("you may ".Length)), does);
             }),
             new Rule("defending player loses (?<n>#) life for each card they own in exile with an? (?<type>[a-z]+) counter on it", (p, m) =>
             {
@@ -430,7 +426,7 @@ namespace Commander.Core.Cards
                 var filter = p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "cards$", "card", Options));
                 if (filter == null) return null;
                 var search = new SearchForAmount(filter, p._scope.ThatMuch ?? Amount.ThatMany, ZoneType.Battlefield, m.Groups["tapped"].Success);
-                return m.Groups["may"].Success ? new OptionalMay("Search your library?", search) : (Effect)search;
+                return m.Groups["may"].Success ? new OptionalMay(p.AskWhether(PlayerSet.You, m.Value.Substring("you may ".Length)), search) : (Effect)search;
             }),
             new Rule("each player searches their library for up to X (?<what>[a-z ]+? cards), puts them onto the battlefield(?<tapped> tapped)?, then shuffles", (p, m) =>
             {
@@ -540,7 +536,7 @@ namespace Commander.Core.Cards
                 var then = cost == null && !isHalf ? null : p.ParseSentence(m.Groups["then"].Value);
                 if (then == null) return null;
                 var who = m.Groups["who"].Value == "opponent" ? PlayerSet.Opponents : PlayerSet.Everyone;
-                var question = Capitalize(text.Substring(0, 1)) + text.Substring(1) + "?";
+                var question = p.AskWhether(who, text);
                 return p.Then(m, new Script(c => MiddleScripts.AskWhoPays(c, who, cost, question, then)));
             }),
             new Rule(@"(?<pump>~ gets \+1/\+0 until end of turn)\. When its power becomes (?<n>\d+) this way, (?<then>.+)", (p, m) =>
@@ -554,7 +550,7 @@ namespace Commander.Core.Cards
             {
                 if (!p._scope.IsAboutCastSpell) return null;
                 var copy = new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = c => c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield ? c.Source : null };
-                return m.Groups["may"].Success ? (Effect)new OptionalMay("Copy that spell?", copy) : copy;
+                return m.Groups["may"].Success ? MayCopy(copy) : copy;
             }),
             new Rule(@"(?<before>.+? )?When(?:ever)? that creature (?<event>deals combat damage(?: to a player)?|deals damage|is dealt damage|attacks|dies) this turn, (?<then>.+)", (p, m) =>
             {
@@ -641,7 +637,7 @@ namespace Commander.Core.Cards
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 var who = p.ParsePlayers(m.Groups["who"].Value);
                 return filter == null || then == null || who == null ? null
-                    : new EachUnless(who, new[] { ($"Sacrifice a {m.Groups["what"].Value}", new Cost { Sacrifice = filter }), ($"Pay {m.Groups["n"].Value} life", new Cost { Life = int.Parse(m.Groups["n"].Value) }) }, then);
+                    : new EachUnless(who, new[] { ($"Sacrifice {Wording.One(m.Groups["what"].Value)}", new Cost { Sacrifice = filter }), ($"Pay {m.Groups["n"].Value} life", new Cost { Life = int.Parse(m.Groups["n"].Value) }) }, then);
             }),
             new Rule(@"You may choose new targets for (?<cards>target instant or sorcery spell)\. Then copy that spell and you may choose new targets for the copy\.", (p, m) => p.On(m, cards => new Script(c => MiddleScripts.RetargetAndCopy(c, cards)))),
             new Rule(@"(?<before>.+?\.) You may play lands and cast spells from among the exiled cards for as long as they remain exiled\.(?<any> If you cast a spell this way, you may spend mana as though it were mana of any (?:color|type) to cast it\.)?", (p, m) =>
@@ -662,7 +658,8 @@ namespace Commander.Core.Cards
             new Rule(@"You may have that player gain control of (?<cards>equipped creature|~) until end of turn\. If you do, untap it\.", (p, m) =>
             {
                 var (who, cards) = (p._scope.ThatPlayer, p.ParseCards(m.Groups["cards"].Value));
-                return who == null || cards == null ? null : new Conditional(new Condition("there is something to give", c => cards.Find(c).Count > 0), new OptionalMay("Let that player control it until end of turn?", new Act(c =>
+                return who == null || cards == null ? null : new Conditional(new Condition("there is something to give", c => cards.Find(c).Count > 0), new OptionalMay(
+                    new Question("Have <0> gain control of <1> until end of turn?", ("that player", (c, _) => NameOne(who, c)), ("it", (c, _) => NameAll(cards, c))), new Act(c =>
                 {
                     var (player, those) = (who.Find(c).FirstOrDefault(), cards.Find(c).ToList());
                     if (player == null || those.Count == 0) return;
@@ -681,12 +678,11 @@ namespace Commander.Core.Cards
                 var keywords = ParseKeywords(m.Groups["keywords"].Value);
                 return keywords == null ? null : new Act(c =>
                 {
-                    var those = c.Controller.Battlefield.Where(o => o.IsCreature).ToList();
-                    if (those.Count == 0) return;
-                    c.Game.AddContinuousEffect(new ContinuousEffect(those, new Modification { Keywords = keywords.ToArray() }, Duration.EndOfTurn, c.ControllerId));
+                    c.Game.AddContinuousEffect(new ContinuousEffect(c.Controller.Battlefield.Where(o => o.IsCreature).ToList(), new Modification { Keywords = keywords.ToArray() }, Duration.EndOfTurn, c.ControllerId));
+                    // What does not change creatures themselves counts for those that come later as well (611.2c).
                     c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value)
                     {
-                        Rule = new RuleChange(RuleType.BlockRestriction) { Cards = Fixed(those, "those creatures"), OtherCards = new CardFilter("other creatures") { Where = (o, _) => !o.IsToken } }
+                        Rule = new RuleChange(RuleType.BlockRestriction) { Cards = new CardFilter("creatures you control", "Creature") { Side = Side.You }, OtherCards = new CardFilter("other creatures") { Where = (o, _) => !o.IsToken } }
                     }, Duration.EndOfTurn);
                 });
             }),
@@ -773,7 +769,7 @@ namespace Commander.Core.Cards
             new Rule(@"Counter target activated or triggered ability from an? (?<what>artifact or enchantment) source\. If a permanent's ability is countered this way, destroy that permanent\.", (p, m) =>
             {
                 var types = Regex.Split(m.Groups["what"].Value, " or ").Select(Capitalize).ToList();
-                p._scope.Targets.Add(new TargetSpec("target activated or triggered ability from an artifact or enchantment source", null) { Abilities = (item, c) => types.Any(c.State.GetCard(item.SourceCardId).Effective.HasType) });
+                p._scope.Targets.Add(new TargetSpec("target activated or triggered ability from an artifact or enchantment source", null) { Abilities = (item, c) => types.Any(item.FindSource(c.State).Looks.HasType) });
                 return new Act(MiddleScripts.CounterAndDestroy);
             }),
             new Rule(@"Add (?<n>two|three|four|five|six) \{(?<mana>[WUBRG])\}\. Until end of combat, you don't lose this mana as steps end\.", (p, m) =>
@@ -815,7 +811,7 @@ namespace Commander.Core.Cards
             {
                 if (!(p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "^an? ", "")) is CardFilter filter)) return null;
                 var search = new SearchLibraryAndGraveyard(filter, ZoneType.Battlefield);
-                return m.Groups["may"].Success ? new OptionalMay("Search for " + m.Groups["what"].Value + "?", search) : (Effect)search;
+                return m.Groups["may"].Success ? new OptionalMay($"Search your library and/or graveyard for {m.Groups["what"].Value}, and put it onto the battlefield?", search) : (Effect)search;
             }),
             new Rule(@"Return up to (?<n>[a-z]+) target (?<what>[a-z]+ cards) with different names from your graveyard to the battlefield\.", (p, m) =>
             {
@@ -855,7 +851,7 @@ namespace Commander.Core.Cards
                 var mark = new object();
                 var marked = new Sequence(new Act(c => c.NoteDone(mark)), then);
                 p._scope.DoneOnce = mark;
-                return new Script(c => c.WasDone(mark) ? Enumerable.Empty<ChoiceRequest>() : LateScripts.PayLifeFor(c, x, marked));
+                return new Script(c => c.WasDone(mark) ? Enumerable.Empty<ChoiceRequest>() : LateScripts.PayLifeFor(c, x, marked, false));
             }),
         };
     }

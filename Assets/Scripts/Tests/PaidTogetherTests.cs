@@ -45,7 +45,7 @@ namespace Commander.Tests
             var ways = Begin(game, "Burst Lightning", "RCCCC");
             Assert.That(ways, Is.EqualTo(new[]
             {
-                "Normally for {R}", "Kicker ({4} more)", "Casualty (sacrifice 1 creature with power 2 or greater)", "Kicker ({4} more) + Casualty (sacrifice 1 creature with power 2 or greater)"
+                "Normally for {R}", "Kicker ({4} more)", "Casualty (sacrifice a creature with power 2 or greater)", "Kicker ({4} more) + Casualty (sacrifice a creature with power 2 or greater)"
             }));
             game.Choose(ChoiceType.CastingOption, "Kicker ({4} more) + Casualty");
             game.Say(game.Player(1).Name, "Sacrifice Ogre");
@@ -97,7 +97,7 @@ namespace Commander.Tests
             game.Put(0, Real("Anhelo, the Painter"));
             var (first, second) = (game.Put(0, Ogre), game.Put(0, Ogre));
             var hand = game.Player(0).Hand.Count;
-            Assert.That(Begin(game, "Deadly Dispute", "BC"), Is.EqualTo(new[] { "Normally for {1}{B}", "Casualty (sacrifice 1 creature with power 2 or greater)" }));
+            Assert.That(Begin(game, "Deadly Dispute", "BC"), Is.EqualTo(new[] { "Normally for {1}{B}", "Casualty (sacrifice a creature with power 2 or greater)" }));
             game.Choose(ChoiceType.CastingOption, "Casualty");
             game.Say("Sacrifice Ogre", "Sacrifice Ogre");
             Assert.That((first.Zone, second.Zone), Is.EqualTo((ZoneType.Graveyard, ZoneType.Graveyard)));
@@ -150,7 +150,7 @@ namespace Commander.Tests
             var ways = Begin(game, "Cyclonic Rift", "UCCCCCC");
             Assert.That(ways, Is.EqualTo(new[]
             {
-                "Normally for {1}{U}", "Overload {6}{U}", "Casualty (sacrifice 1 creature with power 2 or greater)", "Overload {6}{U} + Casualty (sacrifice 1 creature with power 2 or greater)"
+                "Normally for {1}{U}", "Overload {6}{U}", "Casualty (sacrifice a creature with power 2 or greater)", "Overload {6}{U} + Casualty (sacrifice a creature with power 2 or greater)"
             }));
             game.Choose(3);
             // It has no targets.
@@ -223,7 +223,7 @@ namespace Commander.Tests
                 if (card == burst)
                 {
                     Assert.That(game.Options.Where(o => o != "Cancel"), Is.EqualTo(isEscape
-                        ? new[] { "Escape for {R}, exile 3 other cards from your graveyard", "Escape + Kicker for {4}{R}, exile 3 other cards from your graveyard" }
+                        ? new[] { "Escape for {R}, exile three other cards from your graveyard", "Escape + Kicker for {4}{R}, exile three other cards from your graveyard" }
                         : from.StartsWith("Lier") ? new[] { "Flashback {R}", "Kicker ({4} more) + Flashback {R}" }
                         : new[] { "Flashback for {R}", "Flashback + Kicker for {4}{R}" }));
                     game.Choose(ChoiceType.CastingOption, "Kicker");

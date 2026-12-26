@@ -23,12 +23,7 @@ namespace Commander.Core.Cards
             var match = OwnerAndOthers.Match(text);
             if (!match.Success || !((_scope.It ?? _scope.That) is CardSet card)) return null;
             var owner = PlayerSet.OwnerOf(card);
-            var others = new PlayerSet("each other player", c =>
-            {
-                var ids = owner.Find(c).Select(o => o.PlayerId).ToList();
-                return PlayerSet.Everyone.Find(c).Where(o => !ids.Contains(o.PlayerId)).ToList();
-            });
-            var (one, two) = (ParsePredicate(owner, ToBaseVerb(match.Groups["one"].Value)), ParsePredicate(others, ToBaseVerb(match.Groups["two"].Value)));
+            var (one, two) = (ParsePredicate(owner, ToBaseVerb(match.Groups["one"].Value)), ParsePredicate(OthersThan(owner), ToBaseVerb(match.Groups["two"].Value)));
             return one == null || two == null ? null : new Sequence(one, two);
         }
 
@@ -40,7 +35,7 @@ namespace Commander.Core.Cards
                 return new Act(c => c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value) { ExtraLandPlays = c.X }, Duration.EndOfTurn));
             }),
             new Rule(@"return ~ from your graveyard to the battlefield tapped(?<attacks> and attacking)? with an? (?<type>[+-]1/[+-]1|[a-z]+) counter on it", (p, m) =>
-                p.ParseSentence($"return ~ from your graveyard to the battlefield tapped{m.Groups["attacks"].Value}") is Effect back ? EnterAs.Create(back, new AddCounters(CardSet.Selected, m.Groups["type"].Value.ToLowerInvariant(), 1)) : null),
+                p.ParseSentence($"return ~ from your graveyard to the battlefield tapped{m.Groups["attacks"].Value}") is Effect back ? EnterWith.Create(back, m.Groups["type"].Value.ToLowerInvariant(), 1) : null),
             new Rule("incubate (?<n>#) (?<times>two|three|four|five) times", (p, m) => p.With(m, n => new Repeat(WordIn(m, "times"), new Incubate(n)))),
             new Rule("copy (?<what>target [^.]*?spell) with (?<with>[^.]+?)(?<new> and (?:you )?may choose new targets for the copy)?", (p, m) =>
             {
@@ -70,8 +65,9 @@ namespace Commander.Core.Cards
             new Rule(@"(?<who>that creature's controller|its controller) may have ~ deal (?<then>\d+ damage to [^.]+)", (p, m) =>
             {
                 var card = p._scope.That ?? p._scope.It;
+                var question = p.AskWhether(PlayerSet.You, $"have ~ deal {m.Groups["then"].Value}");
                 var then = card == null ? null : p.ParseSentence("~ deals " + m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay($"Have it deal {m.Groups["then"].Value}?", then) { Who = PlayerSet.ControllerOf(card) };
+                return then == null ? null : new OptionalMay(question, then) { Who = PlayerSet.ControllerOf(card) };
             }),
             new Rule(@"~ deals (?<n>\d+|X) damage to up to one (?<to>target player or planeswalker|target creature)", (p, m) =>
             {
@@ -138,13 +134,11 @@ namespace Commander.Core.Cards
                 if (spells == null) return null;
                 var isFlash = m.Groups["how"].Value.StartsWith("as", StringComparison.OrdinalIgnoreCase);
                 return new ChangeRules(isFlash ? new[] { new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.CastAsThoughFlash) { Player = Side.You, Cards = spells, IsOnlyNext = true } } }
-                    : new[] { ZoneType.Hand, ZoneType.Command, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library }.Select(zone => new StaticAbility(m.Value)
-                    {
-                        Rule = new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = zone, ForSpells = true, IsFree = true, Cards = spells, IsOnlyNext = true, OnlyIfCastable = zone != ZoneType.Hand && zone != ZoneType.Command, OfAnyOwner = zone == ZoneType.Exile }
-                    }).ToArray(), Duration.EndOfTurn);
+                    : new RuleChange(RuleType.PlayFromZone) { Player = Side.You, ForSpells = true, IsFree = true, Cards = spells, IsOnlyNext = true }.ForEveryZone().Select(rule => new StaticAbility(m.Value) { Rule = rule }).ToArray(), Duration.EndOfTurn);
             }),
-            new Rule("destroy (?<cards>target [^.]+?) unless its controller has ~ deal damage to them equal to (?:his|her|its) power", (p, m) => p.On(m, cards => new AskPlayer(PlayerSet.ControllerOf(cards), "Take the damage, or let {0} be destroyed?",
-                new DealDamage(Amount.PowerOf(CardSet.Source), null, PlayerSet.ControllerOf(cards)), new DestroyPermanent(cards)) { About = cards, Answers = ("Take the damage", "Let it be destroyed") })),
+            new Rule("destroy (?<cards>target [^.]+?) unless its controller has ~ deal damage to them equal to (?:his|her|its) power", (p, m) => p.On(m, cards => new AskPlayer(PlayerSet.ControllerOf(cards),
+                new Question("Take <0> damage, or let <1> be destroyed?", ("the", (c, _) => Amount.PowerOf(CardSet.Source).Evaluate(c).ToString()), ("it", (c, _) => NameAll(cards, c))),
+                new DealDamage(Amount.PowerOf(CardSet.Source), null, PlayerSet.ControllerOf(cards)), new DestroyPermanent(cards)) { Answers = ("Take the damage", "Let it be destroyed") })),
             new Rule("each opponent dealt combat damage this game by a creature named (?<name>[^.]+?) loses life equal to the amount of life you gained this turn", (p, m) =>
             {
                 var name = m.Groups["name"].Value == "~" ? p._name : m.Groups["name"].Value;
@@ -217,7 +211,7 @@ namespace Commander.Core.Cards
             new Rule("copy (?<what>target activated or triggered ability) you control from another legendary source that's not a commander", (p, m) =>
             {
                 p._scope.Targets.Add(new TargetSpec(m.Value.Substring(5), null) { Abilities = (item, c) => item.ControllerId == c.ControllerId && item.SourceCardId != c.Source.InstanceId &&
-                    (item.SourceSnapshot?.Looks ?? c.State.GetCard(item.SourceCardId).Effective).HasType("Legendary") && !c.State.GetCard(item.SourceCardId).IsCommander });
+                    item.FindSource(c.State).Looks.HasType("Legendary") && !c.State.GetCard(item.SourceCardId).IsCommander });
                 var index = p._scope.Targets.Count - 1;
                 return p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, index));
             }),
@@ -248,7 +242,7 @@ namespace Commander.Core.Cards
                 return new Script(c => LateMiddleScripts.CopySpells(c, first));
             }),
             new Rule(@"You may draw cards equal to (?<x>[^.]+)\. If you do, discard that many cards\.(?<rest>.*)", (p, m) => p.ParseExpression(m.Groups["x"].Value) is Amount count
-                ? p.Then(m, new OptionalMay("Draw cards and discard as many?", new Sequence(new DrawCards(PlayerSet.You, count), new DiscardCards(PlayerSet.You, count)))) : null),
+                ? p.Then(m, new OptionalMay(new Question("Draw <0> and then discard as many?", ("cards", (c, _) => Wording.Count(count.Evaluate(c), "card"))), new Sequence(new DrawCards(PlayerSet.You, count), new DiscardCards(PlayerSet.You, count)))) : null),
             new Rule(@"You may (?<first>[^.]+)\. If you don't, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
                 var first = p.ParseSentence("you may " + m.Groups["first"].Value) ?? (m.Groups["first"].Value == "cast it" && p._scope.It != null ? new CastNow(p._scope.It) { IsFree = false } : null);
@@ -269,7 +263,7 @@ namespace Commander.Core.Cards
                 var (one, two) = (p.ParseSentence(m.Groups["one"].Value), p.ParseSentence(m.Groups["two"].Value));
                 return one == null || two == null ? null : new Script(c => LateMiddleScripts.WatchNextTurn(c, m.Value, one, two));
             }),
-            new Rule(@"(?<who>That opponent|They) may pay (?<mana>\{X\}, where X is (?<x>[^.]+)|MANA)\. If they don't, (?:they can't attack (?<you>you)|creatures they control can't attack (?<what>[A-Z][a-z]+s you control)) this (?:combat|turn)\.", (p, m) =>
+            new Rule(@"(?<who>That opponent|They) may pay (?<mana>\{X\}, where X is (?<x>[^.]+)|MANA)\. If they don't, (?:they can't attack (?<you>you)|creatures they control can't attack (?<what>[A-Z][a-z]+s you control)) this (?:(?<combat>combat)|turn)\.", (p, m) =>
             {
                 var who = p._scope.ThatPlayer;
                 var x = m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : null;
@@ -279,11 +273,12 @@ namespace Commander.Core.Cards
                 {
                     var ids = who.Find(c).Select(o => o.PlayerId).ToList();
                     var you = c.ControllerId;
+                    int? combat = m.Groups["combat"].Success ? c.State.CombatsThisTurn : (int?)null;
                     c.Game.AddRule(c.Source, you, new StaticAbility(m.Value)
                     {
                         Rule = new RuleChange(RuleType.AttackBan)
                         {
-                            Player = Side.Any, Forbids = (state, attacker, target, _) => ids.Contains(attacker.ControllerId) && (filter == null ? target.PlayerId == you
+                            Player = Side.Any, Forbids = (state, attacker, target, _) => ids.Contains(attacker.ControllerId) && (combat == null || state.CombatsThisTurn == combat) && (filter == null ? target.PlayerId == you
                                 : target.CardId is int id && state.TryGetCard(id, out var card) && card.ControllerId == you && filter.Matches(card, new EffectContext(state, c.Source, you)))
                         }
                     }, Duration.EndOfTurn);

@@ -40,7 +40,7 @@ namespace Commander.Core.Cards
                 var types = m.Groups["look"].Value.Split(' ').Select(ParseType).ToArray();
                 if (types.Contains(null) || ParseAbilityList(m.Groups["all"].Value) is not CardBehavior abilities) return null;
                 var change = new Modification { Name = m.Groups["name"].Value, ReplacesTypes = true, AddTypes = types, RemovesAbilities = true, Abilities = abilities };
-                return new OptionalMay($"Have it become {m.Groups["name"].Value}?", new Act(c =>
+                return new OptionalMay($"Have ~ become {m.Groups["name"].Value}?", new Act(c =>
                 {
                     if (c.IsSourceStillThere) c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, change, Duration.Permanent, c.ControllerId));
                 }) { Needs = c => c.IsSourceStillThere });
@@ -54,7 +54,7 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Put the top (?<n>[a-z]+) cards of (?<whose>that player|target player|target opponent)'s library onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) =>
                 ParseWord(m.Groups["n"].Value) is var count && count > 0 && p.ParsePlayers(m.Groups["whose"].Value) is PlayerSet who && FaceDown.FindFace(m.Groups["look"].Value) is int face
-                    ? new Script(c => SeldomLine.EnterAsStrangers(c, who.Find(c).SelectMany(o => o.Library.Take(count)).ToList(), face, false)) : null),
+                    ? new Script(c => SeldomLine.EnterAsStrangers(c, who.Find(c).SelectMany(o => o.Library.Take(count)).ToList(), face)) : null),
             new Rule(@"(?<first>Look at the top .+?)\. When you put one or more (?<what>[A-Za-z]+) onto the battlefield this way, you may attach one of them to (?<to>an? [^.,]+)\.", (p, m) =>
             {
                 var (first, what, to) = (p.ParseEffect(m.Groups["first"].Value + "."), p.ParsePermanents(m.Groups["what"].Value), p.ParsePermanents(Regex.Replace(m.Groups["to"].Value, "^an? ", "")));

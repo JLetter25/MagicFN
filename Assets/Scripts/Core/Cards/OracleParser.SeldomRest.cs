@@ -44,7 +44,7 @@ namespace Commander.Core.Cards
             var match = GrownByYou.Match(text);
             if (match.Success)
             {
-                conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && e.CounterType == CounterType.PlusOnePlusOne && e.Card == card && (e.DoneBy ?? e.PlayerId) == c.ControllerId));
+                conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.CounterPlaced && e.CounterType == CounterType.PlusOnePlusOne && e.IsAbout(card) && (e.DoneBy ?? e.PlayerId) == c.ControllerId));
                 text = match.Groups["noun"].Value;
                 return true;
             }
@@ -211,7 +211,7 @@ namespace Commander.Core.Cards
             new Rule(@"For each player, search that player's library for a nonland card and exile it, then that player shuffles\. You may cast those cards without paying their mana costs\.", (p, m) =>
                 new Sequence(new Script(SeldomRest.SearchEveryLibrary), new CastNow(CardSet.Selected) { IsAnyNumber = true })),
             new Rule(@"Put all creature cards exiled with ~ onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) => FaceDown.FindFace(m.Groups["look"].Value) is int face
-                ? new Script(c => SeldomLine.EnterAsStrangers(c, CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile && o.Face.IsCreature).ToList(), face, false)) : null),
+                ? new Script(c => SeldomLine.EnterAsStrangers(c, CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile && o.Face.IsCreature).ToList(), face)) : null),
             new Rule(@"You may put the exiled card onto the battlefield if it's an? (?<what>[a-z]+) card\. If you don't put it onto the battlefield, put it into its owner's hand\.", (p, m) =>
                 ParseType(m.Groups["what"].Value) is string type ? new Script(c => SeldomRest.EnterOrTake(c, type)) : null)
         };
@@ -303,12 +303,12 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var isCreature = match.Groups["creature"].Success;
-                _scope.Mention(DamageSource);
+                _scope.Mention(CardSet.TriggerSource);
                 _scope.ThatMuch = Amount.FromTrigger;
-                _scope.ThatPlayer = new PlayerSet("that source's controller", c => c.Trigger?.Source == null ? Array.Empty<PlayerState>() : new[] { c.State.GetPlayer(c.Trigger.Source.ControllerId) });
+                _scope.ThatPlayer = MiddleScripts.ControllerOfSource;
                 return One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Source)
                 {
-                    IsForEachSource = true, Fits = (e, c) => e.Source != null && (isCreature ? e.IsCombatDamage && e.Source.IsCreature : e.Source.ControllerId != c.ControllerId)
+                    IsForEachSource = true, Fits = (e, c) => e.SourceThen != null && (isCreature ? e.IsCombatDamage && e.SourceThen.Looks.HasType("Creature") : e.SourceThen.ControllerId != c.ControllerId)
                 });
             }
             match = GetsAttached.Match(text);

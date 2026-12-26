@@ -41,7 +41,7 @@ namespace Commander.Core.Effects
                     yield return ask;
                     if (ask.Value == 0)
                     {
-                        context.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, count);
+                        context.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, count, player.PlayerId);
                         continue;
                     }
                 }

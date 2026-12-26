@@ -59,7 +59,7 @@ namespace Commander.Core.Effects
         /// <param name="isAny">For "if a player does": what follows happens once, and not for each of them.</param>
         /// <param name="isOnce">Whether it can only be done once, so that nobody else is asked after that.</param>
         /// <param name="yes">What happens, or null if it is a cost.</param>
-        public static IEnumerable<ChoiceRequest> LetThem(EffectContext c, PlayerSet who, bool isAny, bool isOnce, string question, Effect yes, Cost cost, Effect then, Effect otherwise)
+        public static IEnumerable<ChoiceRequest> LetThem(EffectContext c, PlayerSet who, bool isAny, bool isOnce, Question question, Effect yes, Cost cost, Effect then, Effect otherwise)
         {
             var before = c.DecidingPlayerId;
             var (doing, payments, players) = (new List<PlayerState>(), new List<Outcome>(), who.Find(c));
@@ -69,14 +69,14 @@ namespace Commander.Core.Effects
                 if (cost != null)
                 {
                     var payment = new Outcome { IsHeld = true };
-                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), question, c.Source, payment)) yield return request;
+                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), question.For(c, player), c.Source, payment)) yield return request;
                     if (!payment.IsSuccess) continue;
                     payments.Add(payment);
                 }
                 else
                 {
                     // "Take 3 damage?" is easier to answer than "have it deal that much damage to you?".
-                    var words = yes?.DescribeForDeciding(c) is string shorter ? shorter + "?" : question.Replace("~", c.Source.Name);
+                    var words = yes?.DescribeForDeciding(c) is string shorter ? shorter + "?" : question.For(c, player);
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: {words}", c.Source.InstanceId);
                     yield return ask;
                     if (players.Count > 1) c.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {c.Source.Name}.");
@@ -329,10 +329,11 @@ namespace Commander.Core.Effects
 
         /// <summary>Copies cards that are in exile, and lets the controller cast the copies.</summary>
         /// <param name="pay">What a copy costs instead, or null.</param>
-        public static IEnumerable<ChoiceRequest> CastCopies(EffectContext c, CardSet cards, bool isFree, ManaCost pay)
+        /// <param name="isForced">For "Cast the copies if able".</param>
+        public static IEnumerable<ChoiceRequest> CastCopies(EffectContext c, CardSet cards, bool isFree, ManaCost pay, bool isForced = false)
         {
             var copies = cards.Find(c).Where(o => o.Zone == ZoneType.Exile).Select(o => c.Game.CopyCard(o.InstanceId, c.ControllerId)).ToList();
-            foreach (var request in new CastNow(new CardSet("the copies", _ => copies)) { IsAnyNumber = true, IsFree = isFree, InsteadOfMana = pay }.Run(c)) yield return request;
+            foreach (var request in new CastNow(new CardSet("the copies", _ => copies)) { IsAnyNumber = true, IsFree = isFree, InsteadOfMana = pay, IsForced = isForced }.Run(c)) yield return request;
             foreach (var copy in copies.Where(o => o.Zone == ZoneType.Exile && !c.State.StrayTokens.Contains(o))) c.State.StrayTokens.Add(copy);
         }
     }

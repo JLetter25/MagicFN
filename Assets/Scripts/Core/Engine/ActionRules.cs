@@ -97,6 +97,17 @@ namespace Commander.Core.Engine
                 : "Only an opponent, an opponent's planeswalker or a battle that an opponent protects can be attacked.";
         }
 
+        /// <summary>
+        /// Whether an attack is on a player or on a permanent of that player, for "can't attack you or planeswalkers you control". A battle is no planeswalker, and
+        /// it belongs to whoever controls it and not to its protector.
+        /// </summary>
+        /// <param name="state">The game.</param>
+        /// <param name="target">What is attacked.</param>
+        /// <param name="playerId">The player.</param>
+        /// <param name="type">Which permanents, or null for all.</param>
+        internal static bool IsAttackOn(GameState state, GameTarget target, int playerId, string type = "Planeswalker") => target.PlayerId is int attacked ? attacked == playerId
+            : target.CardId is int id && state.TryGetCard(id, out var card) && card.ControllerId == playerId && (type == null || card.Effective.HasType(type));
+
         /// <summary>For "can't attack its owner" and "can't be attacked".</summary>
         private static bool IsAttackBanned(GameState state, CardInstance attacker, GameTarget target, int defenderId) => state.FindRules(RuleType.AttackBan).Any(r =>
         {
@@ -691,11 +702,15 @@ namespace Commander.Core.Engine
             });
         }
 
+        /// <summary>Whether this means both halves of a split card, which can only be cast together from the player's own hand (702.102a).</summary>
+        internal static bool IsFusedElsewhere(PlayerState player, CardInstance card, int faceIndex) =>
+            faceIndex > 0 && faceIndex == card.Definition.CardFaces.Length && (card.Zone != ZoneType.Hand || card.OwnerId != player.PlayerId);
+
         private static string GetCastError(GameState state, PlayerState player, CastSpell action)
         {
             if (!state.TryGetCard(action.CardId, out var card)) return "That card is gone.";
             if (!card.PlayableFaces.Contains(action.FaceIndex)) return "That side of the card cannot be cast.";
-            if (action.FaceIndex == card.Definition.CardFaces.Length && action.FaceIndex > 0 && (card.Zone != ZoneType.Hand || card.OwnerId != player.PlayerId)) return "Only cards in your hand can be fused.";
+            if (IsFusedElsewhere(player, card, action.FaceIndex)) return "Only cards in your hand can be fused.";
 
             var face = card.GetFace(action.FaceIndex);
             if (!IsCastableByItself(player, card) && !HasGivenFlashback(state, player, card) && !FindPermissions(state, player, card, face).Any(p => p.ForSpells))
@@ -798,16 +813,15 @@ namespace Commander.Core.Engine
             // Another cost for what can be cast from there anyway. Only one such cost can be paid, so not for what already has one.
             bool IsUsual(PlayPermission p) => p.ForSpells && !p.IsInstead;
             var usual = own.Where(IsUsual).Concat(rules.Where(r => !r.Ability.Rule.OnlyIfCastable).Select(r => PermitBy(player, r, card)).Where(IsUsual)).ToList();
-            if (IsCastableByItself(player, card)) usual.Add(null);
+            if (card.Zone == ZoneType.Graveyard)
+            {
+                usual.AddRange(FindOptions(state, player, card, face, true).Where(o => !o.IsInstead)
+                    .Select(o => new PlayPermission { PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, Extra = o.Extra, ExilesAfterwards = !o.StaysAfterwards }));
+            }
+            else if (IsCastableByItself(player, card)) usual.Add(null);
             foreach (var active in rules.Where(r => r.Ability.Rule.OnlyIfCastable))
             {
-                foreach (var from in usual.GroupBy(p => p?.Extra?.Text ?? "").Select(g => g.First()))
-                {
-                    var free = PermitBy(player, active, card);
-                    (free.ExilesAfterwards, free.Extra, free.Gift) = (from?.ExilesAfterwards == true, from?.Extra, from?.Gift);
-                    free.AlsoUses = from;
-                    yield return free;
-                }
+                foreach (var from in usual.GroupBy(p => p?.Extra?.Text ?? "").Select(g => g.First())) yield return PermitBy(player, active, card).For(from);
             }
         }
 
@@ -1058,7 +1072,7 @@ namespace Commander.Core.Engine
                 (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Ability.Rule.OnlyAbilities?.Invoke(ability) != false && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (card.CountUses(ability) > CountMoreUses(state, card, ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
-            if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
+            if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return Wording.FindLimit(ability.Text) ?? $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
             if (state.IsPaying && ability.NeedsPriority) return $"{card.Name} can only be used when you could cast an instant, and not to pay for something.";
             return GetNeededError(state, player, card, ability.Cost.TapsSource, ability.Cost.TakesSource);
         }

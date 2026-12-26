@@ -1021,10 +1021,7 @@ namespace Commander.Tests
             game.Put(0, Real("Sarinth Steelseeker"));
             var land = game.PutOnTop(0, Forest);
             game.Resolve(0, Artifact("Stone"), "C");
-            while (game.State.PendingChoice == null) game.Pass();
-            game.Choose(1);
-            game.Choose(0);
-            AnswerAll(game);
+            game.ResolveStack("Put it into your graveyard");
             Assert.That(land.Zone, Is.EqualTo(ZoneType.Graveyard));
         }
 

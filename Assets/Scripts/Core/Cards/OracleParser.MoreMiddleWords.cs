@@ -532,7 +532,7 @@ namespace Commander.Core.Cards
                 c.State.History.Count(e => e.Type == TriggerType.Mills && Equals(e.Moment, c.Trigger?.Moment) && e.Snapshot?.Looks.HasType("Land") != true))),
             new Reading<Amount>("the sacrificed (?:enchantment|land|token|vehicle|equipment)'s (?<stat>power|toughness|mana value)", (p, m) => p._scope.Sacrificed == null ? null
                 : m.Groups["stat"].Value == "power" ? Amount.PowerOf(p._scope.Sacrificed) : m.Groups["stat"].Value == "toughness" ? Amount.ToughnessOf(p._scope.Sacrificed) : Amount.ManaValueOf(p._scope.Sacrificed)),
-            new Reading<Amount>("the amount of damage dealt to (?:it|~) this turn", (p, m) => new Amount(m.Value, c => c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage && e.Card == c.Source).Sum(e => e.Amount))),
+            new Reading<Amount>("the amount of damage dealt to (?:it|~) this turn", (p, m) => new Amount(m.Value, c => c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage && c.HappenedToSource(e)).Sum(e => e.Amount))),
             new Reading<Amount>("the (?:amount of )?damage dealt to (?<who>target opponent|that player) this turn", (p, m) =>
             {
                 var who = p.ParsePlayers(m.Groups["who"].Value);
@@ -604,7 +604,7 @@ namespace Commander.Core.Cards
                 IsOncePerMoment = true, Fits = (e, c) => e.Item != null && e.Item.Ability is ActivatedAbility
             })),
             new Reading<List<TriggerCondition>>("(?<who>~|enchanted creature|equipped creature) becomes tapped for the first time during each of your turns", (p, m) => Demand(p.ParseEvent($"{m.Groups["who"].Value} becomes tapped"), (e, c) =>
-                c.State.ActivePlayerId == c.ControllerId && c.State.History.Count(h => h.Type == TriggerType.BecomesTapped && h.Card == e.Card) <= 1)),
+                c.State.ActivePlayerId == c.ControllerId && c.State.History.Count(h => h.Type == TriggerType.BecomesTapped && h.IsAboutSame(e)) <= 1)),
             new Reading<List<TriggerCondition>>("one or more (?<what>.+? (?:you control|an opponent controls)) deal combat damage to one or more of your opponents", (p, m) =>
             {
                 var filter = p.ParsePermanents(m.Groups["what"].Value);
@@ -618,7 +618,7 @@ namespace Commander.Core.Cards
                 var when = p.ParseEvent($"one or more {m.Groups["what"].Value} you control attack");
                 var filter = p.ParsePermanents($"{m.Groups["what"].Value} you control");
                 if (when == null || filter == null) return null;
-                p._scope.ThatMuch = new Amount("that many", c => c.State.History.Count(e => e.Type == TriggerType.Attacks && Equals(e.Moment, c.Trigger?.Moment) && filter.Matches(e.Card, c)));
+                p._scope.ThatMuch = CountTogether(TriggerType.Attacks, filter);
                 return when;
             }),
             new Reading<List<TriggerCondition>>("~ is put into your graveyard from your library", (p, m) => One(new TriggerCondition(TriggerType.PutIntoGraveyard, TriggerSubject.Source) { Fits = (e, _) => e.CameFrom == ZoneType.Library })),

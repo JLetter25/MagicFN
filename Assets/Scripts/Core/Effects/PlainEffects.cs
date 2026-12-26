@@ -52,8 +52,7 @@ namespace Commander.Core.Effects
         /// <summary>"You may pay any amount of life. If you do, draw that many cards."</summary>
         public static IEnumerable<ChoiceRequest> PayLifeToDraw(EffectContext c)
         {
-            // Nobody can draw more cards than there are, so more life would only be lost.
-            var most = Math.Min(c.Controller.Life, c.Controller.Library.Count);
+            var most = c.Controller.Life;
             if (most <= 0 || !c.Game.CouldPay(c.ControllerId, new Cost { Life = 1 }, c.Source)) yield break;
             var ask = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how much life do you pay?",
                 Enumerable.Range(0, most + 1).Select(n => new ChoiceOption(n == 0 ? "Pay nothing" : $"Pay {n} life", value: n)), c.Source.InstanceId);
@@ -94,8 +93,8 @@ namespace Commander.Core.Effects
             var moved = cards.Recall(c).Where(o => !there.Contains(o) && !o.HasLeftGame && c.MovedCards.Any(m => m.Card.CardId == o.InstanceId && m.To == o.Zone && m.Card.ZoneChangeCount == o.ZoneChangeCount - 1)).ToList();
             foreach (var card in there.Concat(moved))
             {
-                // Something without another face stays where it is (712.14b).
-                if (card.Definition.CardFaces.Length < 2) continue;
+                // Something without another side stays where it is (712.11a).
+                if (!card.IsDoubleFaced) continue;
                 foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, isYours ? c.ControllerId : card.OwnerId, isTapped, 1)) yield return request;
             }
         }

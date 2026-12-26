@@ -48,14 +48,14 @@ namespace Commander.Core.Effects
         {
             if (one == null || two == null || one == two) return;
             var (first, second) = (one.Life, two.Life);
-            if (first == second) return;
-            // If one of them could not get the other number, nothing happens (119.7 and 119.8).
-            var (gains, loses) = first < second ? (one, two) : (two, one);
-            if (c.State.FindRules(RuleType.LifeCannotChange, one).Concat(c.State.FindRules(RuleType.LifeCannotChange, two)).Any()) return;
-            if (!c.State.CanGainLife(gains) || c.State.FindRules(RuleType.CannotLoseLife, loses).Any()) return;
+            if (first == second || !CanLifeBecome(c, one, second) || !CanLifeBecome(c, two, first)) return;
             c.Game.ChangeLife(one.PlayerId, second - first);
             c.Game.ChangeLife(two.PlayerId, first - second);
         }
+
+        /// <summary>For an exchange: if a player could not get to the other number, nothing happens at all (119.7 and 119.8).</summary>
+        public static bool CanLifeBecome(EffectContext c, PlayerState player, int life) => life == player.Life ||
+            (!c.State.FindRules(RuleType.LifeCannotChange, player).Any() && (life > player.Life ? c.State.CanGainLife(player) : !c.State.FindRules(RuleType.CannotLoseLife, player).Any()));
 
         /// <summary>"Attach any number of Equipment you control to it."</summary>
         public static IEnumerable<ChoiceRequest> AttachAny(EffectContext c, CardFilter filter, CardSet to)

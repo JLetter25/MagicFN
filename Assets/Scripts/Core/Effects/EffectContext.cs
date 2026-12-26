@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
 using Commander.Core.Models;
@@ -42,6 +43,7 @@ namespace Commander.Core.Effects
             NotedCard = card.NotedCard;
             NotedWords = card.NotedWords.ToList();
             Attacks = card.AttackTarget;
+            BlockedIds = card.Game.Combat?.FindBlockedBy(card.InstanceId).Select(a => a.CardId).ToList() ?? (IReadOnlyList<int>)Array.Empty<int>();
             IsSaddled = card.IsSaddled;
             SaddledBy = card.SaddledBy.ToList();
             IsMonstrous = card.IsMonstrous;
@@ -101,6 +103,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For ninjutsu: whom it was attacking, or None.</summary>
         internal GameTarget Attacks { get; }
+
+        /// <summary>The attackers that it was blocking.</summary>
+        internal IReadOnlyList<int> BlockedIds { get; }
         internal IReadOnlyList<string> Keywords { get; }
 
         /// <summary>For a permanent that left the battlefield: the Auras and Equipment on it then, and who controlled them.</summary>
@@ -229,11 +234,10 @@ namespace Commander.Core.Effects
         internal void SetTrigger(TriggerEvent happened)
         {
             Trigger = happened;
+            if (happened?.SourceThen != null) _snapshots[happened.SourceThen.CardId] = happened.SourceThen;
             if (happened?.Snapshot == null) return;
             _snapshots[happened.Snapshot.CardId] = happened.Snapshot;
-            // These abilities remember the card as it was right before the event moved it.
-            var isMoved = happened.Type == TriggerType.Dies || happened.Type == TriggerType.LeavesBattlefield || happened.Type == TriggerType.Sacrificed;
-            IsTriggerCardStillThere = happened.Card.ZoneChangeCount == happened.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0) || IsStillDiscarded(happened);
+            IsTriggerCardStillThere = happened.IsCardStillThere || IsStillDiscarded(happened);
         }
 
         /// <summary>Whether a discarded card is still where it went, also after its owner did not cast it for its madness cost (400.7k).</summary>
@@ -382,6 +386,9 @@ namespace Commander.Core.Effects
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
 
+        /// <summary>The amounts that do not change any more while this resolves. See <see cref="Amount.Once"/>.</summary>
+        internal Dictionary<Amount, int> Settled { get; } = new Dictionary<Amount, int>();
+
         /// <summary>Damage that was prevented, while what else happens then is done. "That source" is what would have dealt it.</summary>
         internal DamagePart Prevented { get; set; }
         internal int PreventedAmount { get; set; }
@@ -394,6 +401,9 @@ namespace Commander.Core.Effects
 
         /// <summary>How much excess damage there was in this game before this spell or ability began to resolve.</summary>
         internal int ExcessBefore { get; }
+
+        /// <summary>For "for each flip you won": which of the coins that were flipped last were won.</summary>
+        internal IReadOnlyList<bool> Flips { get; set; } = Array.Empty<bool>();
 
         /// <summary>What the dice of this effect show.</summary>
         internal IReadOnlyList<int> DieResults { get; set; } = Array.Empty<int>();
@@ -447,6 +457,13 @@ namespace Commander.Core.Effects
         internal bool IsSourceSaddled => IsSourceStillThere ? Source.IsSaddled : Remember(Source).IsSaddled;
         internal bool IsSourceMonstrous => IsSourceStillThere ? Source.IsMonstrous : Remember(Source).IsMonstrous;
         internal bool IsSourceTapped => IsSourceStillThere ? Source.IsTapped : Remember(Source).IsTapped;
+        /// <summary>"The player or planeswalker it's attacking", also after it has left combat. None when it attacks a battle.</summary>
+        internal GameTarget FindAttacked(CardInstance attacker)
+        {
+            var target = Remember(attacker).Attacks;
+            return target.CardId is int id && !(State.GetCard(id) is CardInstance card && card.Zone == ZoneType.Battlefield && card.Effective.HasType("Planeswalker")) ? GameTarget.None : target;
+        }
+
         internal bool IsSourceAttacking => IsSourceStillThere ? State.Combat?.Attackers.Any(a => a.CardId == Source.InstanceId) == true : !Remember(Source).Attacks.Equals(GameTarget.None);
 
         /// <summary>Whether the source is equipped or enchanted, or was when it left the battlefield.</summary>
@@ -476,6 +493,15 @@ namespace Commander.Core.Effects
             return snapshot == null || snapshot.ZoneChangeCount == card.ZoneChangeCount ? new CardSnapshot(card)
                 : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
         }
+
+        /// <summary>For "it was dealt damage this turn": whether that happened to the card as it is, or as it was when it left, and not before it was there (400.7).</summary>
+        internal bool HappenedTo(CardInstance card, TriggerEvent happened) => happened.Card == card && happened.Snapshot != null &&
+            (happened.Snapshot.ZoneChangeCount == Remember(card).ZoneChangeCount || (Trigger?.Card == card && Trigger.Snapshot?.ZoneChangeCount == happened.Snapshot.ZoneChangeCount));
+
+        internal bool HappenedToSource(TriggerEvent happened) => HappenedTo(Source, happened);
+
+        /// <summary>For "dealt damage by this creature this turn": whether it was this very object that did it (400.7).</summary>
+        internal bool WasDoneBySource(TriggerEvent happened) => happened.Source == Source && happened.SourceThen?.ZoneChangeCount == Remember(Source).ZoneChangeCount;
 
         /// <summary>
         /// After cards were put onto the battlefield: "that creature's toughness" is about what entered, but "that card's mana value"
@@ -524,5 +550,34 @@ namespace Commander.Core.Effects
         }
 
         public PlayerState Controller => State.GetPlayer(ControllerId);
+
+        /// <summary>What stands for the player whose card it is in a question to somebody else.</summary>
+        internal const string ControllerMark = "<controller>";
+
+        /// <summary>
+        /// Puts names into a question that was written while the card was read. What was targeted was chosen before, so its name says more than
+        /// "target creature". An ability in quotation marks belongs to something else, which does not have the name of this card.
+        /// </summary>
+        /// <param name="question">The question.</param>
+        /// <param name="reword">What was done to the words of the question before, or null for nothing.</param>
+        internal string FillIn(string question, Func<string, string> reword = null)
+        {
+            var owner = question.StartsWith("Create", StringComparison.OrdinalIgnoreCase) ? "this token" : "this creature";
+            question = Regex.Replace(question, "\"[^\"]*\"", quoted => quoted.Value.Replace("~", owner));
+            question = question.Replace("~", Source.Name).Replace(ControllerMark, Controller.Name).Replace("the permanent named ", "");
+            var from = 0;
+            for (var i = 0; Item != null && i < Item.TargetSpecs.Count && i < Item.Targets.Count; i++)
+            {
+                if (Item.Targets[i].IsNone) continue;
+                var text = Item.TargetSpecs[i].Text.Replace("~", Source.Name);
+                var either = Regex.Escape(text) + (reword == null ? "" : "|" + Regex.Escape(reword(text)));
+                var words = new Regex($@"(?:\b(?:another|a second|up to one(?: other)?) )?\b(?:{either})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Match(question, from);
+                if (!words.Success) continue;
+                var name = State.NameOf(Item.Targets[i]);
+                question = question.Substring(0, words.Index) + name + question.Substring(words.Index + words.Length);
+                from = words.Index + name.Length;
+            }
+            return question;
+        }
     }
 }

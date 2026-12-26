@@ -169,7 +169,7 @@ namespace Commander.Core.Cards
                 };
             }),
             new StaticRule("each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled by that opponent", (p, m) => p._behavior.ChoosesTypeFrom != Directions.Both ? null
-                : Only(m, new RuleChange(RuleType.AttackBan) { Player = Side.Any, ForbidsBySource = (source, state, attacker, _, defenderId) => source.ChosenType != null && defenderId != Directions.FindNearest(state, attacker.ControllerId, source.ChosenType) })),
+                : Only(m, new RuleChange(RuleType.AttackBan) { Player = Side.Any, ForbidsBySource = (source, state, attacker, target, _) => source.ChosenType != null && !ActionRules.IsAttackOn(state, target, Directions.FindNearest(state, attacker.ControllerId, source.ChosenType)) })),
             new StaticRule(@"if you would lose the game, instead exile ~ and your life total becomes (?<n>\d+)", (p, m) => Only(m, new RuleChange(RuleType.InsteadOfLosing) { Player = Side.You, Number = int.Parse(m.Groups["n"].Value) })),
             new StaticRule("you draw a card during each opponent's draw step", (p, m) => Only(m, new RuleChange(RuleType.DrawsInOtherTurns) { Player = Side.You })),
             new StaticRule("(?<what>(?:[a-z]+ )?(?:lands|creatures|permanents|artifacts) you control) enter tapped", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter

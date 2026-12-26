@@ -551,7 +551,12 @@ namespace Commander.Core.Engine
                     State.CommanderMoves.RemoveAt(0);
                     var moving = State.GetCard(move.CardId);
                     if (optionIndex == 0) MoveCard(moving, ZoneType.Command, text: $"{moving.Name} goes to the command zone instead.");
-                    else MoveCard(moving, move.Destination, move.ToBottom);
+                    // The commander among the cards of a merged permanent is there already.
+                    else if (moving.Zone != move.Destination)
+                    {
+                        MoveCard(moving, move.Destination, move.ToBottom);
+                        if (move.IsShuffled) MixIn(moving);
+                    }
                     break;
             }
         }

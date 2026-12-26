@@ -275,7 +275,7 @@ namespace Commander.Core.Cards
         {
             var paid = Regex.Match(text, @"^the (?<cost>(?:\{[^}]+\})+) cost was paid$", Options);
             if (paid.Success && _behavior.CastingOptions.Any(o => o.Name == "Alternative cost" && o.InsteadOfMana?.Text == paid.Groups["cost"].Value)) return Condition.CastWith("Alternative cost");
-            if (Regex.IsMatch(text, "^(?:~|this spell) was cast from your hand$", Options)) return new Condition(text, c => c.Item?.CastFrom == ZoneType.Hand);
+            if (Regex.IsMatch(text, "^(?:~|this spell) was cast from your hand$", Options)) return new Condition(text, c => c.Item?.IsFromHandOf(c.ControllerId) == true);
             if (Regex.IsMatch(text, "^the sacrificed (?:permanent|creature) was a commander$", Options)) return new Condition(text, c => CardSet.Sacrificed.Recall(c).Any(o => o.IsCommander));
             if (Regex.IsMatch(text, "^(?:~|it) entered this turn$", Options) && _scope.This?.Text == CardSet.Source.Text) return new Condition(text, c => c.Source.Zone == ZoneType.Battlefield && c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == c.Source));
             if (Regex.IsMatch(text, "^enchanted creature is attacking alone$", Options))

@@ -261,7 +261,7 @@ namespace Commander.Core.Engine
         /// <summary>What is added to the generic mana, or taken off it, with this value of X.</summary>
         private int FindExtra(int x)
         {
-            var generic = Mana.Generic + x * Mana.XCount;
+            var generic = Mana.FindGeneric(x);
             var extra = ExtraGeneric + _extraByManaValue.Where(c => c.Spells(x)).Sum(c => c.More);
             return _leavesOneMana && generic > 0 && Mana.ManaValue == Mana.Generic ? Math.Max(extra, 1 - generic) : extra;
         }
@@ -347,10 +347,10 @@ namespace Commander.Core.Engine
         /// the rest of the spell. Null without a limit, as for convoke.
         /// </summary>
         public int? FindMostTapHelpers(int x) => HasKeyword(Keyword.Convoke) || HasKeyword(Keyword.Improvise) || !Costs.Any(c => c.IsWaterbend) ? (int?)null
-            : Costs.Where(c => c.IsWaterbend).Sum(c => c.Mana.Generic + x * c.Mana.XCount);
+            : Costs.Where(c => c.IsWaterbend).Sum(c => c.Mana.FindGeneric(x));
 
         /// <summary>The generic mana in the cost with the choices so far.</summary>
-        public int GenericMana => Math.Max(0, Mana.Generic + X * Mana.XCount + FindExtra(X));
+        public int GenericMana => Math.Max(0, Mana.FindGeneric(X) + FindExtra(X));
 
         /// <summary>Whether the mana can be paid with the choices so far.</summary>
         public bool CanPayNow => CanPayMana(GetTerms(X, PhyrexianPaidWithLife));
@@ -631,7 +631,7 @@ namespace Commander.Core.Engine
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();
             var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player) : Player.ManaPool.Total;
             if (Mana.XCount > 0) available += FindHelpers().Select(h => h.Card).Distinct().Count();
-            var x = Mana.XCount == 0 ? 0 : available / Mana.XCount + Math.Max(0, -ExtraGeneric) + _extraByManaValue.Sum(c => Math.Max(0, -c.More));
+            var x = Mana.XCount == 0 ? 0 : (available + Mana.LessForX) / Mana.XCount + Math.Max(0, -ExtraGeneric) + _extraByManaValue.Sum(c => Math.Max(0, -c.More));
             while (x > 0 && !GetPhyrexianChoices(x).Any()) x--;
             return x;
         }
@@ -683,7 +683,7 @@ namespace Commander.Core.Engine
             var extra = FindExtra(x);
             if (Face == null || IsOnlyPayment) return extra;
             var least = State.FindRules(RuleType.LeastSpellCost, Player).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(0).Max();
-            var generic = Mana.Generic + x * Mana.XCount + extra;
+            var generic = Mana.FindGeneric(x) + extra;
             var missing = least - (Mana.ManaValue - Mana.Generic - phyrexianPaidWithLife + Math.Max(0, generic));
             return missing <= 0 ? extra : extra + missing + Math.Max(0, -generic);
         }

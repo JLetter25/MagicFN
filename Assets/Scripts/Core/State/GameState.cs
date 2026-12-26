@@ -487,6 +487,9 @@ namespace Commander.Core.State
         public int CardId { get; }
         public ZoneType Destination { get; }
         public bool ToBottom { get; }
+
+        /// <summary>Whether its owner's library has been shuffled meanwhile. The commander then belongs somewhere among those cards, and not on top.</summary>
+        public bool IsShuffled { get; set; }
     }
 
     /// <summary>

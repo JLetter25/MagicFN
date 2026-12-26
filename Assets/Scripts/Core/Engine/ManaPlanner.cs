@@ -201,7 +201,7 @@ namespace Commander.Core.Engine
 
         private IReadOnlyList<(CardInstance, ManaOption)> Find()
         {
-            var generic = Math.Max(0, _cost.Generic + _terms.X * _cost.XCount + _terms.ExtraGeneric);
+            var generic = Math.Max(0, _cost.FindGeneric(_terms.X) + _terms.ExtraGeneric);
             return Cover(0, generic, _terms.PhyrexianPaidWithLife) ? Arrange() : null;
         }
 

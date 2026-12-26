@@ -109,7 +109,7 @@ namespace Commander.Core.Cards
                 return then == null ? null : new Sequence(new RollDie(int.Parse(m.Groups["n"].Value)), then);
             }),
             new Rule(@"If ~ was cast from your hand and you've cast another spell named ~ this game, you win the game\. Otherwise, put ~ into its owner's library seventh from the top and you gain (?<n>\d+) life\.", (p, m) => new Conditional(
-                new Condition("it is the second one", c => c.Item.CastFrom == ZoneType.Hand && c.State.SpellsCast.Count(s => s.PlayerId == c.ControllerId && s.Name == p._name) > 1),
+                new Condition("it is the second one", c => c.Item.IsFromHandOf(c.ControllerId) && c.State.SpellsCast.Count(s => s.PlayerId == c.ControllerId && s.Name == p._name) > 1),
                 new EndGame(PlayerSet.You, wins: true),
                 new Sequence(new PutIntoLibraryAt(CardSet.Source, 7), new GainLife(PlayerSet.You, int.Parse(m.Groups["n"].Value))))),
             new Rule(@"Move a counter from (?<cards>target .+?) onto (?<to>a second target .+?)\.", (p, m) =>
@@ -220,7 +220,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^you cast ~ during your main phase$", Options))
             {
                 // Nothing moves on while it is on the stack, so it is still the same phase.
-                return new Condition(text, c => c.State.ActivePlayerId == c.ControllerId && c.State.Step.IsMainPhase());
+                return new Condition(text, c => c.Item?.IsCastBy(c.ControllerId) == true && c.State.ActivePlayerId == c.ControllerId && c.State.Step.IsMainPhase());
             }
             var total = Regex.Match(text, "^creatures you control have total power (?<n>\\d+) or greater$", Options);
             if (total.Success)

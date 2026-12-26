@@ -203,7 +203,9 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^(?:you cast it|it was cast|~ was cast|you cast ~)$", Options))
             {
                 // Only for the card itself, because only that has to remember it.
-                return _scope.It?.Text == CardSet.Source.Text || text.Contains("~") ? new Condition(text, c => c.Item?.Kind == StackItemKind.Spell || c.Remember(c.Source).WasCast) : null;
+                if (_scope.It?.Text != CardSet.Source.Text && !text.Contains("~")) return null;
+                return text.StartsWith("you", StringComparison.OrdinalIgnoreCase) ? new Condition(text, c => c.Item?.Kind == StackItemKind.Spell ? c.Item.IsCastBy(c.ControllerId) : c.Remember(c.Source).CastById == c.ControllerId)
+                    : new Condition(text, c => c.Item?.Kind == StackItemKind.Spell ? !c.Item.IsCopy : c.Remember(c.Source).WasCast);
             }
             match = Regex.Match(text, "^(?<what>it|that creature) has greater power(?<or> or toughness)? than ~$", Options);
             if (match.Success)

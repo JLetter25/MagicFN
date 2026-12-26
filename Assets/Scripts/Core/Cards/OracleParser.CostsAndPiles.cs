@@ -130,6 +130,8 @@ namespace Commander.Core.Cards
 
         private static readonly Regex ExchangeTwo = new Regex("^exchange control of (?:(?<both>two target [^,]+?)|(?<one>.+?) and (?<other>.+))$", Options);
 
+        private static readonly Regex TargetSpell = new Regex(@"^target [^.""]*\bspell$", Options);
+
         private Effect ParseExchange(string text)
         {
             var match = ExchangeTwo.Match(text);
@@ -138,6 +140,12 @@ namespace Commander.Core.Cards
             {
                 if (Regex.IsMatch(text, "different players|that share", Options)) return null;
                 return ParseCards(match.Groups["both"].Value) is CardSet both ? new ExchangeControl(both, null) : null;
+            }
+            if (TargetSpell.IsMatch(match.Groups["one"].Value))
+            {
+                var spell = AddStackTarget(match.Groups["one"].Value);
+                if (spell < 0 || ParseCards(match.Groups["other"].Value) == null || _scope.Targets.Count != spell + 2) return null;
+                return new Script(c => LastMiddleStack.TradeForSpell(c, spell, CardSet.Target(spell + 1), false));
             }
             var one = ParseCards(match.Groups["one"].Value);
             var other = one == null ? null : ParseCards(match.Groups["other"].Value);

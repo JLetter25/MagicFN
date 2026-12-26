@@ -68,10 +68,11 @@ namespace Commander.Core.Engine
 
         void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).NoMaximumHandSizeSince = State.NextId++;
 
-        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn)
+        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn, CardInstance of)
         {
             var card = CreateCard(playerId, emblem, ZoneType.Command);
             (card.IsEmblem, card.IsOnlyThisTurn) = (true, onlyThisTurn);
+            if (of != null) card.EmblemOf = (of.InstanceId, of.ZoneChangeCount);
             State.Touch();
             WriteLog($"{State.GetPlayer(playerId).Name} {(onlyThisTurn ? "can use this until end of turn" : "gets an emblem")}: {emblem.OracleText}");
         }
@@ -136,9 +137,9 @@ namespace Commander.Core.Engine
         /// <summary>
         /// Copies a spell or ability with all choices that were made for it. The copy was not cast or activated.
         /// </summary>
-        IEnumerable<ChoiceRequest> IGameEffects.CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes)
+        IEnumerable<ChoiceRequest> IGameEffects.CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes, GameTarget? target)
         {
-            if (State.GetPlayer(controllerId).HasLost) yield break;
+            if (State.GetPlayer(controllerId).HasLost || (target is GameTarget wanted && !((IGameEffects)this).CouldCopyTarget(original, controllerId, wanted))) yield break;
             _guard.Count(nameof(GameLimits.TriggersPerTurn), _guard.Limits.TriggersPerTurn, DescribeSituation);
             var card = State.GetCard(original.SourceCardId);
             if (original.Kind == StackItemKind.Spell ? card.Face.Behavior.CannotBeCopied : original.Ability is ActivatedAbility { CannotBeCopied: true })
@@ -149,13 +150,14 @@ namespace Commander.Core.Engine
             if (original.Kind == StackItemKind.Spell)
             {
                 var spell = card;
+                var (faceIndex, copiedFace, chosenType) = original.LastLooks ?? (spell.CurrentFaceIndex, spell.CopiedFace, spell.ChosenType);
                 card = new CardInstance(State, State.NextId++, spell.Definition, controllerId, isCommander: false, isToken: true)
                 {
                     Zone = ZoneType.Stack,
-                    CurrentFaceIndex = spell.CurrentFaceIndex,
-                    CopiedFace = changes == null ? spell.CopiedFace : spell.Face.With(changes),
+                    CurrentFaceIndex = faceIndex,
+                    CopiedFace = changes == null ? copiedFace : (copiedFace ?? spell.GetFace(faceIndex)).With(changes),
                     SpellX = original.X,
-                    ChosenType = spell.ChosenType
+                    ChosenType = chosenType
                 };
                 State.AddCard(card);
             }
@@ -178,6 +180,7 @@ namespace Commander.Core.Engine
                 PaidCards = original.PaidCards,
                 TimesPaid = original.TimesPaid
             };
+            if (target is GameTarget only) SetTargets(copy, copy.Targets.Select(t => t.IsNone ? t : only).ToList());
             if (mayChooseTargets)
             {
                 foreach (var request in ChooseNewTargets(copy, controllerId)) yield return request;
@@ -189,10 +192,18 @@ namespace Commander.Core.Engine
             TriggerTargets(copy);
         }
 
+        bool IGameEffects.CouldCopyTarget(StackItem original, int controllerId, GameTarget target)
+        {
+            var context = CreateTargetContext(original, State.GetCard(original.SourceCardId), controllerId);
+            var needed = Enumerable.Range(0, Math.Min(original.Targets.Count, original.TargetSpecs.Count)).Where(i => !original.Targets[i].IsNone).ToList();
+            return needed.Count > 0 && needed.All(i => Targeting.GetError(original.TargetSpecs[i], target, context) == null);
+        }
+
         IEnumerable<ChoiceRequest> IGameEffects.ChooseNewTargets(StackItem item, int playerId, bool mustChange)
         {
+            var before = FindAims(item);
             foreach (var request in ChooseNewTargets(item, playerId, mustChange)) yield return request;
-            TriggerTargets(item);
+            TriggerTargets(item, before);
         }
 
         void IGameEffects.ChangeTarget(StackItem item, GameTarget target)
@@ -200,18 +211,61 @@ namespace Commander.Core.Engine
             var index = item.Targets.ToList().FindIndex(t => !t.IsNone);
             var context = CreateTargetContext(item, State.GetCard(item.SourceCardId));
             if (index < 0 || index >= item.TargetSpecs.Count || Targeting.GetError(item.TargetSpecs[index], target, context) != null) return;
-            var (targets, changes) = (item.Targets.ToList(), item.TargetZoneChanges.ToList());
+            var (before, targets) = (FindAims(item), item.Targets.ToList());
             targets[index] = target;
-            changes[index] = target.CardId is int id ? State.GetCard(id).ZoneChangeCount : 0;
-            (item.Targets, item.TargetZoneChanges) = (targets, changes);
+            SetTargets(item, targets);
             WriteLog($"{item.Name} now targets {State.NameOf(target)}.");
-            TriggerTargets(item);
+            TriggerTargets(item, before);
+        }
+
+        void IGameEffects.ReselectTargets(StackItem item, Func<GameTarget, bool> mayBe)
+        {
+            var context = CreateTargetContext(item, State.GetCard(item.SourceCardId));
+            var (before, targets) = (FindAims(item), item.Targets.ToList());
+            var isNew = new bool[targets.Count];
+            for (var i = 0; i < targets.Count && i < item.TargetSpecs.Count; i++)
+            {
+                if (targets[i].IsNone) continue;
+                // Those before it have been selected already, and those after it are about to be.
+                var options = Targeting.GetLegalTargets(item.TargetSpecs[i], context, targets.Take(i).ToList()).Where(mayBe).ToList();
+                if (options.Count == 0) continue;
+                targets[i] = options[State.Random.Next(options.Count)];
+                isNew[i] = true;
+            }
+            SetTargets(item, targets, i => !isNew[i]);
+            WriteLog($"{item.Name}{(isNew.Any(n => n) ? " has new targets now:" : " keeps its targets:")}{DescribeTargets(item)}.");
+            TriggerTargets(item, before);
+        }
+
+        /// <param name="item">What targets them.</param>
+        /// <param name="targets">All of its targets.</param>
+        /// <param name="isKept">Which of them stay the object that was chosen before, even if the card has moved since. Null for those that are the same.</param>
+        private void SetTargets(StackItem item, IReadOnlyList<GameTarget> targets, Func<int, bool> isKept = null)
+        {
+            var (old, moves) = (item.Targets, item.TargetZoneChanges);
+            item.TargetZoneChanges = targets.Select((t, i) => i < moves.Count && (isKept?.Invoke(i) ?? t == old[i]) ? moves[i] : t.CardId is int id ? State.GetCard(id).ZoneChangeCount : 0).ToList();
+            item.Targets = targets;
+        }
+
+        void IGameEffects.GiveSpell(StackItem item, int playerId)
+        {
+            if (item.ControllerId == playerId || State.GetPlayer(playerId).HasLost || !State.Stack.Contains(item)) return;
+            item.TakenBy.Add(playerId);
+            LetCardFollow(item);
+            WriteLog($"{State.GetPlayer(playerId).Name} gains control of {item.Name}.");
+        }
+
+        /// <summary>The card of a spell has the same controller as the spell.</summary>
+        private void LetCardFollow(StackItem item)
+        {
+            if (item.Kind == StackItemKind.Spell) State.GetCard(item.SourceCardId).ControllerId = item.ControllerId;
+            State.Touch();
         }
 
         /// <summary>What decides whether something is a legal target of a spell or ability that is on the stack already.</summary>
-        private EffectContext CreateTargetContext(StackItem item, CardInstance source)
+        private EffectContext CreateTargetContext(StackItem item, CardInstance source, int? controllerId = null)
         {
-            var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            var context = new EffectContext(State, source, controllerId ?? item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
             // How a spell was cast can decide how many targets it has, as with "if it was kicked, instead choose any number of targets".
             if (item.Kind == StackItemKind.Spell) context.AnnouncedOption = () => item.CastingOption;
             item.Memory?.RestoreAmounts(context);
@@ -220,25 +274,49 @@ namespace Commander.Core.Engine
             return context;
         }
 
-        /// <summary>Each target can stay as it is, even one that is not legal any more.</summary>
+        /// <summary>
+        /// Each target can stay as it is, even one that is not legal any more. Only the final set of targets has to fit together (115.7e), so two of
+        /// them can also change places.
+        /// </summary>
         private IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false)
         {
-            var targets = item.Targets.ToList();
+            var (old, specs) = (item.Targets, item.TargetSpecs);
+            var count = Math.Min(old.Count, specs.Count);
             var context = CreateTargetContext(item, State.GetCard(item.SourceCardId));
-            for (var i = 0; i < targets.Count && i < item.TargetSpecs.Count; i++)
+            var chosen = new List<GameTarget>();
+            for (var i = 0; i < count; i++)
             {
-                if (targets[i].IsNone) continue;
-                var others = targets.Where((_, n) => n != i).ToList();
-                var options = Targeting.GetLegalTargets(item.TargetSpecs[i], context, others).Where(t => t != targets[i]).Select(CreateTargetOption).ToList();
-                if (options.Count == 0) continue;
-                if (!mustChange) options.Insert(0, new ChoiceOption("Keep " + State.NameOf(targets[i])) { Target = targets[i] });
-                var ask = new ChoiceRequest(ChoiceType.Target, playerId, $"{item.Name}: choose {item.TargetSpecs[i].Text}.", options, item.SourceCardId);
-                yield return ask;
-                targets[i] = ask.Answer.Target;
+                var number = i;
+                // For "two target creatures" it makes no difference which one is the first, unless something is divided among them. It does for "target creature" and "another target creature".
+                bool IsSameAnyway(GameTarget target) => item.Shares.Count == 0 && specs[number].IsDistinct &&
+                    Enumerable.Range(number + 1, count - number - 1).Any(n => old[n] == target && specs[n].Text == specs[number].Text && specs[n].Cards == specs[number].Cards);
+                var options = old[i].IsNone ? new List<ChoiceOption>() : Targeting.GetLegalTargets(specs[i], context, chosen)
+                    .Where(t => t != old[number] && !IsSameAnyway(t) && CanFinish(chosen.Append(t).ToList())).Select(CreateTargetOption).ToList();
+                var isKept = options.Count == 0 || (!mustChange && CanKeep(chosen) && CanFinish(chosen.Append(old[i]).ToList()));
+                if (options.Count > 0)
+                {
+                    if (isKept) options.Insert(0, new ChoiceOption("Keep " + State.NameOf(old[i])) { Target = old[i] });
+                    var ask = new ChoiceRequest(ChoiceType.Target, playerId, $"{item.Name}: choose {specs[i].Text}.", options, item.SourceCardId);
+                    yield return ask;
+                    chosen.Add(ask.Answer.Target);
+                }
+                else chosen.Add(old[i]);
             }
-            item.Targets = targets;
-            item.TargetZoneChanges = targets.Select((t, i) => t.CardId is int id ? (t == item.Targets[i] && i < item.TargetZoneChanges.Count && item.TargetZoneChanges[i] != State.GetCard(id).ZoneChangeCount
-                && Targeting.GetError(item.TargetSpecs[i], t, context) != null ? item.TargetZoneChanges[i] : State.GetCard(id).ZoneChangeCount) : 0).ToList();
+            chosen.AddRange(old.Skip(count));
+            // A card that has moved is another object. It is only a target again when it is a legal one.
+            SetTargets(item, chosen, i => chosen[i] == old[i] && (i >= count || Targeting.GetError(specs[i], chosen[i], context) != null));
+
+            // A target can stay unless what was chosen before it does not go with it.
+            bool CanKeep(List<GameTarget> before) => before.SequenceEqual(old.Take(before.Count)) || specs[before.Count].GoesWith(old[before.Count], before, context);
+
+            bool CanFinish(List<GameTarget> before)
+            {
+                if (before.Count == count || before.SequenceEqual(old.Take(before.Count))) return true;
+                var next = before.Count;
+                if (old[next].IsNone) return CanFinish(before.Append(old[next]).ToList());
+                if (CanKeep(before) && CanFinish(before.Append(old[next]).ToList())) return true;
+                return Targeting.GetLegalTargets(specs[next], context, before).ToList().Any(t => CanFinish(before.Append(t).ToList()));
+            }
         }
     }
 }

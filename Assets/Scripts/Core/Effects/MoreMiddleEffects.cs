@@ -201,12 +201,8 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> CopyForItself(EffectContext c)
         {
             var spell = c.Trigger?.Item;
-            if (spell == null || !c.IsSourceStillThere || c.Source.Zone != ZoneType.Battlefield) yield break;
-            var context = new EffectContext(c.State, c.State.GetCard(spell.SourceCardId), c.ControllerId, spell.SourceSnapshot) { AnnouncedX = spell.X };
-            var indexes = Enumerable.Range(0, Math.Min(spell.Targets.Count, spell.TargetSpecs.Count)).Where(i => !spell.Targets[i].IsNone).ToList();
-            if (indexes.Count == 0 || indexes.Any(i => Targeting.GetError(spell.TargetSpecs[i], GameTarget.Card(c.Source.InstanceId), context) != null)) yield break;
-            foreach (var request in c.Game.CopyStackItem(spell, c.ControllerId, false)) yield return request;
-            c.Game.ChangeTarget(c.State.Stack[c.State.Stack.Count - 1], GameTarget.Card(c.Source.InstanceId));
+            if (spell == null || !c.IsSourceStillThere || c.Source.Zone != ZoneType.Battlefield) return Enumerable.Empty<ChoiceRequest>();
+            return CopyOnStack.CopyFor(c, spell, c.ControllerId, new[] { GameTarget.Card(c.Source.InstanceId) });
         }
 
         /// <summary>For Espers to Magicite.</summary>

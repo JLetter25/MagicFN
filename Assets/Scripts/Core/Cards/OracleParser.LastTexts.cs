@@ -135,7 +135,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Events
 
-        private static readonly Regex CausedByAttack = new Regex("^an? (?<who>.+?) attacking causes a triggered ability of that creature to trigger$", Options);
+        private static readonly Regex CausesItsOwn = new Regex("^an? (?<who>.+?) (?:(?<attacks>attacking)|entering(?: under (?<side>your|an opponent's) control)?) causes a triggered ability of that creature to trigger$", Options);
         private static readonly Regex EnterWithIt = new Regex("^~ and/or one or more (?<what>other .+?) enter$", Options);
         private static readonly Regex BrokenTruce = new Regex("^you attack enchanted (?:opponent|player) or a planeswalker they control or when they attack you or a planeswalker you control$", Options);
 
@@ -145,13 +145,15 @@ namespace Commander.Core.Cards
             {
                 return One(new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, _) => e.Item?.Ability is ActivatedAbility ability && ability.Cost.Mana?.XCount > 0 });
             }
-            var match = CausedByAttack.Match(text);
+            var match = CausesItsOwn.Match(text);
             if (match.Success)
             {
                 var filter = ParsePermanents(match.Groups["who"].Value);
                 if (filter == null) return null;
+                if (match.Groups["side"].Success) filter.Side = match.Groups["side"].Value.StartsWith("y", StringComparison.OrdinalIgnoreCase) ? Side.You : Side.Opponent;
                 _scope.Mention(CardSet.TriggerCard);
-                return One(new TriggerCondition(TriggerType.CausesTrigger, TriggerSubject.Matching, filter));
+                var cause = match.Groups["attacks"].Success ? TriggerType.Attacks : TriggerType.EntersBattlefield;
+                return One(new TriggerCondition(TriggerType.CausesTrigger, TriggerSubject.Matching, filter) { Fits = (e, _) => e.Cause == cause });
             }
             match = EnterWithIt.Match(text);
             if (!match.Success) return null;

@@ -920,7 +920,7 @@ namespace Commander.Core.Engine
                     if (card.IsToken) RemoveCopy(card);
                     else MoveCard(card, ZoneType.Exile);
                 }
-                State.MutableStack.Remove(item);
+                TakeOffStack(item);
             }
         }
 

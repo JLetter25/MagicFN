@@ -334,11 +334,17 @@ namespace Commander.Core.State
         /// <summary>For a creature that was suspended: it has haste until somebody else controls it.</summary>
         internal bool HasSuspendHaste { get; set; }
 
+        /// <summary>For an emblem that is about "cards exiled with" a planeswalker: which one, also after it has left (ruling of Tibalt).</summary>
+        internal (int CardId, int ZoneChanges)? EmblemOf { get; set; }
+
         /// <summary>For permanents: how often multikicker or squad was paid.</summary>
         internal int TimesPaid { get; set; }
 
         /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
-        internal bool WasCast { get; set; }
+        internal bool WasCast => CastById != null;
+
+        /// <summary>For permanents that were cast: by whom. Somebody else may have gained control of the spell.</summary>
+        internal int? CastById { get; set; }
 
         /// <summary>For permanents that were cast: from where, for "if you cast it from your hand".</summary>
         internal ZoneType? CastFrom { get; set; }
@@ -723,7 +729,7 @@ namespace Commander.Core.State
             HasGainedSuspend = false;
             HasSuspendHaste = false;
             TimesPaid = 0;
-            WasCast = false;
+            CastById = null;
             CastFrom = null;
             ManaSpent = null;
             NotedMana = null;

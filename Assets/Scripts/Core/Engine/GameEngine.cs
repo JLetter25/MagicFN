@@ -288,7 +288,7 @@ namespace Commander.Core.Engine
             {
                 State.Touch();
                 if (item == null) return;
-                State.MutableStack.Remove(item);
+                TakeOffStack(item);
                 var card = State.GetCard(item.SourceCardId);
                 if (item.Kind == StackItemKind.Spell && card.Zone == ZoneType.Stack && !card.HasLeftGame) FinishSpell(card, item);
             };

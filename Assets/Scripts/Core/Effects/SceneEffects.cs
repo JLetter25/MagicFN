@@ -407,18 +407,16 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Zada: one copy for each other creature that could be the target.</summary>
-        public static IEnumerable<ChoiceRequest> CopyForOthers(EffectContext c)
+        public static IEnumerable<ChoiceRequest> CopyForOthers(EffectContext c) => CopyForOthers(c, c.ControllerId);
+
+        /// <param name="c">The ability.</param>
+        /// <param name="playerId">Who copies the spell, for creatures of their own.</param>
+        public static IEnumerable<ChoiceRequest> CopyForOthers(EffectContext c, int playerId)
         {
             var spell = c.Trigger?.Item;
-            var index = spell == null ? -1 : spell.Targets.ToList().FindIndex(t => !t.IsNone);
-            if (index < 0 || index >= spell.TargetSpecs.Count) yield break;
-            var context = new EffectContext(c.State, c.State.GetCard(spell.SourceCardId), c.ControllerId, spell.SourceSnapshot) { AnnouncedX = spell.X };
-            var others = c.Controller.Battlefield.Where(o => o.IsCreature && o != c.Source && Targeting.GetError(spell.TargetSpecs[index], GameTarget.Card(o.InstanceId), context) == null).ToList();
-            foreach (var other in others)
-            {
-                foreach (var request in c.Game.CopyStackItem(spell, c.ControllerId, false)) yield return request;
-                c.Game.ChangeTarget(c.State.Stack[c.State.Stack.Count - 1], GameTarget.Card(other.InstanceId));
-            }
+            if (spell == null) return Enumerable.Empty<ChoiceRequest>();
+            var others = c.State.GetPlayer(playerId).Battlefield.Where(o => o.IsCreature && o.InstanceId != c.Source.InstanceId).Select(o => GameTarget.Card(o.InstanceId)).ToList();
+            return CopyOnStack.CopyFor(c, spell, playerId, others);
         }
 
         /// <summary>For Counterbalance and Powerbalance: the top card and the spell that was cast.</summary>

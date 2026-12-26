@@ -191,7 +191,8 @@ namespace Commander.Core.Cards
         private static readonly Regex LifeAfterMana = new Regex(@"^You gain (?<n>\d+) life\.$", Options);
         private static readonly Regex NotForSpells = new Regex(@"^This mana can't be spent to cast (?:a )?non(?<type>[a-z]+) spells?\.$", Options);
         private static readonly Regex Spend = new Regex(@"^Spend this mana only (?<what>(?:to|on) .+)\.$", Options);
-        private static readonly Regex WhenSpent = new Regex(@"^When(?:ever)? (?:that|this) mana is spent to cast (?:an? )?(?<spells>.+?), (?<effect>.+)$", Options);
+        private static readonly Regex WhenSpent = new Regex(@"^When(?:ever)? (?:(?:that|this) mana is spent|you spend (?:that|this) mana) to cast (?:an? )?(?<spells>.+?)(?<also> or activate an ability)?, (?<effect>.+)$", Options);
+        private static readonly Regex TargetsOfCopy = new Regex(@"^You may choose (?:a )?new targets? for the cop(?:y|ies)\.$", Options);
         private static readonly Regex InsteadIf = new Regex(@"^If (?<condition>[^,.]+), (?:instead )?(?<add>add .+?)(?: instead)?\.$", Options);
         private static readonly Regex AddFor = new Regex(@"^Add (?<mana>\{[WUBRGC]\}) for each (?<each>.+)$", Options);
         private static readonly Regex AddOneColorEqual = new Regex(@"^Choose a color\. Add an amount of mana of that color equal to (?<what>[^.]+)\.$", Options);
@@ -210,6 +211,13 @@ namespace Commander.Core.Cards
             var options = ofOneColor.Success ? ParseManaOfOneColor(ofOneColor.Groups["what"].Value) : ParseManaChoices(sentences[0].TrimEnd('.'));
             if (options == null) return false;
             if (ofOneColor.Success) sentences.RemoveAt(1);
+            // "When you spend this mana to cast a spell, copy that spell. You may choose new targets for the copy." is one ability.
+            var copies = sentences.FindIndex(s => TargetsOfCopy.IsMatch(s));
+            if (copies > 0 && WhenSpent.IsMatch(sentences[copies - 1]))
+            {
+                sentences[copies - 1] += " " + sentences[copies];
+                sentences.RemoveAt(copies);
+            }
 
             var (damage, life) = (0, 0);
             ManaRestriction restriction = null;
@@ -240,7 +248,7 @@ namespace Commander.Core.Cards
                     if (restriction != null) return false;
                     restriction = new ManaRestriction("not for generic mana costs", _ => true) { AllowsOtherCosts = true, IsNotForGeneric = true };
                 }
-                else if (spent.Success)
+                else if (spent.Success && ParseManaGift(sentence) == null)
                 {
                     if (restriction != null || (restriction = ParseWhenSpent(spent, sentence)) == null) return false;
                 }
@@ -399,7 +407,8 @@ namespace Commander.Core.Cards
         private static List<ManaOption> OfColors(string text, Func<EffectContext, IEnumerable<CardInstance>> find) =>
             Colors.Select(color => new ManaOption(color) { Condition = new Condition(text, c => find(c).Any(card => card.Effective.Colors.Contains(color))), IsColorCondition = true }).ToList();
 
-        internal static IEnumerable<CardInstance> FindExiledWith(GameState state, CardInstance source) => FindExiledWith(state, source.InstanceId, source.ZoneChangeCount);
+        internal static IEnumerable<CardInstance> FindExiledWith(GameState state, CardInstance source) => source.EmblemOf is (int cardId, int zoneChanges)
+            ? FindExiledWith(state, cardId, zoneChanges) : FindExiledWith(state, source.InstanceId, source.ZoneChangeCount);
 
         /// <summary>An ability on the stack is still about the permanent that it came from, even when that has left.</summary>
         internal static IEnumerable<CardInstance> FindExiledWith(EffectContext context) => context.Item?.SourceSnapshot is CardSnapshot source
@@ -435,6 +444,7 @@ namespace Commander.Core.Cards
             };
             return new ManaRestriction("and then: " + match.Groups["effect"].Value, _ => true)
             {
+                AllowsOtherCosts = true, SpentOnAbilities = match.Groups["also"].Success,
                 WhenSpent = (filter, new TriggeredAbility(sentence, new TriggerCondition(TriggerType.CastSpell), new Mode(sentence, effect)))
             };
         }

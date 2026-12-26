@@ -30,7 +30,7 @@ namespace Commander.Core.Engine
         /// <summary>For "If you do, it gains ...". It is about this permanent only for as long as it stays there.</summary>
         private void GiveAfterPlaying(CardInstance card, ManaGift gift, int playerId)
         {
-            if (gift.Change != null) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, gift.Change, gift.IsOnlyThisTurn ? Duration.EndOfTurn : Duration.Permanent, playerId));
+            if (gift.Change != null) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, gift.Change, gift.Lasts, gift.PlayerId ?? playerId));
         }
 
         private IEnumerable<ChoiceRequest> UseManaAbility(PlayerState player, CardInstance card, ManaOption option)
@@ -235,22 +235,27 @@ namespace Commander.Core.Engine
             if (card.OnlyFace != null) ForgetPreparedCopy(card);
             player.SpellsCastThisGame++;
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
-            TriggerManaSpent(player, card, payment);
+            TriggerManaSpent(player, card, item, payment);
             TriggerTargets(item);
             ReportCrime(item);
             outcome.IsSuccess = true;
         }
 
         /// <summary>For "When that mana is spent to cast a creature spell, scry 1." It happens once for each such mana.</summary>
-        private void TriggerManaSpent(PlayerState player, CardInstance card, IEnumerable<ManaUnit> payment)
+        /// <param name="player">Who spent it.</param>
+        /// <param name="card">The spell, or the source of the ability.</param>
+        /// <param name="item">What it paid for.</param>
+        /// <param name="payment">All the mana that was spent.</param>
+        private void TriggerManaSpent(PlayerState player, CardInstance card, StackItem item, IEnumerable<ManaUnit> payment)
         {
-            foreach (var unit in payment.Where(u => u.Restriction?.WhenSpent != null))
+            var isSpell = item.Kind == StackItemKind.Spell;
+            foreach (var unit in payment.Where(u => u.Restriction?.WhenSpent != null && (isSpell || u.Restriction.SpentOnAbilities)))
             {
                 var (spells, ability) = unit.Restriction.WhenSpent.Value;
                 // It comes from the permanent that made the mana, which can have left since (603.7e).
                 var source = unit.From ?? card;
-                if (spells?.Matches(card, new EffectContext(State, source, player.PlayerId)) == false) continue;
-                var spent = new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = State.Stack.LastOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) };
+                if (isSpell && spells?.Matches(card, new EffectContext(State, source, player.PlayerId)) == false) continue;
+                var spent = new TriggerEvent(isSpell ? TriggerType.CastSpell : TriggerType.ActivatesAbility) { Card = card, PlayerId = player.PlayerId, Item = item };
                 var trigger = new PendingTrigger(ability, source, player.PlayerId, spent);
                 if (source.ZoneChangeCount != unit.FromZoneChanges && source.LastKnown?.ZoneChangeCount == unit.FromZoneChanges) trigger.SourceSnapshot = source.LastKnown;
                 State.PendingTriggers.Add(trigger);
@@ -326,6 +331,7 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item, IsFromBattlefield = isPermanent });
             if (ability.IsCycling) player.Cycled.Add(card.Name);
             if (ability.IsCycling) Trigger(new TriggerEvent(TriggerType.Cycles) { Card = card, PlayerId = player.PlayerId, Amount = item.X, Item = item });
+            TriggerManaSpent(player, card, item, payment);
             TriggerTargets(item);
             ReportCrime(item);
         }

@@ -519,6 +519,14 @@ namespace Commander.Core.Cards
 
         /// <summary>For "except the first one they draw in each of their draw steps".</summary>
         public bool ExceptFirstInDrawStep { get; internal set; }
+
+        /// <summary>The same event, with one more thing that has to be true.</summary>
+        internal TriggerCondition AndOnly(Func<TriggerEvent, EffectContext, bool> also)
+        {
+            var (copy, before) = ((TriggerCondition)MemberwiseClone(), Fits);
+            copy.Fits = before == null ? also : (e, c) => before(e, c) && also(e, c);
+            return copy;
+        }
     }
 
     public enum ReplacementType

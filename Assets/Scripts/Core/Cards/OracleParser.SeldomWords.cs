@@ -233,7 +233,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var orEntered = match.Groups["entered"].Success;
-                return new Condition(text, c => c.Remember(c.Source).CastFrom == ZoneType.Library || (orEntered && c.Trigger?.Type == TriggerType.EntersBattlefield && c.Trigger.CameFrom == ZoneType.Library));
+                return new Condition(text, c => c.Source.OwnerId == c.ControllerId && (c.Remember(c.Source).CastFrom == ZoneType.Library || (orEntered && c.Trigger?.Type == TriggerType.EntersBattlefield && c.Trigger.CameFrom == ZoneType.Library)));
             }
             return null;
         }

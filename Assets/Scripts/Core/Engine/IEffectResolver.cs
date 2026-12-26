@@ -215,7 +215,11 @@ namespace Commander.Core.Engine
 
         /// <summary>For "You have no maximum hand size for the rest of the game."</summary>
         void RemoveMaximumHandSize(int playerId);
-        void CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn = false);
+        /// <param name="playerId">Who gets it.</param>
+        /// <param name="emblem">What is written on it.</param>
+        /// <param name="onlyThisTurn">For an ability that is no emblem, and ends with the turn.</param>
+        /// <param name="of">For "cards exiled with ~" on the emblem of a planeswalker: that one. Null when it makes no difference.</param>
+        void CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn = false, CardInstance of = null);
 
         /// <summary>Whether a player could cast a card now, in the middle of an effect.</summary>
         /// <param name="playerId">Who would cast it.</param>
@@ -250,13 +254,25 @@ namespace Commander.Core.Engine
         /// <param name="controllerId">Who gets the copy.</param>
         /// <param name="mayChooseTargets">For "You may choose new targets for the copy."</param>
         /// <param name="changes">What is different about the copy, or null.</param>
-        IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null);
+        /// <param name="target">For "The copy targets ~": what each of its targets is. Without a legal one there is no copy (707.10e).</param>
+        IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null, GameTarget? target = null);
+
+        /// <summary>Whether a copy of a spell or ability could have this as each of its targets.</summary>
+        bool CouldCopyTarget(StackItem original, int controllerId, GameTarget target);
 
         /// <summary>For "You may choose new targets for target spell."</summary>
         IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false);
 
         /// <summary>Gives a spell or ability with a single target another one, if that is legal.</summary>
         void ChangeTarget(StackItem item, GameTarget target);
+
+        /// <summary>For "reselect the targets at random": each target becomes a legal one. It only stays when there is none.</summary>
+        /// <param name="item">The spell.</param>
+        /// <param name="mayBe">What else the new targets have to be.</param>
+        void ReselectTargets(StackItem item, Func<GameTarget, bool> mayBe);
+
+        /// <summary>For "gain control of target spell". It lasts until somebody else gains control of it.</summary>
+        void GiveSpell(StackItem item, int playerId);
 
         /// <summary>Sets up an ability that triggers later.</summary>
         void AddDelayedTrigger(DelayedTrigger trigger);

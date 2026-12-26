@@ -85,13 +85,19 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> CopyForToken(EffectContext c, Effect create)
         {
             foreach (var request in create.Run(c)) yield return request;
-            var tokens = c.Selected.ToList();
             var spell = StackTargets.OfTrigger(c);
             if (spell == null) yield break;
-            var before = c.State.Stack.Select(o => o.Id).ToList();
-            foreach (var request in new CopyOnStack(StackTargets.OfTrigger).Run(c)) yield return request;
-            if (tokens.Count == 0) yield break;
-            foreach (var copy in c.State.Stack.Where(o => !before.Contains(o.Id)).ToList()) c.Game.ChangeTarget(copy, GameTarget.Card(tokens[0]));
+            // Of several tokens one is chosen (707.10e). Those that the spell could not target are no choice.
+            var tokens = c.Selected.Select(c.State.GetCard).Where(o => o.IsToken && c.Game.CouldCopyTarget(spell, c.ControllerId, GameTarget.Card(o.InstanceId))).ToList();
+            var target = tokens.FirstOrDefault();
+            if (tokens.GroupBy(o => (o.Name, o.Power, o.Toughness)).Count() > 1)
+            {
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which token does the copy of {spell.Name} target?", tokens, "Target {0}");
+                yield return ask;
+                target = c.State.GetCard(ask.CardId.Value);
+            }
+            if (target == null) yield break;
+            foreach (var request in CopyOnStack.CopyFor(c, spell, c.ControllerId, new[] { GameTarget.Card(target.InstanceId) })) yield return request;
         }
 
         /// <summary>For Midnight Crusader Shuttle.</summary>

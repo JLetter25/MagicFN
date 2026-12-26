@@ -86,6 +86,9 @@ namespace Commander.Core.State
         /// <summary>For "When that mana is spent to cast a creature spell, scry 1.": which spells, and what happens.</summary>
         internal (Effects.CardFilter Spells, Cards.TriggeredAbility Ability)? WhenSpent { get; set; }
 
+        /// <summary>For "When you spend this mana to cast a spell or activate an ability, ...".</summary>
+        internal bool SpentOnAbilities { get; set; }
+
         /// <summary>For "If that mana is spent on a creature spell, it gains haste."</summary>
         internal ManaGift Gift { get; set; }
 
@@ -97,7 +100,7 @@ namespace Commander.Core.State
 
         /// <summary>The restriction for mana from one permanent, whose chosen type no longer changes.</summary>
         internal ManaRestriction For(CardInstance source) => source.ChosenType == null || (!Text.Contains(ChosenType) && !Text.Contains(ChosenColor)) ? this
-            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType).Replace(ChosenColor, "the color " + source.ChosenType.ToLowerInvariant()), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, WhenSpent = WhenSpent, Gift = Gift };
+            : new ManaRestriction(Text.Replace(ChosenType, "type " + source.ChosenType).Replace(ChosenColor, "the color " + source.ChosenType.ToLowerInvariant()), _allows, source.ChosenType) { MakesUncounterable = MakesUncounterable, AllowsOtherCosts = AllowsOtherCosts, IsNotForGeneric = IsNotForGeneric, WhenSpent = WhenSpent, SpentOnAbilities = SpentOnAbilities, Gift = Gift };
 
         /// <summary>Costs without a purpose, such as "unless you pay {1}", never accept restricted mana.</summary>
         public bool Allows(ManaPurpose purpose) => purpose == null ? AllowsOtherCosts : _allows(purpose, _chosenType);
@@ -121,7 +124,17 @@ namespace Commander.Core.State
         public bool GivesHaste { get; set; }
 
         /// <summary>For "until end of turn".</summary>
-        public bool IsOnlyThisTurn { get; set; }
+        public bool IsOnlyThisTurn
+        {
+            get => Lasts == Duration.EndOfTurn;
+            set => Lasts = value ? Duration.EndOfTurn : Duration.Permanent;
+        }
+
+        /// <summary>For how long the permanent has what it gets, counted from when it enters.</summary>
+        public Duration Lasts { get; set; } = Duration.Permanent;
+
+        /// <summary>Whose turn "until your next turn" is about. Null for the controller of the permanent.</summary>
+        public int? PlayerId { get; set; }
         public bool CannotBeCountered { get; set; }
 
         /// <summary>The kind of counter that the permanent enters with, or null.</summary>
@@ -311,6 +324,16 @@ namespace Commander.Core.State
 
         /// <summary>How many {X} symbols the cost has.</summary>
         public int XCount { get; private set; }
+
+        /// <summary>
+        /// Written {X-4}: that much less is paid for {X}, which is generic mana as well (107.4b). For the miracle cost of The Meathook
+        /// Massacre when it is "its mana cost reduced by {4}".
+        /// </summary>
+        public int LessForX { get; private set; }
+
+        /// <summary>The generic mana that this cost asks for with a value of X.</summary>
+        internal int FindGeneric(int x) => Generic + Math.Max(0, x * XCount - LessForX);
+
         /// <summary>How many symbols can be paid with this mana, as devotion counts them.</summary>
         internal int CountSymbols(ManaType type) => _symbols.Count(s => s.Types.Contains(type));
 
@@ -383,6 +406,8 @@ namespace Commander.Core.State
                 if (!onlyColored) generic--;
                 else symbols.Remove(symbols.Find(s => s.Split('/').Contains(symbol)));
             }
+            var x = symbols.FindIndex(IsX);
+            if (generic < 0 && x >= 0) symbols[x] = $"X-{-generic + (symbols[x].Length > 1 ? int.Parse(symbols[x].Substring(2)) : 0)}";
             return new ManaCost((generic > 0 || symbols.Count == 0 ? "{" + Math.Max(0, generic) + "}" : "") +
                                 string.Concat(symbols.Select(s => "{" + s + "}")));
         }
@@ -399,7 +424,7 @@ namespace Commander.Core.State
         {
             payment = null;
             if (!IsSupported || terms.PhyrexianPaidWithLife > PhyrexianCount) return false;
-            var generic = Math.Max(0, Generic + terms.X * XCount + terms.ExtraGeneric);
+            var generic = Math.Max(0, FindGeneric(terms.X) + terms.ExtraGeneric);
             var usable = pool.Units.Where(terms.Accepts).ToList();
             if (usable.Count < generic + _symbols.Count - terms.PhyrexianPaidWithLife) return false;
 
@@ -445,11 +470,15 @@ namespace Commander.Core.State
             return true;
         }
 
+        /// <summary>"X", or "X-4" for one that costs less.</summary>
+        private static bool IsX(string symbol) => symbol == "X" || (symbol.StartsWith("X-", StringComparison.Ordinal) && int.TryParse(symbol.Substring(2), out _));
+
         private bool TryAdd(string text)
         {
-            if (text == "X")
+            if (IsX(text))
             {
                 XCount++;
+                if (text.Length > 1) LessForX += int.Parse(text.Substring(2));
                 return true;
             }
             if (int.TryParse(text, out var number))

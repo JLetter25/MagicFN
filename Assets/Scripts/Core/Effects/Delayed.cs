@@ -147,6 +147,9 @@ namespace Commander.Core.Effects
         /// <summary>See <see cref="DelayedTrigger.Lasts"/>.</summary>
         internal Duration Lasts { get; set; } = Duration.Permanent;
 
+        /// <summary>For "whenever ... this combat". There may be another combat phase in the same turn.</summary>
+        internal bool IsOnlyThisCombat { get; set; }
+
         /// <summary>Whether "that player" and the like mean what happens then, even if the event is not about a permanent.</summary>
         internal bool KeepsNewEvent { get; set; }
 
@@ -159,7 +162,7 @@ namespace Commander.Core.Effects
         /// <summary>The same trigger with something else to do.</summary>
         public SetUpTrigger With(Func<Effect, Effect> change) => new SetUpTrigger(_text, _when, change(_effect))
         {
-            Cards = Cards, IsRepeated = IsRepeated, Lasts = Lasts, KeepsNewEvent = KeepsNewEvent, OrWhen = OrWhen, Targets = Targets
+            Cards = Cards, IsRepeated = IsRepeated, Lasts = Lasts, IsOnlyThisCombat = IsOnlyThisCombat, KeepsNewEvent = KeepsNewEvent, OrWhen = OrWhen, Targets = Targets
         };
 
         protected override void Apply(EffectContext context)
@@ -173,6 +176,12 @@ namespace Commander.Core.Effects
                 {
                     OnlyToPlayers = _when.OnlyToPlayers, OrToPlaneswalkers = _when.OrToPlaneswalkers, Player = _when.Player, Fits = _when.Fits
                 };
+            }
+            if (IsOnlyThisCombat)
+            {
+                var combat = context.State.Combat;
+                if (combat == null) return;
+                when = when.AndOnly((_, c) => c.State.Combat == combat);
             }
             var shared = OrWhen.Length == 0 ? null : new object();
             foreach (var one in OrWhen.Prepend(when))

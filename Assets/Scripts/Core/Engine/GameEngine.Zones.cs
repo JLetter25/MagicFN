@@ -51,7 +51,7 @@ namespace Commander.Core.Engine
             }
             bool GoesUnder(CardInstance c) => destination == ZoneType.Graveyard && c.Zone == ZoneType.Stack && !c.IsExiledFromStack && c.Ends.Any(e => !e.OnlyAsItResolves && e.Zone == ZoneType.Library);
             var under = cards.Where(GoesUnder).ToList();
-            var moves = cards.Where(c => !c.HasLeftGame).Select(c => (Card: c, To: toLibrary?.Contains(c) == true || under.Contains(c) ? ZoneType.Library : ReplaceDestination(c, destination)))
+            var moves = cards.Where(c => !c.HasLeftGame && !IsLostToken(c)).Select(c => (Card: c, To: toLibrary?.Contains(c) == true || under.Contains(c) ? ZoneType.Library : ReplaceDestination(c, destination)))
                 .OrderBy(m => toLibrary == null ? -1 : toLibrary.ToList().IndexOf(m.Card)).ToList();
             foreach (var (card, to) in moves)
             {
@@ -79,6 +79,9 @@ namespace Commander.Core.Engine
             foreach (var ownerId in moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Library && toLibrary?.Contains(m.Card) != true && !under.Contains(m.Card)).Select(m => m.Card.OwnerId).Distinct()) Shuffle(State.GetPlayer(ownerId));
             foreach (var (card, _) in moves.Where(m => m.To == ZoneType.Battlefield)) AnnounceEntering(card, moment);
         }
+
+        /// <summary>A token that has left the battlefield can't move to another zone any more (111.8).</summary>
+        private static bool IsLostToken(CardInstance card) => card.IsToken && card.LastKnown != null && card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.PhasedOut;
 
         // ---------------------------------------------------------------- On top of a library instead of into a graveyard
 
@@ -198,6 +201,8 @@ namespace Commander.Core.Engine
             card.CameFrom = card.IsToken ? (ZoneType?)null : from;
             card.CopiedFace = copiedFace;
             PutIntoZone(card, destination, toBottom, faceIndex, controllerId);
+            // A token is no card (108.2b), so nothing finds it among the cards of a library, hand or graveyard until it ceases to exist.
+            if (card.IsToken && (from == ZoneType.Battlefield || from == ZoneType.Merged) && destination != ZoneType.Battlefield && destination != ZoneType.Stack) State.GetPlayer(controllerId).MutableZone(destination).Remove(card);
             card.AwaitsCommandZoneChoice = card.IsCommander && (destination == ZoneType.Graveyard || destination == ZoneType.Exile);
             // Tokens only ever enter the battlefield when they are created.
             if (card.IsToken && destination == ZoneType.Battlefield) Raise(new TokenCreated(card.InstanceId, controllerId));
@@ -378,7 +383,7 @@ namespace Commander.Core.Engine
             State.Touch();
             if (card.Zone == ZoneType.Stack)
             {
-                State.MutableStack.RemoveAll(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId);
+                foreach (var item in State.Stack.Where(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId).ToList()) TakeOffStack(item);
                 return;
             }
             if (card.Zone == ZoneType.Battlefield)
@@ -676,6 +681,7 @@ namespace Commander.Core.Engine
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
+            if (spell?.TakenBy.Count > 0) KeepWithTakers(card, spell);
             card.EnchantGiven = enchantGiven;
             if (!card.IsToken) ((IGameEffects)this).AsItEnters?.Invoke(card);
             card.ChosenType = chosenType;
@@ -701,7 +707,7 @@ namespace Commander.Core.Engine
             card.Given = spell?.Given;
             card.HasSuspendHaste = spell?.CastingOption == Suspend.Name;
             card.TimesPaid = spell?.TimesPaid ?? 0;
-            card.WasCast = spell != null && !card.IsToken;
+            card.CastById = spell != null && !card.IsToken ? spell.OriginalControllerId : (int?)null;
             card.CastFrom = spell?.CastFrom;
             card.ManaSpent = spell != null && !card.IsToken ? spell.ManaSpent : null;
             card.Convokers = spell != null && !card.IsToken ? spell.Convokers : Array.Empty<(CardInstance, int)>();
@@ -797,6 +803,21 @@ namespace Commander.Core.Engine
             StartDayOrNight(card);
         }
 
+        /// <summary>
+        /// For a permanent whose spell somebody gained control of: whoever put the spell on the stack is its controller by default (110.2b), so that player
+        /// gets it when the others have left the game (800.4c).
+        /// </summary>
+        private void KeepWithTakers(CardInstance card, StackItem spell)
+        {
+            card.BaseControllerId = spell.OriginalControllerId;
+            // They are there from the start, so nothing changes hands now.
+            foreach (var takerId in spell.TakenBy)
+            {
+                State.MutableContinuousEffects.Add(new ContinuousEffect(new[] { card }, new Modification(), Duration.Permanent, takerId) { NewControllerId = takerId, Timestamp = State.NextId++, Turn = State.TurnNumber });
+            }
+            State.Touch();
+        }
+
         /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent. It is tried out.</summary>
         private bool LosesAbilitiesOnEntering(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace)
         {
@@ -883,6 +904,8 @@ namespace Commander.Core.Engine
         private void Attach(CardInstance card, CardInstance to)
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
+            // Nothing else can be attached (701.3b), such as a Food that is created together with a Role.
+            if (!card.IsAura && !card.IsEquipment && !card.Effective.HasType("Fortification")) return;
             if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature && !MakesCreature(card)) || !MayAttachTo(card, to)) return;
             if (card.IsAura && (card.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
@@ -936,8 +959,19 @@ namespace Commander.Core.Engine
                 }, card.InstanceId);
         }
 
+        /// <summary>Puts a card of a library that has just been shuffled somewhere among the others.</summary>
+        private void MixIn(CardInstance card)
+        {
+            if (card.Zone != ZoneType.Library) return;
+            var library = State.GetPlayer(card.OwnerId).MutableZone(ZoneType.Library);
+            library.Remove(card);
+            library.Insert(State.Random.Next(library.Count + 1), card);
+            State.Touch();
+        }
+
         private void Shuffle(PlayerState player)
         {
+            foreach (var move in State.CommanderMoves.Where(m => m.Destination == ZoneType.Library && State.GetCard(m.CardId).OwnerId == player.PlayerId)) move.IsShuffled = true;
             State.Random.Shuffle(player.MutableZone(ZoneType.Library));
             State.Touch();
             WriteLog($"{player.Name} shuffles their library.");

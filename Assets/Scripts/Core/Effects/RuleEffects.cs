@@ -374,6 +374,26 @@ namespace Commander.Core.Effects
                 foreach (var request in context.Game.CopyStackItem(original, context.ControllerId, MayChooseTargets || i >= usual, changes)) yield return request;
             }
         }
+
+        /// <summary>"Copy that spell for each other creature you control that the spell could target. Each copy targets a different one of those creatures."</summary>
+        /// <param name="context">The effect.</param>
+        /// <param name="original">The spell.</param>
+        /// <param name="playerId">Who copies it.</param>
+        /// <param name="targets">What the copies target. There is none for what the spell could not target (707.10d, 707.10e).</param>
+        internal static IEnumerable<ChoiceRequest> CopyFor(EffectContext context, StackItem original, int playerId, IReadOnlyList<GameTarget> targets)
+        {
+            var possible = targets.Where(t => context.Game.CouldCopyTarget(original, playerId, t)).ToList();
+            foreach (var target in possible)
+            {
+                foreach (var request in context.Game.CopyStackItem(original, playerId, false, null, target)) yield return request;
+            }
+            // Twinning Staff adds a copy whenever a spell is copied at least once. That one may get other targets.
+            var more = possible.Count == 0 || original.Kind != StackItemKind.Spell ? 0 : context.State.FindRules(RuleType.CopiesSpellsMore, context.State.GetPlayer(playerId)).Count();
+            for (var i = 0; i < more; i++)
+            {
+                foreach (var request in context.Game.CopyStackItem(original, playerId, true)) yield return request;
+            }
+        }
     }
 
     /// <summary>"You may choose new targets for target spell." and "Change the target of target spell with a single target."</summary>

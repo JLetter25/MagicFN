@@ -145,9 +145,9 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, $@"^(?<name>[a-z]+(?: ninjutsu)?)(?: (?<n>\d+))?(?: (?<cost>{Mana})|—(?<cost>.+?)\.?)$", Options);
             if (!match.Success) return false;
             var cost = ParseCost(match.Groups["cost"].Value);
-            // X in a foretell cost is chosen as the spell is cast, so "it" can be used in the text of the spell.
-            var isForetellX = _isSeldom && cost?.Mana?.XCount > 0 && match.Groups["name"].Value.Equals("foretell", StringComparison.OrdinalIgnoreCase);
-            if (cost == null || (cost.HasX && !isForetellX) || cost.TapsSource || cost.SacrificesSource) return false;
+            // X in a foretell or miracle cost is chosen as the spell is cast, so "it" can be used in the text of the spell.
+            var isCastWithX = _isSeldom && cost?.Mana?.XCount > 0 && Regex.IsMatch(match.Groups["name"].Value, "^(?:foretell|miracle)$", Options);
+            if (cost == null || (cost.HasX && !isCastWithX) || cost.TapsSource || cost.SacrificesSource) return false;
             var isOnlyMana = WithoutManaIsEmpty(cost);
             var number = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 0;
             var isFast = _typeLine.Contains("Instant") || _behavior.Keywords.Contains(Keyword.Flash);

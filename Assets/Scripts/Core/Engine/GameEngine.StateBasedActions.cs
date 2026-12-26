@@ -323,11 +323,14 @@ namespace Commander.Core.Engine
             State.Touch();
             UpdateControl();
 
-            foreach (var item in State.Stack.Where(i => i.ControllerId == player.PlayerId).ToList())
+            // A spell that an effect gave them goes back to whoever had it before, too.
+            foreach (var item in State.Stack.Where(i => i.TakenBy.RemoveAll(id => State.GetPlayer(id).HasLost) > 0).ToList()) LetCardFollow(item);
+            foreach (var item in State.Stack.Where(i => State.GetPlayer(i.ControllerId).HasLost).ToList())
             {
                 var source = State.GetCard(item.SourceCardId);
-                if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) MoveCard(source, ZoneType.Exile);
-                State.MutableStack.Remove(item);
+                if (item.Kind == StackItemKind.Spell && !source.HasLeftGame && !source.IsToken) MoveCard(source, ZoneType.Exile);
+                else if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) RemoveCopy(source);
+                TakeOffStack(item);
             }
             MoveTogether(player.Battlefield.Concat(FindPhasedOut().Where(c => c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
             State.CommanderMoves.RemoveAll(m => State.GetCard(m.CardId).HasLeftGame);

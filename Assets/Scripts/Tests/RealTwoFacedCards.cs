@@ -1224,6 +1224,12 @@ namespace Commander.Tests
                 Card("Starscream, Seeker Leader", "", "Legendary Artifact — Vehicle",
                     "Living metal (During your turn, this Vehicle is also a creature.)\nFlying, menace, haste\nWhenever Starscream deals combat damage to a player, if " +
                     "there is no monarch, that player becomes the monarch.\nWhenever you become the monarch, convert Starscream.", "2", "3")),
+            TestCards.TwoFaced("prepare",
+                Card("Stensian Sanguinist", "{1}{B}", "Creature — Vampire Cleric",
+                    "Whenever you attack, target creature gains deathtouch until end of turn. Whenever that creature deals combat damage to a player this combat, this " +
+                    "creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
+                Card("Exsanguinate", "{X}{B}{B}", "Sorcery",
+                    "Each opponent loses X life. You gain life equal to the life lost this way.")),
             TestCards.TwoFaced("adventure",
                 Card("Stormkeld Vanguard", "{4}{G}{G}", "Creature — Giant Warrior",
                     "This creature can't be blocked by creatures with power 2 or less.", "6", "7"),
@@ -1470,6 +1476,14 @@ namespace Commander.Tests
                 Card("Lisette, Dean of the Root", "{2}{G}{G}", "Legendary Creature — Human Druid",
                     "Whenever you gain life, you may pay {1}. If you do, put a +1/+1 counter on each creature you control and those creatures gain trample " +
                     "until end of turn.", "4", "4")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Valki, God of Lies", "{1}{B}", "Legendary Creature — God",
+                    "When Valki enters, each opponent reveals their hand. For each opponent, exile a creature card they revealed this way until Valki leaves the " +
+                    "battlefield.\n{X}: Choose a creature card exiled with Valki with mana value X. Valki becomes a copy of that card.", "2", "1"),
+                Card("Tibalt, Cosmic Impostor", "{5}{B}{R}", "Legendary Planeswalker — Tibalt",
+                    "As Tibalt enters, you get an emblem with \"You may play cards exiled with Tibalt, Cosmic Impostor, and you may spend mana as though it were mana " +
+                    "of any color to cast those spells.\"\n+2: Exile the top card of each player's library.\n−3: Exile target artifact or creature.\n−8: Exile all " +
+                    "graveyards. Add {R}{R}{R}.", loyalty: 5)),
             TestCards.TwoFaced("prepare",
                 Card("Vastlands Scavenger", "{1}{G}{G}", "Creature — Bear Druid",
                     "Deathtouch\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "4", "4"),

@@ -26,7 +26,7 @@ namespace Commander.Core.Effects
             GiftedPlayerId = card.GiftedPlayerId;
             TimesPaid = card.TimesPaid;
             TimesTurnedOver = card.TimesTurnedOver;
-            WasCast = card.WasCast;
+            CastById = card.CastById;
             EnchantedPlayerId = card.AttachedToPlayerId;
             CastFrom = card.CastFrom;
             ManaSpent = card.ManaSpent;
@@ -64,7 +64,8 @@ namespace Commander.Core.Effects
 
         /// <summary>Still grows for a permanent that is gone, when another of its abilities resolves after that.</summary>
         internal List<string> NotedWords { get; }
-        internal bool WasCast { get; }
+        internal bool WasCast => CastById != null;
+        internal int? CastById { get; }
         internal bool IsSaddled { get; }
         internal bool IsMonstrous { get; }
         internal int? EnchantedPlayerId { get; }

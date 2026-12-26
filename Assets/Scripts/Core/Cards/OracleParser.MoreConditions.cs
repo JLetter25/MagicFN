@@ -82,8 +82,9 @@ namespace Commander.Core.Cards
                 var cards = _scope.Those ?? _scope.It;
                 if (cards == null) return null;
                 var isOwn = match.Groups["own2"].Value.Equals("your", StringComparison.OrdinalIgnoreCase);
+                var isByYou = match.Value.IndexOf("you cast", StringComparison.OrdinalIgnoreCase) >= 0;
                 // The card remembers both as long as it stays on the battlefield.
-                return new Condition(text, c => cards.Recall(c).Any(o => (o.CameFrom == ZoneType.Graveyard || (o.WasCast && o.CastFrom == ZoneType.Graveyard)) && (!isOwn || o.OwnerId == c.ControllerId)));
+                return new Condition(text, c => cards.Recall(c).Any(o => (o.CameFrom == ZoneType.Graveyard || ((isByYou ? o.CastById == c.ControllerId : o.WasCast) && o.CastFrom == ZoneType.Graveyard)) && (!isOwn || o.OwnerId == c.ControllerId)));
             }
             match = FirstTimeForIt.Match(text);
             if (match.Success)

@@ -51,6 +51,9 @@ namespace Commander.Tests
             Card("Abigale, Eloquent First-Year", "{W/B}{W/B}", "Legendary Creature — Bird Bard",
                 "Flying, first strike, lifelink\nWhen Abigale enters, up to one other target creature loses all abilities. Put a flying counter, a first strike " +
                 "counter, and a lifelink counter on that creature.", "1", "1"),
+            Card("Aboleth Spawn", "{2}{U}", "Creature — Fish Horror",
+                "Flash\nWard {2}\nProbing Telepathy — Whenever a creature entering under an opponent's control causes a triggered ability of that creature to " +
+                "trigger, you may copy that ability. You may choose new targets for the copy.", "2", "3"),
             Card("Abomination of Llanowar", "{1}{B}{G}", "Legendary Creature — Elf Horror",
                 "Vigilance; menace (This creature can't be blocked except by two or more creatures.)\nAbomination of Llanowar's power and toughness are each equal " +
                 "to the number of Elves you control plus the number of Elf cards in your graveyard.", "*", "*"),
@@ -2289,6 +2292,9 @@ namespace Commander.Tests
                 "+X/-X until end of turn.", "3", "3"),
             Card("Chatterstorm", "{1}{G}", "Sorcery",
                 "Create a 1/1 green Squirrel creature token.\nStorm (When you cast this spell, copy it for each spell cast before it this turn.)"),
+            Card("Chef's Kiss", "{1}{R}{R}", "Instant",
+                "Gain control of target spell that targets only a single permanent or player. Copy it, then reselect the targets at random for the spell and the " +
+                "copy. The new targets can't be you or a permanent you control."),
             Card("Chevill, Bane of Monsters", "{B}{G}", "Legendary Creature — Human Rogue",
                 "Deathtouch\nAt the beginning of your upkeep, if your opponents control no permanents with bounty counters on them, put a bounty counter on target " +
                 "creature or planeswalker an opponent controls.\nWhenever a permanent an opponent controls with a bounty counter on it dies, you gain 3 life and " +
@@ -4213,6 +4219,9 @@ namespace Commander.Tests
             Card("Entrapment Maneuver", "{3}{W}", "Instant",
                 "Target player sacrifices an attacking creature of their choice. You create X 1/1 white Soldier creature tokens, where X is that creature's " +
                 "toughness."),
+            Card("Entreat the Angels", "{X}{X}{W}{W}{W}", "Sorcery",
+                "Create X 4/4 white Angel creature tokens with flying.\nMiracle {X}{W}{W} (You may cast this card for its miracle cost when you draw it if it's " +
+                "the first card you drew this turn.)"),
             Card("Entropic Battlecruiser", "{3}{B}", "Artifact — Spacecraft",
                 "Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact " +
                 "creature at 8+.)\n1+ | Whenever an opponent discards a card, they lose 3 life.\n8+ | Flying, deathtouch\nWhenever this Spacecraft attacks, each " +
@@ -5822,6 +5831,10 @@ namespace Commander.Tests
             Card("Gudul Lurker", "{U}", "Creature — Salamander",
                 "This creature can't be blocked.\nMegamorph {U} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its " +
                 "megamorph cost and put a +1/+1 counter on it.)", "1", "1"),
+            Card("Guff Rewrites History", "{2}{R}", "Instant",
+                "For each player, choose target nonenchantment, nonland permanent that player controls. Those permanents' owners shuffle them into their " +
+                "libraries. Each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then " +
+                "puts the rest on the bottom of their library in a random order. Each player may cast the nonland card they exiled without paying its mana cost."),
             Card("Guidelight Matrix", "{2}", "Artifact",
                 "When this artifact enters, draw a card.\n{2}, {T}: Target Mount you control becomes saddled until end of turn. Activate only as a sorcery.\n{2}, " +
                 "{T}: Target Vehicle you control becomes an artifact creature until end of turn."),
@@ -6855,6 +6868,9 @@ namespace Commander.Tests
             Card("Jadar, Ghoulcaller of Nephalia", "{1}{B}", "Legendary Creature — Human Wizard",
                 "At the beginning of your end step, if you control no creatures with decayed, create a 2/2 black Zombie creature token with decayed. (It can't " +
                 "block. When it attacks, sacrifice it at end of combat.)", "1", "1"),
+            Card("Jade Orb of Dragonkind", "{2}{G}", "Artifact",
+                "{T}: Add {G}. When you spend this mana to cast a Dragon creature spell, it enters with an additional +1/+1 counter on it and gains hexproof until " +
+                "your next turn. (It can't be the target of spells or abilities your opponents control.)"),
             Card("Jadelight Spelunker", "{X}{G}", "Creature — Merfolk Scout",
                 "When this creature enters, it explores X times. (To have it explore, reveal the top card of your library. Put that card into your hand if " +
                 "it's a land. Otherwise, put a +1/+1 counter on that creature, then put the card back or put it into your graveyard.)", "1", "1"),
@@ -9688,6 +9704,9 @@ namespace Commander.Tests
             Card("Stronghold Rats", "{2}{B}", "Creature — Rat",
                 "Shadow (This creature can block or be blocked by only creatures with shadow.)\nWhenever this creature deals combat damage to a player, each " +
                 "player discards a card.", "2", "1"),
+            Card("Sudden Substitution", "{2}{U}{U}", "Instant",
+                "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)\nExchange " +
+                "control of target noncreature spell and target creature. Then the spell's controller may choose new targets for it."),
             Card("Suki, Kyoshi Warrior", "{2}{G/W}{G/W}", "Legendary Creature — Human Warrior Ally",
                 "Suki's power is equal to the number of creatures you control.\nWhenever Suki attacks, create a 1/1 white Ally creature token that's tapped and " +
                 "attacking.", "*", "4"),
@@ -9699,6 +9718,9 @@ namespace Commander.Tests
                 "Amass Orcs X. Mill X cards. You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost. (To " +
                 "amass Orcs X, put X +1/+1 counters on an Army you control. It's also an Orc. If you don't control an Army, create a 0/0 black Orc Army creature " +
                 "token first.)\nFlashback—{3}{U}{R}, Exile X cards from your graveyard."),
+            Card("Sunken Palace", "", "Land — Cave",
+                "This land enters tapped.\n{T}: Add {U}.\n{1}{U}, {T}, Exile seven cards from your graveyard: Add {U}. When you spend this mana to cast a spell or " +
+                "activate an ability, copy that spell or ability. You may choose new targets for the copy. (Mana abilities can't be copied.)"),
             Card("Superior Spider-Man", "{2}{U}{B}", "Legendary Creature — Spider Human Hero",
                 "Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his name is Superior Spider-Man and he's " +
                 "a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card.", "4", "4"),

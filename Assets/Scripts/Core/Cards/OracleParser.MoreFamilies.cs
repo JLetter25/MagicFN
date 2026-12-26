@@ -132,6 +132,7 @@ namespace Commander.Core.Cards
             {
                 return new ManaRestriction("and it gives counters to your commander", _ => true)
                 {
+                    AllowsOtherCosts = true,
                     Gift = new ManaGift { Spells = Such("your commander", (card, c) => card.IsCommander && card.OwnerId == c.ControllerId), Counter = CounterType.PlusOnePlusOne, IsForEachCast = true }
                 };
             }
@@ -141,6 +142,7 @@ namespace Commander.Core.Cards
             if (noun == null || !noun.IsSpell) return null;
             return new ManaRestriction("and " + (match.Groups["haste"].Success ? "it gives haste to " : match.Groups["sure"].Success ? "it protects " : "it gives a counter to ") + match.Groups["spells"].Value, _ => true)
             {
+                AllowsOtherCosts = true,
                 Gift = new ManaGift
                 {
                     Spells = noun.Filter, GivesHaste = match.Groups["haste"].Success, IsOnlyThisTurn = match.Groups["eot"].Success, CannotBeCountered = match.Groups["sure"].Success,

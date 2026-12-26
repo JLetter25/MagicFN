@@ -37,6 +37,16 @@ Changes are first listed under Unreleased. To make a version:
   - A card with sneak that you may play from exile can also be cast with sneak.
   - "Mana of any type" pays for colorless symbols, and "mana of any color" does not. Chromatic Orrery and its like also count for abilities and other payments.
   - What a spell costs more or less for its targets only counts players and what is on the battlefield (Killian).
+  - Spells and abilities that change hands or are copied: Valki and Tibalt, Chef's Kiss, Sudden Substitution, Aboleth Spawn, Stensian Sanguinist, Guff Rewrites History,
+    Entreat the Angels, Jade Orb of Dragonkind and Sunken Palace work completely.
+  - Whoever takes a spell has not cast it. The One Ring, Approach of the Second Sun, Apex of Power, storm and rebound ask who has. A copy was not cast either (Unbreakable Formation).
+  - "Choose new targets": only a new target becomes a target again, for ward and the like, and two targets can change places.
+  - Zada, Mirrorwing Dragon, Ivy and Frontline Heroism copy a spell only for what it could target. Twinning Staff adds one copy, and not one for each.
+  - A copy of a split card or an adventure that has already left the stack has the side that was cast.
+  - Mana that gives something to a spell also pays for abilities and for "unless you pay" (Path of Ancestry, Hall of the Bandit Lord).
+  - Miracle and foretell costs that other cards give may have an {X}, and what makes them cheaper also counts for it (Aminatou, Dream Devourer).
+  - A token that leaves the battlefield is never found among cards, and a commander that is shuffled into a library is not on top of it.
+  - Only the Role of a card is attached, and not a Food that is created with it (Peregrin Took).
 
 ## 0.15.0 - 2026-12-26
 

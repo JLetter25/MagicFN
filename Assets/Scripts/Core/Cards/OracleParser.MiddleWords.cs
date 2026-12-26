@@ -196,7 +196,7 @@ namespace Commander.Core.Cards
                 var cost = ParseCost($"{match.Groups["cost"].Value}X {match.Groups["type"].Value} {match.Groups["from"].Value}");
                 if (cost == null || !cost.HasX || match.Groups["only"].Success) return false;
                 var mana = ParseColor(match.Groups["mana"].Value.Trim('{', '}')) ?? ManaType.C;
-                _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(line, new Act(c => c.Game.AddMana(c.ControllerId, Enumerable.Repeat(mana, c.X).ToArray())))) { IsSpecialAction = true });
+                _behavior.Activated.Add(new ActivatedAbility(line, cost, new Mode(line, new AddMana(mana) { Times = Amount.X })) { IsSpecialAction = true });
                 return true;
             }
             if (TryMiddleKeyword(line)) return true;

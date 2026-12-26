@@ -155,7 +155,8 @@ namespace Commander.Core.Engine
         /// <param name="option">The mana ability.</param>
         /// <param name="begun">The permanent whose ability is paid for with the mana, or null. That was begun first, so what is only for the first ability of a turn is for that one.</param>
         /// <param name="countsFirst">False to leave out what is only for the first ability of a turn.</param>
-        internal static Announcement ForMana(GameState state, PlayerState player, CardInstance source, ManaOption option, CardInstance begun = null, bool countsFirst = true)
+        /// <param name="tapsForMana">Whether permanents are tapped for its price. That is so for what a player uses in the middle of a payment.</param>
+        internal static Announcement ForMana(GameState state, PlayerState player, CardInstance source, ManaOption option, CardInstance begun = null, bool countsFirst = true, bool tapsForMana = false)
         {
             var used = new Announcement(state, player, source, null)
             {
@@ -164,8 +165,10 @@ namespace Commander.Core.Engine
                 IsOnlyPayment = true,
                 // What an emblem offers, as after Channel, is no ability that somebody activates.
                 IsForMana = !source.IsEmblem,
-                // What is tapped for {T} cannot be the other permanent that is tapped as well.
-                Taken = option.TapsSource && option.Extra?.TapCount > 0 ? new[] { source.InstanceId } : Array.Empty<int>()
+                TapsForMana = tapsForMana,
+                // What is tapped for {T} cannot be the other permanent that is tapped as well, and it cannot make mana for its own price.
+                Taken = (option.TapsSource && option.Extra?.TapCount > 0) || option.SacrificesSource ? new[] { source.InstanceId } : Array.Empty<int>(),
+                Reserved = option.TapsSource ? new[] { source } : Array.Empty<CardInstance>()
             };
             if (option.Cost != null) used.ChangeAbilityCost(null, r => countsFirst && !IsTakenBy(begun, r));
             return used;
@@ -179,7 +182,7 @@ namespace Commander.Core.Engine
             state.FindRules(RuleType.AbilitiesCostLess, player).Any(r => r.Ability.Rule.IsForFirst && r.Ability.Rule.IfTarget == null && !IsTakenBy(begun, r));
 
         /// <summary>The ways to pay for a mana ability: with mana alone, or with life for some of it.</summary>
-        internal IEnumerable<ManaPrice> FindPrices() => Enumerable.Range(0, Mana.PhyrexianCount + 1).Where(n => CanPayLife(Costs.Sum(c => GetLife(c, 0)) + n * ManaCost.LifePerPhyrexianSymbol)).Select(n => new ManaPrice(Mana, GetTerms(0, n)));
+        internal IEnumerable<ManaPrice> FindPrices(int x = 0) => Enumerable.Range(0, Mana.PhyrexianCount + 1).Where(n => CanPayLife(Costs.Sum(c => GetLife(c, x)) + n * ManaCost.LifePerPhyrexianSymbol)).Select(n => new ManaPrice(Mana, GetTerms(x, n)));
 
         /// <summary>The mana that it costs now, without X, as it is written on a card.</summary>
         internal ManaCost FindPriceNow() => FindExtra(0) is var extra && extra < 0 ? Mana.Minus(ManaCost.Parse($"{{{-extra}}}")) : extra == 0 ? Mana : Mana.Plus(ManaCost.Parse($"{{{extra}}}"));
@@ -321,9 +324,6 @@ namespace Commander.Core.Engine
         private int ExtraGeneric => _extraGeneric - TargetReduction - (Option?.LessEachTime ?? 0) * TimesPaid;
         private int _extraGeneric;
 
-        /// <summary>See <see cref="ForPayment"/>.</summary>
-        private IReadOnlyCollection<int> _taken = Array.Empty<int>();
-
         /// <summary>For reductions that "can't reduce the mana in that cost to less than one mana".</summary>
         private bool _leavesOneMana;
 
@@ -423,7 +423,7 @@ namespace Commander.Core.Engine
         public int GenericMana => Math.Max(0, Mana.FindGeneric(X) + FindExtra(X));
 
         /// <summary>Whether the mana can be paid with the choices so far.</summary>
-        public bool CanPayNow => CanPayMana(GetTerms(X, PhyrexianPaidWithLife));
+        public bool CanPayNow => CanPayMana(Terms);
 
         /// <summary>False when the engine does not know what the spell does. It then accepts any targets.</summary>
         public bool IsKnown => Ability != null || Face == null || Face.IsPermanent;
@@ -483,7 +483,7 @@ namespace Commander.Core.Engine
         {
             if (!TapsForMana) return $"There is not enough mana in your pool for {name}.";
             var price = Mana.ManaValue + FindExtra(0);
-            var available = ManaPlanner.CountAvailable(State, Player);
+            var available = ManaPlanner.CountAvailable(State, Player, IsByHand);
             return available < price ? $"{name} costs {price} mana, and you have {available} left." : $"Your mana is not of the right kind for {name}.";
         }
 
@@ -506,9 +506,9 @@ namespace Commander.Core.Engine
                 if (cost.SacrificesSource && !CanSacrifice(Card)) return $"{Card.Name} can't be sacrificed.";
                 if (cost.SacrificesSource && IsOnlyPayment && (Card.Zone != ZoneType.Battlefield || Card.ControllerId != Player.PlayerId)) return $"{Card.Name} is not yours to sacrifice.";
                 if (!CanPayLife(GetLife(cost, 0))) return GetLife(cost, 0) > Player.Life ? "You do not have enough life." : "You cannot pay life now.";
-                if (cost.Energy > Player.GetCounters(CounterType.Energy)) return "You do not have enough energy.";
+                if (cost.Energy > FreeEnergy) return "You do not have enough energy.";
                 if (cost.Loyalty is int loyalty && !cost.IsLoyaltyX && Card.Loyalty + loyalty + ActionRules.FindMoreLoyalty(State, Player) < 0) return $"{Card.Name} does not have enough loyalty.";
-                if (cost.RemovesCounterType != null && Card.GetCounters(cost.RemovesCounterType) < cost.RemovesCounterCount)
+                if (cost.RemovesCounterType != null && CountFree(Card, cost.RemovesCounterType) < cost.RemovesCounterCount)
                 {
                     return $"{Card.Name} does not have enough {cost.RemovesCounterType} counters.";
                 }
@@ -542,7 +542,7 @@ namespace Commander.Core.Engine
                 case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && LeavesOther(cost, c) && cost.Discard?.Matches(c, Context) != false);
                 case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && cost.Exile.Matches(c, Context));
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));
-                case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
+                case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c, true) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
                 case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && (!IsOnlyPayment || c.CanBeExiled) && cost.PermanentExile.Matches(c, Context));
                 case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && cost.Untap.Matches(c, Context));
                 case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature);
@@ -557,7 +557,36 @@ namespace Commander.Core.Engine
         /// <summary>The cards that another payment at the same time already needs.</summary>
         internal IReadOnlyCollection<int> Taken { get; set; } = Array.Empty<int>();
 
-        private bool IsFree(CardInstance card) => CostCards.All(c => c.CardId != card.InstanceId) && !Taken.Contains(card.InstanceId);
+        /// <param name="card">The card.</param>
+        /// <param name="isTapped">Whether it is only tapped and stays where it is.</param>
+        private bool IsFree(CardInstance card, bool isTapped = false) => CostCards.All(c => c.CardId != card.InstanceId) && !Taken.Contains(card.InstanceId) && Around?.Needs(card, !isTapped) != true;
+
+        /// <summary>What this is a part of, as when Molten Slagheap makes mana for a spell. What that needs is not used up for this. Null for anything else.</summary>
+        private Announcement Around => State.Paying == this ? null : State.Paying;
+
+        /// <summary>Whether a card is needed for the cost, so that it cannot be used up before that.</summary>
+        /// <param name="card">The card.</param>
+        /// <param name="isLeaving">Whether it would leave the place where it is. Otherwise it would be tapped.</param>
+        internal bool Needs(CardInstance card, bool isLeaving) => (isLeaving ? FindNeeded().Staying : FindNeeded().Untapped).Contains(card);
+
+        /// <summary>The cards that have to be untapped when the cost is paid, and those that still have to be where they are.</summary>
+        private (HashSet<CardInstance> Untapped, HashSet<CardInstance> Staying) FindNeeded()
+        {
+            var untapped = new HashSet<CardInstance>(Reserved.Concat(FindPicked(CostKind.Tap)));
+            var staying = new HashSet<CardInstance>(FindPicked(CostKinds).Concat(Taken.Select(State.GetCard)));
+            if (Costs.Any(c => c.TapsSource)) untapped.Add(Card);
+            // A spell is on the stack by then (601.2a).
+            if (Face != null || Costs.Any(c => c.NeedsSource)) staying.Add(Card);
+            if (Around?.FindNeeded() is (HashSet<CardInstance> alsoUntapped, HashSet<CardInstance> alsoStaying))
+            {
+                untapped.UnionWith(alsoUntapped);
+                staying.UnionWith(alsoStaying);
+            }
+            return (untapped, staying);
+        }
+
+        /// <summary>The life that the cost takes, with that for Phyrexian mana.</summary>
+        private int LifeToPay => Costs.Sum(c => GetLife(c, X)) + PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol;
 
         private List<CardInstance> FindBeheld(Cost cost) => CostCards.Where(p => p.Kind == CostKind.Reveal).Select(p => State.GetCard(p.CardId)).ToList();
 
@@ -601,7 +630,18 @@ namespace Commander.Core.Engine
         /// <summary>The counters that can still be picked for a cost, and how many of each there are.</summary>
         public IEnumerable<(CardInstance Card, string Type, int Count)> FindCostCounters(Cost cost) => Player.Battlefield.Where(c => cost.TakesCountersFrom.Matches(c, Context))
             .SelectMany(c => c.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key)
-                .Select(n => (Card: c, Type: n.Key, Count: n.Value - CostCounters.Count(p => p.CardId == c.InstanceId && p.Type == n.Key)))).Where(n => n.Count > 0);
+                .Select(n => (Card: c, Type: n.Key, Count: CountFree(c, n.Key) - CostCounters.Count(p => p.CardId == c.InstanceId && p.Type == n.Key)))).Where(n => n.Count > 0);
+
+        /// <summary>The counters on a card that can be used up, without those that <see cref="Around"/> needs.</summary>
+        private int CountFree(CardInstance card, string type) => card.GetCounters(type) - (Around?.CountNeeded(card, type) ?? 0);
+
+        /// <summary>How many of the counters on a card this takes.</summary>
+        private int CountNeeded(CardInstance card, string type) => CostCounters.Count(c => c.CardId == card.InstanceId && c.Type == type) + (Around?.CountNeeded(card, type) ?? 0) +
+            (card == Card ? Costs.Where(c => c.RemovesCounterType == type).Sum(c => c.RemovesCounterX ? X : c.RemovesCounterCount) : 0);
+
+        /// <summary>The energy that can be used up, without what <see cref="Around"/> needs.</summary>
+        private int FreeEnergy => Player.GetCounters(CounterType.Energy) - (Around?.EnergyToPay ?? 0);
+        private int EnergyToPay => Costs.Sum(c => c.IsEnergyX ? X : c.Energy) + (Around?.EnergyToPay ?? 0);
 
         /// <summary>The cards that can still be exiled to collect evidence.</summary>
         public IEnumerable<CardInstance> FindEvidence() => Player.Graveyard.Where(c => c != Card && c.ManaValue > 0 && IsFree(c));
@@ -711,13 +751,13 @@ namespace Commander.Core.Engine
             limits.AddRange(Costs.Where(c => c.IsBlightX).Select(c => GetCostOptions(c, CostKind.Blight).Select(o => o.Toughness).DefaultIfEmpty(0).Max()));
             limits.AddRange(Costs.Where(c => c.IsDiscardX).Select(c => GetCostOptions(c, CostKind.Discard).Count()));
             limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => FindCostCounters(c).Sum(n => n.Count)));
-            limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => Player.GetCounters(CounterType.Energy)));
-            limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => Card.GetCounters(c.RemovesCounterType)));
+            limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => FreeEnergy));
+            limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => CountFree(Card, c.RemovesCounterType)));
             limits.AddRange(Costs.Where(c => c.IsOfValueX).Select(c => GetCostOptions(c, c.Sacrifice != null ? CostKind.Sacrifice : c.Exile != null ? CostKind.Exile : CostKind.Discard).Select(o => o.ManaValue).DefaultIfEmpty(0).Max()));
             limits.AddRange(Costs.Where(c => c.IsOfPowerX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Select(o => o.Power).DefaultIfEmpty(0).Max()));
             limits.AddRange(Costs.Where(c => c.Gathering?.IsOfTotalX == true).Select(c => FindToGather(c).Sum(o => o.ManaValue)));
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();
-            var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player) : Player.ManaPool.Total;
+            var available = TapsForMana && Mana.XCount > 0 ? ManaPlanner.CountAvailable(State, Player, IsByHand) : Player.ManaPool.Total;
             if (Mana.XCount > 0) available += FindHelpers().Select(h => h.Card).Distinct().Count();
             var x = Mana.XCount == 0 ? 0 : (available + Mana.LessForX) / Mana.XCount + Math.Max(0, -ExtraGeneric) + _extraByManaValue.Sum(c => Math.Max(0, -c.More));
             while (x > 0 && !GetPhyrexianChoices(x).Any()) x--;
@@ -731,7 +771,7 @@ namespace Commander.Core.Engine
                 CanPayLife(Costs.Sum(c => GetLife(c, x)) + count * ManaCost.LifePerPhyrexianSymbol) && CanPayMana(GetTerms(x, count)));
 
         /// <summary>Some cards forbid it for spells and abilities, but not for what is paid while something resolves.</summary>
-        private bool CanPayLife(int amount) => amount <= 0 || (Player.CanPayLife(amount) && ((IsOnlyPayment && !IsForMana) || !State.FindRules(RuleType.CannotPayWith).Any()));
+        private bool CanPayLife(int amount) => amount <= 0 || (Player.CanPayLife(amount + (Around?.LifeToPay ?? 0)) && ((IsOnlyPayment && !IsForMana) || !State.FindRules(RuleType.CannotPayWith).Any()));
 
         private bool CanPayMana(PaymentTerms terms) => Mana.TryPay(Player.ManaPool, terms, out _) || ((TapsForMana || FindHelpers().Count > 0) && CreatePlanner(terms.X).CanPay(Mana, terms));
 
@@ -743,13 +783,15 @@ namespace Commander.Core.Engine
         public IReadOnlyList<(CardInstance Card, ManaOption Option)> PlanPayment()
         {
             if (Mana == null) return Array.Empty<(CardInstance, ManaOption)>();
-            _finalTerms ??= GetTerms(X, PhyrexianPaidWithLife);
+            FixCost();
             var plan = CreatePlanner(X).FindPlan(Mana, _finalTerms, FindOtherCosts());
             _planned = plan?.Payment;
             return plan == null ? Array.Empty<(CardInstance, ManaOption)>() : (IReadOnlyList<(CardInstance, ManaOption)>)plan.Uses.Select(u => (u.Use.Card, u.Option)).ToList();
         }
 
         /// <summary>The cost is locked in before anything is tapped for it, even if that would change it (601.2f, 601.2g).</summary>
+        internal void FixCost() => _finalTerms ??= GetTerms(X, PhyrexianPaidWithLife);
+
         private PaymentTerms _finalTerms;
         private IReadOnlyList<ManaUnit> _planned;
 
@@ -769,27 +811,102 @@ namespace Commander.Core.Engine
 
         private ManaPlanner CreatePlanner(int x)
         {
-            // Permanents such as Treasures may have to stay for the rest of the cost.
-            var canSacrifice = Costs.All(c => c.Sacrifice == null && (c.Gathering == null || c.Gathering.Kind == CostKind.ExileFromGraveyard));
-            var reserved = FindReserved();
-            return new ManaPlanner(State, Player, use => !reserved.Contains(use.Card) && (use.Option.Help != null || (TapsForMana && (canSacrifice || !use.Leaves))),
-                FindHelpers(), ChosenHelpers != null, FindMostTapHelpers(x), Costs.Sum(c => GetLife(c, x)), Begun);
+            var (untapped, staying) = FindNeeded();
+            // The same counters cannot pay twice either.
+            var takesCounters = Costs.Any(c => c.RemovesCounterType != null || c.TakesCountersFrom != null);
+            // An attacker is tapped by then. Only the player can decide to sacrifice it for the mana.
+            bool IsNeeded(CardUse use, CardInstance card) => (untapped.Contains(card) && (use.Taps(card) || !IsByHand)) || (staying.Contains(card) && use.Removes(card));
+            bool MayUse(CardUse use) => use.TakesCard ? !IsNeeded(use, use.Card) && !(use.TakesBy && IsNeeded(use, use.By)) : !(takesCounters && use.Option.Extra != null);
+            return new ManaPlanner(State, Player, use => (TapsForMana || use.Option.Help != null) && MayUse(use), FindHelpers(), ChosenHelpers != null, FindMostTapHelpers(x), FindRest(x), Begun, IsByHand);
+        }
+
+        /// <summary>
+        /// Whether everything counts that the player could make mana with by hand, and not only what the game uses by itself. It is only about
+        /// what is possible: the player has to do that before the cost can be paid.
+        /// </summary>
+        internal bool IsByHand { get; set; }
+
+        /// <summary>Whether the player can pay for this, with the choices so far.</summary>
+        /// <param name="tapsForMana">Whether permanents are tapped for mana that is not in the pool.</param>
+        /// <param name="isByHand">See <see cref="IsByHand"/>.</param>
+        internal bool CanBePaid(bool tapsForMana, bool isByHand = false)
+        {
+            var before = (TapsForMana, IsByHand);
+            (TapsForMana, IsByHand) = (tapsForMana, isByHand);
+            try
+            {
+                return IsOnlyPayment ? FindProblem() == null : CanPayNow;
+            }
+            finally
+            {
+                (TapsForMana, IsByHand) = before;
+            }
         }
 
         /// <summary>The card whose ability is activated, or null for anything else that is paid for.</summary>
         internal CardInstance Begun => Ability is ActivatedAbility used && !used.IsNoAbility ? Card : null;
 
-        /// <summary>What must not be tapped for mana, because the rest of the cost needs it.</summary>
-        private IReadOnlyCollection<CardInstance> FindReserved()
+        private IEnumerable<CardInstance> FindPicked(params CostKind[] kinds) => CostCards.Where(c => kinds.Contains(c.Kind)).Select(c => State.GetCard(c.CardId));
+
+        /// <summary>What the cost takes besides mana: what the player has picked for it, and what still has to be possible.</summary>
+        private RestOfCost FindRest(int x)
         {
-            var reserved = Reserved.ToList();
-            if (Costs.Any(c => c.TapsSource || c.SacrificesSource)) reserved.Add(Card);
-            // A Treasure cannot be sacrificed for mana and be exiled as well.
-            reserved.AddRange(CostCards.Where(c => c.Kind == CostKind.ExilePermanent).Select(c => State.GetCard(c.CardId)).Where(c => c.Effective.ManaOptions.Any(o => o.SacrificesSource)));
-            // Before anything has been picked, it is enough that somehow there are enough of them.
-            reserved.AddRange(CostCards.Where(c => c.Kind == CostKind.Tap).Select(c => State.GetCard(c.CardId)));
-            foreach (var cost in Costs.Where(c => c.TapCount > 0 && CostCards.Count == 0)) reserved.AddRange(GetCostOptions(cost, CostKind.Tap).OrderBy(c => c.Effective.ManaOptions.Count).Take(cost.TapCount));
-            return reserved;
+            var rest = new RestOfCost { Life = Costs.Sum(c => GetLife(c, x)) + (Around?.LifeToPay ?? 0), Energy = EnergyToPay };
+            rest.Leaving.UnionWith(FindPicked(CostKind.Sacrifice, CostKind.ReturnToHand, CostKind.ExilePermanent));
+            if (Costs.Any(c => c.TakesSource) && Card.Zone == ZoneType.Battlefield) rest.Leaving.Add(Card);
+            var (tapped, others) = (FindOpenParts(x, CostKind.Tap), FindOpenParts(x, CostKind.Sacrifice, CostKind.ReturnToHand, CostKind.ExilePermanent, CostKind.Untap, CostKind.Blight, CostKind.Unattach));
+            foreach (var cost in Costs.Where(c => c.Gathering != null && !HasGathered && !c.Gathering.IsEnough(FindPicked(c.Gathering.Kind).ToList(), Context)))
+            {
+                // How many the player is going to pick for it is not known before.
+                (cost.Gathering.Kind == CostKind.Tap ? tapped : others).Add((FindHere(FindToGather(cost)), 0));
+            }
+            foreach (var cost in Costs.Where(c => c.Craft != null && !HasMaterials))
+            {
+                // Cards from the graveyard are just as good.
+                var spare = cost.Craft.CountSpare(FindPicked(CostKind.ExilePermanent, CostKind.ExileFromGraveyard).Count(), FindCraftMaterials(), Context, out var wanted);
+                others.Add((FindHere(wanted), Math.Min(FindHere(wanted).Count, spare)));
+            }
+            rest.Add(tapped, true);
+            rest.Add(others, false);
+            return rest;
+
+            static List<CardInstance> FindHere(IEnumerable<CardInstance> cards) => cards.Where(c => c.Zone == ZoneType.Battlefield).ToList();
+        }
+
+        /// <summary>For each part of the cost of these kinds that has not been picked: which permanents fit, and how many more than needed.</summary>
+        private List<(IReadOnlyList<CardInstance> Cards, int Spare)> FindOpenParts(int x, params CostKind[] kinds)
+        {
+            var parts = new List<(IReadOnlyList<CardInstance>, int)>();
+            foreach (var kind in kinds)
+            {
+                // One part after the other is picked.
+                var picked = CostCards.Count(c => c.Kind == kind);
+                foreach (var cost in Costs)
+                {
+                    var open = cost.GetCount(kind, x);
+                    var done = Math.Min(open, picked);
+                    (open, picked) = (open - done, picked - done);
+                    if (open > 0) parts.Add((GetCostOptions(cost, kind).ToList(), Math.Max(0, CountCostOptions(cost, kind) - open)));
+                }
+            }
+            return parts;
+        }
+
+        /// <summary>Leaves out what cannot be picked for the cost because the mana for it could not be made any more, such as the only Treasure besides the lands.</summary>
+        /// <returns>All of them if that is so for each, because then something else is missing.</returns>
+        internal List<CardInstance> LeaveOutNeeded(CostKind kind, List<CardInstance> cards)
+        {
+            bool LeavesEnough(CardInstance card)
+            {
+                if (card.Zone != ZoneType.Battlefield || card.Effective.ManaOptions.Count == 0) return true;
+                CostCards.Add((kind, card.InstanceId));
+                var isEnough = CanPayNow;
+                CostCards.RemoveAt(CostCards.Count - 1);
+                return isEnough;
+            }
+            if (Mana == null) return cards;
+            var kept = State.Ask(() => cards.Where(LeavesEnough).ToList());
+            return kept.Count > 0 ? kept : cards;
         }
 
         /// <summary>The mana to spend with the current choices, or null.</summary>
@@ -797,7 +914,7 @@ namespace Commander.Core.Engine
         {
             if (Mana == null) return null;
             if (_planned != null && Player.ManaPool.Contains(_planned)) return _planned;
-            return Mana.TryPay(Player.ManaPool, _finalTerms ?? GetTerms(X, PhyrexianPaidWithLife), out var payment) ? payment : null;
+            return Mana.TryPay(Player.ManaPool, Terms, out var payment) ? payment : null;
         }
 
         /// <summary>
@@ -817,6 +934,15 @@ namespace Commander.Core.Engine
             var missing = least - (Mana.ManaValue - Mana.Generic - phyrexianPaidWithLife + Math.Max(0, generic));
             return missing <= 0 ? extra : extra + missing + Math.Max(0, -generic);
         }
+
+        /// <summary>What changes the cost with the choices so far, and what the mana is for.</summary>
+        internal PaymentTerms Terms => _finalTerms ?? GetTerms(X, PhyrexianPaidWithLife);
+
+        /// <summary>So much mana it takes at least, with the choices so far.</summary>
+        internal int LeastMana => Mana.CountLeast(Terms);
+
+        /// <summary>What to pay for the mana cost with the choices so far, such as "{5}{R}" for Blasphemous Act with three creatures, or "{1}{U} and 2 life".</summary>
+        internal string DescribePrice() => Mana.Describe(Terms) + (PhyrexianPaidWithLife == 0 ? "" : $" and {PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol} life");
 
         private PaymentTerms GetTerms(int x, int phyrexianPaidWithLife) => new PaymentTerms
         {

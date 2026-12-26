@@ -235,7 +235,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 98 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 103 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -327,6 +327,11 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
   cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-manafn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.
 - Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-manafn`. It shares `Protocol.Version` 12 with pull request 98.
+- Version 0.17.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
+- Pull request 103 lets players make mana in the middle of a payment (601.2g, 605.3a, 508.1i, 509.1e) with what the game never uses by itself, such as Ashnod's Altar and storage lands, also for costs
+  while something resolves and for attacks and blocks (`ManaByHandTests`). Automatic payment uses Vivi Ornitier, Pentad Prism and other cards that make mana without being tapped, and Treasures next to a
+  sacrifice. The plays that need this are offered by `TableGame.PlaysByHand`. They were looked at with the skill `run-manafn`, and random games play them, too. Guests answer with the same offers and questions as
+  before, so `Protocol.Version` stays 12.
 - On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
@@ -402,6 +407,9 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Paying by itself has four parts.** `ManaUses` finds the cards that can make mana and what comes of each (`ManaSupply`), `ManaSearch` tries them, `ManaPlanner` says how much each loss weighs and what is
   left for the hand, and `Announcement` knows the price and the wishes of a spell. A card that does more with certain mana needs a line in `CardBehavior.ManaWishes`. An amount of mana that depends on the
   game needs `ManaOption.DependsOnGame`, or what is sacrificed first still counts.
+- **What the game does not pay with by itself, a player can use in the middle of the payment.** `GameEngine.AskToPay` asks about it, for spells and abilities, for attacks and blocks, and for what is paid
+  while something resolves. It asks nobody who could not pay in any way. `PaysByHand` of an action asks for such a payment. `ManaByHand.FindPlays` finds what a player can do only like this, or for less, and
+  `ManaUses.ByHand.cs` which abilities are offered: those whose mana the cost still needs. A new payment has to go through `AskToPay`, too.
 - **`GameState.Ask` answers a question that changes nothing,** such as what a player can do. What `GameState.Recall` works out meanwhile is kept until the end of it, so use both for what is slow and needed for
   many cards. `GameState.WithoutPermanents` asks what would be true if some permanents were gone.
 - **Cards that move may have to wait** for a decision, such as a commander on its way to a hand, or two effects that replace the graveyard. An effect overrides `Do`, and `Effect.Run` lets

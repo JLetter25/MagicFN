@@ -62,6 +62,13 @@ namespace Commander.Tests
             yield return RulesText.Planeswalker(3, "+1: You gain 1 life.\n-2: Create a 1/1 white Soldier creature token.");
             yield return TestCards.MindStone;
 
+            // Mana that somebody has to make by hand, and what it is good for
+            yield return RulesText.Permanent("Artifact", "Sacrifice a creature: Add {C}{C}.");
+            yield return RulesText.Permanent("Artifact", "Sacrifice a creature: Add one mana of any color.");
+            yield return RulesText.Permanent("Artifact", "Sacrifice an artifact: Add {C}{C}.");
+            yield return RulesText.Enchantment("Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.");
+            yield return MockDecks.Card("Cheaper With Creatures", "{6}{R}", "Sorcery", "This spell costs {1} less to cast for each creature on the battlefield.\nDraw two cards.");
+
             // Spells
             yield return TestCards.LightningBolt;
             yield return TestCards.Counterspell;
@@ -110,11 +117,19 @@ namespace Commander.Tests
             if (random.Next(2000) == 0) return new Concede(random.Next(2) == 0 ? playerId : state.LivingPlayers.Last().PlayerId);
             var plays = LegalActionGenerator.GetPlays(state, playerId);
             if (plays.Count > 0 && random.Next(100) < 45) return plays[random.Next(plays.Count)];
+            if (state.Decision == DecisionType.Priority && random.Next(100) < 10)
+            {
+                var byHand = LegalActionGenerator.GetPlaysByHand(state, playerId);
+                if (byHand.Count > 0) return byHand[random.Next(byHand.Count)].Play;
+            }
             if (state.Decision == DecisionType.Priority && random.Next(100) < 97) return new PassPriority(playerId);
 
             var actions = LegalActionGenerator.GetLegalActions(state, playerId).Where(a => !(a is Concede)).ToList();
             Assert.That(actions, Is.Not.Empty, $"Nobody can continue: {state.Decision} in {state.Step}.");
-            return actions[random.Next(actions.Count)];
+            var action = actions[random.Next(actions.Count)];
+            if (action is DeclareAttackers attack) attack.PaysByHand = random.Next(2) == 0;
+            if (action is DeclareBlockers block) block.PaysByHand = random.Next(2) == 0;
+            return action;
         }
 
         [Test]

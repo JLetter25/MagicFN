@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Effects;
+using Commander.Core.Models;
 using Commander.Core.State;
 
 namespace Commander.Core.Engine
@@ -12,8 +13,24 @@ namespace Commander.Core.Engine
     {
         private void ExecuteDeclareAttackers(PlayerState player, DeclareAttackers action)
         {
+            if (action.PaysByHand && ActionRules.GetAttackTax(State, action.Attacks) is Cost price && ActionRules.CreateAttackPayment(State, action, price) is var payment && ManaByHand.IsWanted(State, player, payment))
+            {
+                StartProcess(player, PayByHandToAttack(player, action, payment));
+                return;
+            }
+            var attackers = BeginAttack(player, action);
+            if (attackers.Count == 0) return;
+            // The attackers are tapped before the cost is paid, so they cannot be tapped for it.
+            var tax = ActionRules.GetAttackTax(State, action.Attacks);
+            if (tax != null || attackers.Any(a => FindAttackOffers(State.GetCard(a.CardId)).Any())) StartProcess(player, PayToAttack(player, action, tax, attackers));
+            else AnnounceAttack(player, action, attackers);
+        }
+
+        /// <summary>The attack is declared, but not paid for yet.</summary>
+        private List<AttackingCreature> BeginAttack(PlayerState player, DeclareAttackers action)
+        {
             State.HasTakenTurnBasedActions = true;
-            if (action.Attacks.Count == 0) return;
+            if (action.Attacks.Count == 0) return new List<AttackingCreature>();
 
             var attackers = action.Attacks.Select(a =>
                 new AttackingCreature(a.AttackerId, a.Target, ActionRules.GetDefendingPlayer(State, a.Target).Value, IsPlaneswalker(a.Target))).ToList();
@@ -31,10 +48,23 @@ namespace Commander.Core.Engine
                 if (!card.HasKeyword(Keyword.Vigilance)) SetTapped(card, true);
             }
             _tapping = null;
-            // The attackers are tapped before the cost is paid, so they cannot be tapped for it.
-            var tax = ActionRules.GetAttackTax(State, action.Attacks);
-            if (tax != null || attackers.Any(a => FindAttackOffers(State.GetCard(a.CardId)).Any())) StartProcess(player, PayToAttack(player, action, tax, attackers));
-            else AnnounceAttack(player, action, attackers);
+            return attackers;
+        }
+
+        /// <summary>
+        /// The player makes some of the mana for the attack themselves. That comes before everything else, because until it is paid they can take the
+        /// attack back. The mana that they have made stays in their pool.
+        /// </summary>
+        private IEnumerable<ChoiceRequest> PayByHandToAttack(PlayerState player, DeclareAttackers action, Announcement payment)
+        {
+            var (price, agreed) = (Wording.DescribePayment(string.Join(" and ", payment.Costs.Select(c => c.Text))), new Outcome());
+            foreach (var request in AskToPay(() => payment, $"{price} to attack?", price, CreateCancel(), agreed)) yield return request;
+            if (!agreed.IsSuccess) yield break;
+            foreach (var request in PayForCombat(player, payment, "to attack")) yield return request;
+            // The cost stays the same, but what was sacrificed for the mana does not attack (508.1k).
+            action = new DeclareAttackers(player.PlayerId, action.Attacks.Where(a => State.GetCard(a.AttackerId) is var card && card.Zone == ZoneType.Battlefield && card.ControllerId == player.PlayerId).ToArray());
+            var attackers = BeginAttack(player, action);
+            if (attackers.Count > 0) foreach (var request in PayToAttack(player, action, null, attackers)) yield return request;
         }
 
         private IEnumerable<ChoiceRequest> PayToAttack(PlayerState player, DeclareAttackers action, Cost tax, List<AttackingCreature> attackers)
@@ -100,10 +130,28 @@ namespace Commander.Core.Engine
 
         private void ExecuteDeclareBlockers(PlayerState player, DeclareBlockers action)
         {
-            State.Combat.DefendersToDeclare.Remove(player.PlayerId);
             var tax = ActionRules.GetBlockTax(State, action.Blocks);
+            if (tax != null && action.PaysByHand && ActionRules.CreateBlockPayment(State, action, tax) is var payment && ManaByHand.IsWanted(State, player, payment))
+            {
+                StartProcess(player, PayByHandToBlock(player, action, payment));
+                return;
+            }
+            State.Combat.DefendersToDeclare.Remove(player.PlayerId);
             if (tax != null) StartProcess(player, PayToBlock(player, action, tax));
             else AnnounceBlocks(player, action);
+        }
+
+        /// <summary>See <see cref="PayByHandToAttack"/>.</summary>
+        private IEnumerable<ChoiceRequest> PayByHandToBlock(PlayerState player, DeclareBlockers action, Announcement payment)
+        {
+            var (price, agreed) = (Wording.DescribePayment(payment.Costs[0].Text), new Outcome());
+            foreach (var request in AskToPay(() => payment, $"{price} to block?", price, CreateCancel(), agreed)) yield return request;
+            if (!agreed.IsSuccess) yield break;
+            State.Combat.DefendersToDeclare.Remove(player.PlayerId);
+            foreach (var request in PayForCombat(player, payment, "to block")) yield return request;
+            // What was sacrificed for the mana does not block (509.1g), and nobody blocks what is gone.
+            bool IsThere(int id) => State.GetCard(id).Zone == ZoneType.Battlefield;
+            AnnounceBlocks(player, new DeclareBlockers(player.PlayerId, action.Blocks.Where(b => IsThere(b.BlockerId) && State.GetCard(b.BlockerId).ControllerId == player.PlayerId && State.Combat.Attackers.Any(a => a.CardId == b.AttackerId)).ToArray()));
         }
 
         /// <summary>"You choose which creatures attack this turn." Whom they attack is up to their controller.</summary>

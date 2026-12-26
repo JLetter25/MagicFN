@@ -259,7 +259,7 @@ namespace Commander.Table3D
         private void SelectCard(TableCard card)
         {
             var actions = _game.GetActions(card);
-            if (actions.Count == 1 && !actions[0].IsAbility && !IsPile(card))
+            if (actions.Count == 1 && !actions[0].IsAbility && !IsPile(card) && _game.GetManaActions(card).Count == 0)
             {
                 Submit(actions[0]);
                 return;

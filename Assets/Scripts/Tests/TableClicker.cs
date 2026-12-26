@@ -31,7 +31,10 @@ namespace Commander.Tests
                 Fight(table, cards);
                 return;
             }
-            var actions = table.GetActions().Concat(cards.SelectMany(table.GetActions)).Where(a => !a.IsQuiet).ToList();
+            var all = table.GetActions().Concat(cards.SelectMany(table.GetActions)).ToList();
+            if (_random.Next(8) == 0) all.AddRange(cards.SelectMany(table.GetManaActions));
+            // Something is only taken back when that is the only answer.
+            var actions = all.Any(a => !a.IsQuiet) ? all.Where(a => !a.IsQuiet).ToList() : all;
             var button = _random.Next(6) == 0 ? table.SecondButton ?? table.MainButton : table.MainButton;
             if (actions.Count > 0 && (button == null || _random.Next(3) > 0)) table.Submit(actions[_random.Next(actions.Count)]);
             else if (button != null) button.Press();

@@ -439,6 +439,10 @@ namespace Commander.Core.Cards
 
         /// <summary>For AbilitiesCostLess: only equip abilities.</summary>
         internal bool OnlyEquip { get; set; }
+
+        /// <summary>For AbilitiesCostLess: only the first of them each turn. Its condition says whether there was one already.</summary>
+        internal bool IsForFirst { get; set; }
+
         /// <summary>Whether players can do something to ignore this rule for a turn. See <see cref="IgnoreKey"/>.</summary>
         internal bool CanBeIgnored { get; set; }
         internal static object IgnoreKey(int playerId) => ("ignores the rule", playerId);

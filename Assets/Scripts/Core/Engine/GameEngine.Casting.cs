@@ -34,7 +34,11 @@ namespace Commander.Core.Engine
             if (gift.Change != null) ((IGameEffects)this).AddContinuousEffect(new ContinuousEffect(new[] { card }, gift.Change, gift.Lasts, gift.PlayerId ?? playerId));
         }
 
-        private IEnumerable<ChoiceRequest> UseManaAbility(PlayerState player, CardInstance card, ManaOption option)
+        /// <param name="player">Who uses it.</param>
+        /// <param name="card">The permanent.</param>
+        /// <param name="option">The mana ability.</param>
+        /// <param name="begun">The card whose ability is paid for with the mana, or null.</param>
+        private IEnumerable<ChoiceRequest> UseManaAbility(PlayerState player, CardInstance card, ManaOption option, CardInstance begun = null)
         {
             if (option.Help != null)
             {
@@ -45,7 +49,7 @@ namespace Commander.Core.Engine
                 }
                 else DoAs(player.PlayerId, () => SetTapped(card, true));
                 if (option.Help == Keyword.Convoke) _convoked.Add((card, card.ZoneChangeCount));
-                foreach (var unit in ManaPlanner.FindOwnMana(State, player, card, option)) player.ManaPool.Add(unit);
+                foreach (var unit in ManaUses.FindOwnMana(State, player, card, option)) player.ManaPool.Add(unit);
                 yield break;
             }
 
@@ -68,28 +72,34 @@ namespace Commander.Core.Engine
                 sacrificed = State.GetCard(ask.CardId.Value);
             }
 
-            var extra = option.Extra == null ? null : Announcement.ForMana(State, player, card, option);
-            if (extra != null)
+            var used = Announcement.ForMana(State, player, card, option, begun);
+            if (option.Extra != null)
             {
-                foreach (var request in ChooseCostCards(extra, false, new Outcome())) yield return request;
+                foreach (var request in ChooseCostCards(used, false, new Outcome())) yield return request;
             }
+            if (option.Choices != null) used.PlanPayment(option.Choices);
+            else foreach (var request in ChooseLife(player, used, $"for {card.Name}")) yield return request;
 
             // What the permanent looks like has to be known before it is tapped or sacrificed.
-            var changes = ManaPlanner.FindChanges(State, player, card, option, sacrificed);
-            var mana = ManaPlanner.FindOwnMana(State, player, card, option, sacrificed);
+            var changes = ManaUses.FindChanges(State, player, card, option, sacrificed);
+            var mana = ManaUses.FindOwnMana(State, player, card, option, sacrificed);
 
-            if (option.Cost != null && option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out var payment))
-            {
-                SpendMana(player, payment);
-            }
+            var payment = used.FindPayment();
+            if (payment == null) yield break;
+            SpendMana(player, payment);
             if (option.TapsSource) DoAs(player.PlayerId, () => SetTapped(card, true));
-            PayLife(player, option.LifeCost);
-            if (extra != null) PayCosts(extra);
+            PayCosts(used);
             if (State.IsMoveOpen) yield return null;
+            var types = new Queue<ManaType>(option.Choices?.Types ?? Array.Empty<ManaType>());
             if (option.AnyCombinationOf != null)
             {
                 for (var i = 0; i < mana.Count; i++)
                 {
+                    if (types.Count > 0)
+                    {
+                        mana[i] = mana[i].As(types.Dequeue());
+                        continue;
+                    }
                     var ask = AskForMana(receiver, card, option.AnyCombinationOf);
                     yield return ask;
                     mana[i] = mana[i].As((ManaType)ask.Value);
@@ -98,7 +108,7 @@ namespace Commander.Core.Engine
 
             if (option.OnceFor != null) card.UseOncePerTurn(option.OnceFor);
             var yield = changes.Apply(mana);
-            var open = MakeMana(player, receiver, card, yield, option.AddedTypes, option.TapsSource ? "taps" : "uses");
+            var open = MakeMana(player, receiver, card, yield, option.Choices == null ? null : types, option.TapsSource ? "taps" : "uses");
             Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
             DealDamage(new[] { new DamagePart(card, GameTarget.Player(player.PlayerId), option.DamageToController) }, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
@@ -120,17 +130,16 @@ namespace Commander.Core.Engine
         /// <param name="receiver">Who gets the mana of the ability itself.</param>
         /// <param name="card">The permanent.</param>
         /// <param name="yield">All the mana.</param>
-        /// <param name="types">The types that the automatic payment has chosen, or null.</param>
+        /// <param name="types">The types that the automatic payment has chosen, or null when the player is asked.</param>
         /// <param name="verb">What the player does with the permanent.</param>
         /// <returns>The mana whose type the player still has to choose.</returns>
-        private List<AddedMana> MakeMana(PlayerState player, PlayerState receiver, CardInstance card, ManaYield yield, IReadOnlyList<ManaType> types, string verb)
+        private List<AddedMana> MakeMana(PlayerState player, PlayerState receiver, CardInstance card, ManaYield yield, Queue<ManaType> types, string verb)
         {
-            var (open, added, chosen) = (new List<AddedMana>(), new List<ManaUnit>(), 0);
+            var (open, added) = (new List<AddedMana>(), new List<ManaUnit>());
             foreach (var one in yield.Added)
             {
-                var type = !one.IsOpen ? one.Types[0] : types != null && chosen < types.Count ? types[chosen++] : (ManaType?)null;
-                if (type is ManaType known && one.Types.Contains(known)) added.Add(one.As(known));
-                else open.Add(one);
+                if (one.IsOpen && types == null) open.Add(one);
+                else added.Add(one.As(one.IsOpen && types.Count > 0 && types.Dequeue() is var type && one.Types.Contains(type) ? type : one.Types[0]));
             }
             foreach (var unit in yield.Own) receiver.ManaPool.Add(unit);
             foreach (var unit in added) player.ManaPool.Add(unit);
@@ -374,7 +383,7 @@ namespace Commander.Core.Engine
                 // With X, or an amount that depends on what is paid, it is no option of the automatic payment, but still a mana ability.
                 var changes = ManaChanges.Find(State, player, card, ability.Cost.TapsSource, ability.Cost.SacrificesSource ? card : null);
                 var (before, from) = (new CardSnapshot(card), card.Zone);
-                var (made, like) = (new List<ManaUnit>(), ManaPlanner.CreateMana(card));
+                var (made, like) = (new List<ManaUnit>(), ManaUses.CreateMana(card));
                 PayCosts(announcement, direct);
                 if (State.IsMoveOpen) yield return null;
                 if (ability.IsManaAbility) Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
@@ -822,9 +831,16 @@ namespace Commander.Core.Engine
         {
             _convoked.Clear();
             _payment = new object();
-            return (announcement.FindTaps() ?? Array.Empty<(CardInstance, ManaOption)>()).OrderBy(t => t.Option.Help == null ? 0 : 1)
-                // Mana that other cards add can make the last ones unnecessary.
-                .SelectMany(tap => announcement.FindPayment() != null ? Enumerable.Empty<ChoiceRequest>() : UseManaAbility(player, tap.Card, tap.Option));
+            for (var taps = announcement.PlanPayment(); taps.Count > 0;)
+            {
+                foreach (var (card, option) in taps)
+                {
+                    // A sacrifice before it can have changed that.
+                    if (option.Help == null && ActionRules.GetManaError(State, player, card, option, ignoresMana: true) != null) continue;
+                    foreach (var request in UseManaAbility(player, card, option, announcement.Begun)) yield return request;
+                }
+                taps = announcement.FindPayment() == null ? announcement.PlanPayment() : Array.Empty<(CardInstance, ManaOption)>();
+            }
         }
 
         private static string VerbOf(CostKind kind)
@@ -1140,10 +1156,10 @@ namespace Commander.Core.Engine
             {
                 if (o.Sacrifice != null)
                 {
-                    var amounts = ActionRules.GetSacrificesForMana(State, player, card, o).Select(s => ManaPlanner.FindYield(State, player, card, o, s).Count).DefaultIfEmpty(0);
+                    var amounts = ActionRules.GetSacrificesForMana(State, player, card, o).Select(s => ManaUses.FindYield(State, player, card, o, s).Count).DefaultIfEmpty(0);
                     return IsUsedOnce(o) ? amounts.Max() : amounts.Sum();
                 }
-                return ManaPlanner.FindYield(State, player, card, o).Count * (o.LifeCost > 0 && !IsUsedOnce(o) ? player.Life / o.LifeCost : 1);
+                return ManaUses.FindYield(State, player, card, o).Count * (o.LifeCost > 0 && !IsUsedOnce(o) ? player.Life / o.LifeCost : 1);
             }
             var available = abilities.Select(a => a.Card).Concat(player.Battlefield).Distinct().Sum(card =>
                 card.Effective.ManaOptions.Where(o => ActionRules.GetManaError(State, player, card, o) == null).Select(o => CountMana(card, o)).DefaultIfEmpty(0).Max());

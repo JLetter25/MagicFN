@@ -322,6 +322,24 @@ namespace Commander.Core.Engine
             return State.GetPlayer(target.PlayerId.Value).Battlefield.Any(c => c.Effective.Triggers.Any(t => t.When.Type == TriggerType.PlayerIsDealtDamage && t.When.Player == Side.You));
         }
 
+        /// <summary>How much life a player would lose in the end. This only looks, and nothing happens.</summary>
+        /// <param name="player">Who loses it.</param>
+        /// <param name="source">What would deal them damage, or null for life that they pay.</param>
+        /// <param name="amount">The damage, or the life that is paid.</param>
+        private int CountLostLife(PlayerState player, CardInstance source, int amount)
+        {
+            if (amount <= 0 || State.FindRules(RuleType.LifeCannotChange, player).Any() || State.FindRules(RuleType.CannotLoseLife, player).Any()) return 0;
+            if (source != null)
+            {
+                if (State.FindRules(RuleType.DamageCostsNoLife, player).Any()) return 0;
+                // "The next 3 damage" may have been used up by something else until then.
+                var rules = State.FindRules(RuleType.Damage).Where(r => r.Ability.Rule.Shield == null).ToList();
+                var part = new DamagePart(source, GameTarget.Player(player.PlayerId), amount);
+                amount = FindOutcomes(rules, new HeldDamage(new[] { part }, false), part).Min(o => o.Target.Equals(part.Target) ? o.Amount : 0);
+            }
+            return ReplaceAmount(ReplacementType.LoseLife, player.PlayerId, amount, wantsFew: true);
+        }
+
         // ---------------------------------------------------------------- What has to be decided
 
         /// <summary>

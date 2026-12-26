@@ -138,9 +138,26 @@ namespace Commander.Core.Cards
                 var n = ParseWord((match.Groups["least"].Value + match.Groups["more"].Value).ToLowerInvariant());
                 return n < 1 ? null : new Condition(text, c => Paid(c).Count >= n);
             }
-            var needed = Regex.Matches(match.Groups["symbols"].Value, "[WUBRGC]").Cast<Match>().Select(m => (ManaType)Enum.Parse(typeof(ManaType), m.Value)).GroupBy(m => m).ToList();
+            var needed = ParseManaTypes(match.Groups["symbols"].Value).GroupBy(m => m).ToList();
             return new Condition(text, c => needed.All(color => Paid(c).Count(m => m == color.Key) >= color.Count()));
         }
+
+        private static readonly Regex AsksForMana = new Regex(@"(?<symbols>(?:\{[WUBRGC]\})+) was spent to cast (?:it|~|this spell)\b|at least (?<n>[a-z]+) (?<color>colorless|white|blue|black|red|green) mana was spent to cast (?:it|~|this spell)\b|colors? of mana spent to cast (?:it|~|this spell)\b|^Sunburst\b", Options | RegexOptions.Multiline);
+
+        /// <summary>Finds out which mana makes a spell do more, see <see cref="CardBehavior.ManaWishes"/>.</summary>
+        private static List<IReadOnlyList<ManaType>> FindManaWishes(string oracleText)
+        {
+            var wishes = new List<IReadOnlyList<ManaType>>();
+            foreach (Match match in AsksForMana.Matches(Reminder.Replace(oracleText ?? "", "")))
+            {
+                if (match.Groups["symbols"].Success) wishes.Add(ParseManaTypes(match.Groups["symbols"].Value));
+                else if (!match.Groups["color"].Success) wishes.AddRange(new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G }.Select(color => new[] { color }));
+                else if ((ParseColor(match.Groups["color"].Value) ?? ManaType.C) is var type && ParseWord(match.Groups["n"].Value.ToLowerInvariant()) is var count && count > 0) wishes.Add(Enumerable.Repeat(type, count).ToList());
+            }
+            return wishes;
+        }
+
+        private static List<ManaType> ParseManaTypes(string symbols) => Regex.Matches(symbols, "[WUBRGC]").Cast<Match>().Select(m => (ManaType)Enum.Parse(typeof(ManaType), m.Value)).ToList();
 
         // ---------------------------------------------------------------- Players
 

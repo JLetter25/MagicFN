@@ -194,6 +194,9 @@ namespace Commander.Core.Effects
             context.LastAmount = dealt.Total;
         }
 
+        /// <summary>How much a player would be dealt by it, if it does not have a target.</summary>
+        internal int CountForPlayer(EffectContext context, int playerId) => _targetIndex >= 0 || context.Source == null ? 0 : FindHits(context, context.Source).Where(h => h.Target.PlayerId == playerId).Sum(h => h.Amount);
+
         private IReadOnlyList<(GameTarget Target, int Amount)> FindHits(EffectContext context, CardInstance source)
         {
             if (context.DecidingPlayers != null && IsForGroup) return _players.Find(context).Select(p => (Target: GameTarget.Player(p.PlayerId), Amount: Math.Max(0, context.EvaluateFor(p, _amount)))).ToList();

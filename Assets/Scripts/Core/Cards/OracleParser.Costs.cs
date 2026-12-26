@@ -339,6 +339,8 @@ namespace Commander.Core.Cards
 
         private List<ManaOption> ParseManaChoices(string text)
         {
+            // Nobody looks through a longer list of colors, so then they are chosen one after the other. Two of any colors are 15.
+            const int MostListed = 15;
             const string color = "add one mana of any color";
             switch (text.ToLowerInvariant())
             {
@@ -357,7 +359,7 @@ namespace Commander.Core.Cards
 
             if (ParseNotedMana(text) is List<ManaOption> noted) return noted;
             if (ParseLateMana(text) is List<ManaOption> late) return late;
-            if (DifferentColors.IsMatch(text)) return FindCombinations(Colors, 2).Where(c => c[0] != c[1]).Select(c => new ManaOption(c)).ToList();
+            if (DifferentColors.IsMatch(text)) return ManaOption.FindCombinations(Colors, 2).Where(c => c[0] != c[1]).Select(c => new ManaOption(c)).ToList();
             var own = Regex.Match(text, "^add one mana of any (?<how>color|type) that an? (?<what>[a-z ]+?) you control could produce$", Options);
             if (own.Success)
             {
@@ -391,7 +393,10 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var from = match.Groups["colors"].Value.Equals("colors", StringComparison.OrdinalIgnoreCase) ? Colors : ParseMana(match.Groups["colors"].Value);
-                return from == null ? null : FindCombinations(from, ParseWord(match.Groups["n"].Value.ToLowerInvariant())).Select(c => new ManaOption(c)).ToList();
+                if (from == null) return null;
+                var number = ParseWord(match.Groups["n"].Value.ToLowerInvariant());
+                var all = ManaOption.FindCombinations(from, number).ToList();
+                return all.Count > MostListed ? new List<ManaOption> { new ManaOption(Enumerable.Repeat(from[0], number).ToArray()) { AnyCombinationOf = from } } : all.Select(c => new ManaOption(c)).ToList();
             }
             match = AddXOfOneColor.Match(text);
             if (match.Success) return ParseManaOfOneColor(match.Groups["what"].Value);
@@ -441,13 +446,6 @@ namespace Commander.Core.Cards
         /// <param name="origin">For an ability that the permanent only has because of another card. It means what abilities from that card have exiled, and no others.</param>
         private static IEnumerable<CardInstance> FindExiledWith(GameState state, int sourceId, int zoneChanges, (int, int)? origin = null) => state.LinkedExiles
             .Where(l => l.SourceId == sourceId && l.SourceZoneChanges == zoneChanges && l.Origin.Equals(origin) && !l.IsForToken).Select(l => l.Find(state)).Where(card => card != null);
-
-        /// <summary>Every way to pick that many colors, regardless of order.</summary>
-        private static IEnumerable<ManaType[]> FindCombinations(IReadOnlyList<ManaType> colors, int count, int start = 0)
-        {
-            if (count == 0) return new[] { new ManaType[0] };
-            return Enumerable.Range(start, colors.Count - start).SelectMany(i => FindCombinations(colors, count - 1, i).Select(rest => new[] { colors[i] }.Concat(rest).ToArray()));
-        }
 
         /// <summary>"When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1."</summary>
         private ManaRestriction ParseWhenSpent(Match match, string sentence)

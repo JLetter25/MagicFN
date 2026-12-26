@@ -259,9 +259,10 @@ namespace Commander.Core.Cards
                 var filter = m.Groups["what"].Success ? p.ParsePermanents(m.Groups["what"].Value) : null;
                 if (m.Groups["what"].Success && filter == null) return null;
                 var (onlyYourTurn, needsTarget) = (m.Groups["when"].Value.StartsWith("during", StringComparison.OrdinalIgnoreCase), m.Groups["target"].Success);
-                bool Counts(TriggerEvent e, EffectContext c) => e.PlayerId == c.ControllerId && (filter == null || (e.Card != null && filter.Matches(e.Card, c))) &&
+                // It may have been sacrificed for that. Mana abilities count, too.
+                bool Counts(TriggerEvent e, EffectContext c) => e.PlayerId == c.ControllerId && (filter == null || (e.Snapshot != null && filter.MatchesSnapshot(e.Snapshot, c))) &&
                     (e.Type == TriggerType.ActivatesAbility ? !needsTarget || e.Item?.Targets.Any(t => t.CardId is int id && c.State.GetCard(id) is var card && card.IsCreature && card.ControllerId == c.ControllerId) == true
-                        : e.Type == TriggerType.TapsForMana && !needsTarget);
+                        : e.Type == TriggerType.ActivatesManaAbility && !needsTarget);
                 return new[]
                 {
                     new StaticAbility(m.Value)
@@ -269,7 +270,7 @@ namespace Commander.Core.Cards
                         Condition = new Condition("the first one this turn", c => (!onlyYourTurn || c.State.ActivePlayerId == c.ControllerId) && !c.State.History.Any(e => Counts(e, c))),
                         Rule = new RuleChange(RuleType.AbilitiesCostLess)
                         {
-                            Player = Side.You, Cards = filter, Amount = int.Parse(m.Groups["n"].Value), Number = int.Parse(m.Groups["n"].Value), IfTarget = needsTarget ? CardFilter.YourCreatures : null
+                            Player = Side.You, Cards = filter, Amount = int.Parse(m.Groups["n"].Value), Number = int.Parse(m.Groups["n"].Value), IfTarget = needsTarget ? CardFilter.YourCreatures : null, IsForFirst = true
                         }
                     }
                 };

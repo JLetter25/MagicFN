@@ -342,6 +342,12 @@ namespace Commander.Core.Cards
         /// <summary>For spells that ask how much {S} was spent on them.</summary>
         internal bool CountsSnowMana { get; set; }
 
+        /// <summary>
+        /// For spells that do more when certain mana was spent on them, as in "if {B}{R} was spent to cast this spell". Converge and sunburst ask for
+        /// one mana of each color, five times. The automatic payment fulfills as many of these as it can.
+        /// </summary>
+        internal IReadOnlyList<IReadOnlyList<ManaType>> ManaWishes { get; set; } = Array.Empty<IReadOnlyList<ManaType>>();
+
         /// <summary>For "You may cast this card from exile."</summary>
         internal bool IsCastFromExile { get; set; }
 
@@ -564,7 +570,7 @@ namespace Commander.Core.Cards
                 HasVanishing = HasVanishing || more.HasVanishing,
                 Alternate = Alternate,
                 Companion = Companion,
-                CountsSnowMana = CountsSnowMana, IsCastFromExile = IsCastFromExile,
+                CountsSnowMana = CountsSnowMana, ManaWishes = ManaWishes, IsCastFromExile = IsCastFromExile,
                 CastOnlyIf = CastOnlyIf,
                 ColoredCostsLess = ColoredCostsLess,
                 IsSureIf = IsSureIf, GreatestX = GreatestX,

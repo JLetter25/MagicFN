@@ -20,6 +20,18 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Automatic payment finds every way to pay, and loses as little as possible.** It knows what Signets, filter lands, Cabal Coffers, Cascading Cataracts and others can make together, and what
+  they no longer count when something was sacrificed for them. A Treasure, a counter, energy or life is only used when nothing else is enough, and so is an artifact that stays tapped, such as Mana Vault.
+  - It leaves enough for as many of the other cards in your hand as it can.
+  - What you choose for convoke, improvise and delve is always used. Before, the game sometimes tapped lands instead.
+  - Spells get the mana that they do more with: as many colors as possible for converge and sunburst, three mana of one color for adamant, {B}{R} for Mythos of Snapdax, and that of Cavern of Souls,
+    Path of Ancestry or Pyromancer's Goggles when it helps them.
+  - It never kills you. The damage of City of Brass, Manabarbs and Burning Earth counts, also when something doubles or triples it.
+- **Other cards change what mana abilities cost** (605.3, 601.2f), such as Training Grounds, Heartstone, Blossoming Tortoise, Forensic Gadgeteer, Tezzeret, Betrayer of Flesh for the first ability of
+  an artifact in a turn, and K'rrik for {B}. The buttons show the price and the mana as they are now, such as "Tap Cabal Coffers for {B} x 4 (pay {1})".
+- **What a spell costs is certain before the mana is made for it** (601.2f), so a Treasure that makes it cheaper can still be sacrificed for it.
+- Cascading Cataracts asks for one color after the other. Before, it had 126 buttons.
+- The game stays fast with many lands and artifacts and a full hand.
 - **Creatures that have to attack or block do as much of it as the rules ask for, all of them together** (508.1d, 509.1c). When only two creatures can attack somebody (Crawlspace), two of your
   goaded creatures have to, and you choose which. Before, none had to. What has to attack goes before what only wants to, also with Silent Arbiter, Dueling Grounds, The Eternal Wanderer and
   Master of Cruelties, and a creature that can't attack alone takes another one along. The same goes for blocks: with several "must be blocked" attackers, menace, and creatures that block two.

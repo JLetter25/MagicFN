@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Commander.Tests
 {
     /// <summary>Permanents that the game taps by itself, so that players see what they can afford.</summary>
-    public sealed class ManaPlannerTests
+    public sealed partial class ManaPlannerTests
     {
         private static readonly CardDefinition SolRing = MockDecks.Card("Sol Ring", "{1}", "Artifact", "{T}: Add {C}{C}.");
         private static readonly CardDefinition Signet = MockDecks.Card("Izzet Signet", "{2}", "Artifact", "{1}, {T}: Add {U}{R}.");

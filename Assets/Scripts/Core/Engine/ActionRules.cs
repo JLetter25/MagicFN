@@ -613,9 +613,8 @@ namespace Commander.Core.Engine
                 return "No land of an opponent could produce that color.";
             }
             if (option.NeedsOwnLandColor && !CanLandsProduce(state, new[] { player }, option.Produces[0], land => option.OwnLands?.Matches(land, new EffectContext(state, card, player.PlayerId)) != false)) return "None of your lands could produce that mana.";
-            if (option.Extra != null && Announcement.ForMana(state, player, card, option).FindCostProblem() is string problem) return problem;
-            if (!player.CanPayLife(option.LifeCost)) return "You do not have enough life.";
-            if (option.LifeCost > 0 && !card.IsEmblem && state.FindRules(RuleType.CannotPayWith).Any()) return "You cannot pay life now.";
+            var used = option.Extra == null && option.Cost == null && option.LifeCost == 0 ? null : Announcement.ForMana(state, player, card, option);
+            if (used?.FindCostProblem() is string problem) return problem;
             if (option.SacrificesSource && (card.HasKeyword(Keyword.CannotBeSacrificed) || IsBarredAsCost(state, card))) return $"{card.Name} can't be sacrificed for that.";
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
             var context = new EffectContext(state, card, player.PlayerId);
@@ -623,9 +622,7 @@ namespace Commander.Core.Engine
             if (option.OnceFor != null && card.WasUsedThisTurn(option.OnceFor)) return $"{card.Name} can only be used for that once each turn.";
             // How much a sacrifice brings is only known once it has been made.
             if (option.Sacrifice == null && option.CountOf?.Evaluate(context) <= 0) return $"{card.Name} would not produce any mana.";
-            return option.Cost == null || ignoresMana || option.Cost.TryPay(player.ManaPool, new PaymentTerms { Purpose = ManaPurpose.Activate(card) }, out _)
-                ? null
-                : "You cannot pay for that ability.";
+            return option.Cost == null || ignoresMana || used.GetPhyrexianChoices(0).Any() ? null : "You cannot pay for that ability.";
         }
 
         public static IEnumerable<CardInstance> GetSacrificesForMana(GameState state, PlayerState player, CardInstance card, ManaOption option)
@@ -664,10 +661,10 @@ namespace Commander.Core.Engine
                 if (option.NeedsCommanderColor && !controller.CommanderColorIdentity.Contains(option.Produces[0].ToString())) return false;
                 bool IsMade(ManaType one) => option.AnyCombinationOf?.Contains(one) ?? (option.ProducesNow?.Invoke(context) ?? option.Produces).Contains(one);
                 if (!isChanged && !IsMade(type)) return false;
-                var mana = ManaPlanner.FindOwnMana(state, controller, land, option);
+                var mana = ManaUses.FindOwnMana(state, controller, land, option);
                 if (!isChanged) return mana.Count > 0;
                 if (option.AnyCombinationOf != null) mana = mana.Select(u => u.As(option.AnyCombinationOf.Contains(type) ? type : option.AnyCombinationOf[0])).ToList();
-                return ManaPlanner.FindChanges(state, controller, land, option).Apply(mana).Own.Any(u => u.Type == type);
+                return ManaUses.FindChanges(state, controller, land, option).Apply(mana).Own.Any(u => u.Type == type);
             });
         }
 
@@ -946,8 +943,9 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>Instants and flash work at any time, and everything else when a sorcery could be cast.</summary>
-        private static bool IsTimeToCast(GameState state, PlayerState player, CardInstance card, int faceIndex) => IsSorceryTime(state, player) ||
-            card.GetFace(faceIndex).HasType("Instant") || HasFlash(state, player, card, card.GetFace(faceIndex)) ||
+        private static bool IsTimeToCast(GameState state, PlayerState player, CardInstance card, int faceIndex) => IsSorceryTime(state, player) || IsForAnyTime(state, player, card, faceIndex);
+
+        internal static bool IsForAnyTime(GameState state, PlayerState player, CardInstance card, int faceIndex) => card.GetFace(faceIndex).HasType("Instant") || HasFlash(state, player, card, card.GetFace(faceIndex)) ||
             state.FindRules(RuleType.CastAsThoughFlash, player).Any(r => FitsSpell(state, player, r, card, faceIndex));
 
         /// <summary>Also for "this has flash as long as you control a Desert", which counts wherever the card is cast from.</summary>

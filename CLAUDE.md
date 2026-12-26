@@ -184,7 +184,7 @@ cards that need something of their own.
 | What was left of the seldom played cards: restarting the game, copies of cards that are not in the game, trample over planeswalkers, targets that somebody else chooses, colors and types of cards in every zone, piles that lie face down, what goes on top of a library instead of into a graveyard | Done, in `SeldomSentencesTests.Own*.cs`, `.Odd*.cs` and `RestartTests`, read by `OracleParser.SeldomOwn*.cs` and `OracleParser.SeldomRare*.cs`. `CopiesForAWhile` are copies that end, and `Origin` which card an ability came from. |
 | Cards with a mechanic of their own: other tokens instead of those you create, what is chosen as something is attached, transforms or is turned face up, copies as others enter, spells that change hands, cards that look for others outside the game | Done, in `MoreMiddleWordsTests.Tenth.cs` to `.Eighteenth.cs`, read by `OracleParser.LastMiddle*.cs`, only for lines that nothing else explains. `CardBehavior.AsHappens` is for "As ... is attached", and `TokenKind` is what is created. `OutsideTheGame` finds cards that look there and find nothing (903.11). |
 | Words on cards that change (Mind Bend, Artificial Evolution, Exchange of Words), and the full text or all names of other cards (Volrath's Shapeshifter, Spy Kit) | Done, in `TextChangeTests`. `CardInstance.ChangeText` reads the changed text again. |
-| Mana that other cards add or change (Mirari's Wake, Fertile Ground, Mana Reflection, Contamination) | Done, in `ExtraManaTests`. `ManaPlanner.FindYield` is all that comes from tapping a permanent, for the player, for automatic payment and for Fellwar Stone. |
+| Mana that other cards add or change (Mirari's Wake, Fertile Ground, Mana Reflection, Contamination) | Done, in `ExtraManaTests`. `ManaUses.FindYield` is all that comes from tapping a permanent, for the player, for automatic payment and for Fellwar Stone. |
 | "This way" when a milled, discarded or destroyed card went somewhere else | Done, in `MovedElsewhereTests`. `CardSnapshot.Cause` says why a card has moved. |
 | Hands and top cards of opponents that you may see | Done. They lie on the table as a pile or an open card (`TableCard.IsPile`, `SeatView.FindPile`). `CardNotes` writes on a card what it has noted. |
 | Choosing a color or a card name as a card enters | Done, in `ConditionFamilyTests`. Names come from the cards that the player may know. |
@@ -215,7 +215,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 95 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 96 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -297,6 +297,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 95 builds text that changes (612: `TextChange`, `CardInstance.ChangeText`, `TextChangeTests`), "when" with any condition, attacks that depend on whom you attack, sectors
   (`GameEngine.Sectors.cs`), limits for counters, and what cannot happen (614.17: `Effect.IsPossible` and `GameState.CanGainLife`). `OracleParser.RareRules.cs` has the wordings, only for lines that nothing
   else explains, and `UnusualRuleTests` and `ReplacementRuleTests` the tests. A new question (`ChoiceType.Sector`) is sent as text, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+- Pull request 96 is a new automatic payment: `ManaPlanner` finds the best way to pay out of all there are, and leaves as much as possible for the other cards in the hand. `ManaPlannerTests` compares it
+  on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
+  mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -336,7 +339,7 @@ cannot run tests from the command line on a folder that the editor has open.
 
 | Folder in `Assets/Scripts` | Contents |
 | --- | --- |
-| `Core` | The rules engine. No Unity code. `State` is the game state, `Engine` the turns, stack, combat, legal actions, automatic mana (`ManaPlanner`), `BasicBot` and `PracticeDecks`, `Effects` what cards do, and `Cards` the parser that turns rules text into abilities (`OracleParser.*.cs`). |
+| `Core` | The rules engine. No Unity code. `State` is the game state, `Engine` the turns, stack, combat, legal actions, automatic mana (`Mana*.cs`), `BasicBot` and `PracticeDecks`, `Effects` what cards do, and `Cards` the parser that turns rules text into abilities (`OracleParser.*.cs`). |
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
 | `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
@@ -368,6 +371,11 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   the player who is told to (`GameEngine.DoAs`), or else whoever controls the spell, the ability or the source of the damage.
 - **Attacks and blocks are made complete by the game:** `ActionRules.CompleteAttacks` and `CompleteBlocks` add what has to be done and keep as much as possible of what was chosen. A new restriction or
   demand for combat has to be known to `AttackDemands` or `BlockDemands`, too, or the game may ask for something that it then refuses.
+- **Paying by itself has four parts.** `ManaUses` finds the cards that can make mana and what comes of each (`ManaSupply`), `ManaSearch` tries them, `ManaPlanner` says how much each loss weighs and what is
+  left for the hand, and `Announcement` knows the price and the wishes of a spell. A card that does more with certain mana needs a line in `CardBehavior.ManaWishes`. An amount of mana that depends on the
+  game needs `ManaOption.DependsOnGame`, or what is sacrificed first still counts.
+- **`GameState.Ask` answers a question that changes nothing,** such as what a player can do. What `GameState.Recall` works out meanwhile is kept until the end of it, so use both for what is slow and needed for
+  many cards. `GameState.WithoutPermanents` asks what would be true if some permanents were gone.
 - **Cards that move may have to wait** for a decision, such as a commander on its way to a hand, or two effects that replace the graveyard. An effect overrides `Do`, and `Effect.Run` lets
   all of it happen before the next effect. Inside one effect, write `if (c.State.IsMoveOpen) yield return null;` before you look at what it has just moved, destroyed, discarded or damaged. `HOLD=1 dotnet test`
   lets every move wait and shows where that is missing.

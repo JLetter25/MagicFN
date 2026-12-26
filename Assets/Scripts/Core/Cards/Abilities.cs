@@ -101,6 +101,18 @@ namespace Commander.Core.Cards
 
         public bool IsModal => Modes.Count > 1;
 
+        /// <summary>The targets of these modes, one after the other.</summary>
+        internal List<TargetSpec> FindTargets(IEnumerable<int> modes)
+        {
+            var specs = new List<TargetSpec>();
+            foreach (var mode in modes)
+            {
+                var start = specs.Count;
+                specs.AddRange(start == 0 || HasOwnPlayerForEachMode ? Modes[mode].Targets : Modes[mode].Targets.Select(t => t.StartingAt(start)));
+            }
+            return specs;
+        }
+
         public override string ToString() => Text;
     }
 
@@ -808,6 +820,16 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Mana abilities of this land cost an additional 1 life to activate."</summary>
         internal int LifeForMana { get; set; }
+
+        /// <summary>Whether it only says which types and colors something has. Doing that again changes nothing more.</summary>
+        private bool IsOnlyAboutLooks => Power == null && Toughness == null && SetPower == null && SetToughness == null && !SwitchesStats && Keywords.Count == 0 && RemoveKeywords.Count == 0
+            && !TakesAllAbilities && Abilities == null && ActivatedOf == null && KeywordsOf == null && !Goads && !AddsChosenType && TypesOf == null && !SetsChosenColor && Name == null && LifeForMana == 0;
+
+        /// <summary>Whether it says the same about types and colors as another one, and nothing else.</summary>
+        internal bool Repeats(Modification other) => IsOnlyAboutLooks && other.IsOnlyAboutLooks
+            && ReplacesTypes == other.ReplacesTypes && RemovesCreatureTypes == other.RemovesCreatureTypes && AddsEveryCreatureType == other.AddsEveryCreatureType && AddsColors == other.AddsColors
+            && AddTypes.SequenceEqual(other.AddTypes) && RemoveTypes.SequenceEqual(other.RemoveTypes)
+            && (SetColors == null ? other.SetColors == null : other.SetColors != null && SetColors.SequenceEqual(other.SetColors));
     }
 
     /// <summary>Changes what spells cost.</summary>

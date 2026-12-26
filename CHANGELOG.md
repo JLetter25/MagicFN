@@ -20,6 +20,18 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Automatic payment finds every way to pay, and loses as little as possible.** It knows what Signets, filter lands, Cabal Coffers, Cascading Cataracts and others can make together, and what
+  they no longer count when something was sacrificed for them. A Treasure, a counter, energy or life is only used when nothing else is enough, and so is an artifact that stays tapped, such as Mana Vault.
+  - It leaves enough for as many of the other cards in your hand as it can.
+  - What you choose for convoke, improvise and delve is always used. Before, the game sometimes tapped lands instead.
+  - Spells get the mana that they do more with: as many colors as possible for converge and sunburst, three mana of one color for adamant, {B}{R} for Mythos of Snapdax, and that of Cavern of Souls,
+    Path of Ancestry or Pyromancer's Goggles when it helps them.
+  - It never kills you. The damage of City of Brass, Manabarbs and Burning Earth counts, also when something doubles or triples it.
+- **Other cards change what mana abilities cost** (605.3, 601.2f), such as Training Grounds, Heartstone, Blossoming Tortoise, Forensic Gadgeteer, Tezzeret, Betrayer of Flesh for the first ability of
+  an artifact in a turn, and K'rrik for {B}. The buttons show the price and the mana as they are now, such as "Tap Cabal Coffers for {B} x 4 (pay {1})".
+- **What a spell costs is certain before the mana is made for it** (601.2f), so a Treasure that makes it cheaper can still be sacrificed for it.
+- Cascading Cataracts asks for one color after the other. Before, it had 126 buttons.
+- The game stays fast with many lands and artifacts and a full hand.
 - **Creatures that have to attack or block do as much of it as the rules ask for, all of them together** (508.1d, 509.1c). When only two creatures can attack somebody (Crawlspace), two of your
   goaded creatures have to, and you choose which. Before, none had to. What has to attack goes before what only wants to, also with Silent Arbiter, Dueling Grounds, The Eternal Wanderer and
   Master of Cruelties, and a creature that can't attack alone takes another one along. The same goes for blocks: with several "must be blocked" attackers, menace, and creatures that block two.
@@ -54,6 +66,16 @@ Changes are first listed under Unreleased. To make a version:
   - Skrelv's Hive and Necrogen Rotpriest find creatures with toxic, Bothersome Quasit stops goaded creatures from blocking, and The Grim Captain's Locker gives escape to the cards in
     your graveyard. All of that did nothing before.
   - Questions, answers, emblems and the log name the card instead of "~".
+- **Words on cards can change** (612). Mind Bend, Magical Hack, Sleight of Mind, Artificial Evolution, Glamerdye and others exchange a color, a basic land type or a creature type everywhere on a
+  card, and Exchange of Words exchanges two texts. Volrath's Shapeshifter has the full text of the top card of your graveyard, and a creature with Spy Kit has the names of all nonlegendary creatures.
+- **"When" waits for everything that a card can ask with "if"** (603.8), such as Last Laugh, Hidden Predators and Opal Avenger.
+- **Creatures that can attack only some players** (508.1c), such as Dandân, Goblin Goon and Crown-Hunter Hireling.
+- **What can't happen is no way to pay** (614.17). While your opponents can't gain life, nobody can cast Invigorate by letting one gain life.
+- **Tokens without a name of their own are called after their type and "Token"** (111.4), so a creature card named Elf no longer has the same name as an Elf token.
+- The sectors of Space Beleren (702.158), counters that a permanent can only have so many of (Rasputin Dreamweaver), several creatures that deal damage together (Allies at Last), all others with
+  the same name (Declaration in Stone), any number of counters as a cost (Geistflame Reservoir), and "your team", which is you alone (102.4).
+- 122 more cards are Full with these rules. Nearly all of them are seldom played.
+- The game stays fast when somebody uses a free ability hundreds of times (Opal Acrolith).
 - **What finished cards do was read next to their texts:** those that had no test of their own, and the parts that were written for one card each. That corrected:
   - Kaalia of the Vast, Owlbear Cub and Najeela, the Blade-Blossom let creatures attack whom the card says, also a planeswalker. The tokens of Adeline, Resplendent Cathar, Mirror March and Goblin
     Traprunner come at the same time. One with the Kami triggers once for a creature that is enchanted and modified.

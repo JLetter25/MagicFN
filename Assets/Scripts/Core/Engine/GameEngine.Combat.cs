@@ -60,22 +60,26 @@ namespace Commander.Core.Engine
         private IEnumerable<StaticAbility> FindAttackOffers(CardInstance card) =>
             card.Effective.Statics.Where(s => s.AsItAttacks != null && s.Condition?.IsMet(new EffectContext(State, card, card.ControllerId)) != false);
 
-        /// <summary>Pays what cards ask for attacks and blocks. For Phyrexian mana the player chooses between mana and life.</summary>
+        /// <summary>Pays what cards ask for attacks and blocks.</summary>
         private IEnumerable<ChoiceRequest> PayForCombat(PlayerState player, Announcement payment, string why)
         {
-            var choices = payment.GetPhyrexianChoices(0).ToList();
-            payment.PhyrexianPaidWithLife = choices.FirstOrDefault();
-            if (choices.Count > 1)
-            {
-                var ask = new ChoiceRequest(ChoiceType.PhyrexianPayment, player.PlayerId, $"How do you want to pay {payment.Mana.Text} {why}?", choices.Select(n =>
-                    new ChoiceOption(n == 0 ? "Pay all of it with mana" : $"Pay {n * ManaCost.LifePerPhyrexianSymbol} life for {Wording.Count(n, "symbol")}", value: n)), payment.Card.InstanceId);
-                yield return ask;
-                payment.PhyrexianPaidWithLife = ask.Value;
-            }
+            foreach (var request in ChooseLife(player, payment, why)) yield return request;
             foreach (var request in TapForCost(player, payment)) yield return request;
             SpendMana(player, payment.FindPayment());
             PayLife(player, payment.Costs.Sum(c => c.Life) + payment.PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol);
             WriteLog($"{player.Name} pays {string.Join(" and ", payment.Costs.Select(c => c.Text))} {why}.");
+        }
+
+        /// <summary>For Phyrexian mana the player chooses between mana and life, if both are possible.</summary>
+        private static IEnumerable<ChoiceRequest> ChooseLife(PlayerState player, Announcement payment, string why)
+        {
+            var choices = payment.GetPhyrexianChoices(0).ToList();
+            payment.PhyrexianPaidWithLife = choices.FirstOrDefault();
+            if (choices.Count < 2) yield break;
+            var ask = new ChoiceRequest(ChoiceType.PhyrexianPayment, player.PlayerId, $"How do you want to pay {payment.Mana.Text} {why}?", choices.Select(n =>
+                new ChoiceOption(n == 0 ? "Pay all of it with mana" : $"Pay {n * ManaCost.LifePerPhyrexianSymbol} life for {Wording.Count(n, "symbol")}", value: n)), payment.Card.InstanceId);
+            yield return ask;
+            payment.PhyrexianPaidWithLife = ask.Value;
         }
 
         private void AnnounceAttack(PlayerState player, DeclareAttackers action, List<AttackingCreature> attackers)

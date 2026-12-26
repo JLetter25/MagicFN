@@ -69,6 +69,7 @@ namespace Commander.Core.Engine
                 // Only what the engine does itself can loop. Anyone may read the state as often as they like.
                 if (_isRunning) _guard.Count(nameof(GameLimits.Recalculations), _guard.Limits.Recalculations, DescribeSituation);
             };
+            State.CountLostLife = CountLostLife;
             for (var i = 0; i < seats.Count; i++)
             {
                 foreach (var card in seats[i].Commanders) CreateCard(i, card, ZoneType.Command, isCommander: true);

@@ -61,6 +61,22 @@ namespace Commander.Tests
             }
         }
 
+        /// <summary>201.3: two names of one card. Scryfall lists both printings under one of them, and writes the other one into printed_name.</summary>
+        [Test]
+        public void CardsWithInterchangeableNamesAreTheSameCard()
+        {
+            CardDefinition Printing(string id, string printed) => ScryfallCardParser.Parse(JObject.Parse(
+                $"{{'id':'{id}','oracle_id':'e84e4b2c','name':'Greymond, Avacyn\\u0027s Stalwart',{printed}'type_line':'Legendary Creature — Human Soldier','color_identity':['W'],'legalities':{{'commander':'legal'}}}}"));
+            var (old, late) = (Printing("a", "'printed_name':'Rick, Steadfast Leader',"), Printing("b", ""));
+            Assert.That((old.Name, old.OracleId), Is.EqualTo((late.Name, late.OracleId)));
+
+            var deck = new DeckList();
+            deck.Commanders.Add(new CardEntry { Name = "Rick, Steadfast Leader", SetCode = "sld", CollectorNumber = "143" });
+            deck.Mainboard.Add(new CardEntry { Name = "Greymond, Avacyn's Stalwart", SetCode = "slx", CollectorNumber = "1" });
+            var report = CommanderValidator.Validate(deck, new Dictionary<string, CardDefinition> { [deck.Commanders[0].LookupKey] = old, [deck.Mainboard[0].LookupKey] = late });
+            Assert.That(report.Issues.Count(i => i.Rule == ValidationRule.Singleton), Is.EqualTo(1));
+        }
+
         [Test]
         public void TokensAreLookedUpOnceAndWorkWithoutAConnection()
         {

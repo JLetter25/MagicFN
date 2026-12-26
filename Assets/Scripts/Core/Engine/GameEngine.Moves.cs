@@ -223,7 +223,9 @@ namespace Commander.Core.Engine
             var hasLostAbilities = card.Face.Behavior.KeepsCounters && card.Effective.HasLostAbilities;
             RemoveFromZone(card);
             var kept = destination != ZoneType.Hand && destination != ZoneType.Library && !card.IsFaceDown && card.Face.Behavior.KeepsCounters && !hasLostAbilities ? card.Counters.ToList() : null;
+            var written = from == ZoneType.Stack && destination == ZoneType.Battlefield ? card.TextChanges : Array.Empty<TextChange>();
             card.ResetForZoneChange();
+            foreach (var change in written) card.ChangeText(change);
             foreach (var counters in kept ?? new List<KeyValuePair<string, int>>()) card.AddCounters(counters.Key, counters.Value);
             card.ZoneChangeCount++;
             card.CameFrom = card.IsToken ? (ZoneType?)null : from;

@@ -58,7 +58,7 @@ namespace Commander.Table3D
             type == ChoiceType.Target || type == ChoiceType.CastingOption || type == ChoiceType.PhyrexianPayment || type == ChoiceType.TriggerOrder || type == ChoiceType.Division;
 
         /// <summary>These questions come from the rules of the game and not from a card.</summary>
-        private static bool IsFromTheRules(ChoiceType type) => type == ChoiceType.Mulligan || type == ChoiceType.PutCardOnBottom || type == ChoiceType.DiscardToHandSize ||
+        private static bool IsFromTheRules(ChoiceType type) => type == ChoiceType.Mulligan || type == ChoiceType.PutCardOnBottom || type == ChoiceType.DiscardToHandSize || type == ChoiceType.Sector ||
             type == ChoiceType.LegendRule || type == ChoiceType.CommanderReturn || type == ChoiceType.CommanderRedirect || type == ChoiceType.LibraryInstead || type == ChoiceType.Miracle ||
             type == ChoiceType.CombatDamage || type == ChoiceType.InsteadOfGraveyard || type == ChoiceType.InsteadOfDestruction || type == ChoiceType.InsteadOfDamage || type == ChoiceType.ShieldedDamage;
 
@@ -73,6 +73,7 @@ namespace Commander.Table3D
                 case ChoiceType.PutCardOnBottom: return "That is the price of your mulligans. You will not draw these cards for a long time, so choose what you need least.";
                 case ChoiceType.DiscardToHandSize: return "Your turn ends with more cards in your hand than you may keep. What you discard goes to your graveyard.";
                 case ChoiceType.LegendRule: return "Of legendary permanents with the same name you may only have one. The others go to your graveyard.";
+                case ChoiceType.Sector: return "Space Beleren divides the battlefield into three sectors, and what it does counts for one of them. A creature keeps its sector.";
                 case ChoiceType.CommanderReturn: return "From the command zone you can cast it again, for {2} more each time. Elsewhere it stays until a card brings it back.";
                 case ChoiceType.CommanderRedirect: return "From the command zone you can cast it again, for {2} more each time.";
                 case ChoiceType.LibraryInstead: return "On top of the library it is the next card that you draw, instead of a new one. The last one that you choose is the first to be drawn.";
@@ -141,6 +142,7 @@ namespace Commander.Table3D
                 case ChoiceType.PutCardOnBottom: return "puts cards on the bottom of the library after a mulligan";
                 case ChoiceType.DiscardToHandSize: return "discards down to the hand size";
                 case ChoiceType.LegendRule: return "chooses which legendary permanent to keep";
+                case ChoiceType.Sector: return $"chooses a sector{about}";
                 case ChoiceType.CommanderReturn:
                 case ChoiceType.CommanderRedirect: return "decides whether the commander goes to the command zone";
                 case ChoiceType.LibraryInstead: return "decides whether a permanent goes back to a library instead of the graveyard";

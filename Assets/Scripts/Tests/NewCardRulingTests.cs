@@ -361,7 +361,7 @@ namespace Commander.Tests
             var palette = game.Put(0, Real("Elementalist's Palette"));
             Effects(game).AddCounters(palette.InstanceId, "charge", 4);
             var (plain, big) = (game.Put(0, Sorcery("You gain 1 life.", "{2}"), ZoneType.Hand), game.Put(0, Sorcery("You gain X life.", "{X}{X}{2}"), ZoneType.Hand));
-            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<TapForMana>().First(a => a.CardId == palette.InstanceId && a.Describe(game.State).Contains("{C}{C}")));
+            game.Submit(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<TapForMana>().First(a => a.CardId == palette.InstanceId && a.Describe(game.State).Contains("{X}")));
             game.AssertRejected(new CastSpell(0, plain.InstanceId), "");
             game.Submit(new CastSpell(0, big.InstanceId, x: 1));
             Finish(game);

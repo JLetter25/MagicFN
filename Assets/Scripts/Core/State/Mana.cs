@@ -47,7 +47,9 @@ namespace Commander.Core.State
         internal bool IsAbilityOfPermanent => AbilitySource?.Zone == ZoneType.Battlefield;
 
         /// <summary>For spells and sources of abilities that a filter describes. It only looks at the card itself, so it does not matter whose point of view it is.</summary>
-        internal bool IsSpellThat(Effects.CardFilter fits) => SpellCard != null && fits.MatchesSpell(SpellCard, _faceIndex, new Effects.EffectContext(SpellCard.Game, SpellCard, SpellCard.ControllerId));
+        /// <param name="fits">What the spell has to be.</param>
+        /// <param name="context">Who asks, or null when that makes no difference.</param>
+        internal bool IsSpellThat(Effects.CardFilter fits, Effects.EffectContext context = null) => SpellCard != null && fits.MatchesSpell(SpellCard, _faceIndex, context ?? new Effects.EffectContext(SpellCard.Game, SpellCard, SpellCard.ControllerId));
         internal bool IsAbilityOf(Effects.CardFilter fits) => AbilitySource != null && fits.Matches(AbilitySource, new Effects.EffectContext(AbilitySource.Game, AbilitySource, AbilitySource.ControllerId));
     }
 
@@ -88,6 +90,9 @@ namespace Commander.Core.State
 
         /// <summary>For "and that spell can't be countered".</summary>
         public bool MakesUncounterable { get; internal set; }
+
+        /// <summary>Whether there is anything that the mana cannot pay for. If it only does more for some spells, it is no limit.</summary>
+        internal bool IsLimit => !AllowsOtherCosts || (WhenSpent == null && Gift == null);
 
         /// <summary>The restriction for mana from one permanent, whose chosen type no longer changes.</summary>
         internal ManaRestriction For(CardInstance source) => source.ChosenType == null || (!Text.Contains(ChosenType) && !Text.Contains(ChosenColor)) ? this
@@ -277,6 +282,9 @@ namespace Commander.Core.State
             left.RemoveAll(unit => found[kinds.FindIndex(k => isSame(k.Unit, unit))]-- > 0);
         }
 
+        /// <summary>Whether all of this mana is there at the same time.</summary>
+        internal bool Contains(IReadOnlyCollection<ManaUnit> mana) => mana.All(unit => _units.Count(u => u.IsSameAs(unit)) >= mana.Count(u => u.IsSameAs(unit)));
+
         public override string ToString()
         {
             var free = ManaCost.Format(_units.Where(u => u.Restriction == null).Select(u => u.Type).OrderBy(t => t));
@@ -304,6 +312,12 @@ namespace Commander.Core.State
 
         /// <summary>For cards that count the {S} spent on them. Otherwise snow mana is saved for costs that need it.</summary>
         internal bool PrefersSnow { get; set; }
+
+        /// <summary>The mana that a spell does more for when it is spent on it. See <see cref="Cards.CardBehavior.ManaWishes"/>.</summary>
+        internal IReadOnlyList<IReadOnlyList<ManaType>> Wishes { get; set; } = Array.Empty<IReadOnlyList<ManaType>>();
+
+        /// <summary>How many of the wishes this payment fulfills.</summary>
+        internal int CountGranted(IReadOnlyCollection<ManaUnit> payment) => Wishes.Count(wish => wish.GroupBy(type => type).All(g => payment.Count(u => !u.IsHelp && u.Type == g.Key) >= g.Count()));
 
         internal bool Accepts(ManaUnit unit) => (OnlyColor == null || unit.Type == OnlyColor) && (unit.Restriction == null || unit.Restriction.Allows(Purpose));
     }
@@ -479,9 +493,9 @@ namespace Commander.Core.State
         {
             payment = null;
             if (!IsSupported || terms.PhyrexianPaidWithLife > PhyrexianCount) return false;
-            var (generic, less) = FindGeneric(terms);
             var usable = pool.Units.Where(terms.Accepts).ToList();
-            if (usable.Count < generic + _symbols.Count(s => less == 0 || s.GenericAlternative == 0) - terms.PhyrexianPaidWithLife) return false;
+            if (usable.Count < CountLeast(terms)) return false;
+            var (generic, less) = FindGeneric(terms);
 
             var spent = new List<ManaUnit>();
             if (!Pay(0, Pile.Sort(usable, terms.PrefersSnow), generic, less, terms.PhyrexianPaidWithLife, spent, terms.PrefersSnow)) return false;
@@ -497,6 +511,13 @@ namespace Commander.Core.State
         {
             var generic = FindGeneric(terms.X) + terms.ExtraGeneric;
             return (Math.Max(0, generic), Math.Max(0, -generic));
+        }
+
+        /// <summary>So much mana it takes at least.</summary>
+        internal int CountLeast(PaymentTerms terms)
+        {
+            var (generic, less) = FindGeneric(terms);
+            return generic + _symbols.Count(s => less == 0 || s.GenericAlternative == 0) - terms.PhyrexianPaidWithLife;
         }
 
         private bool Pay(int index, List<Pile> piles, int generic, int less, int lifeLeft, List<ManaUnit> payment, bool prefersSnow)
@@ -586,6 +607,9 @@ namespace Commander.Core.State
             public bool IsSnow;
 
             public bool Accepts(ManaUnit unit) => !unit.IsOnlyGeneric && (IsSnow ? unit.IsSnow : Types.Contains(unit.Type));
+
+            /// <summary>Whether everything that pays for one of them pays for the other.</summary>
+            public bool IsLike(Symbol other) => IsSnow == other.IsSnow && IsPhyrexian == other.IsPhyrexian && GenericAlternative == other.GenericAlternative && Types.SequenceEqual(other.Types);
         }
 
         /// <summary>Interchangeable units of mana, so that the search does not try each one separately.</summary>
@@ -613,12 +637,42 @@ namespace Commander.Core.State
         }
     }
 
+    /// <summary>What is chosen while a mana ability is used.</summary>
+    internal sealed class ManaChoices
+    {
+        public ManaChoices(IReadOnlyList<ManaUnit> price, int paidWithLife, IReadOnlyList<ManaType> types)
+        {
+            Price = price;
+            PaidWithLife = paidWithLife;
+            Types = types;
+        }
+
+        /// <summary>The mana that pays for it.</summary>
+        public IReadOnlyList<ManaUnit> Price { get; }
+
+        /// <summary>For how many symbols of its price life is paid instead, as with K'rrik, Son of Yawgmoth.</summary>
+        public int PaidWithLife { get; }
+
+        /// <summary>
+        /// The types of the mana that can be of several, in order: first what the ability makes in any combination, and then what other
+        /// cards add to it.
+        /// </summary>
+        public IReadOnlyList<ManaType> Types { get; }
+    }
+
     /// <summary>One thing a mana ability can produce. A choice of colors gives one option per color.</summary>
     public sealed class ManaOption
     {
         internal ManaOption(params ManaType[] produces)
         {
             Produces = produces;
+        }
+
+        /// <summary>Every way to pick that many types, regardless of order.</summary>
+        internal static IEnumerable<ManaType[]> FindCombinations(IReadOnlyList<ManaType> types, int count, int start = 0)
+        {
+            if (count == 0) return new[] { Array.Empty<ManaType>() };
+            return Enumerable.Range(start, types.Count - start).SelectMany(i => FindCombinations(types, count - 1, i).Select(rest => new[] { types[i] }.Concat(rest).ToArray()));
         }
 
         /// <summary>What it adds, or what it adds per unit of <see cref="CountOf"/>.</summary>
@@ -719,16 +773,13 @@ namespace Commander.Core.State
         /// <summary>For delve, convoke and improvise: not a mana ability, but something that helps to pay for one spell.</summary>
         internal string Help { get; set; }
 
-        /// <summary>
-        /// The types of the mana that other cards add to it, where the player chooses them, in order. Null as long as nobody has chosen:
-        /// only the automatic payment knows them before the permanent is tapped.
-        /// </summary>
-        internal IReadOnlyList<ManaType> AddedTypes { get; private set; }
+        /// <summary>What the automatic payment has decided. Null when the player uses the ability, who is asked then.</summary>
+        internal ManaChoices Choices { get; private set; }
 
-        internal ManaOption WithAdded(IReadOnlyList<ManaType> types)
+        internal ManaOption With(ManaChoices choices)
         {
             var copy = (ManaOption)MemberwiseClone();
-            copy.AddedTypes = types;
+            copy.Choices = choices;
             return copy;
         }
 
@@ -737,6 +788,9 @@ namespace Commander.Core.State
 
         /// <summary>For "Activate only if ...". Null means always.</summary>
         internal Effects.Condition Condition { get; set; }
+
+        /// <summary>Whether what it makes, or whether it can be used, depends on what is in the game.</summary>
+        internal bool DependsOnGame => CountOf != null || ProducesNow != null || Condition != null;
 
         /// <summary>The condition is about the color, as in "of any color among legendary permanents you control".</summary>
         internal bool IsColorCondition { get; set; }

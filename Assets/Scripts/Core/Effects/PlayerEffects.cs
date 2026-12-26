@@ -104,7 +104,7 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context)
         {
             var players = _who.Find(context);
-            return players.Count > 0 && players.All(p => !context.State.FindRules(RuleType.CannotGainLife, p).Any());
+            return players.Count > 0 && players.All(context.State.CanGainLife);
         }
 
         internal override bool IsForGroup => _who.IsDeciding;
@@ -193,6 +193,9 @@ namespace Commander.Core.Effects
             // For "the damage dealt this way", which can be more or less than it was meant to be.
             context.LastAmount = dealt.Total;
         }
+
+        /// <summary>How much a player would be dealt by it, if it does not have a target.</summary>
+        internal int CountForPlayer(EffectContext context, int playerId) => _targetIndex >= 0 || context.Source == null ? 0 : FindHits(context, context.Source).Where(h => h.Target.PlayerId == playerId).Sum(h => h.Amount);
 
         private IReadOnlyList<(GameTarget Target, int Amount)> FindHits(EffectContext context, CardInstance source)
         {

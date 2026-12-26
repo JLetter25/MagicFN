@@ -280,6 +280,12 @@ namespace Commander.Core.Cards
         /// <summary>For spells that ask how much {S} was spent on them.</summary>
         internal bool CountsSnowMana { get; set; }
 
+        /// <summary>
+        /// For spells that do more when certain mana was spent on them, as in "if {B}{R} was spent to cast this spell". Converge and sunburst ask for
+        /// one mana of each color, five times. The automatic payment fulfills as many of these as it can.
+        /// </summary>
+        internal IReadOnlyList<IReadOnlyList<ManaType>> ManaWishes { get; set; } = Array.Empty<IReadOnlyList<ManaType>>();
+
         /// <summary>For "You may cast this card from exile."</summary>
         internal bool IsCastFromExile { get; set; }
 
@@ -391,6 +397,12 @@ namespace Commander.Core.Cards
         /// <summary>For "Enchanted creature is ... named Legitimate Businessperson". Null for no new name.</summary>
         internal string NewNameOfHost { get; set; }
 
+        /// <summary>For "has all names of nonlegendary creature cards in addition to its name", about what this is attached to (612.7).</summary>
+        internal bool GivesCreatureNames { get; set; }
+
+        /// <summary>For "as long as the top card of your graveyard is a creature card, ~ has the full text of that card": what is added to that text (612.6). Null for all others.</summary>
+        internal CopyChanges FullTextOfTopCard { get; set; }
+
         /// <summary>For "its name is the last chosen name".</summary>
         internal bool NamesHostAsChosen { get; set; }
 
@@ -466,6 +478,8 @@ namespace Commander.Core.Cards
                 CostsLessForStackTarget = CostsLessForStackTarget,
                 KeepsCounters = KeepsCounters,
                 NewNameOfHost = NewNameOfHost,
+                GivesCreatureNames = GivesCreatureNames,
+                FullTextOfTopCard = FullTextOfTopCard,
                 NamesHostAsChosen = NamesHostAsChosen,
                 NotedAsCast = NotedAsCast,
                 PlaysFromGraveyardIf = PlaysFromGraveyardIf,
@@ -494,7 +508,7 @@ namespace Commander.Core.Cards
                 HasVanishing = HasVanishing || more.HasVanishing,
                 Alternate = Alternate,
                 Companion = Companion,
-                CountsSnowMana = CountsSnowMana, IsCastFromExile = IsCastFromExile,
+                CountsSnowMana = CountsSnowMana, ManaWishes = ManaWishes, IsCastFromExile = IsCastFromExile,
                 CastOnlyIf = CastOnlyIf,
                 ColoredCostsLess = ColoredCostsLess,
                 IsSureIf = IsSureIf, GreatestX = GreatestX,

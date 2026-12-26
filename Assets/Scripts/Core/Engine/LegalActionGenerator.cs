@@ -22,7 +22,9 @@ namespace Commander.Core.Engine
         /// <see cref="GetPossibleBlocks"/>. Spells and abilities come without targets and other choices, because
         /// the game asks for those afterwards.
         /// </remarks>
-        public static IReadOnlyList<GameAction> GetLegalActions(GameState state, int playerId)
+        public static IReadOnlyList<GameAction> GetLegalActions(GameState state, int playerId) => state.Ask(() => FindLegalActions(state, playerId));
+
+        private static List<GameAction> FindLegalActions(GameState state, int playerId)
         {
             var candidates = new List<GameAction>();
             if (state.DecisionPlayerId == playerId)
@@ -60,8 +62,7 @@ namespace Commander.Core.Engine
         {
             if (state.IsGameOver || state.PriorityPlayerId != playerId) return Array.Empty<GameAction>();
             var player = state.GetPlayer(playerId);
-            var plays = GetCardPlays(state, player, tapsForMana: true).Concat(GetAbilities(state, player, tapsForMana: true));
-            return plays.Where(a => ActionRules.GetError(state, a) == null).ToList();
+            return state.Ask(() => GetCardPlays(state, player, tapsForMana: true).Concat(GetAbilities(state, player, tapsForMana: true)).Where(a => ActionRules.GetError(state, a) == null).ToList());
         }
 
         /// <summary>

@@ -36,9 +36,10 @@ namespace Commander.Core.Effects
             c.Game.AddCounters(c.Source.InstanceId, "age", 1);
             var age = c.Source.GetCounters("age");
             if (age == 0) yield break;
-            var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: pay its upkeep? {what}{(age == 1 ? "" : $", {age} times")}.", c.Source.InstanceId, "Pay", "Sacrifice it");
-            yield return ask;
-            if (!ask.IsYes)
+            // What cannot happen cannot be a cost (614.17b).
+            var ask = effect.IsPossible(c) ? ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: pay its upkeep? {what}{(age == 1 ? "" : $", {age} times")}.", c.Source.InstanceId, "Pay", "Sacrifice it") : null;
+            if (ask != null) yield return ask;
+            if (ask?.IsYes != true)
             {
                 c.Game.Sacrifice(new[] { c.Source.InstanceId });
                 yield break;
@@ -48,7 +49,7 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> OpponentGainsLife(EffectContext c)
         {
-            var opponents = PlayerSet.Opponents.Find(c).ToList();
+            var opponents = PlayerSet.Opponents.Find(c).Where(c.State.CanGainLife).ToList();
             if (opponents.Count == 0) yield break;
             var gains = opponents[0].PlayerId;
             if (opponents.Count > 1)

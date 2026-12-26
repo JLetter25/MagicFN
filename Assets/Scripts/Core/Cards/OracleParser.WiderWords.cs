@@ -243,7 +243,7 @@ namespace Commander.Core.Cards
         private static readonly Regex OfEachPlayer2 = new Regex(@"^for each (?<who>opponent|player), (?:you )?(?<before>.*?)(?<upto>up to one )?(?<other>other )?target (?<what>[^.]+?) (?:(?:that (?:player|opponent) controls|they control)|(?<grave>(?:in|from) that (?:player|opponent)'s graveyard))(?<after>.*)$", Options);
         private static readonly Regex ChooseForEach = new Regex(@"^for each (?<who>opponent|player), (?:you )?choose (?:an?|(?<upto>up to one)) (?!target|of )(?<other>other )?(?<what>[^.]+?) (?:(?:that (?:player|opponent) controls|they control)|(?<grave>in that (?:player|opponent)'s graveyard))$", Options);
         private static readonly Regex AndTheSame = new Regex(@"^(?<verb>destroy|exile|return|tap) (?<one>(?:up to one )?target [^,]+?) and all (?:other )?(?<two>[^,]+? with the same name as that [a-z]+)(?<from> from your graveyard)?(?<after> to (?:your|their owners'|its owner's) hands?| to the battlefield(?: tapped)?)?$", Options);
-        private static readonly Regex AndTokens = new Regex(@" that player controls with the same name", Options);
+        private static readonly Regex AndTokens = new Regex(@" (?:that player|its controller) controls with the same name", Options);
         private static readonly Regex Villainous = new Regex(@"^(?<who>.+?) faces a villainous choice — (?<what>.+)$", Options);
         private static readonly Regex Suspects = new Regex("^suspect (?<cards>.+)$", Options);
         private static readonly Regex CountsOn = new Regex("^put (?:its|~'s|that creature's) counters on (?<cards>target .+)$", Options);
@@ -393,7 +393,8 @@ namespace Commander.Core.Cards
             });
             _scope.Mention(CardSet.Selected);
             _scope.Those = CardSet.Selected;
-            var then = ParseClause($"{match.Groups["verb"].Value} those {(noun.IsCard ? "cards" : "permanents")}{match.Groups["after"].Value}");
+            if (isSameController) _scope.ThatPlayer = PlayerSet.ControllerOf(one);
+            var then = ParseClause($"{match.Groups["verb"].Value} those {(noun.IsCard ? "cards" : "permanents")}{match.Groups["after"].Value}".TrimStart());
             return then == null ? null : new Sequence(found, then);
         }
 

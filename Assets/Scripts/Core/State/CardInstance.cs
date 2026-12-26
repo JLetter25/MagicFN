@@ -457,18 +457,29 @@ namespace Commander.Core.State
             get
             {
                 var face = FaceByStatus;
-                if ((_textBox == null && _otherWords == null) || IsFaceDown) return face;
-                if (_faceWithText.Before != face)
-                {
-                    var after = _textBox == null ? face : face.WithTextOf(_textBox);
-                    foreach (var (from, to) in _otherWords ?? new List<(string From, string To)>()) after = after.WithType(from, to);
-                    _faceWithText = (face, after);
-                }
+                if (IsFaceDown) return face;
+                if (face.Behavior.FullTextOfTopCard is CopyChanges more && Zone == ZoneType.Battlefield) face = FindFullText(more) ?? face;
+                if (_textChanges == null) return face;
+                EndTextChanges(c => c.IsOver?.Invoke() == true);
+                // In the order in which they came, because each of them changes what the ones before have left.
+                if (_faceWithText.Before != face) _faceWithText = (face, _textChanges.Aggregate(face, (text, change) => change.Apply(text)));
                 return _faceWithText.After;
             }
         }
 
-        /// <summary>The same without an exchanged text box. Which half of a flip card or of a Room counts depends on this permanent, not on what it copies (707.3).</summary>
+        private (CardCharacteristics Top, CardCharacteristics Text) _fullText;
+
+        /// <summary>The top card of its controller's graveyard with a few words more, or null if that is no creature card (612.6).</summary>
+        private CardCharacteristics FindFullText(CopyChanges more)
+        {
+            var graveyard = Game.GetPlayer(ControllerId).Graveyard;
+            var top = graveyard.Count == 0 || graveyard[graveyard.Count - 1].IsToken ? null : graveyard[graveyard.Count - 1].Face;
+            if (top?.IsCreature != true) return null;
+            if (_fullText.Top != top) _fullText = (top, top.With(more));
+            return _fullText.Text;
+        }
+
+        /// <summary>The same without changes of its text. Which half of a flip card or of a Room counts depends on this permanent, not on what it copies (707.3).</summary>
         private CardCharacteristics FaceByStatus
         {
             get
@@ -526,26 +537,33 @@ namespace Commander.Core.State
 
         private (CardCharacteristics Up, int Index, CardCharacteristics Down) _copyFaceDown;
 
-        private CardCharacteristics _textBox;
+        private List<TextChange> _textChanges;
         private (CardCharacteristics Before, CardCharacteristics After) _faceWithText;
 
-        /// <summary>For "exchange his text box and another creature's". The text stays for as long as this is the same permanent.</summary>
-        internal void ExchangeText(CardInstance other)
+        /// <summary>Changes the text of this object, after all that has changed it before (613.7).</summary>
+        internal void ChangeText(TextChange change)
         {
-            var (mine, theirs) = (Face, other.Face);
-            (_textBox, other._textBox) = (theirs, mine);
-            (_faceWithText, other._faceWithText) = (default, default);
+            (_textChanges = _textChanges ?? new List<TextChange>()).Add(change);
+            _faceWithText = default;
             _state.Touch();
         }
 
-        private List<(string From, string To)> _otherWords;
-
-        /// <summary>For "change the text of that creature by replacing all instances of one creature type with Vampire", for as long as this is the same permanent.</summary>
-        internal void ReplaceType(string from, string to)
+        internal void EndTextChanges(Predicate<TextChange> isOver)
         {
-            (_otherWords = _otherWords ?? new List<(string From, string To)>()).Add((from, to));
+            if (_textChanges == null || _textChanges.RemoveAll(isOver) == 0) return;
             _faceWithText = default;
             _state.Touch();
+        }
+
+        /// <summary>What changed the text of a permanent spell goes on when it is a permanent (400.7a).</summary>
+        internal IReadOnlyList<TextChange> TextChanges => _textChanges ?? (IReadOnlyList<TextChange>)Array.Empty<TextChange>();
+
+        /// <summary>For "exchange his text box and another creature's", for as long as each of them is the same permanent.</summary>
+        internal void ExchangeText(CardInstance other, Func<bool> isOver = null)
+        {
+            var (mine, theirs) = (Face, other.Face);
+            ChangeText(new TextChange(theirs) { IsOver = isOver });
+            other.ChangeText(new TextChange(mine) { IsOver = isOver });
         }
 
         /// <summary>
@@ -577,10 +595,18 @@ namespace Commander.Core.State
         }
 
         public string Name => FindNewName() ?? Face.Name;
-        private string FindNewName() => Zone == ZoneType.Battlefield ? Game.FindNewName(this) : null;
+        private string FindNewName() => Zone == ZoneType.Battlefield ? Game.FindNewName(this, out _) : null;
 
         /// <summary>The names that count for the rules: usually one, but a split card has two and a face-down permanent none. See <see cref="CardCharacteristics.Names"/>.</summary>
-        internal IReadOnlyList<string> Names => FindNewName() is string given ? new[] { given } : Face.Names;
+        internal IReadOnlyList<string> Names
+        {
+            get
+            {
+                if (Zone != ZoneType.Battlefield) return Face.Names;
+                var names = Game.FindNewName(this, out var hasCreatureNames) is string given ? new[] { given } : Face.Names;
+                return hasCreatureNames ? names.Union(Game.CreatureNames).ToList() : names;
+            }
+        }
         internal bool IsNamed(string name) => Names.Contains(name, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Whether they have a name in common. What has no name has the same as nothing else (201.2a).</summary>
@@ -753,9 +779,16 @@ namespace Commander.Core.State
         internal bool IsExhausted(object what) => _exhausted.Contains(what);
         internal void ForgetUses()
         {
+            StartedTurnUntapped = !IsTapped;
             _usedThisTurn.Clear();
             _resolvedThisTurn.Clear();
         }
+
+        /// <summary>The sector that this permanent belongs to, or null (702.158b). It is not copied.</summary>
+        public string Sector { get; internal set; }
+
+        /// <summary>For "if ~ started the turn untapped", before anything untaps.</summary>
+        internal bool StartedTurnUntapped { get; private set; }
 
         /// <summary>A copy gets new abilities, also when it already was a copy of the same card. So what is limited to once can be used again.</summary>
         internal void ForgetUses(CardBehavior copied)
@@ -882,10 +915,10 @@ namespace Commander.Core.State
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
             _changeAsSpell = null;
+            Sector = null;
             Ends.Clear();
             CopiedFace = null;
-            _textBox = null;
-            _otherWords = null;
+            _textChanges = null;
             ChosenType = null;
             ChosenPlayerIds = Array.Empty<int>();
             ChosenKeywords = Array.Empty<string>();

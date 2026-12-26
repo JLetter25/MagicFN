@@ -76,23 +76,27 @@ namespace Commander.Core.Engine
         {
             // How much it is can depend on what is sacrificed for it, which nobody has chosen yet.
             if (option.CountOf != null && option.Sacrifice != null) return $"{ManaCost.Format(option.Produces)} x {option.CountOf.Text}";
-            var mana = ManaPlanner.FindOwnMana(state, state.GetPlayer(card.ControllerId), card, option).Select(unit => unit.Type).ToList();
+            var mana = ManaUses.FindOwnMana(state, state.GetPlayer(card.ControllerId), card, option).Select(unit => unit.Type).ToList();
             if (mana.Count == 0) return "no mana";
             if (option.AnyCombinationOf is IReadOnlyList<ManaType> types) return $"{mana.Count} mana in {(types.Count >= 5 ? "any colors" : $"any combination of {string.Join(" and ", types.Select(type => $"{{{type}}}"))}")}";
             return mana.Count <= 7 ? ManaCost.Format(mana) : $"{mana.Count / option.Produces.Count} x {ManaCost.Format(option.Produces)}";
         }
 
-        internal static string Describe(GameState state, CardInstance card, ManaOption option) =>
-            $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {DescribeMana(state, card, option)}" +
-            (option.IsForAnother ? " for another player" : "") +
-            (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
-            (option.Cost == null ? "" : $" (pay {option.Cost.Text})") +
-            (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
-            (option.Extra == null ? "" : $" ({option.Extra.Text})") +
-            (option.LifeGain == 0 ? "" : $" (gain {option.LifeGain} life)") +
-            (option.SacrificesSource ? " (sacrifice it)" : "") +
-            (option.Sacrifice == null ? "" : $" (sacrifice {Wording.One(option.Sacrifice.Text)})") +
-            (option.DamageToController == 0 ? "" : $" (take {option.DamageToController} damage)");
+        internal static string Describe(GameState state, CardInstance card, ManaOption option)
+        {
+            // Other cards can change what it costs.
+            var price = option.Cost == null ? null : Announcement.ForMana(state, state.GetPlayer(card.ControllerId), card, option).FindPriceNow();
+            return $"{(option.TapsSource ? "Tap" : "Use")} {card.Name} for {DescribeMana(state, card, option)}" +
+                (option.IsForAnother ? " for another player" : "") +
+                (option.Restriction == null ? "" : " " + option.Restriction.For(card).Text) +
+                (price == null || price.ManaValue == 0 ? "" : $" (pay {price.Text})") +
+                (option.LifeCost == 0 ? "" : $" (pay {option.LifeCost} life)") +
+                (option.Extra == null ? "" : $" ({option.Extra.Text})") +
+                (option.LifeGain == 0 ? "" : $" (gain {option.LifeGain} life)") +
+                (option.SacrificesSource ? " (sacrifice it)" : "") +
+                (option.Sacrifice == null ? "" : $" (sacrifice {Wording.One(option.Sacrifice.Text)})") +
+                (option.DamageToController == 0 ? "" : $" (take {option.DamageToController} damage)");
+        }
     }
 
     /// <summary>

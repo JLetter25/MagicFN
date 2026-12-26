@@ -136,7 +136,7 @@ namespace Commander.Core.Engine
         private void ChangeLife(PlayerState player, int change, bool isReplaced = false)
         {
             if (change < 0 && _lostTogether != null && _rescued.Contains(player.PlayerId)) return;
-            if (change > 0 && (State.FindRules(RuleType.CannotGainLife, player).Any() || State.FindRules(RuleType.GainsNoLife, player).Any())) return;
+            if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
             if (change > 0 && State.FindRules(RuleType.LosesInsteadOfGaining, player).Any()) change = -change;
             if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
             if (change < 0 && State.FindRules(RuleType.CannotLoseLife, player).Any()) return;
@@ -583,6 +583,7 @@ namespace Commander.Core.Engine
             {
                 foreach (var keyword in effect.Change.Keywords.Where(card.Effective.CannotHave)) effect.LeaveOut(card, keyword);
             }
+            State.MutableContinuousEffects.RemoveAll(effect.Repeats);
             State.MutableContinuousEffects.Add(effect);
             State.Touch();
             if (effect.NewControllerId != null) UpdateControl();

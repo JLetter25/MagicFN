@@ -209,7 +209,7 @@ namespace Commander.Core.Cards
                 if (filter == null) return false;
                 cost = n => new Cost { Sacrifice = filter, SacrificeCount = n };
             }
-            else if (Regex.IsMatch(what, "^an opponent gains 1 life$", Options)) effect = new Script(BroadScripts.OpponentGainsLife);
+            else if (Regex.IsMatch(what, "^an opponent gains 1 life$", Options)) effect = new Script(BroadScripts.OpponentGainsLife) { Needs = c => PlayerSet.Opponents.Find(c).Any(c.State.CanGainLife) };
             else
             {
                 var mana = Regex.Match(what, @"^add (?<mana>(?:\{[WUBRGC]\})+)$", Options);

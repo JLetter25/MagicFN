@@ -55,7 +55,7 @@ namespace Commander.Core.Effects
 
         /// <summary>For an exchange: if a player could not get to the other number, nothing happens at all (119.7 and 119.8).</summary>
         public static bool CanLifeBecome(EffectContext c, PlayerState player, int life) => life == player.Life ||
-            (!c.State.FindRules(RuleType.LifeCannotChange, player).Any() && !c.State.FindRules(life > player.Life ? RuleType.CannotGainLife : RuleType.CannotLoseLife, player).Any());
+            (!c.State.FindRules(RuleType.LifeCannotChange, player).Any() && (life > player.Life ? c.State.CanGainLife(player) : !c.State.FindRules(RuleType.CannotLoseLife, player).Any()));
 
         /// <summary>"Attach any number of Equipment you control to it."</summary>
         public static IEnumerable<ChoiceRequest> AttachAny(EffectContext c, CardFilter filter, CardSet to)

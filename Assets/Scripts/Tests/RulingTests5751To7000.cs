@@ -3063,8 +3063,14 @@ namespace Commander.Tests
                 game.Resolve(player, Instant("Create a 1/1 green Elf creature token."), "G");
             }
             HandOver(game, 0);
+            // The tokens are called "Elf Token", so this card has another name (111.4). A copy of it has the same one.
             var elf = game.Put(1, MockDecks.Card("Elf", "{G}", "Creature — Elf", "", 1, 1));
             var second = game.Put(1, MockDecks.Card("Elf", "{G}", "Creature — Elf", "", 1, 1));
+            var token = game.Player(1).Battlefield.First(c => c.IsToken);
+            game.Resolve(0, Real("Legions to Ashes"), "WBC", On(token));
+            Assert.That((elf.Zone, second.Zone, game.Named(1, "Elf").Count, game.Named(2, "Elf").Count), Is.EqualTo((ZoneType.Battlefield, ZoneType.Battlefield, 2, 1)));
+
+            game.Resolve(0, Sorcery("Create a token that's a copy of target creature. Target opponent gains control of that token."), "G", On(elf), GameTarget.Player(1));
             game.Resolve(0, Real("Legions to Ashes"), "WBC", On(elf));
             Assert.That((elf.Zone, second.Zone, game.Named(1, "Elf").Count, game.Named(2, "Elf").Count), Is.EqualTo((ZoneType.Exile, ZoneType.Battlefield, 1, 1)));
         }

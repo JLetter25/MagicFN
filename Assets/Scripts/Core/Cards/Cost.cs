@@ -235,6 +235,9 @@ namespace Commander.Core.Cards
 
         public bool HasX => Gathering?.IsOfTotalX == true || IsLoyaltyX || IsLifeX || IsSacrificeX || IsTapX || IsDiscardX || TakesCounterX || RemovesCounterX || IsOfValueX || IsOfPowerX || IsEnergyX || IsGraveyardExileX || IsBlightX || Mana?.XCount > 0;
 
+        /// <summary>Whether it takes nothing but counters of the card itself, or energy. Then nobody has to choose anything for it.</summary>
+        internal bool TakesOnlyCounters => (Energy > 0 || RemovesCounterCount > 0) && Text == new Cost { Energy = Energy, RemovesCounterType = RemovesCounterType, RemovesCounterCount = RemovesCounterCount }.Text;
+
         /// <summary>How many cards have to be picked for one part of the cost.</summary>
         internal int GetCount(CostKind kind, int x)
         {

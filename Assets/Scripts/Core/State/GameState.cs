@@ -113,15 +113,20 @@ namespace Commander.Core.State
         public IEnumerable<CardInstance> Battlefield => Players.SelectMany(p => p.Battlefield);
 
         /// <summary>The name that an Aura, an Equipment or an earlier effect gives to a permanent, or null. Asked very often, so it makes no lists.</summary>
-        internal string FindNewName(CardInstance card)
+        /// <param name="card">The permanent.</param>
+        /// <param name="hasCreatureNames">Whether something gives it the names of all nonlegendary creature cards (612.7).</param>
+        internal string FindNewName(CardInstance card, out bool hasCreatureNames)
         {
+            hasCreatureNames = false;
             var (found, when) = ((string)null, -1);
             foreach (var player in Players)
             {
                 foreach (var aura in player.Battlefield)
                 {
-                    if (aura.AttachedToId != card.InstanceId || aura.Timestamp <= when) continue;
+                    if (aura.AttachedToId != card.InstanceId) continue;
                     var behavior = aura.Face.Behavior;
+                    hasCreatureNames |= behavior.GivesCreatureNames;
+                    if (aura.Timestamp <= when) continue;
                     if ((behavior.NewNameOfHost ?? (behavior.NamesHostAsChosen ? aura.ChosenName : null)) is string name) (found, when) = (name, aura.Timestamp);
                 }
             }
@@ -130,6 +135,24 @@ namespace Commander.Core.State
                 if (effect.Change.Name != null && effect.Timestamp > when && effect.Affects(card)) (found, when) = (effect.Change.Name, effect.Timestamp);
             }
             return found;
+        }
+
+        private (int Cards, IReadOnlyList<string> Names) _creatureNames;
+
+        /// <summary>
+        /// The names of all nonlegendary creature cards that are in this game, also of their other faces, and one name for all the others. So everything with all of these names has the same name.
+        /// </summary>
+        internal IReadOnlyList<string> CreatureNames
+        {
+            get
+            {
+                if (_creatureNames.Cards != _cards.Count)
+                {
+                    var faces = _cards.Values.Where(c => !c.IsToken).Select(c => c.Definition).Distinct().SelectMany(d => Enumerable.Range(0, Math.Max(1, d.CardFaces.Length)).Select(i => CardCharacteristics.Of(d, i)));
+                    _creatureNames = (_cards.Count, faces.Where(f => f.IsCreature && !f.IsLegendary).SelectMany(f => f.Names).Append("All nonlegendary creature cards").Distinct().ToArray());
+                }
+                return _creatureNames.Names;
+            }
         }
 
         // The rest is the engine's place in the rules between two decisions.
@@ -323,6 +346,51 @@ namespace Commander.Core.State
         internal void Touch() => Version++;
 
         /// <summary>
+        /// Works out how much life a player would lose in the end, by damage from a permanent or, without one, by paying life. The engine sets this,
+        /// because it knows what changes damage.
+        /// </summary>
+        internal Func<PlayerState, CardInstance, int, int> CountLostLife { get; set; }
+
+        /// <summary>Answers a question that changes nothing. What <see cref="Recall"/> finds meanwhile is kept until the end of it.</summary>
+        internal T Ask<T>(Func<T> find)
+        {
+            if (_recalled != null) return find();
+            _recalled = new Dictionary<object, object>();
+            try
+            {
+                return find();
+            }
+            finally
+            {
+                _recalled = null;
+            }
+        }
+
+        /// <summary>Works something out that is needed for many cards, such as all the mana that a player could make. During <see cref="Ask"/> once is enough.</summary>
+        /// <param name="key">What it is.</param>
+        /// <param name="find">Works it out.</param>
+        internal T Recall<T>(object key, Func<T> find)
+        {
+            if (_recalled == null) return find();
+            ForgetOld();
+            if (_recalled.TryGetValue(key, out var known)) return (T)known;
+            var found = find();
+            // It may have looked at the game as if something was different. By now everything is as it was.
+            ForgetOld();
+            _recalled[key] = found;
+            return found;
+
+            void ForgetOld()
+            {
+                if (_recalledVersion != Version) _recalled.Clear();
+                _recalledVersion = Version;
+            }
+        }
+
+        private Dictionary<object, object> _recalled;
+        private int _recalledVersion;
+
+        /// <summary>
         /// Works something out as if a card had already left its zone. A spell that is being cast is on the stack while its cost is
         /// determined (601.2a, 601.2f), so it no longer counts among the cards in a hand or a graveyard.
         /// </summary>
@@ -343,6 +411,22 @@ namespace Commander.Core.State
             {
                 owner.ExchangeZone(zone, before);
                 if (changesOthers) Touch();
+            }
+        }
+
+        /// <summary>Works something out as if these permanents had already left the battlefield, such as lands that are sacrificed for mana.</summary>
+        internal T WithoutPermanents<T>(IReadOnlyCollection<CardInstance> gone, Func<T> find)
+        {
+            var before = Players.Select(p => (Player: p, Battlefield: p.ExchangeZone(ZoneType.Battlefield, p.Battlefield.Where(c => !gone.Contains(c)).ToList()))).ToList();
+            Touch();
+            try
+            {
+                return find();
+            }
+            finally
+            {
+                foreach (var (player, battlefield) in before) player.ExchangeZone(ZoneType.Battlefield, battlefield);
+                Touch();
             }
         }
 
@@ -491,6 +575,9 @@ namespace Commander.Core.State
                 .Select(id => (id, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId)));
 
         /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
+        /// <summary>False when an effect says that this player can't gain life. One that replaces it with nothing does not count (119.7, 614.17).</summary>
+        internal bool CanGainLife(PlayerState player) => !FindRules(RuleType.CannotGainLife, player).Any(r => !r.Ability.Rule.IsInstead);
+
         public bool IsHandRevealed(int playerId) => FindRules(RuleType.HandIsRevealed, GetPlayer(playerId)).Any();
 
         /// <summary>The player who is the monarch, or null as long as nobody has become it.</summary>

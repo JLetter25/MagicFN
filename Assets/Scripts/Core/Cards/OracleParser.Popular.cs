@@ -313,7 +313,7 @@ namespace Commander.Core.Cards
                 var filter = ParsePermanents(match.Groups["what"].Value);
                 if (filter == null) return null;
                 var who = AddPlayerTarget(match.Groups["who"].Value.Equals("player", StringComparison.OrdinalIgnoreCase) ? TargetSpec.Player : TargetSpec.Opponent);
-                return _scope.Mention(new CardSet(text, c => who.Find(c).SelectMany(o => o.Battlefield.Where(card => filter.Matches(card, c))).ToList()));
+                return _scope.Mention(CardSet.All(new CardFilter(Regex.Replace(text, "^(?:each|all) ", "", Options)) { Where = (card, c) => filter.Matches(card, c) && who.Find(c).Any(o => o.PlayerId == card.ControllerId) }));
             }
             return null;
         }

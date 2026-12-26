@@ -129,6 +129,8 @@ namespace Commander.Core.Effects
             return players.Count > 0 && players.All(p => !context.State.FindRules(RuleType.CannotLoseLife, p).Any());
         }
 
+        internal override string DescribeForDeciding(EffectContext context) => _who.Text == PlayerSet.Deciding.Text ? $"Lose {Math.Max(0, _amount.Evaluate(context))} life" : null;
+
         protected override void Apply(EffectContext context)
         {
             var amount = Math.Max(0, _amount.Evaluate(context));
@@ -161,6 +163,8 @@ namespace Commander.Core.Effects
 
         /// <summary>What deals the damage. Normally the card itself.</summary>
         public CardSet From { get; internal set; }
+
+        internal override string DescribeForDeciding(EffectContext context) => _players?.Text == PlayerSet.Deciding.Text && _cards == null ? $"Take {Math.Max(0, _amount.Evaluate(context))} damage" : null;
 
         /// <summary>For "Excess damage is dealt to that creature's controller instead."</summary>
         internal bool SpillsOver { get; set; }

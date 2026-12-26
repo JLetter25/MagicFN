@@ -147,29 +147,6 @@ namespace Commander.Core.Effects
             if (c.State.GetCard(ask.CardId.Value).Zone == ZoneType.Exile) c.Selected.Add(ask.CardId.Value);
         }
 
-        /// <summary>Opponents decide in turn order, and pay or are hurt after that.</summary>
-        public static IEnumerable<ChoiceRequest> HurtWhoDoesNot(EffectContext c, IReadOnlyList<(string Text, Cost Cost)> ways, Effect hurt)
-        {
-            var before = c.DecidingPlayerId;
-            var refused = new List<int>();
-            foreach (var player in PlayerSet.Opponents.Find(c))
-            {
-                var payment = new Outcome();
-                foreach (var (text, cost) in ways)
-                {
-                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), text + "?", c.Source, payment)) yield return request;
-                    if (payment.IsSuccess) break;
-                }
-                if (!payment.IsSuccess) refused.Add(player.PlayerId);
-            }
-            foreach (var id in refused)
-            {
-                c.DecidingPlayerId = id;
-                foreach (var request in hurt.Run(c)) yield return request;
-            }
-            c.DecidingPlayerId = before;
-        }
-
         /// <summary>"Each player chooses a creature type. Destroy all creatures that aren't of a type chosen this way."</summary>
         public static IEnumerable<ChoiceRequest> DestroyOtherTypes(EffectContext c, bool canRegenerate)
         {

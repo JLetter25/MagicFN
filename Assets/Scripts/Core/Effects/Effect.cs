@@ -25,6 +25,9 @@ namespace Commander.Core.Effects
         /// does nothing when "it" is gone.
         /// </summary>
         internal virtual bool IsPossible(EffectContext context) => true;
+
+        /// <summary>What it does to <see cref="PlayerSet.Deciding"/>, in words for a button. Null when it does something else.</summary>
+        internal virtual string DescribeForDeciding(EffectContext context) => null;
     }
 
     /// <summary>An effect that never has to ask anything.</summary>

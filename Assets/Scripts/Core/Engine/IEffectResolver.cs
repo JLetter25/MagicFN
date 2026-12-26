@@ -322,6 +322,18 @@ namespace Commander.Core.Engine
         /// </summary>
         IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome);
 
+        /// <summary>
+        /// Each of these players decides in turn order which of the costs to pay, or none, and then all of them pay at the same time (101.4).
+        /// The next ones know what was decided, but not which card somebody will discard.
+        /// </summary>
+        /// <param name="playerIds">Who decides, in turn order.</param>
+        /// <param name="ways">The costs with their names. None of them may contain mana.</param>
+        /// <param name="times">How often everybody decides before anything is paid.</param>
+        /// <param name="refusal">What it says for a player to pay nothing, when there are several ways.</param>
+        /// <param name="source">What asks for it.</param>
+        /// <param name="refused">Gets a player once for each time that they pay nothing.</param>
+        IEnumerable<ChoiceRequest> PayTogether(IReadOnlyList<int> playerIds, IReadOnlyList<(string Text, Cost Cost)> ways, int times, Func<int, string> refusal, CardInstance source, ICollection<int> refused);
+
         /// <summary>Whether <see cref="Pay"/> would ask the player, because the cost looks payable.</summary>
         bool CouldPay(int playerId, Cost cost, CardInstance source);
 

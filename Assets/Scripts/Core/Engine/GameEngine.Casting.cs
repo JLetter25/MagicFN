@@ -910,6 +910,67 @@ namespace Commander.Core.Engine
             }
         }
 
+        public IEnumerable<ChoiceRequest> PayTogether(IReadOnlyList<int> playerIds, IReadOnlyList<(string Text, Cost Cost)> ways, int times, Func<int, string> refusal, CardInstance source, ICollection<int> refused)
+        {
+            var isKnown = playerIds.Count > 1 || times > 1;
+            var payments = new List<Announcement>();
+            foreach (var player in playerIds.Select(State.GetPlayer).Where(p => !p.HasLost))
+            {
+                for (var time = 1; time <= times; time++)
+                {
+                    // Nothing can be given twice.
+                    var taken = payments.Where(p => p.Player == player).SelectMany(p => p.CostCards).Select(c => c.CardId).ToList();
+                    var possible = ways.Where(w => !IsKeptFromPaying(player, w.Cost)).Select(w => (w.Text, Payment: Announcement.ForPayment(State, player, source, w.Cost, taken: taken)))
+                        .Where(w => w.Payment.FindProblem() == null).ToList();
+                    var outcome = new Outcome();
+                    if (possible.Count > 0)
+                    {
+                        var many = times > 1 ? $" ({time} of {times})" : "";
+                        var ask = ways.Count == 1
+                            ? new ChoiceRequest(ChoiceType.Payment, player.PlayerId, $"{source.Name}: {possible[0].Text}{many}?", new[] { new ChoiceOption(possible[0].Text, value: 1), new ChoiceOption("Don't pay") }, source.InstanceId)
+                            : new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{source.Name}: choose one{many}.", possible.Select((w, i) => new ChoiceOption(w.Text, value: i + 1)).Append(new ChoiceOption(refusal(player.PlayerId))), source.InstanceId);
+                        yield return ask;
+                        if (ask.Value > 0)
+                        {
+                            var payment = possible[ask.Value - 1].Payment;
+                            foreach (var request in ChooseCostCards(payment, false, outcome)) yield return request;
+                            if (outcome.IsSuccess) payments.Add(payment);
+                            if (outcome.IsSuccess && isKnown) WriteLog($"{player.Name} will {Describe(payment, possible[ask.Value - 1].Text)} for {source.Name}.");
+                        }
+                    }
+                    if (outcome.IsSuccess) continue;
+                    refused.Add(player.PlayerId);
+                    if (isKnown && possible.Count > 0) WriteLog($"{player.Name} will not pay for {source.Name}.");
+                }
+            }
+
+            // A card that is to be discarded stays unknown until then (101.4a).
+            string Describe(Announcement payment, string text)
+            {
+                var names = payment.CostCards.Where(c => c.Kind != CostKind.Discard && c.Kind != CostKind.Exile).Select(c => State.GetCard(c.CardId).Name).ToList();
+                return names.Count > 0 && names.Count == payment.CostCards.Count ? $"{VerbOf(payment.CostCards[0].Kind).ToLowerInvariant()} {string.Join(", ", names)}" : text.Substring(0, 1).ToLowerInvariant() + text.Substring(1);
+            }
+            List<CardInstance> TakeOut(IEnumerable<Announcement> from, CostKind kind)
+            {
+                var cards = new List<CardInstance>();
+                foreach (var payment in from)
+                {
+                    cards.AddRange(payment.CostCards.Where(c => c.Kind == kind).Select(c => State.GetCard(c.CardId)));
+                    payment.CostCards.RemoveAll(c => c.Kind == kind);
+                }
+                return cards;
+            }
+            // What leaves the battlefield leaves together, whoever controls it, and does not see the discards any more (603.10).
+            var sacrificed = TakeOut(payments, CostKind.Sacrifice);
+            if (sacrificed.Count > 0) SacrificeCards(sacrificed);
+            foreach (var paid in payments.GroupBy(p => p.Player).ToList())
+            {
+                var discarded = TakeOut(paid, CostKind.Discard);
+                foreach (var payment in paid) PayCosts(payment);
+                if (discarded.Count > 0) DoAs(paid.Key.PlayerId, () => DiscardCards(paid.Key, discarded));
+            }
+        }
+
         /// <summary>A spell or ability of an opponent asks for a sacrifice or a discard that it cannot cause.</summary>
         private bool IsKeptFromPaying(PlayerState player, Cost cost) =>
             ((cost.Sacrifice != null || cost.SacrificesSource) && IsProtectedFromOpponents(player, "sacrifice")) ||

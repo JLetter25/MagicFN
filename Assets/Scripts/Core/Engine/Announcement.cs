@@ -116,13 +116,20 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>For a cost that a player may pay while something resolves.</summary>
-        public static Announcement ForPayment(GameState state, PlayerState player, CardInstance source, Cost cost, bool tapsForMana = false) =>
+        /// <param name="state">The game.</param>
+        /// <param name="player">Who pays.</param>
+        /// <param name="source">What asks for it.</param>
+        /// <param name="cost">What is paid.</param>
+        /// <param name="tapsForMana">Whether permanents are tapped for mana that is not in the pool.</param>
+        /// <param name="taken">Cards that the player has already chosen to give for something else, which will be paid at the same time. Null for none.</param>
+        public static Announcement ForPayment(GameState state, PlayerState player, CardInstance source, Cost cost, bool tapsForMana = false, IReadOnlyCollection<int> taken = null) =>
             new Announcement(state, player, source, null)
             {
                 Costs = WithAlso(cost).ToList(),
                 Mana = cost.Mana ?? ManaCost.Parse("{0}"),
                 IsOnlyPayment = true,
-                TapsForMana = tapsForMana
+                TapsForMana = tapsForMana,
+                _taken = taken ?? Array.Empty<int>()
             };
 
         /// <param name="state">The game.</param>
@@ -249,6 +256,9 @@ namespace Commander.Core.Engine
         /// <summary>Commander tax plus cost increases minus reductions.</summary>
         private int ExtraGeneric => _extraGeneric - TargetReduction - (Option?.LessEachTime ?? 0) * TimesPaid;
         private int _extraGeneric;
+
+        /// <summary>See <see cref="ForPayment"/>.</summary>
+        private IReadOnlyCollection<int> _taken = Array.Empty<int>();
 
         /// <summary>For reductions that "can't reduce the mana in that cost to less than one mana".</summary>
         private bool _leavesOneMana;
@@ -447,7 +457,7 @@ namespace Commander.Core.Engine
         /// <summary>What could still be picked for one part of a cost.</summary>
         public IEnumerable<CardInstance> GetCostOptions(Cost cost, CostKind kind)
         {
-            bool IsFree(CardInstance card) => CostCards.All(c => c.CardId != card.InstanceId);
+            bool IsFree(CardInstance card) => CostCards.All(c => c.CardId != card.InstanceId) && !_taken.Contains(card.InstanceId);
             // Before X is chosen, any value may still fit.
             bool HasValue(CardInstance card) => Context.IsXOpen || ((!cost.IsOfValueX || card.ManaValue == X) && (!cost.IsOfPowerX || card.Power >= X));
             switch (kind)

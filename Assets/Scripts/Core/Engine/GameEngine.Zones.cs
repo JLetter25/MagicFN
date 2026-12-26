@@ -859,9 +859,7 @@ namespace Commander.Core.Engine
         private void AnnounceEntering(CardInstance card, object moment = null)
         {
             card.EnteredWith = moment ?? card;
-            // 702.131b: ascend works at once, also in the middle of an effect that asks about the blessing next.
-            var player = State.GetPlayer(card.ControllerId);
-            if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
+            CheckBlessingAndStory(State.GetPlayer(card.ControllerId));
             Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
         }
 

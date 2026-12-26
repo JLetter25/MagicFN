@@ -18,7 +18,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex BringsBackAtRandom = new Regex("^return (?<n>an?|two|three) (?<what>.*?cards?) at random from your graveyard to (?<to>your hand|the battlefield)(?<tapped> tapped)?$", Options);
-        private static readonly Regex ExilesAtRandom = new Regex("^exile an? (?<what>.*?card) at random from your graveyard$", Options);
+        private static readonly Regex ExilesAtRandom = new Regex("^exile an? (?<what>.*?card(?: with mana value [^,.]+?)?) at random from your graveyard$", Options);
         private static readonly Regex AttachesAllTo = new Regex("^attach all (?<what>(?:Equipment|Auras|Auras and Equipment) you control) to (?<to>~|that creature|it)$", Options);
         private static readonly Regex GoadedWhile = new Regex("^as long as ~ remains on the battlefield, (?<cards>that creature) is also goaded$", Options);
         private static readonly Regex SacrificesUnlessEnergy = new Regex(@"^at the beginning of the next end step, sacrifice that token unless you pay an amount of \{E\} equal to its mana value$", Options);

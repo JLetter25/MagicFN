@@ -23,6 +23,13 @@ namespace Commander.Core.Cards
                 var then = cards == null ? null : p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new Act(c => NewSetScripts.RemoveAll(c, cards)), then);
             }),
+            new Rule(@"(?<look>Look at the top [a-z]+ cards of your library)\. You may reveal up to (?<n>#) (?<what>[^.,]+? cards) from among them, then put the rest on the bottom of your library in a random order\. Put all (?<one>[^.]+? cards) revealed this way (?<to1>onto the battlefield(?: tapped)?|into your hand) and put all (?<two>[^.]+? cards) revealed this way (?<to2>onto the battlefield(?: tapped)?|into your hand)\.", (p, m) =>
+            {
+                var look = p.ParseSentence(m.Groups["look"].Value);
+                var (what, one, two) = (p.ParsePileCards(m.Groups["what"].Value), p.ParsePileCards(m.Groups["one"].Value), p.ParsePileCards(m.Groups["two"].Value));
+                return look == null || what == null || one == null || two == null ? null : new Sequence(look, new TakeFromPile(null, (what, WordIn(m, "n"))) { IsOptional = true },
+                    new Script(c => NewSetScripts.PutRevealed(c, (one, ParsePlace(m.Groups["to1"].Value)), (two, ParsePlace(m.Groups["to2"].Value)))));
+            }),
             // Each card is targeted for one type. A card with several types can stand for any of them, but only for one.
             new Rule(@"Exile up to one target nonland card of each card type from your graveyard\. Copy those cards\. You may cast any number of spells with total mana value (?<n>\d+) or less from among the copies without paying their mana costs\.", (p, m) =>
             {

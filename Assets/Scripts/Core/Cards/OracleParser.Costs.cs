@@ -198,7 +198,7 @@ namespace Commander.Core.Cards
         private static readonly Regex TargetsOfCopy = new Regex(@"^You may choose (?:a )?new targets? for the cop(?:y|ies)\.$", Options);
         private static readonly Regex InsteadIf = new Regex(@"^If (?<condition>[^,.]+), (?:instead )?(?<add>add .+?)(?: instead)?\.$", Options);
         private static readonly Regex AddFor = new Regex(@"^Add (?<mana>\{[WUBRGC]\}) for each (?<each>.+)$", Options);
-        private static readonly Regex AddOneColorEqual = new Regex(@"^Choose a color\. Add an amount of mana of that color equal to (?<what>[^.]+)\.$", Options);
+        private static readonly Regex AddOneColorEqual = new Regex(@"^Choose a color\. Add an amount of mana of that color equal to (?<what>[^.]+)\.(?: |$)", Options);
         private static readonly Regex AddEqual = new Regex(@"^Add an amount of (?<mana>\{[WUBRGC]\}) equal to (?<what>.+)$", Options);
         private static readonly Regex AddXOfOneColor = new Regex(@"^Add X mana of any one color, where X is (?<what>.+)$", Options);
         private static readonly Regex AddXOfAll = new Regex(@"^Add X mana in any combination of (?<colors>.+?), where X is (?<what>.+)$", Options);

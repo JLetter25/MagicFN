@@ -276,7 +276,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- One sentence
 
-        private static readonly Regex Where = new Regex(@"^(?<rest>(?:[^""]|""[^""]*"")+?), where X is (?<what>[^,]+|[^,]+, rounded (?:up|down)|the number of [^.""]+?,? (?:and|or|and/or) [^,]+)$", Options);
+        private static readonly Regex Where = new Regex(@"^(?<rest>(?:[^""]|""[^""]*"")+?), where X is (?<what>[^,]+|[^,]+, rounded (?:up|down)|(?:twice )?the number of [^.""]+?,? (?:and|or|and/or) [^,]+)$", Options);
         private static readonly Regex UntilFirst = new Regex(@"^Until (?<when>end of turn|your next turn), (?<rest>.+)$", Options);
 
         private Effect ParseSentence(string sentence)
@@ -298,7 +298,8 @@ namespace Commander.Core.Cards
             }
             else if (until.Success)
             {
-                if (Regex.IsMatch(sentence, "^until your next turn, when(?:ever)? ", Options)) return Try(() => ParseOtherClause(sentence));
+                if (Regex.IsMatch(sentence, "^until your next turn, when(?:ever)? ", Options)) return Try(() => ParseOtherClause(sentence)) ?? (_isSeldom ? Apply(NewSetSentences, sentence) : null);
+                if (_isSeldom && Regex.IsMatch(sentence, "^until end of turn, when(?:ever)? ", Options) && Apply(NewSetSentences, sentence) is Effect watch) return watch;
                 var time = " until " + until.Groups["when"].Value.ToLowerInvariant();
                 if (Try(() => ParseTemporaryRule(until.Groups["rest"].Value + time) ?? ParsePermission(sentence)) is Effect rule) return rule;
                 // "Until your next turn, your life total can't change and you gain protection from everything."

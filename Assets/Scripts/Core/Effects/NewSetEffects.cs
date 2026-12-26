@@ -40,6 +40,20 @@ namespace Commander.Core.Effects
     /// <summary>What cards of the newest sets do when it takes more than a few lines. See OracleParser.NewSets.cs.</summary>
     internal static class NewSetScripts
     {
+        /// <summary>The chosen cards are revealed, the rest goes on the bottom, and then each kind of the revealed ones to a place of its own.</summary>
+        public static IEnumerable<ChoiceRequest> PutRevealed(EffectContext c, params (CardFilter What, PilePlace To)[] kinds)
+        {
+            if (c.Pile == null) yield break;
+            var shown = c.Selected.Select(c.State.GetCard).Where(o => c.Pile.IsThere(o.InstanceId)).ToList();
+            if (shown.Count > 0) c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", shown.Select(o => o.Name))}.");
+            foreach (var request in new PutPileAway(new PilePlace { Zone = ZoneType.Library, IsRandom = true }).Run(c)) yield return request;
+            foreach (var (what, to) in kinds)
+            {
+                foreach (var request in to.Put(c, shown.Where(o => c.Pile.IsThere(o.InstanceId) && what.Matches(o, c)).ToList())) yield return request;
+                if (c.State.IsMoveOpen) yield return null;
+            }
+        }
+
         // ---------------------------------------------------------------- Counters
 
         /// <summary>"Put a stun counter on one of them": the player chooses which one now, among those that are still there.</summary>

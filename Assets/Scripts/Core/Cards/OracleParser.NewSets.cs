@@ -32,6 +32,8 @@ namespace Commander.Core.Cards
 
             (@"^Search your library for (an? [^,.]+ card), reveal it, and put it into your hand\. If (this spell|~) was cast from a graveyard, put that card onto the battlefield instead\. Then shuffle\.$",
                 "If $2 was cast from a graveyard, search your library for $1, put it onto the battlefield, then shuffle. Otherwise, search your library for $1, reveal it, put it into your hand, then shuffle."),
+            (@"\bif you cast (?:him|her)\b", "if you cast it"),
+            (@"\b([Ee]xile an? [a-z ]*?card(?: with mana value [^,.]+?)?) from your graveyard at random\.", "$1 at random from your graveyard."),
             // All of them are created together.
             (@"\bfor each card you've discarded this turn, create a token that's a copy of ~, except the token isn't legendary\. The tokens enter tapped and attacking\. Exile the tokens\b",
                 "create X tapped and attacking tokens that are copies of ~, except they aren't legendary, where X is the number of cards you've discarded this turn. Exile those tokens"),

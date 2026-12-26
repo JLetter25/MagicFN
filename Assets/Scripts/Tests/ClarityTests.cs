@@ -268,8 +268,8 @@ namespace Commander.Tests
                     if (remote == null) remote = new RemoteTable(news, _ => { });
                     else remote.Receive(news);
                     Assert.That((remote.Explanation, remote.WaitingFor, remote.Prompt), Is.EqualTo((guest.Explanation, guest.WaitingFor, guest.Prompt)));
-                    var here = remote.GetView().Seats.SelectMany(s => s.FrontRow.Concat(s.BackRow)).OrderBy(c => c.CardIds[0]).ToList();
-                    var there = guest.GetView().Seats.SelectMany(s => s.FrontRow.Concat(s.BackRow)).OrderBy(c => c.CardIds[0]).ToList();
+                    var here = remote.GetView().Seats.SelectMany(s => s.Battlefield).OrderBy(c => c.CardIds[0]).ToList();
+                    var there = guest.GetView().Seats.SelectMany(s => s.Battlefield).OrderBy(c => c.CardIds[0]).ToList();
                     Assert.That(here.Select(c => string.Join("/", c.Reasons) + c.StatsTrend), Is.EqualTo(there.Select(c => string.Join("/", c.Reasons) + c.StatsTrend)));
                     seen.Reasons += here.Sum(c => c.Reasons.Count);
                     if (remote.Explanation.Length > 0) seen.Explanations++;

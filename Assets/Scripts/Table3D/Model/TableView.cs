@@ -25,10 +25,10 @@ namespace Commander.Table3D
         public ZoneType Zone { get; }
 
         /// <summary>More than one for piles and for lands and the like that look the same.</summary>
-        public int Count { get; }
+        public int Count { get; private set; }
 
         /// <summary>The cards it stands for, with the visible one first. Empty when face down.</summary>
-        public IReadOnlyList<int> CardIds { get; }
+        public IReadOnlyList<int> CardIds { get; private set; }
         public bool IsFaceUp => CardIds.Count > 0;
 
         /// <summary>Selecting it shows its cards one by one: a graveyard, what is in exile, or the open hand of an opponent.</summary>
@@ -43,7 +43,7 @@ namespace Commander.Table3D
         /// <summary>Power and toughness, loyalty or defense, or nothing.</summary>
         public string Stats { get; internal set; } = "";
 
-        /// <summary>What is special about it now, such as "summoning sick" or "2 damage".</summary>
+        /// <summary>What is special about it now, such as "summoning sick" or "2 Charge".</summary>
         public IReadOnlyList<string> Notes { get; internal set; } = Array.Empty<string>();
 
         /// <summary>
@@ -52,7 +52,13 @@ namespace Commander.Table3D
         /// </summary>
         public IReadOnlyList<string> Reasons { get; internal set; } = Array.Empty<string>();
 
-        /// <summary>1 when a creature is stronger than what is printed on it, -1 when it is weaker, and otherwise 0.</summary>
+        /// <summary>The symbols of its abilities, only for permanents.</summary>
+        public IReadOnlyList<AbilityMark> Marks { get; internal set; } = Array.Empty<AbilityMark>();
+
+        /// <summary>True for an Aura, Equipment or the like that lies partly under the next card, to which it is attached.</summary>
+        public bool IsTucked { get; internal set; }
+
+        /// <summary>1 when a creature is stronger than what is printed on it, -1 when it is weaker or damaged, and otherwise 0.</summary>
         public int StatsTrend { get; internal set; }
 
         /// <summary>For lands, the colors of mana they make.</summary>
@@ -66,6 +72,14 @@ namespace Commander.Table3D
 
         internal static TableCard FaceDown(int seatId, ZoneType zone, int count = 1) =>
             new TableCard(seatId, zone, count, Array.Empty<int>());
+
+        /// <summary>A part of several cards that share a place.</summary>
+        internal TableCard Take(IReadOnlyList<int> cardIds)
+        {
+            var part = (TableCard)MemberwiseClone();
+            (part.CardIds, part.Count) = (cardIds, cardIds.Count);
+            return part;
+        }
 
         /// <summary>A hand that lies open, as one pile with its first card on top.</summary>
         internal static TableCard PileUp(IReadOnlyList<TableCard> hand)
@@ -100,7 +114,9 @@ namespace Commander.Table3D
                 Stats = CardNotes.GetStats(card),
                 Notes = CardNotes.Get(state, card, viewerId),
                 Reasons = CardReasons.Get(state, card, viewerId),
-                StatsTrend = CardReasons.GetStatsTrend(card),
+                StatsTrend = CardNotes.GetStatsTrend(card),
+                Marks = AbilitySymbols.Find(card),
+                IsTucked = card.Zone == ZoneType.Battlefield && card.AttachedToId is int host && state.GetCard(host).Zone == ZoneType.Battlefield,
                 Colors = GetColors(card),
                 IsTapped = card.IsTapped,
                 IsCommander = card.IsCommander,
@@ -118,7 +134,8 @@ namespace Commander.Table3D
             Stats = CardNotes.GetStats(card),
             Notes = CardNotes.Get(state, card, viewerId),
             Reasons = CardReasons.Get(state, card, viewerId),
-            StatsTrend = CardReasons.GetStatsTrend(card),
+            StatsTrend = CardNotes.GetStatsTrend(card),
+            Marks = AbilitySymbols.Find(card),
             Colors = GetColors(card),
             IsTapped = card.IsTapped,
             Definition = Commander.Core.Cards.FaceDown.GetPublicDefinition(card.Face)
@@ -159,13 +176,31 @@ namespace Commander.Table3D
             Graveyard = Pile(state, id, player.Graveyard, viewerId);
             Exile = Pile(state, id, player.Exile, viewerId);
 
-            var isForMana = player.Battlefield.ToLookup(c => !c.IsCreature && (c.Effective.HasType("Land") || c.Effective.ManaOptions.Count > 0));
-            FrontRow = WithAttachments(isForMana[false]).Select(Single).ToList();
-            // Those that look exactly the same share a place, because late in a game there are too many to show.
-            BackRow = WithAttachments(isForMana[true])
-                .GroupBy(c => (c.Name, c.IsTapped, Notes: string.Join("|", CardNotes.Get(state, c, viewerId).Concat(CardReasons.Get(state, c, viewerId))),
-                    Unique: player.Battlefield.Any(a => a.AttachedToId == c.InstanceId) ? c.InstanceId : 0))
+            Mana = player.ManaPool.Units.GroupBy(u => u.Type).OrderBy(g => g.Key).Select(g => (g.Key, g.Count())).ToList();
+
+            // What is attached to something lies with it, also on the side of another player.
+            var rows = player.Battlefield.Where(c => FindHost(state, c) == null).ToLookup(GetRow);
+            IReadOnlyList<TableCard> Lay(MatArea row) => rows[row].SelectMany(c => WithAttachments(state, c)).GroupBy(c => FindLook(state, c, viewerId))
                 .Select(g => TableCard.FaceUp(state, id, g.ToList(), viewerId)).ToList();
+            FrontRow = Lay(MatArea.Creatures);
+            SideRow = Lay(MatArea.Support);
+            BackRow = Lay(MatArea.Lands);
+        }
+
+        private static MatArea GetRow(CardInstance card) => card.IsCreature || card.IsPlaneswalker || card.IsBattle ? MatArea.Creatures
+            : card.Effective.HasType("Land") ? MatArea.Lands : MatArea.Support;
+
+        /// <summary>
+        /// Those with the same look share a place, because late in a game there are too many to show. Creatures only do that when they
+        /// are tokens. What is attached, or has something attached, is always on its own.
+        /// </summary>
+        private static string FindLook(GameState state, CardInstance card, int viewerId)
+        {
+            if ((card.IsCreature && !card.IsToken) || card.IsPlaneswalker || card.IsBattle || FindHost(state, card) != null || state.Battlefield.Any(a => a.AttachedToId == card.InstanceId)) return "#" + card.InstanceId;
+            var fights = (state.Combat?.Attackers ?? Enumerable.Empty<AttackingCreature>()).Where(a => a.CardId == card.InstanceId || a.BlockerIds.Contains(card.InstanceId))
+                .Select(a => a.CardId == card.InstanceId ? "by " + string.Join(" ", a.BlockerIds) : "on " + a.CardId);
+            return string.Join("|", new[] { card.Name, card.IsTapped.ToString(), card.Face.TypeLine, card.Face.OracleText, CardNotes.GetStats(card) }.Concat(card.Effective.Colors.Select(c => c.ToString()))
+                .Concat(card.Effective.Keywords).Concat(CardNotes.Get(state, card, viewerId)).Concat(CardReasons.Get(state, card, viewerId)).Concat(fights));
         }
 
         public int PlayerId { get; }
@@ -191,11 +226,28 @@ namespace Commander.Table3D
         public TableCard OpenHand => _openHand ?? (_openHand = Hand.Count > 0 && Hand.All(c => c.IsFaceUp) ? TableCard.PileUp(Hand) : null);
         private TableCard _openHand;
 
-        /// <summary>The battlefield without the back row. Auras and Equipment follow what they are attached to.</summary>
+        /// <summary>Creatures, planeswalkers and battles. In every row, Auras and Equipment come right before what they are attached to.</summary>
         public IReadOnlyList<TableCard> FrontRow { get; internal set; }
 
-        /// <summary>Lands, and artifacts and the like that make mana.</summary>
+        /// <summary>Artifacts and enchantments that are nothing of the others.</summary>
+        public IReadOnlyList<TableCard> SideRow { get; internal set; }
+
+        /// <summary>Lands.</summary>
         public IReadOnlyList<TableCard> BackRow { get; internal set; }
+
+        /// <summary>All three rows.</summary>
+        public IEnumerable<TableCard> Battlefield => FrontRow.Concat(SideRow).Concat(BackRow);
+
+        /// <summary>The mana that was made and not spent yet, which is lost at the end of this part of the turn.</summary>
+        public IReadOnlyList<(ManaType Type, int Count)> Mana { get; internal set; } = Array.Empty<(ManaType, int)>();
+
+        /// <summary>The same with other cards in the front row.</summary>
+        internal SeatView With(IReadOnlyList<TableCard> frontRow)
+        {
+            var seat = (SeatView)MemberwiseClone();
+            seat.FrontRow = frontRow;
+            return seat;
+        }
 
         /// <summary>These are piles, and null when empty.</summary>
         public TableCard Library { get; internal set; }
@@ -226,12 +278,11 @@ namespace Commander.Table3D
             return known.Count == 0 ? TableCard.FaceDown(seatId, cards[0].Zone, cards.Count) : TableCard.FaceUp(state, seatId, known, viewerId, cards.Count);
         }
 
-        private static IEnumerable<CardInstance> WithAttachments(IEnumerable<CardInstance> cards)
-        {
-            var row = cards.ToList();
-            var hosts = row.Where(c => !(c.AttachedToId is int host) || row.All(other => other.InstanceId != host)).ToList();
-            return hosts.SelectMany(host => new[] { host }.Concat(row.Where(c => c.AttachedToId == host.InstanceId)));
-        }
+        private static CardInstance FindHost(GameState state, CardInstance card) =>
+            card.AttachedToId is int id && state.TryGetCard(id, out var host) && host.Zone == ZoneType.Battlefield ? host : null;
+
+        private static IEnumerable<CardInstance> WithAttachments(GameState state, CardInstance host) =>
+            state.Battlefield.Where(c => c.AttachedToId == host.InstanceId).SelectMany(c => WithAttachments(state, c)).Append(host);
 
         /// <summary>The most letters of a commander's name while there are several.</summary>
         private const int MostName = 13;
@@ -253,7 +304,8 @@ namespace Commander.Table3D
             if (away.Count > 0) details.Add(away.Count < 3 ? $"Phased out: {string.Join(" / ", away.Select(c => c.Name))}" : $"Phased out {away.Count}");
             var hidden = player.Exile.Count(c => c.IsHidden);
             if (hidden > 0) details.Add($"Exiled face down {hidden}");
-            if (player.ManaPool.Total > 0) details.Add($"Mana {player.ManaPool}");
+            // How much mana there is has a place of its own. This is only for what it may be spent on.
+            details.AddRange(player.ManaPool.Units.Where(u => u.Restriction != null).Select(u => $"Mana {u.Restriction.Text}").Distinct());
             details.AddRange(player.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{char.ToUpperInvariant(c.Key[0])}{c.Key.Substring(1)} {c.Value}"));
             if (state.MonarchId == player.PlayerId) details.Add("Monarch");
             if (state.InitiativeId == player.PlayerId) details.Add("Initiative");
@@ -328,7 +380,14 @@ namespace Commander.Table3D
         }
 
         /// <summary>By player ID.</summary>
-        public IReadOnlyList<SeatView> Seats { get; }
+        public IReadOnlyList<SeatView> Seats { get; private set; }
+
+        internal TableView With(IReadOnlyList<SeatView> seats)
+        {
+            var view = (TableView)MemberwiseClone();
+            view.Seats = seats;
+            return view;
+        }
 
         /// <summary>The player whose cards lie in front of whoever looks: their own, or those of a player that they control (724).</summary>
         public int NearSeat { get; internal set; }

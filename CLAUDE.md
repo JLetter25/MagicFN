@@ -64,6 +64,11 @@ Bots take the free places, and are there to test against. They only have to play
 - **The board is seen straight from above.** Your own cards are large enough to read, opponents are small at the top, and
   the card you point at is shown large at the side. B is the full board, 1 to 4 one player, and F a free view with zoom.
   When you suddenly need your own cards, such as for a response, the full board comes back.
+- **Numbers count now.** The toughness on a creature is what is left of it this turn (`CardInstance.ToughnessLeft`), and red when it is damaged. `CardReasons` says how much damage it was.
+- **Ability symbols are our own.** `AbilitySymbols` has the outlines, `AbilityBadge` draws them. Wizards' policy does not allow the official symbols. A golden edge means that another card gives the ability.
+  The order of the list is sent to guests, so a change of it raises `Protocol.Version`.
+- **Each kind of card has its row:** creatures, planeswalkers and battles (`SeatView.FrontRow`), other artifacts and enchantments (`SideRow`), and lands (`BackRow`). What is attached lies partly under its host
+  (`TableCard.IsTucked`), on the host's side. Tokens, lands and the side row share a place when they look the same (`SeatView.FindLook`), and `Table.Divide` parts such a stack while you choose attacks and blocks.
 - **Large screens show more, and not only the same in larger.** `ScreenScale` decides how many pixels a unit of the interface
   takes. The layout is made for 1920 x 1080 and up. Creatures shrink by their number, then lie in two or three rows, and never
   change because they are tapped. The table has no row for the stack: it appears at the right end of your creatures (`TableLayout`).
@@ -300,6 +305,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 96 is a new automatic payment: `ManaPlanner` finds the best way to pay out of all there are, and leaves as much as possible for the other cards in the hand. `ManaPlannerTests` compares it
   on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
   mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+- The battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-magicfn`. `Protocol.Version` is 12, so the next version cannot play with 0.16.0. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

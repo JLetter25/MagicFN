@@ -220,7 +220,7 @@ namespace Commander.Table3D
 
         public GameState State => _engine.State;
         public override IReadOnlyList<string> Log => _engine.Log;
-        public override TableView GetView() => new TableView(State, _seat) { NearSeat = NearSeat };
+        protected override TableView FindView() => new TableView(State, _seat) { NearSeat = NearSeat };
 
         /// <summary>
         /// While you control a player, their cards lie in front of you. Your own come back when you can do something with them.

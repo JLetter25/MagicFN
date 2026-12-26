@@ -99,6 +99,9 @@ namespace Commander.Core.State
         /// <summary>The positions of the chosen modes in <see cref="Cards.Ability.Modes"/>.</summary>
         public IReadOnlyList<int> Modes { get; internal set; } = Array.Empty<int>();
 
+        /// <summary>The opponent who has chosen them, or null when the controller did (700.2e).</summary>
+        internal int? ModeChooserId { get; set; }
+
         /// <summary>The value chosen for {X}.</summary>
         public int X { get; internal set; }
 

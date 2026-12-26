@@ -2087,6 +2087,9 @@ namespace Commander.Tests
             Card("Boromir, Warden of the Tower", "{2}{W}", "Legendary Creature — Human Soldier",
                 "Vigilance\nWhenever an opponent casts a spell, if no mana was spent to cast it, counter that spell.\nSacrifice Boromir: Creatures you control " +
                 "gain indestructible until end of turn. The Ring tempts you.", "3", "3"),
+            Card("Boros Charm", "{R}{W}", "Instant",
+                "Choose one —\n• Boros Charm deals 4 damage to target player or planeswalker.\n• Permanents you control gain indestructible until end of " +
+                "turn.\n• Target creature gains double strike until end of turn."),
             Card("Boros Reckoner", "{R/W}{R/W}{R/W}", "Creature — Minotaur Wizard",
                 "Whenever this creature is dealt damage, it deals that much damage to any target.\n{R/W}: This creature gains first strike until end of turn.", "3", "3"),
             Card("Borrowing 100,000 Arrows", "{2}{U}", "Sorcery",
@@ -5951,6 +5954,9 @@ namespace Commander.Tests
             Card("Fast Forward", "{4}{R}", "Sorcery",
                 "This spell costs {1} less to cast for each opponent you attacked this turn.\nGoad all creatures your opponents control. (Until your next turn, " +
                 "those creatures attack each combat if able and attack a player other than you if able.)"),
+            Card("Fatal Lore", "{2}{B}{B}", "Sorcery",
+                "An opponent chooses one —\n• You draw three cards.\n• You destroy up to two target creatures that player controls. They can't be " +
+                "regenerated. That player draws up to three cards."),
             Card("Fatal Push", "{B}", "Instant",
                 "Destroy target creature if it has mana value 2 or less.\nRevolt — Destroy that creature if it has mana value 4 or less instead if a permanent " +
                 "left the battlefield under your control this turn."),
@@ -8895,6 +8901,9 @@ namespace Commander.Tests
                 "Sacrifice another creature: You gain 1 life and draw a card.", "2", "3"),
             Card("Izzet Boilerworks", "", "Land",
                 "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {U}{R}."),
+            Card("Izzet Charm", "{U}{R}", "Instant",
+                "Choose one —\n• Counter target noncreature spell unless its controller pays {2}.\n• Izzet Charm deals 2 damage to target creature.\n• " +
+                "Draw two cards, then discard two cards."),
             Card("Izzet Generatorium", "{U}{R}", "Artifact",
                 "If you would get one or more {E} (energy counters), you get that many plus one {E} instead.\n{T}: Draw a card. Activate only if you've paid or " +
                 "lost four or more {E} this turn."),
@@ -9994,6 +10003,9 @@ namespace Commander.Tests
             Card("Liberty Prime, Recharged", "{2}{U}{R}{W}", "Legendary Artifact Creature — Robot",
                 "Vigilance, trample, haste\nWhenever Liberty Prime attacks or blocks, sacrifice it unless you pay {E}{E} (two energy counters).\n{2}, {T}, " +
                 "Sacrifice an artifact: You get {E}{E} and draw a card.", "8", "8"),
+            Card("Library of Lat-Nam", "{4}{U}", "Sorcery",
+                "An opponent chooses one —\n• You draw three cards at the beginning of the next turn's upkeep.\n• You search your library for a card, put " +
+                "that card into your hand, then shuffle."),
             Card("Lich's Mastery", "{3}{B}{B}{B}", "Legendary Enchantment",
                 "Hexproof\nYou can't lose the game.\nWhenever you gain life, draw that many cards.\nWhenever you lose life, for each 1 life you lost, " +
                 "exile a permanent you control or a card from your hand or graveyard.\nWhen Lich's Mastery leaves the battlefield, you lose the game."),
@@ -11157,6 +11169,9 @@ namespace Commander.Tests
                 "{2}{R}{W}: The next time damage would be dealt to this creature this turn, that damage is dealt to any target instead.", "2", "4"),
             Card("Miscast", "{U}", "Instant",
                 "Counter target instant or sorcery spell unless its controller pays {3}."),
+            Card("Misfortune", "{1}{B}{R}{G}", "Sorcery",
+                "An opponent chooses one —\n• You put a +1/+1 counter on each creature you control and gain 4 life.\n• You put a -1/-1 counter on each " +
+                "creature that player controls and Misfortune deals 4 damage to that player."),
             Card("Mishra's Command", "{X}{R}", "Sorcery",
                 "Choose two —\n• Choose target player. They may discard up to X cards. Then they draw a card for each card discarded this way.\n• This " +
                 "spell deals X damage to target creature.\n• This spell deals X damage to target planeswalker.\n• Target creature gets +X/+0 and gains " +
@@ -12829,6 +12844,10 @@ namespace Commander.Tests
             Card("Rienne, Angel of Rebirth", "{2}{R}{G}{W}", "Legendary Creature — Angel",
                 "Flying\nOther multicolored creatures you control get +1/+0.\nWhenever another multicolored creature you control dies, return it to its owner's " +
                 "hand at the beginning of the next end step.", "5", "4"),
+            Card("Riku of Many Paths", "{G}{U}{R}", "Legendary Creature — Human Wizard",
+                "Whenever you cast a modal spell, choose up to X, where X is the number of times you chose a mode for that spell —\n• Exile the top card " +
+                "of your library. Until the end of your next turn, you may play it.\n• Put a +1/+1 counter on Riku. It gains trample until end of turn.\n• " +
+                "Create a 1/1 blue Bird creature token with flying.", "3", "3"),
             Card("Rime Dryad", "{G}", "Creature — Dryad",
                 "Snow forestwalk (This creature can't be blocked as long as defending player controls a snow Forest.)", "1", "2"),
             Card("Rimefire Torque", "{1}{U}", "Artifact",
@@ -14115,6 +14134,8 @@ namespace Commander.Tests
             Card("Twin Blades", "{2}{R}", "Artifact — Equipment",
                 "Flash\nWhen this Equipment enters, attach it to target creature you control. That creature gains double strike until end of turn.\nEquipped " +
                 "creature gets +1/+1.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)"),
+            Card("Twincast", "{U}{U}", "Instant",
+                "Copy target instant or sorcery spell. You may choose new targets for the copy."),
             Card("Twinflame Travelers", "{2}{U}{R}", "Creature — Elemental Sorcerer",
                 "Flying\nIf a triggered ability of another Elemental you control triggers, it triggers an additional time.", "3", "3"),
             Card("Twisted Fealty", "{2}{R}", "Sorcery",

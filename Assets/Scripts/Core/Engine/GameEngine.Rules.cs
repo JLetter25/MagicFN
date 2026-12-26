@@ -182,6 +182,7 @@ namespace Commander.Core.Engine
             {
                 IsCopy = true,
                 Modes = original.Modes,
+                ModeChooserId = original.ModeChooserId,
                 X = original.X,
                 Noted = original.Noted,
                 CastingOption = original.CastingOption,
@@ -288,6 +289,7 @@ namespace Commander.Core.Engine
             if (item.Kind == StackItemKind.Spell) context.AnnouncedOption = () => item.CastingOption;
             item.Memory?.RestoreAmounts(context);
             context.Origin = item.Origin;
+            context.ModeChooserId = item.ModeChooserId;
             context.Pay(item.PaidCards);
             return context;
         }

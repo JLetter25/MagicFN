@@ -180,7 +180,9 @@ namespace Commander.Core.Cards
                 var (n, count) = (ParseWord(m.Groups["n"].Value.ToLowerInvariant()), p.ParseCount(m.Groups["what"].Value));
                 return count == null ? null : new Amount(m.Value, c => count.Evaluate(c) / n);
             }),
-            new Reading<Amount>("the number of (?:(?<dilemma>dilemmas? you've faced)|crimes? you've committed) this turn", (p, m) => HowOften(m.Groups["dilemma"].Success))
+            new Reading<Amount>("the number of (?:(?<dilemma>dilemmas? you've faced)|crimes? you've committed) this turn", (p, m) => HowOften(m.Groups["dilemma"].Success)),
+            // The same mode chosen twice counts twice, and what an opponent has chosen does not count. (700.2e)
+            new Reading<Amount>("the number of times you chose a mode for that spell", (p, m) => new Amount(m.Value, c => c.Trigger?.Item is StackItem spell && spell.ModeChooserId == null ? spell.Modes.Count : 0))
         };
 
         /// <summary>How many dilemmas you have faced, or crimes you have committed, this turn.</summary>
@@ -198,7 +200,8 @@ namespace Commander.Core.Cards
             {
                 p._scope.ThatPlayer = PlayerSet.TriggerPlayer;
                 return One(new TriggerCondition(TriggerType.FacesDilemma) { Player = m.Groups["who"].Value == "you" ? Side.You : ParseSide(m.Groups["who"].Value) });
-            })
+            }),
+            new Reading<List<TriggerCondition>>("(?<who>you cast|an opponent casts|a player casts) a modal spell", (p, m) => p.DemandOfSpell($"{m.Groups["who"].Value} a spell", (e, c) => e.Item?.Ability?.HasModesToChoose == true))
         };
 
         // ---------------------------------------------------------------- Conditions

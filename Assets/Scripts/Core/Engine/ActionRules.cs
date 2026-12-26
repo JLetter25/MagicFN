@@ -603,7 +603,7 @@ namespace Commander.Core.Engine
                 if (card.IsTapped) return $"{card.Name} is already tapped.";
                 if (IsHeldBySummoningSickness(state, card)) return $"{card.Name} has summoning sickness.";
             }
-            if (state.FindRules(RuleType.CannotActivate, player).Any(r => !r.Ability.Rule.AllowsMana && !r.Ability.Rule.OnlyLoyalty && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (state.FindRules(RuleType.CannotActivate, player).Any(r => !r.Ability.Rule.AllowsMana && !r.Ability.Rule.OnlyLoyalty && r.Ability.Rule.OnlyAbilities == null && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
             if (option.NeedsCommanderColor && !player.CommanderColorIdentity.Contains(option.Produces[0].ToString()))
             {
                 return "That color is not in your commander's color identity.";
@@ -929,7 +929,8 @@ namespace Commander.Core.Engine
             }
             return ways.Where(way => way.Any(o => o.IsFromGraveyard) == isFlashback).OrderBy(way => way.Count).Select(way => way.Count == 0 ? null : CastingOption.Join(way)).ToList();
 
-            bool IsOpen(CastingOption option) => option.Condition?.IsMet(context) != false;
+            // The card is on the stack before any of this is chosen (601.2a, 601.2b), so it does not count itself in the zone that it is cast from.
+            bool IsOpen(CastingOption option) => option.Condition == null || state.Without(card, false, () => option.Condition.IsMet(context));
 
             bool CanJoin(List<CastingOption> way) => way.Count(o => o.IsFromGraveyard) <= (isFlashback ? 1 : 0) && CastingOption.Join(way) != null;
 
@@ -948,9 +949,13 @@ namespace Commander.Core.Engine
         internal static bool IsForAnyTime(GameState state, PlayerState player, CardInstance card, int faceIndex) => card.GetFace(faceIndex).HasType("Instant") || HasFlash(state, player, card, card.GetFace(faceIndex)) ||
             state.FindRules(RuleType.CastAsThoughFlash, player).Any(r => FitsSpell(state, player, r, card, faceIndex));
 
-        /// <summary>Also for "this has flash as long as you control a Desert", which counts wherever the card is cast from.</summary>
+        /// <summary>
+        /// Also for "this has flash as long as you control a Desert", which counts wherever the card is cast from. It is on the stack by then, so a card that is cast from a graveyard does not
+        /// count itself there.
+        /// </summary>
         private static bool HasFlash(GameState state, PlayerState player, CardInstance card, CardCharacteristics face) => face.HasKeyword(Keyword.Flash) ||
-            face.Behavior.Statics.Any(s => s.AppliesTo == TriggerSubject.Source && s.Change?.Keywords.Contains(Keyword.Flash) == true && s.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) != false);
+            face.Behavior.Statics.Any(s => s.AppliesTo == TriggerSubject.Source && s.Change?.Keywords.Contains(Keyword.Flash) == true &&
+                (s.Condition == null || state.Without(card, false, () => s.Condition.IsMet(new EffectContext(state, card, player.PlayerId)))));
 
         /// <summary>Checks the choices that came along with an action. The game asks for the others.</summary>
         public static string GetGivenChoicesError(Announcement spell, IReadOnlyList<GameTarget> targets, IReadOnlyList<int> modes, int? x, int? phyrexianPaidWithLife)
@@ -1006,8 +1011,8 @@ namespace Commander.Core.Engine
                 return "That ability can only be used in your main phase while the stack is empty.";
             }
             if (!ability.IsNoAbility && state.FindRules(RuleType.CannotActivate, player).Any(r => !(ability.IsManaAbility && r.Ability.Rule.AllowsMana) &&
-                (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
-            if (card.IsExhausted(ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
+                (ability.IsLoyalty ? !r.Ability.Rule.AllowsLoyalty : !r.Ability.Rule.OnlyLoyalty) && r.Ability.Rule.OnlyAbilities?.Invoke(ability) != false && r.Fits(r.Ability.Rule.Cards, card))) return $"Abilities of {card.Name} can't be activated.";
+            if (card.CountUses(ability) > CountMoreUses(state, card, ability)) return ability.IsExhaust ? "Each exhaust ability can only be used once." : "That ability can only be used once.";
             if (IsUsedUp(state, card, ability)) return $"That can only be used once each turn.";
             if (ability.Condition?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"That ability {(char.IsDigit(ability.Condition.Text[0]) ? "needs" : "only works if")} {ability.Condition.Text.Replace("~", card.Name)}.";
 
@@ -1019,6 +1024,10 @@ namespace Commander.Core.Engine
 
         private static bool IsFrozen(GameState state) => state.Stack.Any(i => i.Kind == StackItemKind.Spell && (state.GetCard(i.SourceCardId).HasKeyword(Keyword.SplitSecond) ||
             state.FindRules(RuleType.SpellsHaveKeyword, state.GetPlayer(i.ControllerId)).Any(r => Keyword.Is(r.Ability.Rule.Keyword, Keyword.SplitSecond) && r.Fits(r.Ability.Rule.Cards, state.GetCard(i.SourceCardId)) && (r.Ability.Rule.IsFrom == null || (i.CastFrom is ZoneType zone && r.Ability.Rule.IsFrom(zone))))));
+
+        /// <summary>How often other cards let an ability be activated that can otherwise be activated only once.</summary>
+        private static int CountMoreUses(GameState state, CardInstance card, ActivatedAbility ability) => !ability.IsPowerUp ? 0
+            : state.FindRules(RuleType.PowersUpOnceMore, state.GetPlayer(card.ControllerId)).Count(r => r.Fits(r.Ability.Rule.Cards, card));
 
         private static bool IsUsedUp(GameState state, CardInstance card, ActivatedAbility ability) => card.WasUsedThisTurn(GetLimitKey(ability)) &&
             !(ability.IsBoast && !card.WasUsedThisTurn((ability, 2)) && state.FindRules(RuleType.BoastsTwice, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card))) &&

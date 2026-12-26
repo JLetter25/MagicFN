@@ -32,6 +32,8 @@ namespace Commander.Core.Cards
             (@"(?<=^|\. )If (you control an? (?:[a-z]+, ){2,}or [a-z]+), ([^,.""]+)\.", "$2 if $1."),
             // To detain a permanent is just that (701.35a).
             (@"\bUntil your next turn, (target [^,.""]+?) can't attack or block and its activated abilities can't be activated\.", "Detain $1."),
+            // Nobody is asked about what cannot transform (701.27d).
+            (@"\bIf it's a double-faced card, you may transform it\.", "You may transform it."),
             // What enters at the same moment is never counted (614.12).
             (@"\b(for each [^.]+? among [^.]+? you) already control\b", "$1 control")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
@@ -238,7 +240,17 @@ namespace Commander.Core.Cards
                 var color = ParseColor(m.Groups["color"].Value).Value;
                 var symbols = new Amount("the symbols in its mana cost", c => CountSymbols(c.Affected?.Face, color));
                 return new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = cards, Change = new Modification { Power = symbols, Toughness = symbols } } };
-            })
+            }),
+            // Power-up
+            new StaticRule(@"power-up abilities of (?<who>[^.]+?) cost \{(?<n>\d+)\} less to activate", (p, m) => p.ParseRuleCards(m.Groups["who"].Value) is CardFilter cards
+                ? Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.Any, Cards = cards, Amount = int.Parse(m.Groups["n"].Value), OnlyAbilities = a => a.IsPowerUp }) : null),
+            new StaticRule(@"each power-up ability of (?<who>[^.]+?) can be activated an additional time", (p, m) => p.ParseRuleCards(m.Groups["who"].Value) is CardFilter cards
+                ? Only(m, new RuleChange(RuleType.PowersUpOnceMore) { Player = Side.Any, Cards = cards }) : null),
+            new StaticRule(@"you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns", (p, m) => new[]
+            {
+                new StaticAbility(m.Value) { Condition = Condition.YourTurn, Rule = new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, IsFree = true, Amount = 0, OnlyAbilities = a => a.IsPowerUp } }
+            }),
+            new StaticRule(@"power-up abilities can't be activated", (p, m) => Only(m, new RuleChange(RuleType.CannotActivate) { Player = Side.Any, OnlyAbilities = a => a.IsPowerUp }))
         };
     }
 }

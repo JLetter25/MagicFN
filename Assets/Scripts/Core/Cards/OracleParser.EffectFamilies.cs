@@ -113,7 +113,8 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var noun = ParseNoun(match.Groups["what"].Value);
-                if (noun == null || !noun.IsSpell || noun.HasOpenLimit) return null;
+                // How large ~ is matters when the spell is cast, and is then still known.
+                if (noun == null || !noun.IsSpell || (noun.HasOpenLimit && !match.Groups["what"].Value.EndsWith(" ~'s power", StringComparison.OrdinalIgnoreCase))) return null;
                 var times = match.Groups["times"].Value.Trim().ToLowerInvariant();
                 Amount count = 1;
                 if (times == "twice") count = 2;
@@ -220,7 +221,7 @@ namespace Commander.Core.Cards
             var addsCreature = types.Contains("Creature");
             var hasCreatureType = types.Any(Subtypes.IsCreatureType);
             if (types.Count == 0 && colors.Count == 0 && !isColorless) return false;
-            var isCreature = Regex.IsMatch(who, @"\bcreatures?\b", Options) || (who == "~" && _typeLine.Contains("Creature")) || (_scope.StaysWhatItWas && !addsCreature);
+            var isCreature = Regex.IsMatch(who, @"\bcreatures?\b", Options) || (who == "~" && _typeLine.Contains("Creature")) || (_scope.StaysWhatItWas && !addsCreature) || IsItACreature(who);
             var isVehicle = Regex.IsMatch(who, @"\bvehicles?\b", Options) || (who == "~" && _typeLine.Contains("Vehicle"));
             // A creature needs a size, and only Vehicles have one of their own.
             if (addsCreature && !isCreature && !isVehicle && !hasStats) return false;
@@ -243,6 +244,15 @@ namespace Commander.Core.Cards
             });
             return (!match.Groups["p"].Success || AddStats(match, changes)) &&
                 (!(match.Groups["keywords"].Success || match.Groups["quoted"].Success) || AddAbilities(match, changes));
+        }
+
+        /// <summary>Whether "it" can only be a creature: this creature itself, or a target that has to be one.</summary>
+        private bool IsItACreature(string who)
+        {
+            if (!who.Equals("it", StringComparison.OrdinalIgnoreCase) || _scope.It == null) return false;
+            if (_scope.It.Text == CardSet.Source.Text) return _typeLine.Contains("Creature");
+            var target = _scope.Targets.FindIndex(t => _scope.It.Text == CardSet.Target(_scope.Targets.IndexOf(t)).Text);
+            return target >= 0 && _scope.Targets[target].Cards?.AllOf.Contains("Creature") == true;
         }
 
         private bool AddStats(Match match, List<Action<EffectContext, CardInstance, Modification>> changes)

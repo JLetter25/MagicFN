@@ -474,25 +474,30 @@ namespace Commander.Core.State
 
         /// <summary>
         /// The symbols that are left of this cost. One such as {W/U} or {2/W} is taken off by any of its colors, because the player chooses
-        /// that half before the cost is reduced (601.2b). They are shared out so that as many as possible are taken off.
+        /// that half before the cost is reduced (601.2b). One half of a hybrid symbol of the reduction is chosen as well (118.7e). They are
+        /// shared out so that as many as possible are taken off.
         /// </summary>
         private List<string> FindSymbolsWithout(ManaCost reduction, out int left)
         {
             var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
-            var colors = reduction._symbols.Select(s => s.Types[0].ToString()).Where(s => !symbols.Remove(s)).ToList();
+            // Snow in a reduction is just generic mana (118.7g).
+            var colors = reduction._symbols.Where(s => s.IsSnow || s.Types.Count != 1 || !symbols.Remove(s.Types[0].ToString())).ToList();
+            // A symbol with two halves is easier to pay, so it is only taken off when no other one fits.
+            var order = Enumerable.Range(0, symbols.Count).OrderBy(i => symbols[i].IndexOf('/') >= 0).ToList();
             // Which color takes which symbol off. A color that finds none makes another one look for a different symbol.
             var taken = new Dictionary<int, int>();
             bool Take(int color, HashSet<int> tried)
             {
-                for (var i = 0; i < symbols.Count; i++)
+                if (colors[color].IsSnow) return false;
+                foreach (var i in order)
                 {
-                    if (!symbols[i].Split('/').Contains(colors[color]) || !tried.Add(i) || (taken.TryGetValue(i, out var other) && !Take(other, tried))) continue;
+                    if (!symbols[i].Split('/').Any(half => colors[color].Types.Any(t => t.ToString() == half)) || !tried.Add(i) || (taken.TryGetValue(i, out var other) && !Take(other, tried))) continue;
                     taken[i] = color;
                     return true;
                 }
                 return false;
             }
-            left = Enumerable.Range(0, colors.Count).Count(i => !Take(i, new HashSet<int>()));
+            left = Enumerable.Range(0, colors.Count).Where(i => !Take(i, new HashSet<int>())).Sum(i => Math.Max(1, colors[i].GenericAlternative));
             return symbols.Where((_, i) => !taken.ContainsKey(i)).ToList();
         }
 

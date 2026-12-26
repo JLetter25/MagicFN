@@ -84,6 +84,10 @@ namespace Commander.Core.Cards
                 if (match.Groups["own"].Success) when.Fits = (e, c) => c.State.ActivePlayerId == e.PlayerId;
                 return when;
             }
+            if (text.Equals("you activate a power-up ability", StringComparison.OrdinalIgnoreCase))
+            {
+                return new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, _) => e.Item?.Ability is ActivatedAbility used && used.IsPowerUp };
+            }
             if (!text.Equals("you activate an exhaust ability", StringComparison.OrdinalIgnoreCase)) return null;
             return new TriggerCondition(TriggerType.ActivatesExhaustAbility) { Player = Side.You };
         }
@@ -105,12 +109,13 @@ namespace Commander.Core.Cards
         private PlayerSet ParseThemAsPlayer(string text) =>
             text.Equals("them", StringComparison.OrdinalIgnoreCase) && (_scope.It == null || _scope.It.Text == CardSet.TriggerCard.Text) ? _scope.ThatPlayer : null;
 
-        // ---------------------------------------------------------------- Exhaust
+        // ---------------------------------------------------------------- Exhaust and power-up
 
-        /// <summary>"Exhaust — {3}: ..." is an activated ability that each object can use only once.</summary>
+        /// <summary>"Exhaust — {3}: ..." and "Power-up — {3}: ..." are activated abilities that each object can use only once.</summary>
         private bool TryExhaust(string line)
         {
-            const string word = "Exhaust — ";
+            var isPowerUp = line.StartsWith("Power-up", StringComparison.Ordinal);
+            var word = isPowerUp ? "Power-up — " : "Exhaust — ";
             if (!line.StartsWith(word, StringComparison.Ordinal)) return false;
             var (abilities, mana) = (_behavior.Activated.Count, _behavior.ManaOptions.Count);
             if (!TryLine(line.Substring(word.Length))) return false;
@@ -122,7 +127,7 @@ namespace Commander.Core.Cards
                 return false;
             }
             var ability = _behavior.Activated[abilities];
-            ability.IsExhaust = true;
+            (ability.IsExhaust, ability.IsPowerUp, ability.IsOnlyOnceEver) = (!isPowerUp, isPowerUp, ability.IsOnlyOnceEver || isPowerUp);
             ability.Text = word + ability.Text;
             return true;
         }

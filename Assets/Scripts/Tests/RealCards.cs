@@ -63,6 +63,9 @@ namespace Commander.Tests
             Card("Abomination of Llanowar", "{1}{B}{G}", "Legendary Creature — Elf Horror",
                 "Vigilance; menace (This creature can't be blocked except by two or more creatures.)\nAbomination of Llanowar's power and toughness are each equal " +
                 "to the number of Elves you control plus the number of Elf cards in your graveyard.", "*", "*"),
+            Card("Abomination, Terrifying Titan", "{3}{R/G}", "Legendary Creature — Gamma Villain",
+                "Trample\nPower-up — {5}{R/G}{R/G}: Put a +1/+1 counter on Abomination. He fights up to one target creature an opponent controls. " +
+                "(Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)", "4", "4"),
             Card("About Face", "{R}", "Instant",
                 "Switch target creature's power and toughness until end of turn."),
             Card("Absolver Thrull", "{3}{W}", "Creature — Thrull Cleric",
@@ -180,6 +183,9 @@ namespace Commander.Tests
                 "(Gain the next level as a sorcery to add its ability.)\nAt the beginning of your first main phase, mill a card, then exile a card from your " +
                 "graveyard at random. You may play the exiled card this turn.\n{1}{R}: Level 2\nWhenever one or more cards leave your graveyard, this Class deals " +
                 "2 damage to each opponent.\n{1}{R}: Level 3\nSpells you cast from anywhere other than your hand cost {2} less to cast."),
+            Card("Advancing the Spirit", "{2}{G}", "Enchantment",
+                "When this enchantment enters, draw a card.\nYou may pay {0} rather than pay the power-up cost of the first power-up ability you activate " +
+                "during each of your turns."),
             Card("Adversary by Algorithm", "{2}{G}", "Sorcery",
                 "Create a 3/3 colorless Illusion artifact creature token.\nBeam me up {3}{G} (You may cast this card from your graveyard for {3}{G} if you " +
                 "also return a creature you control to its owner's hand. Then exile this spell.)"),
@@ -380,6 +386,10 @@ namespace Commander.Tests
             Card("Alania, Divergent Storm", "{3}{U}{R}", "Legendary Creature — Otter Wizard",
                 "Whenever you cast a spell, if it's the first instant spell, the first sorcery spell, or the first Otter spell other than Alania you've cast this " +
                 "turn, you may have target opponent draw a card. If you do, copy that spell. You may choose new targets for the copy.", "3", "5"),
+            Card("Alchemist's Gambit", "{1}{R}{R}", "Sorcery",
+                "Cleave {4}{U}{U}{R} (You may cast this spell for its cleave cost. If you do, remove the words in square brackets.)\nTake an extra turn " +
+                "after this one. During that turn, damage can't be prevented. [At the beginning of that turn's end step, you lose the game.]\nExile " +
+                "Alchemist's Gambit."),
             Card("Alchemist's Refuge", "", "Land",
                 "{T}: Add {C}.\n{G}{U}, {T}: You may cast spells this turn as though they had flash."),
             Card("Alchemist's Retrieval", "{U}", "Instant",
@@ -2172,6 +2182,9 @@ namespace Commander.Tests
                 "Choose a color. White creatures you control gain protection from the chosen color until end of turn."),
             Card("Brave the Sands", "{1}{W}", "Enchantment",
                 "Creatures you control have vigilance.\nEach creature you control can block an additional creature each combat."),
+            Card("Brawn, Amadeus Cho", "{1}{G/U}", "Legendary Creature — Gamma Scientist Hero",
+                "When Brawn enters, draw a card.\nPower-up — {4}{G/U}: Put a +1/+1 counter on Brawn for each card in your hand. (Activate each power-up " +
+                "ability only once. Reduce the cost by his mana cost if he entered this turn.)", "1", "1"),
             Card("Brazen Dwarf", "{1}{R}", "Creature — Dwarf Shaman",
                 "Whenever you roll one or more dice, this creature deals 1 damage to each opponent.", "1", "3"),
             Card("Bre of Clan Stoutarm", "{2}{R}{W}", "Legendary Creature — Giant Warrior",
@@ -2578,6 +2591,9 @@ namespace Commander.Tests
                 "You may play an additional land on each of your turns.\nWhenever Captain Janeway or another creature you control enters, that creature " +
                 "explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the " +
                 "creature, then put the card back or put it into your graveyard.)", "2", "3"),
+            Card("Captain Marvel, Earth's Protector", "{3}{W}{W}", "Legendary Creature — Human Kree Hero",
+                "Flash\nFlying, lifelink\nPower-up — {5}{W}{W}: Put a +1/+1 counter and an indestructible counter on Captain Marvel. (Activate each " +
+                "power-up ability only once. Reduce the cost by her mana cost if she entered this turn.)", "5", "4"),
             Card("Captain Michael Burnham", "{2}{R}", "Legendary Creature — Human Officer",
                 "Trample\nLandfall — Whenever a land you control enters, Captain Burnham deals 1 damage to each opponent. If this is the second time this " +
                 "ability has resolved this turn, put a +1/+1 counter on Captain Burnham.", "3", "3"),
@@ -4671,6 +4687,9 @@ namespace Commander.Tests
                 "them into your graveyard and the rest on top of your library in any order.)"),
             Card("Don't Move", "{3}{W}{W}", "Sorcery",
                 "Destroy all tapped creatures. Until your next turn, whenever a creature becomes tapped, destroy it."),
+            Card("Donald Blake, Guise of Thor", "{1}{W}", "Legendary Creature — Human Doctor",
+                "Lifelink\nPower-up — {4}{W}{W}: Put two +1/+1 counters and a flying counter on Donald Blake. He becomes a God Warrior Hero. (He loses all " +
+                "other creature types. Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)", "1", "3"),
             Card("Donatello, Gadget Master", "{2}{U}", "Legendary Creature — Mutant Ninja Turtle",
                 "Sneak {1}{U} (You may cast this spell for {1}{U} if you also return an unblocked attacker you control to hand during the declare blockers step. " +
                 "He enters tapped and attacking.)\nWhenever Donatello deals combat damage to a player, create a token that's a copy of target artifact you control.", "3", "2"),
@@ -6128,6 +6147,8 @@ namespace Commander.Tests
             Card("Final Act", "{4}{B}{B}", "Sorcery",
                 "Choose one or more —\n• Destroy all creatures.\n• Destroy all planeswalkers.\n• Destroy all battles.\n• Exile all graveyards.\n• Each opponent " +
                 "loses all counters."),
+            Card("Final Fortune", "{R}{R}", "Instant",
+                "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game."),
             Card("Final Frontier", "{2}{G}", "Sorcery",
                 "Search your library for a basic land card or Planet card, put it onto the battlefield tapped, then shuffle.\nBeam me up {1}{G} (You may " +
                 "cast this card from your graveyard for {1}{G} if you also return a creature you control to its owner's hand. Then exile this spell.)"),
@@ -8267,6 +8288,9 @@ namespace Commander.Tests
                 "Teamwork 4 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 4 or " +
                 "more.)\nChoose one. If this spell was cast using teamwork, choose both instead.\n• Destroy target noncreature artifact.\n• Target " +
                 "creature you control deals damage equal to its power to target creature an opponent controls."),
+            Card("Hulk, Gamma Goliath", "{3}{R}{G}", "Legendary Creature — Gamma Berserker Hero",
+                "Reach, trample\nPower-up abilities of other creatures you control cost {3} less to activate.\nPower-up — {6}{R}{G}: Put five +1/+1 " +
+                "counters on Hulk. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)", "6", "5"),
             Card("Hulking Metamorph", "{9}", "Artifact Creature — Shapeshifter",
                 "Prototype {2}{U}{U} — 3/3 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\nYou may " +
                 "have this creature enter as a copy of an artifact or creature you control, except it's an artifact creature in addition to its other " +
@@ -8274,6 +8298,9 @@ namespace Commander.Tests
             Card("Hullbreaker Horror", "{5}{U}{U}", "Creature — Kraken Horror",
                 "Flash\nThis spell can't be countered.\nWhenever you cast a spell, choose up to one —\n• Return target spell you don't control to its owner's " +
                 "hand.\n• Return target nonland permanent to its owner's hand.", "7", "8"),
+            Card("Human Torch, Johnny Storm", "{2}{R}", "Legendary Creature — Human Hero",
+                "Flying\nWhenever you draw a card, if you control another Hero, Human Torch deals 1 damage to target opponent.\nPower-up — {6}{R}: Put " +
+                "three +1/+1 counters on Human Torch. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)", "2", "2"),
             Card("Humility", "{2}{W}{W}", "Enchantment",
                 "All creatures lose all abilities and have base power and toughness 1/1."),
             Card("Hunding Gjornersen", "{3}{W}{U}{U}", "Legendary Creature — Human Warrior",
@@ -8349,6 +8376,9 @@ namespace Commander.Tests
                 "Flying\nWhenever this creature deals damage to an opponent, that player discards a card at random.", "2", "2"),
             Card("Hyrax Tower Scout", "{2}{G}", "Creature — Human Scout",
                 "When this creature enters, untap target creature.", "3", "3"),
+            Card("I'm a Doctor, Not a . . .", "{G}", "Instant",
+                "Put a +1/+1 counter on target creature you control. Untap it. Until end of turn, it gets +1/+1 and becomes a Doctor. (It loses all other " +
+                "creature types.)"),
             Card("Ice Magic", "{1}{U}", "Instant",
                 "Tiered (Choose one additional cost.)\n• Blizzard — {0} — Return target creature to its owner's hand.\n• Blizzara — {2} — Target creature's owner " +
                 "puts it on their choice of the top or bottom of their library.\n• Blizzaga — {5}{U} — Target creature's owner shuffles it into their library."),
@@ -8458,6 +8488,10 @@ namespace Commander.Tests
             Card("Immortal Obligation", "{1}{W}", "Instant",
                 "Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it. For as long as " +
                 "that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control."),
+            Card("Immortus, Master of Eternity", "{2}{U}{U}", "Legendary Creature — Human Hero Villain",
+                "{T}: Add {U} for each card you've drawn this turn. Spend this mana only to cast noncreature spells.\nPower-up — {5}{U}{U}: Each player " +
+                "shuffles their hand and graveyard into their library, then draws seven cards. Put a +1/+1 counter on Immortus. (Activate each power-up " +
+                "ability only once. Reduce the cost by his mana cost if he entered this turn.)", "2", "2"),
             Card("Imodane, the Pyrohammer", "{2}{R}{R}", "Legendary Creature — Human Knight",
                 "Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature, Imodane deals that " +
                 "much damage to each opponent.", "4", "4"),
@@ -9167,6 +9201,9 @@ namespace Commander.Tests
                 "Whenever you attack, target attacking creature can't be blocked this turn. It connives. Then choose another attacking creature with " +
                 "lesser power. That creature gains double strike until end of turn. (To have a creature connive, draw a card, then discard a card. If you " +
                 "discarded a nonland card, put a +1/+1 counter on that creature.)", "2", "4"),
+            Card("Kang the Conqueror", "{2}{U}{U}", "Legendary Creature — Human Villain",
+                "Flying\nPower-up — {5}{U}{U}{U}: Put a +1/+1 counter on Kang. Take an extra turn after this one. During that turn, power-up abilities " +
+                "can't be activated. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)", "4", "5"),
             Card("Kangee, Sky Warden", "{3}{W}{U}", "Legendary Creature — Bird Wizard",
                 "Flying, vigilance\nWhenever Kangee attacks, attacking creatures with flying get +2/+0 until end of turn.\nWhenever Kangee blocks, blocking " +
                 "creatures with flying get +0/+2 until end of turn.", "3", "3"),
@@ -9766,6 +9803,8 @@ namespace Commander.Tests
                 "of them on the bottom and the rest on top in any order.)"),
             Card("Lapse of Certainty", "{2}{W}", "Instant",
                 "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard."),
+            Card("Last Chance", "{R}{R}", "Sorcery",
+                "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game."),
             Card("Last Laugh", "{2}{B}{B}", "Enchantment",
                 "Whenever a permanent other than this enchantment is put into a graveyard from the battlefield, this enchantment deals 1 damage to each " +
                 "creature and each player.\nWhen no creatures are on the battlefield, sacrifice this enchantment."),
@@ -10171,6 +10210,10 @@ namespace Commander.Tests
             Card("Lofty Denial", "{1}{U}", "Instant",
                 "Counter target spell unless its controller pays {1}. If you control a creature with flying, counter that spell unless its controller pays {4} " +
                 "instead."),
+            Card("Loki Laufeyson", "{1}{R}", "Legendary Creature — God Sorcerer Villain",
+                "{1}, {T}: When you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell. " +
+                "You may choose new targets for the copy.\nPower-up — {4}{R}: Put two +1/+1 counters on Loki. (Activate each power-up ability only once. " +
+                "Reduce the cost by his mana cost if he entered this turn.)", "2", "1"),
             Card("Loki's Scepter", "{2}{R}", "Legendary Artifact",
                 "When Loki's Scepter enters, gain control of target creature until end of turn. Untap that creature. Until end of turn, it becomes a Villain in " +
                 "addition to its other types and gains haste.\n{T}: Add one mana of any color."),
@@ -10653,6 +10696,8 @@ namespace Commander.Tests
                 "{W}, Sacrifice a creature: Target creature can't attack this turn.", "1", "1"),
             Card("Martyrs of Korlis", "{3}{W}{W}", "Creature — Human",
                 "As long as this creature is untapped, all damage that would be dealt to you by artifacts is dealt to this creature instead.", "1", "6"),
+            Card("Marvel Boy, Noh-Varr", "{1}{R/W}", "Legendary Creature — Kree Soldier Hero",
+                "Whenever another creature you control enters and whenever you activate a power-up ability, put a +1/+1 counter on Marvel Boy.", "1", "1"),
             Card("Marvin, Murderous Mimic", "{2}", "Legendary Artifact Creature — Toy",
                 "Marvin has all activated abilities of creatures you control that don't have the same name as this creature.", "2", "2"),
             Card("Marvo, Deep Operative", "{3}{U}{B}", "Legendary Creature — Octopus Rogue",
@@ -11842,6 +11887,11 @@ namespace Commander.Tests
             Card("Nicanzil, Current Conductor", "{G}{U}", "Legendary Creature — Merfolk Scout",
                 "Whenever a creature you control explores a land card, you may put a land card from your hand onto the battlefield tapped.\nWhenever a creature " +
                 "you control explores a nonland card, put a +1/+1 counter on Nicanzil.", "2", "3"),
+            Card("Nick Fury, Agent of S.H.I.E.L.D.", "{W}", "Legendary Creature — Human Spy Hero",
+                "Power-up — {W}{U}{B}{R}{G}: Put two +1/+1 counters on Nick Fury, then look at the top seven cards of your library. You may put a Hero, " +
+                "Equipment, or Vehicle card from among them onto the battlefield. If it's a double-faced card, you may transform it. Put the rest on the " +
+                "bottom of your library in a random order. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this " +
+                "turn.)", "2", "1"),
             Card("Nico Minoru, Runaway", "{3}{R}", "Legendary Creature — Human Warlock Hero",
                 "Whenever you cast a spell from anywhere other than your hand, Nico Minoru deals 2 damage to each opponent.\n{2}{R}, {T}, Discard a card: Exile " +
                 "cards from the top of your library until you exile a nonland card. You may cast that card without paying its mana cost.", "2", "4"),
@@ -12559,8 +12609,14 @@ namespace Commander.Tests
             Card("Quickling", "{1}{U}", "Creature — Faerie Rogue",
                 "Flash (You may cast this spell any time you could cast an instant.)\nFlying\nWhen this creature enters, sacrifice it unless you return another " +
                 "creature you control to its owner's hand.", "2", "2"),
+            Card("Quicksilver, Brash Blur", "{R}", "Legendary Creature — Mutant Hero",
+                "If Quicksilver, Brash Blur is in your opening hand, you may begin the game with him on the battlefield.\nHaste\nPower-up — {4}{R}: Put a " +
+                "+1/+1 counter and a double strike counter on Quicksilver. (Activate each power-up ability only once. Reduce the cost by his mana cost if " +
+                "he entered this turn.)", "1", "1"),
             Card("Quiet Speculation", "{1}{U}", "Sorcery",
                 "Search target player's library for up to three cards with flashback and put them into that player's graveyard. Then the player shuffles."),
+            Card("Quinjet Technician", "{1}{R}", "Creature — Human Artificer",
+                "{T}: Add {R}.\n{T}: Add {R}{R}. Spend this mana only to activate power-up abilities.", "2", "1"),
             Card("Quintorius, Field Historian", "{3}{R}{W}", "Legendary Creature — Elephant Cleric",
                 "Spirits you control get +1/+0.\nWhenever one or more cards leave your graveyard, create a 3/2 red and white Spirit creature token.", "2", "4"),
             Card("Quintorius, History Chaser", "{2}{R}{W}", "Legendary Planeswalker — Quintorius",
@@ -13101,6 +13157,12 @@ namespace Commander.Tests
                 "When this enchantment enters and whenever an opponent loses the game, exile the top card of each player's library.\nDuring each player's turn, " +
                 "that player may play a land or cast a spell from among cards exiled with this enchantment, and they may spend mana as though it were mana of any " +
                 "color to cast that spell. When they do, exile the top card of their library."),
+            Card("She-Hulk, Attorney-at-Law", "{2}{G/W}", "Legendary Creature — Gamma Advisor Hero",
+                "Vigilance\nPower-up — {6}{G/W}: Put a +1/+1 counter on She-Hulk. Then double the number of +1/+1 counters on each creature you control. " +
+                "(Activate each power-up ability only once. Reduce the cost by her mana cost if she entered this turn.)", "3", "3"),
+            Card("She-Hulk, Jade Defender", "{3}{G}", "Legendary Creature — Gamma Hero",
+                "Reach, trample\nPower-up — {4}{G}{G}: Destroy up to one target artifact or enchantment. Put a +1/+1 counter on She-Hulk. (Activate each " +
+                "power-up ability only once. Reduce the cost by her mana cost if she entered this turn.)", "4", "4"),
             Card("Shelob, Dread Weaver", "{3}{B}", "Legendary Creature — Spider Demon",
                 "Whenever a nontoken creature an opponent controls dies, exile it.\n{2}{B}, Put a creature card exiled with Shelob into its owner's graveyard: Put " +
                 "two +1/+1 counters on Shelob. Draw a card.\n{X}{1}{B}: Put target creature card with mana value X exiled with Shelob onto the battlefield tapped " +
@@ -13725,6 +13787,10 @@ namespace Commander.Tests
             Card("Thancred Waters", "{4}{W}", "Legendary Creature — Human Warrior",
                 "Flash\nRoyal Guard — When Thancred Waters enters, another target legendary permanent you control gains indestructible for as long as you " +
                 "control Thancred Waters.\nWhenever you cast a noncreature spell, Thancred Waters gains indestructible until end of turn.", "3", "5"),
+            Card("Thanos, the Mad Titan", "{R}{W}{B}", "Legendary Creature — Eternal Villain",
+                "Deathtouch, lifelink\nPower-up — {C}{W}{U}{B}{R}{G}: Put two +1/+1 counters on Thanos. Choose odd or even. Destroy each other creature " +
+                "with mana value of the chosen quality. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this " +
+                "turn. Zero is even.)", "4", "4"),
             Card("The Astonishing Ant-Man", "{G}{U}", "Legendary Creature — Human Scientist Hero",
                 "Whenever you draw a card, put a +1/+1 counter on The Astonishing Ant-Man.\n{2}{G}, {T}, Remove any number of +1/+1 counters from The " +
                 "Astonishing Ant-Man: Create that many 1/1 green Insect creature tokens.", "1", "1"),
@@ -14074,6 +14140,9 @@ namespace Commander.Tests
             Card("Ultima", "{3}{W}{W}", "Sorcery",
                 "Destroy all artifacts and creatures. End the turn. (Exile all spells and abilities from the stack, including this card. The player whose turn " +
                 "it is discards down to their maximum hand size. Damage wears off, and \"this turn\" and \"until end of turn\" effects end.)"),
+            Card("Ultron Drone", "{3}", "Artifact Creature — Robot Villain",
+                "Power-up — {6}: Put two +1/+1 counters on this creature and create a 2/2 colorless Robot Villain artifact creature token. (Activate each " +
+                "power-up ability only once. Reduce the cost by its mana cost if it entered this turn.)", "2", "3"),
             Card("Ulvenwald Mysteries", "{2}{G}", "Enchantment",
                 "Whenever a nontoken creature you control dies, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a " +
                 "card.\")\nWhenever you sacrifice a Clue, create a 1/1 white Human Soldier creature token."),
@@ -14118,6 +14187,9 @@ namespace Commander.Tests
                 "{T}: Add {C}.\n{1}, {T}: Add one mana of any color."),
             Card("Unlicensed Disintegration", "{1}{B}{R}", "Instant",
                 "Destroy target creature. If you control an artifact, Unlicensed Disintegration deals 3 damage to that creature's controller."),
+            Card("Unliving Legionnaire", "{3}{B}", "Creature — Vampire Villain",
+                "Flying\nPower-up — {5}{B}{B}: Return up to one target creature card from your graveyard to your hand. Put two +1/+1 counters on this " +
+                "creature. (Activate each power-up ability only once. Reduce the cost by its mana cost if it entered this turn.)", "3", "2"),
             Card("Unmoored Ego", "{1}{U}{B}", "Sorcery",
                 "Choose a card name. Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them. That player " +
                 "shuffles, then draws a card for each card exiled from their hand this way."),
@@ -14435,6 +14507,9 @@ namespace Commander.Tests
                 "green Wolf creature token. Activate only during your turn."),
             Card("Wolverine Pack", "{2}{G}{G}", "Creature — Wolverine",
                 "Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)", "2", "4"),
+            Card("Wonder Man, Hollywood Hero", "{3}{R}{R}", "Legendary Creature — Human Performer Hero",
+                "Flying\nEach power-up ability of permanents you control can be activated an additional time.\nPower-up — {5}{R}{R}: Put two +1/+1 " +
+                "counters on Wonder Man. (Activate each power-up ability only . . . once? Reduce the cost by his mana cost if he entered this turn.)", "4", "4"),
             Card("Woodland Cemetery", "", "Land",
                 "This land enters tapped unless you control a Swamp or a Forest.\n{T}: Add {B} or {G}."),
             Card("World Map", "{1}", "Artifact",

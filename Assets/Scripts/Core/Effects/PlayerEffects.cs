@@ -800,9 +800,18 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         public AddExtraTurn(PlayerSet who) => _who = who;
 
+        /// <summary>What is said about "that turn", such as "During that turn, damage can't be prevented", by the sentence that says it.</summary>
+        internal Dictionary<string, Action<EffectContext, PlayerState>> AsItBegins { get; } = new Dictionary<string, Action<EffectContext, PlayerState>>();
+
         protected override void Apply(EffectContext context)
         {
-            foreach (var player in _who.Find(context)) context.Game.AddExtraTurn(player.PlayerId);
+            foreach (var player in _who.Find(context))
+            {
+                context.Game.AddExtraTurn(player.PlayerId, () =>
+                {
+                    foreach (var part in AsItBegins.Values) part(context, player);
+                });
+            }
         }
     }
 }

@@ -36,6 +36,8 @@ namespace Commander.Core.Cards
         AttackLimit,
         /// <summary>Matching creatures can boast twice each turn.</summary>
         BoastsTwice,
+        /// <summary>Each power-up ability of matching permanents can be activated an additional time.</summary>
+        PowersUpOnceMore,
         /// <summary>The controller of the ability searches in place of the player, exiles what they find, and may play it.</summary>
         TakesSearches,
         /// <summary>Matching permanents also untap during the untap steps of other players.</summary>
@@ -450,7 +452,7 @@ namespace Commander.Core.Cards
         internal bool CanBeIgnored { get; set; }
         internal static object IgnoreKey(int playerId) => ("ignores the rule", playerId);
 
-        /// <summary>For AbilitiesCostLess: only abilities of this kind, such as cycling.</summary>
+        /// <summary>For AbilitiesCostLess and CannotActivate: only abilities of this kind, such as cycling.</summary>
         internal System.Func<ActivatedAbility, bool> OnlyAbilities { get; set; }
 
         /// <summary>For PlayFromZone: "you may pay ... rather than pay the mana cost".</summary>

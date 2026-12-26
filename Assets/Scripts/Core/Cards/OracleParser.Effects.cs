@@ -254,6 +254,14 @@ namespace Commander.Core.Cards
         private static IEnumerable<string> SplitSentences(string text) =>
             Regex.Split(text, @"(?<=\.""?) (?=(?:[^""]*""[^""]*"")*[^""]*$)").Select(s => s.Trim()).Where(s => s.Length > 0);
 
+        /// <summary>Adds a sentence about "that turn" to the extra turn before it. It does nothing by itself. Null without an extra turn.</summary>
+        private Effect SayAboutTurn(string sentence, Action<EffectContext, PlayerState> asItBegins)
+        {
+            if (_scope.ExtraTurn == null) return null;
+            _scope.ExtraTurn.AsItBegins[sentence] = asItBegins;
+            return new Sequence();
+        }
+
         /// <summary>Undoes everything that a failed attempt has noted down.</summary>
         private Effect Try(Func<Effect> parse)
         {
@@ -482,6 +490,8 @@ namespace Commander.Core.Cards
             return steps.Length < parts.Length ? null : new Sequence(steps);
         }
 
+        private static readonly Regex OneFromAmong = new Regex(@"^put an? (?<what>(?:(?!\band\b)[^.])+? from among .+)$", Options);
+
         private Effect ParseMay(Match match)
         {
             var who = match.Groups["who"].Value.Equals("you", StringComparison.OrdinalIgnoreCase) ? PlayerSet.You : ParsePlayers(match.Groups["who"].Value);
@@ -501,6 +511,8 @@ namespace Commander.Core.Cards
                 var made = ParseClause(have.Groups["other"].Value.Replace(" " + have.Groups["verb"].Value + " ", " " + plural + " "));
                 return made == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", made) { Who = who };
             }
+            // Whether a card is taken, and which one, is a single question.
+            if (isYou && OneFromAmong.Match(rest) is var one && one.Success && ParseClause("put up to one " + one.Groups["what"].Value) is Effect take) return take;
             var effect = AfterChoices(ParsePredicate(actor, rest), rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
             return effect == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", effect) { Who = who };
         }
@@ -610,7 +622,15 @@ namespace Commander.Core.Cards
             new Rule("surveil (?<n>#)", (p, m) => p.With(m, n => new Scry(n, isSurveil: true) { Who = p._who })),
             new Rule("investigate", (p, m) => p.IsYou ? new Sequence(new CreateToken(Tokens.FindArtifact("Clue"), 1), new Act(c => c.Game.Report(new TriggerEvent(TriggerType.Investigates) { PlayerId = c.ControllerId }))) : null),
             new Rule("shuffle|shuffle (?:your|their) library", (p, m) => new ShuffleLibrary(p._who)),
-            new Rule("take an extra turn after this one", (p, m) => new AddExtraTurn(p._who)),
+            new Rule("take an extra turn after this one", (p, m) => p._scope.ExtraTurn = new AddExtraTurn(p._who)),
+            new Rule("at the beginning of that turn's end step, you lose the game", (p, m) => p.SayAboutTurn(m.Value, (c, _) =>
+                new SetUpTrigger("You lose the game.", new TriggerCondition(TriggerType.EndStep), new EndGame(PlayerSet.You, wins: false)).Run(c).ToList())),
+            new Rule("skip the untap step of that turn", (p, m) => p.SayAboutTurn(m.Value, (c, player) => c.Game.SkipNext(player.PlayerId, TurnStep.Untap, 1))),
+            new Rule(@"during that turn, (?<rule>[^.""]+)", (p, m) =>
+            {
+                var rules = p._scope.ExtraTurn == null ? null : p.ParseStaticRules(m.Groups["rule"].Value);
+                return rules == null || rules.Any(r => r.Rule == null) ? null : p.SayAboutTurn(m.Value, (c, _) => rules.ForEach(r => c.Game.AddRule(c.Source, c.ControllerId, r, Duration.EndOfTurn)));
+            }),
             new Rule("sacrifice (?<n>#|another) (?<what>.+?)(?: of (?:their|your) choice)?", (p, m) =>
             {
                 var isOther = m.Groups["n"].Value == "another";

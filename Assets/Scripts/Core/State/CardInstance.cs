@@ -60,7 +60,7 @@ namespace Commander.Core.State
         private readonly Dictionary<string, int> _keywordCounterTimestamps = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _grantedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<object> _usedThisTurn = new HashSet<object>();
-        private readonly HashSet<object> _exhausted = new HashSet<object>();
+        private readonly Dictionary<object, int> _exhausted = new Dictionary<object, int>();
         private Characteristics _effective;
         private int _effectiveVersion = -1;
         private ZoneType _zone;
@@ -804,8 +804,11 @@ namespace Commander.Core.State
         internal bool TakeNote(object what) => _usedThisTurn.Remove(what);
 
         /// <summary>For exhaust abilities, which work again only when the card becomes a new object.</summary>
-        internal void Exhaust(object what) => _exhausted.Add(what);
-        internal bool IsExhausted(object what) => _exhausted.Contains(what);
+        internal void Exhaust(object what) => _exhausted[what] = CountUses(what) + 1;
+        internal bool IsExhausted(object what) => _exhausted.ContainsKey(what);
+
+        /// <summary>How often this object has used something that it can use only once, or once more than that.</summary>
+        internal int CountUses(object what) => _exhausted.TryGetValue(what, out var uses) ? uses : 0;
         internal void ForgetUses()
         {
             StartedTurnUntapped = !IsTapped;

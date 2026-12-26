@@ -28,7 +28,7 @@ namespace Commander.Core.Cards
 
         // Words in front of an ability that mean nothing by themselves: ability words such as "Landfall", and the names that newer
         // cards give their abilities. Those that do mean something are left in, so that a line is not understood without them.
-        private static readonly Regex AbilityWord = new Regex(@"^(?!Solved|To solve|Max speed|Boast|Exhaust|Companion|Forecast|Prototype|Suspend|Choose|When|At |If |Each |Target|" +
+        private static readonly Regex AbilityWord = new Regex(@"^(?!Solved|To solve|Max speed|Boast|Exhaust|Power-up|Visit|Companion|Forecast|Prototype|Suspend|Choose|When|At |If |Each |Target|" +
             @"[IVX]+(?:, [IVX]+)* |[^—]*(?:faces a villainous choice|choose ))[A-Z][^—""•|{}:\n]{1,60}? — ", RegexOptions.CultureInvariant);
 
         // Below such a line, abilities only count once the permanent has reached that level.
@@ -89,6 +89,9 @@ namespace Commander.Core.Cards
             public bool IsVoteForPlayer;
             public List<Effect> Before = new List<Effect>();
             public CardSet This = CardSet.Source;
+
+            /// <summary>The extra turn that has just been created, for what the next sentences say about "that turn".</summary>
+            public AddExtraTurn ExtraTurn;
 
             /// <summary>What "it" means: the card that was mentioned last.</summary>
             public CardSet It;

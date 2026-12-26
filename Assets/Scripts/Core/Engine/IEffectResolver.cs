@@ -230,7 +230,10 @@ namespace Commander.Core.Engine
         /// <summary>Moves a spell somewhere else without countering it, so that it does not resolve.</summary>
         void TakeFromStack(int cardId, ZoneType destination);
         void AddContinuousEffect(ContinuousEffect effect);
-        void AddExtraTurn(int playerId);
+
+        /// <param name="playerId">Whose turn it will be.</param>
+        /// <param name="asItBegins">What is said about "that turn". It is forgotten when the turn is skipped.</param>
+        void AddExtraTurn(int playerId, Action asItBegins = null);
 
         /// <summary>For "you control target player during that player's next turn".</summary>
         void ControlNextTurn(int playerId, TurnControl control);

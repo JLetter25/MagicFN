@@ -78,6 +78,7 @@ namespace Commander.Core.Engine
                 TapsForMana = tapsForMana
             };
             used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
+            if (ability.IsPowerUp && card.Face.ManaCost is ManaCost own && state.HasEnteredThisTurn(card)) used.Mana = used.TakeOff(used.Mana, own, false);
             if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
             if (ability.CostsLessForTwo is (CardFilter two, int lessForTwo)) used.AddReductionForTwo(target => two.Matches(target, used.Context), lessForTwo);
             used.ChangeAbilityCost(ability, r => true);
@@ -106,8 +107,9 @@ namespace Commander.Core.Engine
                 }
                 if (rule.Ability.Rule.IsFree)
                 {
-                    // Only the first equip ability of the turn.
-                    if (State.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == Player.PlayerId && (e.Item?.Ability as ActivatedAbility)?.IsEquip == true)) continue;
+                    // Only the first ability of this kind in a turn.
+                    if (State.History.Any(e => e.Type == TriggerType.ActivatesAbility && e.PlayerId == Player.PlayerId && e.Item?.Ability is ActivatedAbility other &&
+                        (rule.Ability.Rule.OnlyEquip ? other.IsEquip : rule.Ability.Rule.OnlyAbilities?.Invoke(other) != false))) continue;
                     Mana = ManaCost.Parse("{0}");
                     _extraGeneric = 0;
                     break;
@@ -855,7 +857,7 @@ namespace Commander.Core.Engine
         private ManaCost TakeOff(ManaCost mana, ManaCost less, bool isOnlyColored)
         {
             _extraGeneric -= less.Generic;
-            if (!less.Colors.Any()) return mana;
+            if (less.Symbols.Count == 0) return mana;
             mana = mana.MinusColored(less, out var left);
             if (!isOnlyColored) _extraGeneric -= left;
             return mana;

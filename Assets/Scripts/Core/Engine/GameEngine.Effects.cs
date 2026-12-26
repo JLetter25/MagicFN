@@ -647,9 +647,9 @@ namespace Commander.Core.Engine
             EnterStep(TurnStep.Cleanup);
         }
 
-        void IGameEffects.AddExtraTurn(int playerId)
+        void IGameEffects.AddExtraTurn(int playerId, Action asItBegins)
         {
-            State.MutableExtraTurns.Add(playerId);
+            State.MutableExtraTurns.Add((playerId, asItBegins));
             WriteLog($"{State.GetPlayer(playerId).Name} takes an extra turn after this one.");
         }
 

@@ -119,11 +119,6 @@ namespace Commander.Core.Cards
                 var then = filter == null ? null : p.ParseSentence(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new Sacrifice(PlayerSet.You, 1, filter), new Conditional(new Condition("you could not", c => c.LastAmount == 0), then));
             }),
-            new Rule(@"Take an extra turn after this one\. At the beginning of that turn's end step, you lose the game\.", (p, m) => new Sequence(new AddExtraTurn(PlayerSet.You), new Act(c =>
-            {
-                var turn = c.State.TurnNumber;
-                new SetUpTrigger("You lose the game.", new TriggerCondition(TriggerType.EndStep) { Fits = (_, x) => x.State.TurnNumber > turn }, new EndGame(PlayerSet.You, wins: false)).Run(c).ToList();
-            }))),
             new Rule(@"You may discard up to (?<n>#) cards\. If you do, draw that many cards\.", (p, m) => new Sequence(
                 new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Hand, ParseWord(m.Groups["n"].Value.ToLowerInvariant())) { IsUpTo = true }, new DiscardSelectedAndDraw(0))),
             new Rule(@"Discard (?:any number of|up to (?<n>#)) cards, then draw that many cards(?<more> plus one)?\.", (p, m) => new Sequence(

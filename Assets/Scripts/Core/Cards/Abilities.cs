@@ -164,6 +164,9 @@ namespace Commander.Core.Cards
         /// <summary>For exhaust: only once as long as it stays the same object.</summary>
         public bool IsExhaust { get; internal set; }
 
+        /// <summary>For power-up (702.193): only once, and cheaper by the mana cost of the permanent in the turn in which it entered.</summary>
+        internal bool IsPowerUp { get; set; }
+
         /// <summary>Also for landcycling and the like.</summary>
         internal bool IsCycling { get; set; }
         internal bool IsEquip { get; set; }

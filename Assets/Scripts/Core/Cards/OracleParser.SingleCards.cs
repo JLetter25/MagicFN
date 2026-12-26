@@ -212,7 +212,7 @@ namespace Commander.Core.Cards
                 return p.Divide(new Amount("X", c => c.X >= 6 ? 2 * c.X : c.X), 0);
             },
             // Delayed Blast Fireball
-            ["~ deals 2 damage to each opponent and each creature they control. If ~ was cast from exile, it deals 5 damage to each opponent and each creature they control instead."] = p =>
+            ["~ deals 2 damage to each opponent and each creature they control. If ~ was cast from exile, ~ deals 5 damage to each opponent and each creature they control instead."] = p =>
                 new DealDamage(new Amount("2 or 5", c => c.Item?.CastFrom == ZoneType.Exile ? 5 : 2), CardSet.All(new CardFilter("creatures your opponents control", "Creature") { Side = Side.Opponent }), PlayerSet.Opponents),
             // Gifts Ungiven and Intuition
             ["Search your library for up to four cards with different names and reveal them. Target opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest into your hand. Then shuffle."] = p => p.Run(SingleCards.GiftsUngiven, TargetSpec.Opponent),

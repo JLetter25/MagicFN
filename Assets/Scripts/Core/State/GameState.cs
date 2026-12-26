@@ -96,7 +96,7 @@ namespace Commander.Core.State
         public IReadOnlyList<ContinuousEffect> ContinuousEffects => MutableContinuousEffects;
 
         /// <summary>Who takes extra turns after this one. The last one goes first.</summary>
-        public IReadOnlyList<int> ExtraTurns => MutableExtraTurns;
+        public IReadOnlyList<int> ExtraTurns => MutableExtraTurns.Select(t => t.PlayerId).ToList();
 
         /// <summary>Something has ended the turn, so that the cleanup step comes next.</summary>
         internal bool IsTurnEnding { get; set; }
@@ -186,9 +186,11 @@ namespace Commander.Core.State
         internal List<StackItem> MutableStack => _stack;
         internal List<ContinuousEffect> MutableContinuousEffects { get; } = new List<ContinuousEffect>();
         /// <summary>Whether the turn that is being played was added by an effect.</summary>
-        public bool IsExtraTurn { get; internal set; }
+        public bool IsExtraTurn => ThisExtraTurn != null;
 
-        internal List<int> MutableExtraTurns { get; } = new List<int>();
+        /// <summary>The turn that is being played, if an effect has added it, or null.</summary>
+        internal ExtraTurn ThisExtraTurn { get; set; }
+        internal List<ExtraTurn> MutableExtraTurns { get; } = new List<ExtraTurn>();
         /// <summary>What abilities of permanents have exiled, for "the exiled card" and "until ~ leaves the battlefield".</summary>
         internal List<LinkedExile> LinkedExiles { get; } = new List<LinkedExile>();
 
@@ -306,8 +308,8 @@ namespace Commander.Core.State
             foreach (var player in Players) player.Restart(Rules.StartingLife);
             (Combat, PendingChoice, Resolving, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, null, DecisionType.None, 0);
             (TurnNumber, ActivePlayerId, StartingPlayerId, LastActivePlayerId, LastNormalTurnPlayerId, NextPriorityPlayerId, Step) = (0, 0, 0, -1, 0, 0, TurnStep.Setup);
-            (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, IsExtraTurn, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false, false);
-            (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null);
+            (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false);
+            (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, ThisExtraTurn, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null, null);
             (CombatsThisTurn, MainPhasesThisTurn, ExcessDamage, MoreUpkeeps, MoreEndSteps) = (0, 0, 0, 0, 0);
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]

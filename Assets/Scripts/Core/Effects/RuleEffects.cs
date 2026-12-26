@@ -350,6 +350,9 @@ namespace Commander.Core.Effects
         /// <summary>For "The copy targets that token." Nothing is copied when that is not there or can't be the target.</summary>
         internal Func<EffectContext, CardInstance> OnlyTarget { get; set; }
 
+        /// <summary>What is copied, for a question. Null when it is not there.</summary>
+        internal string Describe(EffectContext context) => _find(context) is StackItem item ? item.Kind == StackItemKind.Ability ? item.Name + "'s ability" : item.Name : null;
+
         internal override bool IsPossible(EffectContext context) => _find(context) is StackItem item && (OnlyTarget == null ||
             (OnlyTarget(context) is CardInstance aim && context.Game.CouldOnlyTarget(item, context.ControllerId, GameTarget.Card(aim.InstanceId))));
 

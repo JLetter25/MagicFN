@@ -57,7 +57,7 @@ namespace Commander.Core.Cards
                 var count = m.Groups["twice"].Success ? 2 : m.Groups["each"].Success ? p.ParseCopyCount(m.Groups["each"].Value) : (Amount)1;
                 if (count == null) return null;
                 p._scope.Copied = new CopyOnStack(StackTargets.OfTrigger, count) { MayChooseTargets = m.Groups["new"].Success };
-                return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
+                return m.Groups["may"].Success ? MayCopy(p._scope.Copied) : p._scope.Copied;
             }),
             // "For each artifact you control, create a token that's a copy of it."
             new Rule(@"for each (?:(?<those>of (?:those [a-z]+|them))|(?<what>[A-Za-z ]+? you control)), create a (?<tapped>tapped )?token that's a copy of (?:it|that [a-z]+)(?<more>, except .+)?", (p, m) =>
@@ -245,7 +245,7 @@ namespace Commander.Core.Cards
             new Rule(@"target creature becomes the color or colors of your choice until end of turn", (p, m) => p.ParseCards("target creature") is CardSet cards ? new Script(c => SeldomMoves.BecomeColors(c, cards)) : null),
             new Rule(@"learn", (p, m) => new OptionalMay("Discard a card to draw a card?", new DrawCards(PlayerSet.You, 1)) { Cost = p.ParseCost("discard a card") }),
             new Rule(@"you may have your life total become (?<what>.+)", (p, m) =>
-                p.ParseExpression(m.Groups["what"].Value) is Amount life ? new OptionalMay("Change your life total?", new Act(c => c.Game.ChangeLife(c.ControllerId, life.Evaluate(c) - c.Controller.Life))) : null),
+                p.ParseExpression(m.Groups["what"].Value) is Amount life ? new OptionalMay(new Question("Have your life total become <0>?", (m.Groups["what"].Value, (c, _) => life.Evaluate(c).ToString())), new Act(c => c.Game.ChangeLife(c.ControllerId, life.Evaluate(c) - c.Controller.Life))) : null),
             new Rule(@"you win the game if you control a land of each basic land type and a creature of each color", (p, m) => new Conditional(new Condition("you control all of those", c =>
                 BasicLandTypes.All(t => c.Controller.Battlefield.Any(o => o.Effective.HasType("Land") && o.Effective.HasType(t))) &&
                 new[] { ManaType.W, ManaType.U, ManaType.B, ManaType.R, ManaType.G }.All(t => c.Controller.Battlefield.Any(o => o.IsCreature && o.Effective.Colors.Contains(t)))),

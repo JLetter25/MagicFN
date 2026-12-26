@@ -211,7 +211,7 @@ namespace Commander.Core.Cards
                 var exchange = p.ParseSentence("exchange life totals with target opponent");
                 p._scope.ThatMuch = Amount.ThatMany;
                 var then = exchange == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay("Exchange life totals?", new Script(c => SeldomPlays.AfterLosing(c, exchange, then)));
+                return then == null ? null : new OptionalMay("Exchange life totals with target opponent?", new Script(c => SeldomPlays.AfterLosing(c, exchange, then)));
             }),
             new Rule(@"you may reveal your hand\. If (?<if>cards with at least (?<n>[a-z]+) different mana values are revealed this way), (?<then>[^.]+)\.", (p, m) =>
             {
@@ -337,11 +337,7 @@ namespace Commander.Core.Cards
                 Effect then = m.Value.IndexOf("When you do", StringComparison.OrdinalIgnoreCase) > 0 ? p.ParseWhenYouDo(m.Groups["then"].Value) : p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Script(c => SeldomMoves.Forage(c, then));
             }),
-            new Rule(@"Take an extra turn after this one\. Skip the untap step of that turn\.", (p, m) => new Act(c =>
-            {
-                c.Game.AddExtraTurn(c.ControllerId);
-                c.Game.SkipNext(c.ControllerId, TurnStep.Untap, 1);
-            })),
+            new Rule(@"Take an extra turn after this one\. Skip the untap step of that turn\.", (p, m) => new Act(c => c.Game.AddExtraTurn(c.ControllerId).SkipsUntapStep = true)),
             new Rule(@"Exile enchanted creature and all Auras attached to it\. At the beginning of the next end step, return that card to the battlefield under its owner's control\. If you do, return the other cards exiled this way to the battlefield under their owners' control attached to that creature\.", (p, m) => new Script(SeldomPlays.Flicker))
         };
 

@@ -217,7 +217,7 @@ namespace Commander.Core.Cards
                 if (cost == null || cost.HasX) return null;
                 p._scope.It = p._scope.That = p._scope.Those = CardSet.Selected;
                 var then = p.ParseEffect(m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay(Wording.Capitalize(Regex.Replace(m.Groups["may"].Value, "^You may ", "", Options)) + "?", new Sequence(new Script(c => SeldomDeed.Choose(c, CardFilter.Creature, 1)), then)) { Cost = cost };
+                return then == null ? null : new OptionalMay(PutAsQuestion(PlayerSet.You, Regex.Replace(m.Groups["may"].Value, "^You may ", "", Options)), new Sequence(new Script(c => SeldomDeed.Choose(c, CardFilter.Creature, 1)), then)) { Cost = cost };
             }),
             new Rule(@"you may blight (?<n>\d+)\. If you do, (?<then>.+)", (p, m) =>
             {
@@ -230,7 +230,7 @@ namespace Commander.Core.Cards
                 if (!p._scope.IsAboutCastSpell || ParseKeywords(m.Groups["what"].Value) == null) return null;
                 var changes = new CopyChanges();
                 changes.Abilities.Keywords.AddRange(ParseKeywords(m.Groups["what"].Value));
-                return new OptionalMay("Copy that spell?", new CopyOnStack(StackTargets.OfTrigger) { MayChooseTargets = true, Changes = changes });
+                return MayCopy(new CopyOnStack(StackTargets.OfTrigger) { MayChooseTargets = true, Changes = changes });
             }),
             new Rule(@"(?<surveil>surveil \d+)\. If you put a card with mana value less than or equal to (?<n>[^.]+?) into your graveyard this way, put that card into your hand\.", (p, m) =>
             {

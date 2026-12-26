@@ -257,7 +257,7 @@ namespace Commander.Core.Cards
             }
             if (TopToBottom.IsMatch(text) && _scope.That is CardSet top)
             {
-                return new OptionalMay("Put it on the bottom?", new Act(c => c.Game.MoveCards(top.Find(c).Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true)));
+                return new OptionalMay(AskWhether(PlayerSet.You, text.Substring("you may ".Length)), new Act(c => c.Game.MoveCards(top.Find(c).Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true)));
             }
             return null;
         }

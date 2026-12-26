@@ -55,9 +55,10 @@ namespace Commander.Core.Cards
             new Rule($@"You may (?!pay |sacrifice |discard |{TakesCounter})(?<first>[^.]+)\. If you do, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
                 var have = Regex.Match(m.Groups["first"].Value, "^have (?<who>that player|target opponent|target player|each opponent) lose (?<rest>.+)$", Options);
+                var question = p.AskWhether(PlayerSet.You, m.Groups["first"].Value);
                 var first = p.ParseSentence(have.Success ? $"{have.Groups["who"].Value} loses {have.Groups["rest"].Value}" : m.Groups["first"].Value);
                 var then = first == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : p.Then(m, new OptionalMay(AskWhether(PlayerSet.You, m.Groups["first"].Value), new IfYouDo(first, then)));
+                return then == null ? null : p.Then(m, new OptionalMay(question, new IfYouDo(first, then)));
             }),
             new Rule(@"(?<who>that player|its controller) may pay (?<cost>[^.]+)\. If (?:the player|that player|they) (?:doesn't|don't), (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
@@ -173,11 +174,12 @@ namespace Commander.Core.Cards
             var cost = ParseCost(m.Groups["cost"].Value);
             // An X that is chosen while paying is a question of its own. See PayAnyX.
             if (cost?.HasX == true) return null;
+            var question = AskWhether(who, m.Groups["cost"].Value);
             // "That creature" is now the one that was sacrificed.
             if (cost?.Sacrifice != null) _scope.Mention(cost.SacrificeCount == 1 ? _scope.Sacrificed = CardSet.Sacrificed : null);
             else if (cost?.Discard != null) _scope.Mention(null);
             var then = cost == null ? null : ParseSentence(m.Groups["then"].Value);
-            return then == null ? null : new OptionalMay(AskWhether(who, m.Groups["cost"].Value), then) { Who = who, Cost = cost };
+            return then == null ? null : new OptionalMay(question, then) { Who = who, Cost = cost };
         }
 
         private Effect TakeFromTop(Match m, string what, bool takesAll = false)
@@ -516,17 +518,18 @@ namespace Commander.Core.Cards
             var actor = isYou ? who : PlayerSet.Deciding;
             _scope.Subject = actor;
             _scope.EachActed = !isYou;
+            var question = AskWhether(who, rest);
             // "You may have that player lose 2 life"
             var have = Regex.Match(rest, "^have (?<other>(?:that player|target opponent|target player|each opponent|it|~) (?<verb>[a-z]+) .+)$", Options);
-            if (isYou && Regex.IsMatch(rest, "^have that player shuffle$", Options)) return _scope.ThatPlayer == null ? null : new OptionalMay("Have that player shuffle?", new ShuffleLibrary(_scope.ThatPlayer));
+            if (isYou && Regex.IsMatch(rest, "^have that player shuffle$", Options)) return _scope.ThatPlayer == null ? null : new OptionalMay(question, new ShuffleLibrary(_scope.ThatPlayer));
             if (isYou && have.Success)
             {
                 var plural = have.Groups["verb"].Value == "lose" ? "loses" : have.Groups["verb"].Value + "s";
                 var made = ParseClause(have.Groups["other"].Value.Replace(" " + have.Groups["verb"].Value + " ", " " + plural + " "));
-                return made == null ? null : new OptionalMay(Capitalize(rest.Substring(0, 1)) + rest.Substring(1) + "?", made) { Who = who };
+                return made == null ? null : new OptionalMay(question, made) { Who = who };
             }
             var effect = AfterChoices(ParsePredicate(actor, rest), rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
-            return effect == null ? null : new OptionalMay(AskWhether(who, rest), effect) { Who = who };
+            return effect == null ? null : new OptionalMay(question, effect) { Who = who };
         }
 
         private Effect ParseSimple(string text)
@@ -597,28 +600,6 @@ namespace Commander.Core.Cards
             if (!text.StartsWith("searches ", StringComparison.OrdinalIgnoreCase)) return null;
             return "search " + Regex.Replace(Regex.Replace(text.Substring(9), "(, |then | and )(put|shuffle|reveal)s\\b", "$1$2", Options), "their library", "your library", Options);
         }
-
-        /// <summary>
-        /// "discard their hand and draw seven cards" to "Discard your hand and draw seven cards?", for the player who is asked whether to do it. "You"
-        /// in the text is the player whose card it is, whom <see cref="EffectContext.FillIn"/> calls by name.
-        /// </summary>
-        private static string AskWhether(PlayerSet who, string does)
-        {
-            if (who.Text != PlayerSet.You.Text)
-            {
-                does = Regex.Replace(does, @"\byour\b", EffectContext.ControllerMark + "'s", Options);
-                does = Regex.Replace(does, @"\byou\b", EffectContext.ControllerMark, Options);
-                does = Regex.Replace(does, @"\btheir\b(?! (?:owner|controller)s?\b)", "your", Options);
-                does = Regex.Replace(does, @" of your choice\b", "", Options);
-            }
-            // Whoever copies something is asked about its targets then.
-            does = Regex.Replace(does, @",? and you may choose new targets for the cop(?:y|ies)$", "", Options);
-            return Wording.Capitalize(does) + "?";
-        }
-
-        /// <summary>"sacrifices a creature of their choice" to "Sacrifice a creature", for the player who is asked whether to do it.</summary>
-        private static string AskedOf(string text) =>
-            Wording.Capitalize(Regex.Replace(ToBaseVerb(text) ?? Regex.Replace(Regex.Replace(text, "^has ", "have ", Options), "^pays ", "pay ", Options), " of their choice\\b", "", Options));
 
         // ---------------------------------------------------------------- What players do
 

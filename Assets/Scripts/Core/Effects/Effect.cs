@@ -293,10 +293,10 @@ namespace Commander.Core.Effects
     /// <summary>"You may ..." and "You may pay ... If you do, ...".</summary>
     public sealed class OptionalMay : Effect
     {
-        private readonly string _question;
+        private readonly Question _question;
         private readonly Effect _effect;
 
-        public OptionalMay(string question, Effect effect)
+        public OptionalMay(Question question, Effect effect)
         {
             _question = question;
             _effect = effect;
@@ -318,7 +318,6 @@ namespace Commander.Core.Effects
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (IsOncePerTurn && context.WasDone(this)) yield break;
-            var question = context.FillIn(_question);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();
             var players = Who.Find(context).ToList();
@@ -327,6 +326,7 @@ namespace Commander.Core.Effects
             foreach (var player in players)
             {
                 did[player.PlayerId] = 0;
+                var question = _question.For(context, player);
                 if (Cost == null)
                 {
                     if (!IsPossibleFor(player, context)) continue;

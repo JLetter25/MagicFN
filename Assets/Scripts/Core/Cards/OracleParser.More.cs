@@ -38,7 +38,7 @@ namespace Commander.Core.Cards
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 if (then == null) return null;
                 Effect effect = new Sequence(new DestroyPermanent(c) { SelectsCards = true }, new Conditional(new Condition("it was destroyed", x => x.Selected.Count > 0), then));
-                return p.Then(m, m.Groups["may"].Success ? new OptionalMay("Destroy it?", effect) : effect);
+                return p.Then(m, m.Groups["may"].Success ? new OptionalMay(PutAsQuestion(PlayerSet.You, "destroy " + m.Groups["cards"].Value), effect) : effect);
             })),
             new Rule(@"(?<first>Destroy [^.]+)\. If that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness\. Round up each time\.", (p, m) =>
             {
@@ -57,6 +57,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?:(?<may>You may )(?<first>[^.]+)|(?<first>[^.]+))\. When you do, (?<then>.+)", (p, m) =>
             {
                 var may = m.Groups["may"].Success;
+                var question = p.AskWhether(PlayerSet.You, m.Groups["first"].Value);
                 var cost = may ? p.ParseCost(m.Groups["first"].Value) : null;
                 var first = cost != null ? new Nothing() : p.ParseSentence(m.Groups["first"].Value);
                 if (first == null) return null;
@@ -65,7 +66,7 @@ namespace Commander.Core.Cards
                 var whenYouDo = p.ParseWhenYouDo(m.Groups["then"].Value);
                 if (whenYouDo == null) return null;
                 var both = WhenDone(first, whenYouDo);
-                return !may ? both : new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", both) { Cost = cost };
+                return !may ? both : new OptionalMay(question, both) { Cost = cost };
             }),
             new Rule(@"Repeat the following process (?<n>#) times\. (?<then>.+)", (p, m) =>
             {

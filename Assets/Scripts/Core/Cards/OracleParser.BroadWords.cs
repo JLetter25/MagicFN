@@ -578,7 +578,7 @@ namespace Commander.Core.Cards
                 });
             }
             if (Regex.IsMatch(text, "^flip a coin$", Options)) return new FlipCoin(null, null);
-            if (Regex.IsMatch(text, "^you may have it connive$", Options) && ParseClause("it connives") is Effect connives) return new OptionalMay("Let it connive?", connives);
+            if (Regex.IsMatch(text, "^you may have it connive$", Options) && AskWhether(PlayerSet.You, "have it connive") is var whether && ParseClause("it connives") is Effect connives) return new OptionalMay(whether, connives);
             match = JustRolls.Match(text);
             if (match.Success)
             {

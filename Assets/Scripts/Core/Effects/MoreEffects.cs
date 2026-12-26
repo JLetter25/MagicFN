@@ -339,17 +339,14 @@ namespace Commander.Core.Effects
     internal sealed class AskPlayer : Effect
     {
         private readonly PlayerSet _who;
-        private readonly string _question;
+        private readonly Question _question;
         private readonly Effect _yes;
         private readonly Effect _no;
-
-        /// <summary>The cards whose names take the place of {0} in the question.</summary>
-        internal CardSet About { get; set; }
 
         /// <summary>What the two buttons say.</summary>
         internal (string Yes, string No) Answers { get; set; } = ("Yes", "No");
 
-        public AskPlayer(PlayerSet who, string question, Effect yes, Effect no)
+        public AskPlayer(PlayerSet who, Question question, Effect yes, Effect no)
         {
             _who = who;
             _question = question;
@@ -362,8 +359,7 @@ namespace Commander.Core.Effects
             var answers = new List<(PlayerState Player, bool IsYes)>();
             foreach (var player in _who.Find(context))
             {
-                var question = About == null ? _question : _question.Replace("{0}", string.Join(" and ", About.Find(context).Select(c => c.Name)));
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {context.FillIn(question)}", context.Source.InstanceId, Answers.Yes, Answers.No);
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {_question.For(context, player)}", context.Source.InstanceId, Answers.Yes, Answers.No);
                 yield return ask;
                 answers.Add((player, ask.IsYes));
             }

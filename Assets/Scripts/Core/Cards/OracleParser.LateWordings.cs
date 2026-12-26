@@ -361,7 +361,7 @@ namespace Commander.Core.Cards
                 var who = PlayerSet.ControllerOf(cards);
                 p._scope.ThatPlayer = who;
                 var then = p.ParseEffect(m.Groups["then"].Value);
-                return then == null ? null : new AskPlayer(who, "Sacrifice {0}?", new Sacrifice(cards) { IsByTheirControllers = true }, then) { About = cards };
+                return then == null ? null : new AskPlayer(who, new Question("Sacrifice <0>?", ("it", (c, _) => NameAll(cards, c))), new Sacrifice(cards) { IsByTheirControllers = true }, then);
             }),
             // "They may pay {2}. If they don't, you may copy that spell."
             new Rule(@"(?<who>That player|They|Its controller|Target player|Target opponent) may (?<pay>pay [^.]+|sacrifice (?!it\b|that\b)[^.]+|discard [^.]+)\. If (?:they|(?:the|that) player) (?:don't|doesn't), (?<then>.+)", (p, m) =>
@@ -376,11 +376,12 @@ namespace Commander.Core.Cards
                 var who = p.ParsePlayers(m.Groups["who"].Value);
                 var cost = who == null ? null : p.ParseCost(m.Groups["pay"].Value);
                 if (cost == null || cost.HasX) return null;
+                var question = p.AskWhether(who, m.Groups["pay"].Value);
                 var before = p._scope.ThatPlayer;
                 p._scope.ThatPlayer = who;
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 p._scope.ThatPlayer = before;
-                return then == null ? null : p.Then(m, new OptionalMay(AskWhether(who, m.Groups["pay"].Value), then) { Who = who, Cost = cost });
+                return then == null ? null : p.Then(m, new OptionalMay(question, then) { Who = who, Cost = cost });
             }),
             new Rule(@"(?:Then )?you may choose (?<what>an? [^.]+? you control)\. If you do, (?<then>.+)", (p, m) =>
             {

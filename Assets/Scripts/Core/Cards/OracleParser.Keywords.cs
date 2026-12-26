@@ -257,7 +257,7 @@ namespace Commander.Core.Cards
             var counters = Amount.CountersOn(CardSet.TriggerCard, CounterType.PlusOnePlusOne);
             var filter = new CardFilter("artifact creature") { AllOf = new[] { "Artifact", "Creature" } };
             _behavior.Triggers.Add(new TriggeredAbility(text, new TriggerCondition(TriggerType.Dies, TriggerSubject.Source),
-                new Mode(text, new OptionalMay("Put its +1/+1 counters on the target?", new AddCounters(CardSet.Target(), CounterType.PlusOnePlusOne, counters)), new TargetSpec("target artifact creature", filter))));
+                new Mode(text, new OptionalMay("Put ~'s +1/+1 counters on target artifact creature?", new AddCounters(CardSet.Target(), CounterType.PlusOnePlusOne, counters)), new TargetSpec("target artifact creature", filter))));
             return true;
         }
 

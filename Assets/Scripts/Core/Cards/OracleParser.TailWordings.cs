@@ -180,8 +180,10 @@ namespace Commander.Core.Cards
             {
                 var who = p.ParsePlayers(m.Groups["who"].Value);
                 var cost = who == null ? null : p.ParseCost(m.Groups["pay"].Value);
-                var then = cost == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : p.Then(m, new OptionalMay(AskWhether(who, m.Groups["pay"].Value), then) { Who = who, Cost = cost });
+                if (cost == null) return null;
+                var question = p.AskWhether(who, m.Groups["pay"].Value);
+                var then = p.ParseSentence(m.Groups["then"].Value);
+                return then == null ? null : p.Then(m, new OptionalMay(question, then) { Who = who, Cost = cost });
             }),
             new Rule(@"Choose a color\. (?<cards>[^.]+?) gains? (?:(?<also>[^.]+?) and )?(?<kind>protection|hexproof) from that color until end of turn\.(?<block> It can't be blocked by creatures of that color this turn\.)?(?<rest>.*)", (p, m) =>
             {

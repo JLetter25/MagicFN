@@ -484,20 +484,20 @@ namespace Commander.Core.Cards
                 var target = p.AddStackTarget(m.Groups["what"].Value);
                 if (target < 0) return null;
                 p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, target));
-                return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
+                return m.Groups["may"].Success ? MayCopy(p._scope.Copied) : p._scope.Copied;
             }),
             new Rule(@"(?<may>you may )?copy (?<what>that spell|it)(?:, except (?:the copy isn't|it isn't) (?<legend>legendary))?", (p, m) =>
             {
                 if (!p.IsSpellThatWasCast(m.Groups["what"].Value)) return null;
                 p._scope.Copied = new CopyOnStack(StackTargets.OfTrigger) { Changes = m.Groups["legend"].Success ? new CopyChanges { IsNotLegendary = true } : null };
-                return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
+                return m.Groups["may"].Success ? MayCopy(p._scope.Copied) : p._scope.Copied;
             }),
             new Rule(@"(?<may>you may )?copy ~(?<new> and (?:you )?may choose (?:a new target|new targets) for (?:the|that) copy)?", (p, m) =>
             {
                 if (!p._isSpell) return null;
                 // "When you cast this spell, copy it" is about the spell, and not about that ability.
                 p._scope.Copied = new CopyOnStack(c => c.Item?.Kind == StackItemKind.Ability && c.Trigger?.Type == TriggerType.CastSpell ? c.Trigger.Item : c.Item) { MayChooseTargets = m.Groups["new"].Success };
-                return m.Groups["may"].Success ? new OptionalMay("Copy it?", p._scope.Copied) : (Effect)p._scope.Copied;
+                return m.Groups["may"].Success ? MayCopy(p._scope.Copied) : p._scope.Copied;
             }),
             new Rule(@"you may choose (?:a )?new targets? for (?:the|that|those|each) cop(?:y|ies)", (p, m) =>
             {

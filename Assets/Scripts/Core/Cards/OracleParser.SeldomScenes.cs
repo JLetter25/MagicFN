@@ -182,6 +182,7 @@ namespace Commander.Core.Cards
         private Effect ParseMayLet(PlayerSet who, bool isAny, string what, Effect then, Effect otherwise)
         {
             var before = _scope.ThatPlayer;
+            var question = WithNames(Regex.Replace(PutAsQuestion(who, AskedOf(what)), @" to them\?$", " to you?", Options));
             _scope.ThatPlayer = PlayerSet.Deciding;
             var (hurts, lets) = (HurtsThem.Match(what), LetsYou.Match(what));
             Effect yes = null;
@@ -191,7 +192,6 @@ namespace Commander.Core.Cards
             else cost = ParseCost(Regex.Replace(Regex.Replace(what, " of their choice$", "", Options), "^(sacrifice|discard|pay)s ", "$1 ", Options));
             _scope.ThatPlayer = before;
             if (yes == null && (cost == null || cost.HasX)) return null;
-            var question = Regex.Replace(AskWhether(who, AskedOf(what)), @" to them\?$", " to you?", Options);
             return new Script(c => SeldomScripts.LetThem(c, who, isAny, isAny && lets.Success, question, yes, cost, then, otherwise));
         }
 

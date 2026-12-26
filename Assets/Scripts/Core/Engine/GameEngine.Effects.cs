@@ -660,10 +660,12 @@ namespace Commander.Core.Engine
             EnterStep(TurnStep.Cleanup);
         }
 
-        void IGameEffects.AddExtraTurn(int playerId)
+        ExtraTurn IGameEffects.AddExtraTurn(int playerId)
         {
-            State.MutableExtraTurns.Add(playerId);
+            var turn = new ExtraTurn(playerId);
+            State.MutableExtraTurns.Add(turn);
             WriteLog($"{State.GetPlayer(playerId).Name} takes an extra turn after this one.");
+            return turn;
         }
 
         void IGameEffects.ControlNextTurn(int playerId, TurnControl control)

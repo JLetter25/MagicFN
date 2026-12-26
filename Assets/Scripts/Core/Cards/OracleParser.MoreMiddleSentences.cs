@@ -198,7 +198,7 @@ namespace Commander.Core.Cards
             new Rule("you may have (?<who>[^,.]+? you control) (?<does>(?:become|get|gain) .+)", (p, m) =>
             {
                 var does = p.ParseSentence($"{m.Groups["who"].Value} {m.Groups["does"].Value}");
-                return does == null ? null : new OptionalMay($"Have {m.Groups["who"].Value} {m.Groups["does"].Value}?", does);
+                return does == null ? null : new OptionalMay(PutAsQuestion(PlayerSet.You, m.Value.Substring("you may ".Length)), does);
             }),
             new Rule("defending player loses (?<n>#) life for each card they own in exile with an? (?<type>[a-z]+) counter on it", (p, m) =>
             {
@@ -426,7 +426,7 @@ namespace Commander.Core.Cards
                 var filter = p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "cards$", "card", Options));
                 if (filter == null) return null;
                 var search = new SearchForAmount(filter, p._scope.ThatMuch ?? Amount.ThatMany, ZoneType.Battlefield, m.Groups["tapped"].Success);
-                return m.Groups["may"].Success ? new OptionalMay("Search your library?", search) : (Effect)search;
+                return m.Groups["may"].Success ? new OptionalMay(p.AskWhether(PlayerSet.You, m.Value.Substring("you may ".Length)), search) : (Effect)search;
             }),
             new Rule("each player searches their library for up to X (?<what>[a-z ]+? cards), puts them onto the battlefield(?<tapped> tapped)?, then shuffles", (p, m) =>
             {
@@ -536,7 +536,7 @@ namespace Commander.Core.Cards
                 var then = cost == null && !isHalf ? null : p.ParseSentence(m.Groups["then"].Value);
                 if (then == null) return null;
                 var who = m.Groups["who"].Value == "opponent" ? PlayerSet.Opponents : PlayerSet.Everyone;
-                var question = AskWhether(who, text);
+                var question = p.AskWhether(who, text);
                 return p.Then(m, new Script(c => MiddleScripts.AskWhoPays(c, who, cost, question, then)));
             }),
             new Rule(@"(?<pump>~ gets \+1/\+0 until end of turn)\. When its power becomes (?<n>\d+) this way, (?<then>.+)", (p, m) =>
@@ -550,7 +550,7 @@ namespace Commander.Core.Cards
             {
                 if (!p._scope.IsAboutCastSpell) return null;
                 var copy = new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = c => c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield ? c.Source : null };
-                return m.Groups["may"].Success ? (Effect)new OptionalMay("Copy that spell?", copy) : copy;
+                return m.Groups["may"].Success ? MayCopy(copy) : copy;
             }),
             new Rule(@"(?<before>.+? )?When(?:ever)? that creature (?<event>deals combat damage(?: to a player)?|deals damage|is dealt damage|attacks|dies) this turn, (?<then>.+)", (p, m) =>
             {
@@ -658,7 +658,8 @@ namespace Commander.Core.Cards
             new Rule(@"You may have that player gain control of (?<cards>equipped creature|~) until end of turn\. If you do, untap it\.", (p, m) =>
             {
                 var (who, cards) = (p._scope.ThatPlayer, p.ParseCards(m.Groups["cards"].Value));
-                return who == null || cards == null ? null : new Conditional(new Condition("there is something to give", c => cards.Find(c).Count > 0), new OptionalMay("Let that player control it until end of turn?", new Act(c =>
+                return who == null || cards == null ? null : new Conditional(new Condition("there is something to give", c => cards.Find(c).Count > 0), new OptionalMay(
+                    new Question("Have <0> gain control of <1> until end of turn?", ("that player", (c, _) => NameOne(who, c)), ("it", (c, _) => NameAll(cards, c))), new Act(c =>
                 {
                     var (player, those) = (who.Find(c).FirstOrDefault(), cards.Find(c).ToList());
                     if (player == null || those.Count == 0) return;
@@ -811,7 +812,7 @@ namespace Commander.Core.Cards
             {
                 if (!(p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "^an? ", "")) is CardFilter filter)) return null;
                 var search = new SearchLibraryAndGraveyard(filter, ZoneType.Battlefield);
-                return m.Groups["may"].Success ? new OptionalMay("Search for " + m.Groups["what"].Value + "?", search) : (Effect)search;
+                return m.Groups["may"].Success ? new OptionalMay($"Search your library and/or graveyard for {m.Groups["what"].Value}, and put it onto the battlefield?", search) : (Effect)search;
             }),
             new Rule(@"Return up to (?<n>[a-z]+) target (?<what>[a-z]+ cards) with different names from your graveyard to the battlefield\.", (p, m) =>
             {

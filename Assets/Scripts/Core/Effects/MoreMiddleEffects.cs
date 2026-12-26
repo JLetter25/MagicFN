@@ -145,13 +145,13 @@ namespace Commander.Core.Effects
         /// follows happens only once, however many do it.
         /// </summary>
         /// <param name="cost">What it costs, or null for half of the player's life.</param>
-        public static IEnumerable<ChoiceRequest> AskWhoPays(EffectContext c, PlayerSet who, Cost cost, string question, Effect then)
+        public static IEnumerable<ChoiceRequest> AskWhoPays(EffectContext c, PlayerSet who, Cost cost, Question question, Effect then)
         {
             var (players, payments) = (who.Find(c).ToList(), new List<Outcome>());
             foreach (var player in players)
             {
                 var payment = new Outcome { IsHeld = players.Count > 1 };
-                foreach (var request in c.Game.Pay(player.PlayerId, cost?.For(c) ?? new Cost { Life = (player.Life + 1) / 2 }, c.FillIn(question), c.Source, payment)) yield return request;
+                foreach (var request in c.Game.Pay(player.PlayerId, cost?.For(c) ?? new Cost { Life = (player.Life + 1) / 2 }, question.For(c, player), c.Source, payment)) yield return request;
                 if (payment.IsSuccess) payments.Add(payment);
             }
             c.Game.PayTogether(payments);

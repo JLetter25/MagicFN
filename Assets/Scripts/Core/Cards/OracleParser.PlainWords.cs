@@ -239,6 +239,7 @@ namespace Commander.Core.Cards
             if (!match.Success) return null;
             var isMay = match.Groups["may"].Success;
             var first = match.Groups["first"].Value;
+            var question = AskWhether(PlayerSet.You, first);
             // "You may sacrifice it" can be about another creature than this one, which no cost can say.
             var isAboutAnother = isMay && Regex.IsMatch(first, @"\b(?:it|that creature)$", Options) && _scope.It?.Text != CardSet.Source.Text;
             var cost = isMay && !isAboutAnother ? ParseCost(first) : null;
@@ -249,8 +250,8 @@ namespace Commander.Core.Cards
             var modes = ParseModesOfAnother(UpperFirst(match.Groups["modes"].Value), _scope.Targets.Count > 0, out var number);
             if (modes == null) return null;
             var then = new WhenYouDo("When you do, " + match.Groups["modes"].Value, modes) { Number = number };
-            if (isAboutAnother) return new OptionalMay(UpperFirst(first) + "?", new Script(c => PlainScripts.IfMoved(c, does, then)));
-            return !isMay ? WhenDone(does, then) : new OptionalMay(UpperFirst(first) + "?", WhenDone(does, then)) { Cost = cost };
+            if (isAboutAnother) return new OptionalMay(question, new Script(c => PlainScripts.IfMoved(c, does, then)));
+            return !isMay ? WhenDone(does, then) : new OptionalMay(question, WhenDone(does, then)) { Cost = cost };
         }
 
         /// <summary>The modes of an ability that triggers later. Its targets are its own.</summary>
@@ -344,7 +345,7 @@ namespace Commander.Core.Cards
                     var (what, to) = (aura.Find(c).FirstOrDefault(), CardSet.Selected.Find(c).FirstOrDefault());
                     if (what != null && to != null) c.Game.Attach(what.InstanceId, to.InstanceId);
                 });
-                return text.StartsWith("you may", StringComparison.OrdinalIgnoreCase) ? new OptionalMay("Attach it to the token?", attach) : (Effect)attach;
+                return text.StartsWith("you may", StringComparison.OrdinalIgnoreCase) ? new OptionalMay(new Question("Attach <0> to <1>?", ("it", (c, _) => NameAll(aura, c)), ("the token", (c, _) => NameAll(CardSet.Selected, c))), attach) : (Effect)attach;
             }
             return null;
         }

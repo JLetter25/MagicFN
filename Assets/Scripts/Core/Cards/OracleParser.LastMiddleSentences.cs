@@ -40,7 +40,7 @@ namespace Commander.Core.Cards
                 var types = m.Groups["look"].Value.Split(' ').Select(ParseType).ToArray();
                 if (types.Contains(null) || ParseAbilityList(m.Groups["all"].Value) is not CardBehavior abilities) return null;
                 var change = new Modification { Name = m.Groups["name"].Value, ReplacesTypes = true, AddTypes = types, RemovesAbilities = true, Abilities = abilities };
-                return new OptionalMay($"Have it become {m.Groups["name"].Value}?", new Act(c =>
+                return new OptionalMay($"Have ~ become {m.Groups["name"].Value}?", new Act(c =>
                 {
                     if (c.IsSourceStillThere) c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, change, Duration.Permanent, c.ControllerId));
                 }) { Needs = c => c.IsSourceStillThere });

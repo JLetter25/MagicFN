@@ -117,7 +117,7 @@ namespace Commander.Core.Cards
                 return target == null || !(p.ParsePermanents(m.Groups["who"].Value) is CardFilter who) ? null : new Act(c => LastMiddleSingles.NextEnterAsCopies(c, target, who)) { Needs = c => target.Find(c).Any() };
             }),
             new Rule(@"You may search your library for exactly two cards(?<other> not named ~)? that have different names\. If you do, reveal those cards\. An opponent chooses one of them\. Put the chosen card into your hand and the other into your graveyard, then shuffle\.", (p, m) =>
-                new OptionalMay("Search your library?", new Script(c => LastMiddleSingles.FindTwoAndKeepOne(c, m.Groups["other"].Success)) { Needs = c => Searching.IsPossible(c, c.Controller) })),
+                new OptionalMay("Search your library for two cards, one of them for your hand and one for your graveyard?", new Script(c => LastMiddleSingles.FindTwoAndKeepOne(c, m.Groups["other"].Success)) { Needs = c => Searching.IsPossible(c, c.Controller) })),
         };
     }
 }

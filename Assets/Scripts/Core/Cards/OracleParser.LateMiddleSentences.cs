@@ -65,8 +65,9 @@ namespace Commander.Core.Cards
             new Rule(@"(?<who>that creature's controller|its controller) may have ~ deal (?<then>\d+ damage to [^.]+)", (p, m) =>
             {
                 var card = p._scope.That ?? p._scope.It;
+                var question = p.AskWhether(PlayerSet.You, $"have ~ deal {m.Groups["then"].Value}");
                 var then = card == null ? null : p.ParseSentence("~ deals " + m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay($"Have ~ deal {m.Groups["then"].Value}?", then) { Who = PlayerSet.ControllerOf(card) };
+                return then == null ? null : new OptionalMay(question, then) { Who = PlayerSet.ControllerOf(card) };
             }),
             new Rule(@"~ deals (?<n>\d+|X) damage to up to one (?<to>target player or planeswalker|target creature)", (p, m) =>
             {
@@ -135,8 +136,9 @@ namespace Commander.Core.Cards
                 return new ChangeRules(isFlash ? new[] { new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.CastAsThoughFlash) { Player = Side.You, Cards = spells, IsOnlyNext = true } } }
                     : new RuleChange(RuleType.PlayFromZone) { Player = Side.You, ForSpells = true, IsFree = true, Cards = spells, IsOnlyNext = true }.ForEveryZone().Select(rule => new StaticAbility(m.Value) { Rule = rule }).ToArray(), Duration.EndOfTurn);
             }),
-            new Rule("destroy (?<cards>target [^.]+?) unless its controller has ~ deal damage to them equal to (?:his|her|its) power", (p, m) => p.On(m, cards => new AskPlayer(PlayerSet.ControllerOf(cards), "Take the damage, or let {0} be destroyed?",
-                new DealDamage(Amount.PowerOf(CardSet.Source), null, PlayerSet.ControllerOf(cards)), new DestroyPermanent(cards)) { About = cards, Answers = ("Take the damage", "Let it be destroyed") })),
+            new Rule("destroy (?<cards>target [^.]+?) unless its controller has ~ deal damage to them equal to (?:his|her|its) power", (p, m) => p.On(m, cards => new AskPlayer(PlayerSet.ControllerOf(cards),
+                new Question("Take <0> damage, or let <1> be destroyed?", ("the", (c, _) => Amount.PowerOf(CardSet.Source).Evaluate(c).ToString()), ("it", (c, _) => NameAll(cards, c))),
+                new DealDamage(Amount.PowerOf(CardSet.Source), null, PlayerSet.ControllerOf(cards)), new DestroyPermanent(cards)) { Answers = ("Take the damage", "Let it be destroyed") })),
             new Rule("each opponent dealt combat damage this game by a creature named (?<name>[^.]+?) loses life equal to the amount of life you gained this turn", (p, m) =>
             {
                 var name = m.Groups["name"].Value == "~" ? p._name : m.Groups["name"].Value;
@@ -240,7 +242,7 @@ namespace Commander.Core.Cards
                 return new Script(c => LateMiddleScripts.CopySpells(c, first));
             }),
             new Rule(@"You may draw cards equal to (?<x>[^.]+)\. If you do, discard that many cards\.(?<rest>.*)", (p, m) => p.ParseExpression(m.Groups["x"].Value) is Amount count
-                ? p.Then(m, new OptionalMay("Draw cards and discard as many?", new Sequence(new DrawCards(PlayerSet.You, count), new DiscardCards(PlayerSet.You, count)))) : null),
+                ? p.Then(m, new OptionalMay(new Question("Draw <0> and then discard as many?", ("cards", (c, _) => Wording.Count(count.Evaluate(c), "card"))), new Sequence(new DrawCards(PlayerSet.You, count), new DiscardCards(PlayerSet.You, count)))) : null),
             new Rule(@"You may (?<first>[^.]+)\. If you don't, (?<then>[^.]+)\.(?<rest>.*)", (p, m) =>
             {
                 var first = p.ParseSentence("you may " + m.Groups["first"].Value) ?? (m.Groups["first"].Value == "cast it" && p._scope.It != null ? new CastNow(p._scope.It) { IsFree = false } : null);

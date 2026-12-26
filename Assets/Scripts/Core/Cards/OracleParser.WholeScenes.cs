@@ -308,7 +308,7 @@ namespace Commander.Core.Cards
                     Where = (card, c) => (card.IsAura || card.IsEquipment) && card.AttachedToId is int id && c.State.GetCard(id) is CardInstance host && host.IsCreature && host.ControllerId == c.ControllerId
                 }));
                 p._scope.Targets.Add(TargetSpec.YourCreature);
-                return new OptionalMay("Attach it to the other creature?", new Act(c =>
+                return new OptionalMay("Attach target Aura or Equipment attached to a creature you control to target creature you control?", new Act(c =>
                 {
                     var (card, host) = (CardSet.Target(first).Find(c).FirstOrDefault(), CardSet.Target(first + 1).Find(c).FirstOrDefault());
                     if (card != null && host != null && SceneScripts.CanBeAttached(card, host, c)) c.Game.Attach(card.InstanceId, host.InstanceId);

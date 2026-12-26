@@ -59,7 +59,7 @@ namespace Commander.Core.Effects
         /// <param name="isAny">For "if a player does": what follows happens once, and not for each of them.</param>
         /// <param name="isOnce">Whether it can only be done once, so that nobody else is asked after that.</param>
         /// <param name="yes">What happens, or null if it is a cost.</param>
-        public static IEnumerable<ChoiceRequest> LetThem(EffectContext c, PlayerSet who, bool isAny, bool isOnce, string question, Effect yes, Cost cost, Effect then, Effect otherwise)
+        public static IEnumerable<ChoiceRequest> LetThem(EffectContext c, PlayerSet who, bool isAny, bool isOnce, Question question, Effect yes, Cost cost, Effect then, Effect otherwise)
         {
             var before = c.DecidingPlayerId;
             var (doing, payments, players) = (new List<PlayerState>(), new List<Outcome>(), who.Find(c));
@@ -69,14 +69,14 @@ namespace Commander.Core.Effects
                 if (cost != null)
                 {
                     var payment = new Outcome { IsHeld = true };
-                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), c.FillIn(question), c.Source, payment)) yield return request;
+                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), question.For(c, player), c.Source, payment)) yield return request;
                     if (!payment.IsSuccess) continue;
                     payments.Add(payment);
                 }
                 else
                 {
                     // "Take 3 damage?" is easier to answer than "have it deal that much damage to you?".
-                    var words = yes?.DescribeForDeciding(c) is string shorter ? shorter + "?" : c.FillIn(question);
+                    var words = yes?.DescribeForDeciding(c) is string shorter ? shorter + "?" : question.For(c, player);
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: {words}", c.Source.InstanceId);
                     yield return ask;
                     if (players.Count > 1) c.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {c.Source.Name}.");

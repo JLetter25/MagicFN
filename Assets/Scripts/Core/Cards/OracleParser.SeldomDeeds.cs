@@ -149,8 +149,9 @@ namespace Commander.Core.Cards
             new Rule(@"you may reveal (?:it|that card) and (?<then>.+)", (p, m) =>
             {
                 var card = p._scope.It ?? p._scope.That;
+                var question = p.AskWhether(PlayerSet.You, m.Value.Substring("you may ".Length));
                 var then = card == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay(m.Value.Substring("you may ".Length) + "?", new Sequence(new Act(c => c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", card.Find(c).Select(o => o.Name))}.")), then));
+                return then == null ? null : new OptionalMay(question, new Sequence(new Act(c => c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", card.Find(c).Select(o => o.Name))}.")), then));
             }),
             new Rule(@"(?<does>.+?) unless its controller pays \{X\}\{X\}", (p, m) =>
             {

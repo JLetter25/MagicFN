@@ -83,6 +83,7 @@ namespace Commander.Core.Engine
             }
             used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
             if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
+            if (ability.CostsLessForTwo is (CardFilter two, int lessForTwo)) used.AddReductionForTwo(target => two.Matches(target, used.Context), lessForTwo);
             foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip) && r.Ability.Rule.OnlyAbilities?.Invoke(ability) != false))
             {
                 if (rule.Ability.Rule.IfTarget is CardFilter target)
@@ -256,6 +257,9 @@ namespace Commander.Core.Engine
         private int ExtraGeneric => _extraGeneric - TargetReduction - (Option?.LessEachTime ?? 0) * TimesPaid;
         private int _extraGeneric;
 
+        /// <summary>See <see cref="ForPayment"/>.</summary>
+        private IReadOnlyCollection<int> _taken = Array.Empty<int>();
+
         /// <summary>For reductions that "can't reduce the mana in that cost to less than one mana".</summary>
         private bool _leavesOneMana;
 
@@ -397,7 +401,17 @@ namespace Commander.Core.Engine
             if (FindCostProblem() is string problem) return problem;
             if (Option?.LessEachTime > 0 ? !GetPossibleTimes().Any() : !GetPhyrexianChoices(0).Any()) return DescribeMissingMana(name);
             if (!HasX && !AllowsX(0)) return $"You can't cast {name} with that mana value now.";
-            return Context.IsXOpen && (NeedsFittingX || !AllowsX(0)) && !GetPossibleX().Any() ? $"No X that you can pay fits for {name}." : null;
+            return Context.IsXOpen && !HasFittingX() ? $"No X that you can pay fits for {name}." : null;
+        }
+
+        private bool HasFittingX()
+        {
+            // What there is no choice about is known before it is announced.
+            var chosen = Modes;
+            if (Modes.Count == 0) Modes = ActionRules.GetImpliedModes(Ability, Modes) ?? Modes;
+            var fits = (!NeedsFittingX && AllowsX(0)) || GetPossibleX().Any();
+            Modes = chosen;
+            return fits;
         }
 
         private string DescribeMissingMana(string name)
@@ -460,7 +474,7 @@ namespace Commander.Core.Engine
                 case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && (!cost.HasDifferentNames || CardNames.IsNew(c, CostCards.Select(o => State.GetCard(o.CardId)))) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) &&
                     (IsOnlyPayment || !ActionRules.IsBarredAsCost(State, c)) && cost.Sacrifice.Matches(c, Context));
                 case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && LeavesOther(cost, c) && cost.Discard?.Matches(c, Context) != false);
-                case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Exile.Matches(c, Context));
+                case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && cost.Exile.Matches(c, Context));
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));
                 case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
                 case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && cost.PermanentExile.Matches(c, Context));
@@ -628,7 +642,7 @@ namespace Commander.Core.Engine
             limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => FindCostCounters(c).Sum(n => n.Count)));
             limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => Player.GetCounters(CounterType.Energy)));
             limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => Card.GetCounters(c.RemovesCounterType)));
-            limits.AddRange(Costs.Where(c => c.IsOfValueX).Select(c => GetCostOptions(c, c.Sacrifice == null ? CostKind.Discard : CostKind.Sacrifice).Select(o => o.ManaValue).DefaultIfEmpty(0).Max()));
+            limits.AddRange(Costs.Where(c => c.IsOfValueX).Select(c => GetCostOptions(c, c.Sacrifice != null ? CostKind.Sacrifice : c.Exile != null ? CostKind.Exile : CostKind.Discard).Select(o => o.ManaValue).DefaultIfEmpty(0).Max()));
             limits.AddRange(Costs.Where(c => c.IsOfPowerX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Select(o => o.Power).DefaultIfEmpty(0).Max()));
             limits.AddRange(Costs.Where(c => c.Gathering?.IsOfTotalX == true).Select(c => FindToGather(c).Sum(o => o.ManaValue)));
             if (limits.Count > 0 && Mana.XCount == 0) return limits.Min();

@@ -129,7 +129,12 @@ namespace Commander.Core.Cards
             new Rule(@"(?<a>[^\n]+)\. If (?<if>[^,.]+), (?:(?<early>instead )(?<b>.+)|(?<b>[^.]+?) instead)\.", (p, m) => p.OneOrOther(m.Groups["a"].Value + ".", m.Groups["if"].Value, m.Groups["b"].Value + ".")),
             new Rule(@"(?<a>[^\n]+)\. (?<b>[^.]+?) instead if (?<if>[^.]+)\.", (p, m) => p.OneOrOther(m.Groups["a"].Value + ".", m.Groups["if"].Value, m.Groups["b"].Value + ".")),
             new Rule(@"Each (?<what>[a-z ]+?) card in your graveyard gains flashback until end of turn\. The flashback cost is equal to (?:its|that card's) mana cost\.", (p, m) =>
-                p.CreateGraveyardRule(m, null, exiles: true) is RuleChange rule ? new ChangeRules(new[] { new StaticAbility(m.Value) { Rule = rule } }, Duration.EndOfTurn) : null),
+            {
+                var noun = p.ParseNoun(m.Groups["what"].Value + " card");
+                if (noun == null || !noun.IsCard || noun.HasZone) return null;
+                // Only the ones that are there now (611.2c).
+                return new AllowPlaying(new CardSet("the cards in your graveyard", c => c.Controller.Graveyard.Where(o => noun.Filter.Matches(o, c))), Duration.EndOfTurn) { OnlySpells = true, ExilesAfterwards = true };
+            }),
             new Rule(@"~ deals X damage to each of up to (?<n>two|three) targets\.", (p, m) =>
             {
                 p._scope.UsesX = true;
@@ -317,7 +322,7 @@ namespace Commander.Core.Cards
                 var filter = ParsePermanents(match.Groups["what"].Value);
                 if (filter == null) return null;
                 var who = AddPlayerTarget(match.Groups["who"].Value.Equals("player", StringComparison.OrdinalIgnoreCase) ? TargetSpec.Player : TargetSpec.Opponent);
-                return _scope.Mention(new CardSet(text, c => who.Find(c).SelectMany(o => o.Battlefield.Where(card => filter.Matches(card, c))).ToList()));
+                return _scope.Mention(CardSet.All(new CardFilter(Regex.Replace(text, "^(?:each|all) ", "", Options)) { Where = (card, c) => filter.Matches(card, c) && who.Find(c).Any(o => o.PlayerId == card.ControllerId) }));
             }
             return null;
         }
@@ -363,7 +368,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^it escaped$", Options)) return new Condition(text, c => c.Remember(c.Source).CastingOption == "Escape");
             if (Regex.IsMatch(text, "^it had no counters on it$", Options)) return new Condition(text, c => c.Trigger?.Snapshot != null && c.Trigger.Snapshot.Counters.Values.Sum() == 0);
             if (Regex.IsMatch(text, "^its toughness was less than 1$", Options)) return new Condition(text, c => c.Trigger?.Snapshot?.Toughness < 1);
-            if (Regex.IsMatch(text, "^it's untapped$", Options)) return new Condition(text, c => !c.Source.IsTapped);
+            if (Regex.IsMatch(text, "^it's untapped$", Options)) return new Condition(text, c => !c.IsSourceTapped);
             var match = Regex.Match(text, "^the discarded card (?<not>wasn't|was) an? (?<type>[a-z]+) card$", Options);
             if (match.Success && ParseType(match.Groups["type"].Value) is string discarded)
             {
@@ -381,7 +386,7 @@ namespace Commander.Core.Cards
             {
                 var (n, type) = (ParseWord(match.Groups["n"].Value.ToLowerInvariant()), match.Groups["type"].Value);
                 var isFewer = match.Groups["limit"].Value.StartsWith("fewer", StringComparison.OrdinalIgnoreCase);
-                return n < 1 ? null : new Condition(text, c => c.Source.GetCounters(type) >= n != isFewer);
+                return n < 1 ? null : new Condition(text, c => c.CountOnSource(type) >= n != isFewer);
             }
             match = Regex.Match(text, @"^(?:you have at least (?<n>\d+) life more than your starting life total|your life total is (?<greater>greater than(?<or> or equal to)?) your starting life total)$", Options);
             if (match.Success)

@@ -247,7 +247,17 @@ namespace Commander.Core.Engine
         /// <param name="controllerId">Who gets the copy.</param>
         /// <param name="mayChooseTargets">For "You may choose new targets for the copy."</param>
         /// <param name="changes">What is different about the copy, or null.</param>
-        IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null);
+        /// <param name="onlyTarget">
+        /// For a copy that is made for one player or object: all of its targets become this one. When that is not legal for each of them,
+        /// there is no copy (707.10d, 707.10e).
+        /// </param>
+        IEnumerable<ChoiceRequest> CopyStackItem(StackItem original, int controllerId, bool mayChooseTargets, CopyChanges changes = null, GameTarget? onlyTarget = null);
+
+        /// <summary>Whether a player or object is legal for each target that a spell or ability has.</summary>
+        /// <param name="item">The spell or ability.</param>
+        /// <param name="controllerId">Who would control it, or a copy of it.</param>
+        /// <param name="target">What it would be about.</param>
+        bool CouldOnlyTarget(StackItem item, int controllerId, GameTarget target);
 
         /// <summary>For "You may choose new targets for target spell."</summary>
         IEnumerable<ChoiceRequest> ChooseNewTargets(StackItem item, int playerId, bool mustChange = false);
@@ -316,7 +326,7 @@ namespace Commander.Core.Engine
 
         /// <summary>Puts the counters on it and makes it monstrous, unless it is already.</summary>
         void BecomeMonstrous(int cardId, int counters);
-        void Saddle(int cardId, IReadOnlyList<int> by);
+        void Saddle(int cardId, IReadOnlyList<(int CardId, int ZoneChanges)> by);
 
         /// <summary>Makes it day or night. Permanents with daybound and nightbound turn over.</summary>
         void SetNight(bool isNight);
@@ -327,8 +337,17 @@ namespace Commander.Core.Engine
         /// </summary>
         IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome);
 
+        /// <summary>The same with several costs, of which the player pays one or none.</summary>
+        /// <param name="playerId">Who pays.</param>
+        /// <param name="ways">The costs with their names.</param>
+        /// <param name="note">What is added to the question, such as how often it is asked. It can be empty.</param>
+        /// <param name="refusal">What it says for a player to pay none of them, if there are several.</param>
+        /// <param name="source">What asks for it.</param>
+        /// <param name="outcome">Whether it was paid.</param>
+        IEnumerable<ChoiceRequest> Pay(int playerId, IReadOnlyList<(string Text, Cost Cost)> ways, string note, string refusal, CardInstance source, Outcome outcome);
+
         /// <summary>Pays at the same moment what several players have chosen. See <see cref="Outcome.IsHeld"/>.</summary>
-        void PayTogether(IEnumerable<Outcome> payments);
+        void PayTogether(IReadOnlyCollection<Outcome> payments);
 
         /// <summary>Whether <see cref="Pay"/> would ask the player, because the cost looks payable.</summary>
         bool CouldPay(int playerId, Cost cost, CardInstance source);

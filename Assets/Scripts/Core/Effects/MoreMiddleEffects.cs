@@ -137,19 +137,22 @@ namespace Commander.Core.Effects
             c.LastAmount = count;
         }
 
-        /// <summary>"Any player may ... If a player does, ...": everybody is asked in turn, but it happens only once, however many do it.</summary>
-        public static IEnumerable<ChoiceRequest> AskWhoPays(EffectContext c, PlayerSet who, Func<PlayerState, Cost> findCost, string question, Effect then)
+        /// <summary>
+        /// "Any player may ... If a player does, ...": everybody is asked in turn, and then all who want to do it at the same time (101.4). What
+        /// follows happens only once, however many do it.
+        /// </summary>
+        /// <param name="cost">What it costs, or null for half of the player's life.</param>
+        public static IEnumerable<ChoiceRequest> AskWhoPays(EffectContext c, PlayerSet who, Cost cost, string question, Effect then)
         {
-            var players = who.Find(c).ToList();
-            var isDone = false;
-            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(players.Contains).ToList())
+            var (players, payments) = (who.Find(c).ToList(), new List<Outcome>());
+            foreach (var player in players)
             {
-                var payment = new Outcome();
-                foreach (var request in c.Game.Pay(player.PlayerId, findCost(player), question, c.Source, payment)) yield return request;
-                if (!payment.IsSuccess || isDone) continue;
-                isDone = true;
-                foreach (var request in then.Run(c)) yield return request;
+                var payment = new Outcome { IsHeld = players.Count > 1 };
+                foreach (var request in c.Game.Pay(player.PlayerId, cost?.For(c) ?? new Cost { Life = (player.Life + 1) / 2 }, question, c.Source, payment)) yield return request;
+                if (payment.IsSuccess) payments.Add(payment);
             }
+            c.Game.PayTogether(payments);
+            if (payments.Count > 0) foreach (var request in then.Run(c)) yield return request;
         }
 
         /// <summary>For Combustion Man.</summary>
@@ -195,18 +198,6 @@ namespace Commander.Core.Effects
             foreach (var request in pump.Run(c)) yield return request;
             if (c.Source.Zone != ZoneType.Battlefield || before == power || c.Source.Power != power) yield break;
             foreach (var request in then.Run(c)) yield return request;
-        }
-
-        /// <summary>For Ivy: the copy is about the source of the ability, if that can be its target.</summary>
-        public static IEnumerable<ChoiceRequest> CopyForItself(EffectContext c)
-        {
-            var spell = c.Trigger?.Item;
-            if (spell == null || !c.IsSourceStillThere || c.Source.Zone != ZoneType.Battlefield) yield break;
-            var context = new EffectContext(c.State, c.State.GetCard(spell.SourceCardId), c.ControllerId, spell.SourceSnapshot) { AnnouncedX = spell.X };
-            var indexes = Enumerable.Range(0, Math.Min(spell.Targets.Count, spell.TargetSpecs.Count)).Where(i => !spell.Targets[i].IsNone).ToList();
-            if (indexes.Count == 0 || indexes.Any(i => Targeting.GetError(spell.TargetSpecs[i], GameTarget.Card(c.Source.InstanceId), context) != null)) yield break;
-            foreach (var request in c.Game.CopyStackItem(spell, c.ControllerId, false)) yield return request;
-            c.Game.ChangeTarget(c.State.Stack[c.State.Stack.Count - 1], GameTarget.Card(c.Source.InstanceId));
         }
 
         /// <summary>For Espers to Magicite.</summary>

@@ -111,7 +111,10 @@ namespace Commander.Core.Cards
                     .Select(o => c.State.TryGetCard(o.Card.CardId, out var card) ? card : null).Where(o => o != null));
                 p._scope.Mention(moved);
                 p._scope.ThatMuch = Amount.ThatMany;
-                var then = p.ParseWhenYouDo(m.Groups["then"].Value, moved);
+                // "Put X counters on target creature, where X is that card's mana value": the card, and not the target that was named after it.
+                p._scope.Chosen = moved;
+                var text = Regex.Replace(m.Groups["then"].Value, @"(\btarget (?:creature|planeswalker|permanent|artifact|player|opponent)\b[^.]*? )that card(?='s| *\.|,)", "$1the chosen card", Options);
+                var then = p.ParseWhenYouDo(text, moved);
                 return then == null ? null : new Sequence(first, new Script(c =>
                 {
                     var found = moved.Find(c);

@@ -147,7 +147,7 @@ namespace Commander.Core.Cards
             }
             match = MoreBeginning.Match(text);
             // The upkeep and draw steps follow by themselves.
-            return match.Success ? new AddPhases(TurnStep.Untap) : null;
+            return match.Success ? new AddPhases("", TurnStep.Untap) : null;
         }
 
         /// <summary>Whether everybody has a number of their own, as in "mills cards equal to the number of cards in their hand".</summary>

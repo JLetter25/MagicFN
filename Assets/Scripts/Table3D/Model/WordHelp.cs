@@ -190,6 +190,7 @@ namespace Commander.Table3D
             ("Unearth", "Comes back from the graveyard for one turn, and is exiled after that."),
             ("Encore", "Exile it from your graveyard, and a copy attacks each opponent this turn."),
             ("Embalm", "Exile it from your graveyard to get a copy that is a white Zombie."),
+            ("Scavenge", "Exile it from your graveyard to put +1/+1 counters on a creature, as many as its power."),
             ("Eternalize", "Exile it from your graveyard to get a copy that is a black 4/4 Zombie."),
             ("Freerunning", "Can be cast for this cost after an Assassin or a commander of yours dealt combat damage to a player this turn."),
             ("Sneak", "Can be cast while creatures block, for this cost and an attacker that was not blocked, which goes back to your hand."),

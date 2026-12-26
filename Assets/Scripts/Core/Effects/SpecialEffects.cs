@@ -59,9 +59,6 @@ namespace Commander.Core.Effects
         private readonly (string Text, Cost Cost)[] _ways;
         private readonly Effect _otherwise;
 
-        /// <summary>For "for each blight counter on it, ...": how often each of them chooses. Nothing can be chosen twice.</summary>
-        internal Amount Times { get; set; }
-
         /// <param name="who">The players who decide.</param>
         /// <param name="ways">What they can do instead.</param>
         /// <param name="otherwise">What happens if they do not, with them as <see cref="PlayerSet.Deciding"/>.</param>
@@ -72,24 +69,23 @@ namespace Commander.Core.Effects
             _otherwise = otherwise;
         }
 
+        /// <summary>For "for each blight counter on it, each opponent ...": how often each of them chooses. Nothing can be chosen twice.</summary>
+        internal Amount Times { get; set; } = 1;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var (before, times) = (context.DecidingPlayerId, Times?.Evaluate(context) ?? 1);
+            var (before, times, players) = (context.DecidingPlayerId, Times.Evaluate(context), _who.Find(context).ToList());
             var (payments, refused) = (new List<Outcome>(), new List<(PlayerState Player, int Times)>());
-            foreach (var player in _who.Find(context))
+            foreach (var player in players)
             {
                 context.DecidingPlayerId = player.PlayerId;
-                var chosen = new List<int>();
-                var often = 0;
-                for (var i = 0; i < times; i++)
+                var ways = _ways.Select(w => (w.Text, w.Cost.For(context))).ToList();
+                var refusal = _otherwise.DescribeForDeciding(context) ?? (ways.Count == 2 ? "Neither" : "None of these");
+                var (chosen, often) = (new List<int>(), 0);
+                for (var i = 1; i <= times; i++)
                 {
-                    var payment = new Outcome { IsHeld = true, Chosen = chosen };
-                    foreach (var (text, cost) in _ways)
-                    {
-                        var question = times > 1 ? $"{text}? ({i + 1} of {times})" : text + "?";
-                        foreach (var request in context.Game.Pay(player.PlayerId, cost.For(context), question, context.Source, payment)) yield return request;
-                        if (payment.IsSuccess) break;
-                    }
+                    var payment = new Outcome { IsHeld = players.Count > 1 || times > 1, Chosen = chosen };
+                    foreach (var request in context.Game.Pay(player.PlayerId, ways, times > 1 ? $" ({i} of {times})" : "", refusal, context.Source, payment)) yield return request;
                     if (payment.IsSuccess) payments.Add(payment);
                     else often++;
                 }

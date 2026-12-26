@@ -261,7 +261,10 @@ namespace Commander.Core.Cards
             }
             else if (match.Groups["tossed"].Success)
             {
-                conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.Discards && e.Card == card && e.PlayerId == c.ControllerId) && c.State.History.Last(e => e.Type == TriggerType.PutIntoGraveyard && e.Card == card).CameFrom == ZoneType.Hand);
+                // With madness it was in exile in between, and can still be found (400.7k).
+                conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.Discards && e.Card == card && e.PlayerId == c.ControllerId) &&
+                    c.State.History.LastOrDefault(e => e.Type == TriggerType.PutIntoGraveyard && e.Card == card)?.CameFrom is ZoneType from &&
+                    (from == ZoneType.Hand || (from == ZoneType.Exile && card.Face.Behavior.Madness != null)));
             }
             else conditions.Add((card, _) => card.Effective.Colors.Count > 0);
             text = match.Groups["noun"].Value;

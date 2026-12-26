@@ -304,7 +304,7 @@ namespace Commander.Core.Cards
                 // What it is on the battlefield counts, which may be more than what is printed on it.
                 return new Condition(text, c => moved(c).Any(s => c.State.GetCard(s.CardId) is var card && card.Zone == ZoneType.Battlefield ? filter.Matches(card, c) : filter.MatchesSnapshot(s, c)));
             }
-            return HasAnyCounters.IsMatch(text) ? new Condition(text, c => c.Source.Counters.Any(n => n.Value > 0)) : null;
+            return HasAnyCounters.IsMatch(text) ? new Condition(text, c => c.SourceCounters.Any(n => n.Value > 0)) : null;
         }
 
         private static readonly Regex DiedThisTurn = new Regex(@"^(?<rest>.+ graveyard) that (?:was|were) put there from the battlefield this turn$", Options);

@@ -133,6 +133,7 @@ namespace Commander.Core.Effects
         }
 
         internal override bool IsForGroup => _who.IsDeciding;
+        internal override string DescribeForDeciding(EffectContext context) => _who.IsDeciding ? $"Lose {Math.Max(0, _amount.Evaluate(context))} life" : null;
 
         protected override void Apply(EffectContext context)
         {
@@ -165,6 +166,8 @@ namespace Commander.Core.Effects
 
         /// <summary>What deals the damage. Normally the card itself.</summary>
         public CardSet From { get; internal set; }
+
+        internal override string DescribeForDeciding(EffectContext context) => _players?.Text == PlayerSet.Deciding.Text && _cards == null ? $"Take {Math.Max(0, _amount.Evaluate(context))} damage" : null;
 
         /// <summary>For "Excess damage is dealt to that creature's controller instead."</summary>
         internal bool SpillsOver { get; set; }
@@ -330,16 +333,12 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             // Found first, because it may be the controller of the card that was selected before.
-            var who = Who.Find(context).ToList();
+            var players = Who.Find(context).Select(p => (Player: p, Searcher: IsByYou ? context.Controller : p)).ToList();
+            var searches = players.Where(p => Searching.IsPossible(context, p.Searcher)).Select(p => (p.Player, p.Searcher, Found: new List<CardInstance>())).ToList();
             context.Selected.Clear();
             // Several players choose one after the other, and then all of it happens at the same time (701.23i and 101.4).
-            var searches = new List<(PlayerState Searcher, PlayerState Library, List<CardInstance> Found)>();
-            foreach (var player in who)
+            foreach (var (player, searcher, found) in searches)
             {
-                var searcher = IsByYou ? context.Controller : player;
-                if (!Searching.IsPossible(context, searcher)) continue;
-                var found = new List<CardInstance>();
-                searches.Add((searcher, player, found));
                 var most = Math.Min(_destinations.Length, Most?.Invoke(player) ?? _destinations.Length);
                 for (var i = 0; i < most; i++)
                 {
@@ -355,15 +354,15 @@ namespace Commander.Core.Effects
                 }
             }
 
-            foreach (var (searcher, player, found) in searches) Searching.GiveAway(context, searcher, player, found);
+            foreach (var (player, searcher, found) in searches) Searching.GiveAway(context, searcher, player, found);
             var places = searches.SelectMany(s => s.Found.Select((card, i) => (Card: card, To: Instead?.Invoke(card, context) ?? _destinations[i]))).ToList();
             List<int> GoingTo(ZoneType zone) => places.Where(p => p.To == zone).Select(p => p.Card.InstanceId).ToList();
             foreach (var request in context.Game.PutOntoBattlefieldTogether(GoingTo(ZoneType.Battlefield), card => searches.First(s => s.Found.Contains(card)).Searcher.PlayerId, IsTapped)) yield return request;
             foreach (var zone in places.Select(p => p.To).Distinct().Where(z => z != ZoneType.Battlefield && z != ZoneType.Library)) context.Game.MoveCards(GoingTo(zone), zone);
             context.Selected.AddRange(places.Select(p => p.Card.InstanceId));
-            foreach (var (searcher, player, _) in searches) context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
+            foreach (var (player, searcher, _) in searches) context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
             // Whoever may not search shuffles all the same.
-            foreach (var player in who) context.Game.Shuffle(player.PlayerId);
+            foreach (var (player, _) in players) context.Game.Shuffle(player.PlayerId);
             context.Game.MoveCards(GoingTo(ZoneType.Library), ZoneType.Library);
         }
     }

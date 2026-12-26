@@ -333,7 +333,6 @@ namespace Commander.Core.Engine
             State.PendingTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
             State.DelayedTriggers.RemoveAll(t => t.ControllerId == player.PlayerId);
             State.PlayPermissions.RemoveAll(p => p.PlayerId == player.PlayerId);
-            State.RuleEffects.RemoveAll(e => e.ControllerId == player.PlayerId);
             State.MutableExtraTurns.RemoveAll(id => id == player.PlayerId);
             foreach (var other in State.Players) other.TurnControls.RemoveAll(c => c.ControllerId == player.PlayerId);
             State.MutableContinuousEffects.RemoveAll(e => e.NewControllerId == player.PlayerId);

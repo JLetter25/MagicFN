@@ -37,7 +37,6 @@ These situations can come up with cards that count as Full, and the engine then 
 - **Creatures with trample that share a blocker** (510.1e): the damage of one is divided after that of the other, in the order in which they were declared as
   attackers, and not all at once.
 - **Scry and surveil** (701.22, 701.25): you choose the order of the cards that stay on top, but not of those that go to the bottom.
-- **Searches by several players** (701.23i) happen one after another.
 - **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
 - **Mutate** (731.3a): when a merged creature goes to a graveyard or library, you are not asked for the order of its cards.
 - **Very large boards** end the game as a draw, at 2,000 permanents or 2,000 triggers in one turn. This is the loop guard,
@@ -48,7 +47,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | Rule | What | Status | Tests |
 | --- | --- | --- | --- |
 | 101.2 | "Can't" beats "can" | Tested | `StapleCardTests.WrathOfGodSparesOnlyTheIndestructible`, `RulesSpellTests.ASpellThatCannotBeCounteredStillResolves` |
-| 101.4 | Several players choose in turn order, then act together | Tested, except for searches | `RulesInteractionTests.EverybodyChoosesBeforeAnybodyDiscards`, `RulesSpellTests.SacrificesOfAllPlayersHappenTogether` |
+| 101.4, 608.2e | Several players choose in turn order, then act together | Tested | `RulesInteractionTests.EverybodyChoosesBeforeAnybodyDiscards`, `RulesSpellTests.SacrificesOfAllPlayersHappenTogether`, `RulingTests8201To9300.EverybodyDecidesAboutTheTormentBeforeAnythingHappens`, `RulingTests8201To9300.SacrificedCreaturesOfSeveralPlayersSeeEachOther` |
 | 103.4c, 103.5 | 40 life, seven cards | Tested | `RulesPlayerTests.EverybodyStartsWithFortyLifeAndSevenCards` |
 | 103.5, 103.5c | London mulligan. The first one is free with three or more players | Tested | `RulesPlayerTests.TheFirstMulliganIsOnlyFreeWithMoreThanTwoPlayers`, `FullGameTests.TheFirstMulliganIsFreeAndLaterOnesCostACardEach`, `FullGameTests.MulligansEndWhenNoCardsWouldBeLeft` |
 | 103.6 | Actions from the opening hand (Leylines, and cards that you reveal) | Tested | `RealEffectTests.ALeylineStartsOnTheBattlefield`, `SeldomWordsTests.DevourerOfDestinyKeepsOneOfFourCards`, `SeldomWordsTests.ChancellorOfTheAnnexTaxesTheFirstSpellOfAnOpponent` |
@@ -67,6 +66,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 111 | Tokens | Tested | `PermanentTests.TokensHaveAllCharacteristics`, `PermanentTests.AnExiledTokenDoesNotComeBack`, `RulesInteractionTests.ATokenThatLeavesIsNoticedAndThenCeasesToExist` |
 | 114 | Emblems, also with abilities that you activate | Tested | `RealEffectTests.AnEmblemKeepsWorking`, `SeldomSentencesTests.AnEmblemHasItsOwnAbility`, `SeldomSentencesTests.ObNixilisHasAnEmblemThatCostsCreatures` |
 | 115 | Targets | Tested | `TriggerTests.OnlyWhatTheTextAllowsCanBeTargeted`, `RulesSpellTests.TwoTargetsHaveToBeDifferent`, `RulingTests3001To3500.UlvenwaldTrackerNeedsTwoCreatures`, `RulingTests3001To3500.AnotherIsOtherThanTheCardItselfWhenTheFirstTargetIsSomethingElse` |
+| 115.5 | A spell or ability is no target for itself | Tested | `RulingTests8201To9300.RedirectTurnsACounterspellToItself` |
 | 115.7 | Changing targets | Tested | `SpellCopyTests.DeflectingSwatChangesTheTarget`, `RealEffectTests.SpellskiteTakesTheSpell` |
 | 116 | Special actions | Tested | `RulesSpellTests.PlayingALandDoesNotUseTheStack`, `MechanicFamilyTests.ARoomEntersWithTheDoorThatWasCastAndTheOtherOneCanBeUnlocked`, `FaceDownTests.TurningItFaceUpUsesNoStackAndTriggers` |
 | 116.2 | Paying to ignore an effect until the end of the turn | Tested | `SharedWordsTests.LeoninArbiterIsIgnoredOnlyByWhoeverPaidAndOnlyThisTurn` |
@@ -91,7 +91,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 122.1h | Finality counters | Tested | `RulesInteractionTests.ACreatureWithAFinalityCounterIsExiledAndDoesNotDie` |
 | 122.1i, 729 | Rad counters | Tested | `MechanicFamilyTests.RadiationMillsAndCostsLifeForNonlandCards` |
 | 122.1j | Hone counters | Tested | `RulesGapTests.HoneCountersMakeTheEquippedCreatureStronger` |
-| 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves` |
+| 122.2 | Counters are gone when a permanent leaves | Tested | `RulesObjectTests.EffectsDoNotFollowAPermanentThatLeaves`, `RulingTests8201To9300.SkullbriarKeepsItsCounters` |
 | 122.5 | Moving counters | Tested | `StapleGapTests.TheOzolithKeepsCountersAndGivesThemAway`, `StapleGapTests.ResourcefulDefenseMovesAsManyCountersAsYouWant` |
 | 122.6 | Counters that a permanent enters with | Tested | `WhoActsTests.EverythingThatACreatureEntersWithIsCountedOnce`, `RulesObjectTests.CountersThatAPermanentEntersWithAreDoubledToo`, `RulesObjectTests.LoyaltyIsAlsoAddedAsCounters`, `CardInteractionTests.VorinclexHalvesTheCountersThatAnOpponentsPermanentEntersWith`, `CardInteractionTests.WindingConstrictorAddsOneOfEachKindAlsoForPlayers` |
 | 122 | Counters that can't be put on something | Tested | `CardInteractionTests.SolemnityLetsAPersistentCreatureReturnEveryTime`, `CardInteractionTests.DarkDepthsUnderSolemnityWakesUpAtOnce`, `CardInteractionTests.SolemnityDoesNotTouchPlaneswalkers`, `CardInteractionTests.MeliraStopsPoisonAndCountersThatMakeCreaturesSmaller` |
@@ -121,7 +121,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 309, 701.49 | Dungeons and venturing into them | Tested. Baldur's Gate Wilderness, which no card enters, is left out | `DungeonTests.YouChooseADungeonAndThenThePath`, `DungeonTests.TheLastRoomCompletesTheDungeon`, `DungeonTests.EveryRoomOfEveryDungeonIsUnderstood` |
 | 310 | Battles | Tested | `PermanentTests.ABattleCanBeAttackedAndDefeated` |
 | 310.12b | A defeated Siege is cast with its other side up | Tested | `RulesGapTests.ADefeatedSiegeIsCastWithItsOtherSideUp`, `RulesGapTests.TheOtherSideOfASiegeCanBeCountered`, `RulesGapTests.ADefeatedSiegeThatIsNotCastStaysInExile`, `RulesGapTests.TheOtherSideOfASiegeCanBeASorcery` |
-| 400.7 | A card that changes zones is a new object | Tested | `RulesInteractionTests.ATargetThatLeftAndCameBackIsNotTheSameObject`, `TriggerTests.ACreatureThatLeftAndCameBackIsANewTarget`, `RulesCombatTests.APlaneswalkerThatLeftAndCameBackIsNotAttackedAnyMore` |
+| 400.7 | A card that changes zones is a new object | Tested | `RulesInteractionTests.ATargetThatLeftAndCameBackIsNotTheSameObject`, `TriggerTests.ACreatureThatLeftAndCameBackIsANewTarget`, `RulesCombatTests.APlaneswalkerThatLeftAndCameBackIsNotAttackedAnyMore`, `RulingTests8201To9300.ShadowOfTheGraveFindsEveryDiscardedCard` |
 | 406.3 | Cards that are exiled face down | Tested | `RulesReplacementTests.OnlyWhoeverMayPlayAFaceDownCardMayLookAtIt`, `RealZoneTests.NecropotenceHidesTheCardAndGivesItBackLater`, `RealZoneTests.MosswortBridgePlaysTheHiddenCardWithEnoughPower` |
 | 407 | Ante | Left out | |
 
@@ -135,6 +135,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 500.9 | Additional steps, such as a second upkeep | Tested | `PlainWordsTests.ObekaAddsUpkeepStepsAfterCombat`, `PlainWordsTests.TheNinthDoctorAddsOneUpkeepStepBeforeTheDraw`, `WholeSceneTests.ParadoxHazeGivesOneMoreUpkeep`, `RemainingWordsTests.YshtolaRhulAddsOnlyOneEndStep` |
 | 502.3 | Untapping | Tested | `TurnAndPriorityTests.PermanentsUntapOnlyInTheirControllersUntapStep`, `CardInteractionTests.RubiniaKeepsTheCreatureWhileSheStaysTapped` |
 | 502.4 | Nobody can act in the untap step | Tested | `TurnAndPriorityTests.UntapAndCleanupGiveNoPriority`, `RulesInteractionTests.AbilitiesThatTriggerWhileUntappingWaitForTheUpkeep` |
+| 505.1a, 505.1b | The first main phase, and the second one, also when there are additional ones | Tested | `RulingTests8201To9300.SurvivalIsOnlyInTheSecondMainPhase`, `RulingTests8201To9300.WavesOfAggressionAddsPhasesOnlyInAMainPhase` |
 | 506.2, 802 | Attacking several players, and their planeswalkers and battles | Tested | `RulesCombatTests.OneAttackCanSpreadOverSeveralPlayersAndPlaneswalkers`, `RulesCombatTests.YouCannotAttackYourOwnPlaneswalkerOrBlockForSomebodyElse` |
 | 506.3, 508.4, 509.4 | Creatures that enter attacking or blocking | Tested | `RealKeywordTests.MyriadMakesAttackersForTheOtherOpponents`, `RealZoneTests.VoiceOfVictorySacrificesItsWarriors`, `RulesGapTests.BrimazBringsASecondBlocker`, `RulesGapTests.ACreatureThatEntersBlockingNeverBlocked`, `RulesGapTests.ATokenDoesNotBlockWhatIsGone` |
 | 506.4 | What removes a permanent from combat | Tested | `RulesCombatTests.ACreatureThatStopsBeingOneLeavesCombat`, `RulesCombatTests.AnAttackerThatChangesControllerLeavesCombat`, `RulesCombatTests.APlaneswalkerThatChangesControllerIsNotAttackedAnyMore`, `RulesCombatTests.TheControllerOfALostPlaneswalkerStillBlocks` |
@@ -172,6 +173,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 601.2c, 601.2d | Any number of targets | Tested | `AnyNumberTests.CrackleWithPowerHitsMoreThanTenTargets`, `AnyNumberTests.DamageIsDividedAmongNineCreatures`, `AnyNumberTests.AWholeGraveyardIsShuffledIntoTheLibrary` |
 | 601.2d | Dividing damage or counters among targets, as the spell is cast | Tested | `RealEffectTests.DistributedCountersGoWhereThePlayerWants`, `RealWordingTests.FuryDividesItsDamage`, `RulesGapTests.DamageIsDividedWhileTheSpellIsCast`, `RulesGapTests.ATargetThatIsGoneTakesItsShareWithIt`, `RulesGapTests.ASingleTargetGetsEverythingWithoutAQuestion` |
 | 707.10 | A copy of a spell keeps how it was divided and what X is | Tested | `CopiedFacesTests.AForkedBanefireCannotBeCounteredEither`, `RulesGapTests.ACopyKeepsTheDivision` |
+| 707.10d, 707.10e | A copy for each player or object has only that one as a target | Tested | `RulingTests8201To9300.MirrorwingDragonSharesASpell`, `RulingTests8201To9300.ZadaAndTwinningStaff` |
 | 601.2f | Costs that depend on the number of targets (strive, Hinata) | Tested | `SeldomWordsTests.HinataMakesTargetsCheaperForYouAndDearerForOthers`, `LateFamilyTests.StriveCostsMoreForEveryTargetAfterTheFirst` |
 | 602 | Activating abilities | Tested | `TriggerTests.ActivatedAbilitiesPayTheirCosts`, `RulesSpellTests.AnAbilityStaysOnTheStackWhenItsSourceIsDestroyed`, `TriggerTests.AnAbilityResolvesAlthoughItsSourceIsGone` |
 | 602.2 | Abilities that any player may activate, "activate only once", and two limits for one ability | Tested | `SharedWordsTests.FeralHydraGrowsForAnyPlayer`, `SharedWordsTests.InTheTrenchesWorksOnlyOnce`, `TableTests.YouCanUseAnAbilityOfAnOpponentsCardThatIsForEverybody`, `SeldomSentencesTests.AnAbilityWithTwoLimitsNeedsBoth`, `SeldomSentencesTests.SenTripletsSilencesAnOpponentAndOpensTheirHand` |
@@ -196,11 +198,11 @@ These situations can come up with cards that count as Full, and the engine then 
 | 607.5 | Linked abilities that another object gets only know about each other | Tested | `SeldomSentencesTests.KohDoesNotMixUpWhatTheAbilitiesOfOthersHaveExiled`, `SeldomSentencesTests.AbilitiesOfTheChosenCardOnlyKnowWhatTheyExiledThemselves` |
 | 610.3 | What was exiled "until" something leaves goes back to where it was, also to a hand | Tested | `SeldomSentencesTests.DeepCavernBatGivesTheCardBackToTheHand` |
 | 608.2b | Illegal targets | Tested | `RulesSpellTests.NoPartOfASpellWithoutLegalTargetsHappens`, `TriggerTests.ASpellStillAffectsItsOtherLegalTargets`, `RulesSpellTests.ATargetThatGainsHexproofIsIllegalWhenTheSpellResolves` |
-| 608.2h | What an object last looked like | Tested | `RulesSpellTests.ASpellUsesWhatItsTargetLastLookedLike`, `RulesCombatTests.LifelinkIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.DeathtouchIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.LifelinkOfABorrowedSourceGoesToItsLastController`, `LastCardRulingTests.JaradUsesThePowerItHadLast`, `RulingTests3001To3500.TrostaniAndTheRidersUseTheToughnessItHadLast`, `SeldomSentencesTests.RidersOfTheMarkBecomeSoldiers` |
+| 608.2h | What an object last looked like | Tested | `RulesSpellTests.ASpellUsesWhatItsTargetLastLookedLike`, `RulesCombatTests.LifelinkIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.DeathtouchIsRememberedWhenTheSourceIsGone`, `RulesCombatTests.LifelinkOfABorrowedSourceGoesToItsLastController`, `LastCardRulingTests.JaradUsesThePowerItHadLast`, `RulingTests3001To3500.TrostaniAndTheRidersUseTheToughnessItHadLast`, `SeldomSentencesTests.RidersOfTheMarkBecomeSoldiers`, `RulingTests8201To9300.CynicalLonerHasToBeTapped`, `RulingTests8201To9300.AnthropologicalMissionKnowsItsLastCounters` |
 | 608.2c | What was done "this way" | Tested | `ConditionFamilyTests.KayasWrathCountsOnlyYourOwnCreatures`, `ConditionFamilyTests.SiblingEffectsDoNotCountForEachOther`, `ConditionFamilyTests.ComeBackWrongDoesNotReturnAToken` |
 | 608.2d | Nobody can choose what is impossible | Tested | `ImpossibleChoiceTests.CardsThatHaveLeftTheGraveyardCannotBeExiledFromIt`, `ImpossibleChoiceTests.OnlyWhatIsUntappedCanBeTapped`, `ImpossibleChoiceTests.AnEmptyLibraryDoesNotMakeDrawingImpossible`, `ImpossibleChoiceTests.OnlyPlayersWhoCanDoItAreAsked` |
 | 608.3 | A permanent spell becomes a permanent, and a countered one never does | Tested | `RulesSpellTests.ACounteredPermanentSpellNeverEnters` |
-| 611.2c, 611.2d | What a spell affects, and how much, is fixed when it resolves | Tested | `RulesObjectTests.ASpellOnlyAffectsWhatWasThereWhenItResolved`, `RulesObjectTests.ANumberIsFixedWhenTheSpellResolves` |
+| 611.2c, 611.2d | What a spell affects, and how much, is fixed when it resolves | Tested | `RulesObjectTests.ASpellOnlyAffectsWhatWasThereWhenItResolved`, `RulesObjectTests.ANumberIsFixedWhenTheSpellResolves`, `RulingTests8201To9300.HeadlinerScarlettStopsAllCreaturesOfThatPlayer` |
 | 611.2e | What returns "as a Zombie" or "as an enchantment" already is one as it enters | Tested | `RulingTests2501To3000.LilianasCreatureEntersAsAZombie`, `RulingTests2501To3000.EnduringVitalityReturnsAsNoCreature`, `RulingTests3001To3500.GraveBetrayalReturnsABlackZombieAtTheEndOfTheTurn` |
 | 611.3a | A static ability applies to whatever is there now | Tested | `RulesObjectTests.AStaticAbilityAlsoAffectsWhatComesLater` |
 | 113.6b | Abilities that also work in the command zone (eminence) | Tested | `ConditionFamilyTests.EdgarMarkovMakesVampiresFromTheCommandZone`, `ConditionFamilyTests.OnlyTheOwnerHasEminence`, `ConditionFamilyTests.TheUrDragonMakesDragonsCheaperFromTheCommandZone` |
@@ -220,7 +222,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 614.9 | Damage that is dealt to something else | Partly: all damage at once (Pariah) and excess damage, but not the next damage | `CardInteractionTests.PariahTakesTheDamageOfItsOwner`, `CardInteractionTests.PariahOnTheAttackerTurnsItsDamageAround`, `CardInteractionTests.PalisadeGiantAlsoTakesTheDamageOfOtherPermanents`, `CardInteractionTests.TwoGiantsDoNotPassDamageOnForever`, `RulesGapTests.ExcessDamageGoesToTheController`, `RulesGapTests.ExcessDamageIsDealtAtTheSameTime`, `RulesGapTests.SavingGraceTakesAllDamageOfTheTurn`, `RulesGapTests.GideonsSacrificeEndsWhenThePermanentLeaves` |
 | 614.10 | Skipping a turn, phase or step | Tested | `RealEffectTests.ASkippedDrawStepDrawsNothing`, `CardInteractionTests.StasisLeavesEverythingTapped`, `CardInteractionTests.ASkippedTurnDoesNotBegin`, `CardInteractionTests.StrangleholdTakesAwayExtraTurnsOfOpponents`, `CardInteractionTests.StonehornDignitaryTakesAwayOneCombatPhase` |
 | 614.16 | "If an effect would put counters" is not about costs, and "if you would put counters" is | Tested | `WhoActsTests.DoublingSeasonDoesNotChangeCosts`, `WhoActsTests.VorinclexDoublesWhatALoyaltyAbilityCosts`, `WhoActsTests.SagasGetTheirCountersTwice` |
-| 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes`, `CardInteractionTests.ALandThatLosesItsAbilitiesEntersUntapped`, `CardInteractionTests.ACreatureThatLosesItsAbilitiesEntersWithoutItsCounters`, `WordingFamilyTests.VividCragEntersTappedAndWithCounters`, `WordingFamilyTests.HorizonExplorerLetsLandsEnterUntapped`, `RulingTests2001To2500.ManglehornDoesNotTapWhatEntersWithIt`, `RulingTests2001To2500.ConclaveMentorDoesNotHelpItselfToEnter`, `RulingTests2501To3000.DragonstormGlobeDoesNotHelpWhatEntersWithIt` |
+| 614.12 | How a permanent enters | Tested | `PermanentTests.EnteringWithCountersHappensBeforeAnythingElse`, `CopyTests.ACopyEntersTheWayTheOriginalDoes`, `CardInteractionTests.ALandThatLosesItsAbilitiesEntersUntapped`, `CardInteractionTests.ACreatureThatLosesItsAbilitiesEntersWithoutItsCounters`, `WordingFamilyTests.VividCragEntersTappedAndWithCounters`, `WordingFamilyTests.HorizonExplorerLetsLandsEnterUntapped`, `RulingTests2001To2500.ManglehornDoesNotTapWhatEntersWithIt`, `RulingTests2001To2500.ConclaveMentorDoesNotHelpItselfToEnter`, `RulingTests2501To3000.DragonstormGlobeDoesNotHelpWhatEntersWithIt`, `RulingTests8201To9300.MowuEntersWithOneMore` |
 | 615 | Preventing damage | Partly: all of it, half, all but 1, the next damage, the next time a chosen source deals damage, and what else happens then. Not "when damage is prevented this way", with a target | `DamagePreventionTests.SafePassageProtectsYouAndYourCreaturesOnly`, `DamagePreventionTests.GiselaHalvesDamageToYouAndDoublesDamageToOpponents`, `DamagePreventionTests.TempleAltisaurLeavesOneDamageForOtherDinosaurs`, `RulesReplacementTests.PreventedDamageCanDoSomethingElse`, `RealEffectTests.PreventedCombatDamageNeverHappens`, `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets` |
 | 615.5 | What happens because of prevented damage | Tested | `DamagePreventionTests.UndergrowthChampionLosesOneCounterForAllDamageAtOnce`, `DamagePreventionTests.NineLivesCountsEverySourceAndThenItIsOver`, `DamagePreventionTests.SelflessSquireAlsoSeesWhatOtherCardsPrevent` |
 | 615.7 | Shields that are used up | Partly: when damage is dealt by several sources at once, nobody is asked which of it is prevented | `DamagePreventionTests.HealingSalveIsUsedUpByTheDamageItPrevents`, `DamagePreventionTests.ACircleOfProtectionStopsOneRedSourceOnce` |
@@ -248,7 +250,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.19 | Regenerating | Tested | `RealKeywordTests.RegenerationSavesACreatureOnce` |
 | 701.21 | Sacrificing | Tested | `RulesObjectTests.SacrificingIgnoresIndestructible` |
 | 701.22, 701.25 | Scry and surveil | Partly: see "Known differences" | `StapleCardTests.TemplesEnterTappedAndScry`, `RulesReplacementTests.ScryShowsAllCardsAndTheKeptOnesCanBeOrdered` |
-| 701.23, 701.24 | Searching and shuffling | Tested, for one player | `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing`, `RulesGapTests.SearchingForAnyCardHasToFindOne` |
+| 701.23, 701.24 | Searching and shuffling, also by several players together | Tested | `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing`, `RulesGapTests.SearchingForAnyCardHasToFindOne`, `RulingTests8201To9300.VeteranExplorerLetsLandsEnterTogether`, `RulingTests8201To9300.TemptWithDiscoveryLetsLandsOfOpponentsEnterTogether` |
 | 701.27 | Transforming, only once for each ability of the permanent itself (701.27g) | Tested | `PermanentTests.DoubleFacedCardsTransform`, `RulesInteractionTests.AnAbilityDoesNotTurnItsPermanentBackOver`, `SeldomSentencesTests.RatchetConvertsOnceWhenArtifactsAreDestroyed`, `SeldomSentencesTests.ACopyOfEnduringAngelOnlySavesYouWhenItHasAnotherSide` |
 | 701.34, 701.36 | Proliferate and populate | Tested | `PermanentTests.ProliferateAddsOneCounterOfEachKind`, `CopyTests.PopulateCopiesATokenOfYourChoice` |
 | 701.38 | Voting, also for a player or a creature, and secret votes | Tested | `RareRulesTests.MobVerdictHurtsWhoGetsVotes`, `RareRulesTests.CirdanGivesCardsToWhoGetsVotesAndPermanentsToOthers`, `RareRulesTests.TrespassersGetAStunCounterForEachVote`, `VoteTests.EverybodyVotesInTurnOrderFromTheController`, `VoteTests.ATieGoesToTheSecondChoice`, `VoteTests.TivitVotesTwiceAndEachVoteCounts`, `VoteTests.CouncilsJudgmentExilesEverythingTiedForTheMost`, `SeldomSentencesTests.ElrondTakesACreatureForEachFellowshipVoteAndThenGivesCounters`, `SeldomSentencesTests.ModelOfUnityLetsThoseScryWhoVotedAlike` |
@@ -270,7 +272,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.2 | Deathtouch | Tested | `CombatKeywordTests.DeathtouchKillsAnythingThatCanBeDestroyed`, `RulesCombatTests.DeathtouchOnlyMattersUntilTheNextCheck`, `RulesInteractionTests.DeathtouchAlsoWorksWhenDamageBecomesCounters` |
 | 702.4, 702.7 | Double strike and first strike | Tested | `CombatKeywordTests.FirstStrikeKillsABlockerBeforeItStrikesBack`, `CombatKeywordTests.DoubleStrikeDealsDamageTwice`, `CombatKeywordTests.DoubleStrikeAgainstABlockerThatDiesInBetween` |
 | 702.9, 702.13, 702.14, 702.17, 702.28, 702.31, 702.36, 702.118 | Flying, intimidate, landwalk, reach, shadow, horsemanship, fear, skulk | Tested | `RulesCombatTests.EvasionDecidesWhoCanBlock` |
-| 702.11, 702.18 | Hexproof and shroud on permanents | Tested | `CombatKeywordTests.HexproofAndShroudLimitWhoCanTarget`, `RemainingWordsTests.NowhereToRunSwitchesHexproofAndWardOff` |
+| 702.11, 702.18 | Hexproof and shroud on permanents | Tested | `CombatKeywordTests.HexproofAndShroudLimitWhoCanTarget`, `RemainingWordsTests.NowhereToRunSwitchesHexproofAndWardOff`, `RulingTests8201To9300.HexproofFromAbilitiesDoesNotStopASpell` |
 | 702.11, 702.16, 702.18 | Hexproof, protection and shroud on players | Tested | `RealEffectTests.TheMeritOfTheOneRingIsProtection`, `RemainingWordsTests.SerrasEmissaryProtectsThePlayerToo` |
 | 702.12 | Indestructible | Tested | `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesCombatTests.DamageStaysWhenIndestructibleEnds` |
 | 702.15 | Lifelink | Tested | `CombatKeywordTests.LifelinkSavesAPlayerWhoWouldDieFromTheSameCombat`, `RulesCombatTests.SeveralInstancesOfLifelinkCountOnce` |
@@ -347,6 +349,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.148 | Cleave | Tested | `AlternateFaceTests.WashAwayNeedsCleaveForASpellFromTheHand`, `AlternateFaceTests.DigUpFindsAnyCardOnlyWithCleave` |
 | 702.160, 718 | Prototype | Tested | `AlternateFaceTests.APrototypeIsSmallerColoredAndKeepsItsAbilities`, `AlternateFaceTests.APrototypeIsTheWholeCardAgainElsewhere`, `SeldomSentencesTests.HulkingMetamorphKeepsItsOwnSize` |
 | 702.165 | Backup | Tested | `AlternateFaceTests.BackupLendsTheAbilitiesBelowToAnotherCreature`, `AlternateFaceTests.BackupOnItselfOnlyAddsTheCounter` |
+| 702.97 | Scavenge | Tested | `RulingTests8201To9300.ScavengeCountsThePowerInTheGraveyard` |
 | 702.95 | Soulbond | Tested | `LateFamilyTests.SoulbondPairsTwoCreaturesUntilOneLeaves`, `LateFamilyTests.APairedCreatureCannotBePairedAgain`, `LateFamilyTests.APairEndsWhenAnotherPlayerTakesOneOfThem`, `SeldomSentencesTests.MiragePhalanxCopiesBothOfThePair` |
 | 702.60 | Ripple | Tested | `BroadWordsTests.ThrummingStoneLetsSpellsRipple` |
 | 702.87, 711 | Level up and leveler cards | Tested | `LevelCipherCompanionTests.JoragaTreespeakerGrowsWithItsLevels`, `LevelCipherCompanionTests.LevelsSetTheBasePowerAndToughness`, `LevelCipherCompanionTests.LevelUpIsOnlyPossibleAsASorcery` |
@@ -404,7 +407,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 800.4g, 800.4h | Somebody else makes the choices of a player who left | Partly: the engine takes the last option instead | |
 | 800.4j | The turn of a player who left goes on | Tested | `TurnAndPriorityTests.ATurnGoesOnWhenItsPlayerLeaves` |
 | 800.4k | Their later turns do not begin | Tested | `RulesPlayerTests.ExtraTurnsOfAPlayerWhoLeftAreSkipped` |
-| 800.4m | "Until your next turn" of a player who left | Tested | `RulesPlayerTests.EffectsUntilTheNextTurnOfAPlayerWhoLeftEndWhenThatTurnWouldBegin` |
+| 800.4m | "Until your next turn" of a player who left | Tested | `RulesPlayerTests.EffectsUntilTheNextTurnOfAPlayerWhoLeftEndWhenThatTurnWouldBegin`, `RulingTests8201To9300.DovinStopsDamageUntilYourNextTurn` |
 | 608.2b | A player who left is no legal target | Tested | `RulesPlayerTests.ASpellThatTargetsAPlayerWhoLeftDoesNothing` |
 | 806 | Free-for-all | Tested | `FullGameTests.SensibleBotsFinishAGame` |
 | 801, 803 to 805, 807 to 811 | Limited range of influence, attacking left or right, teams, Emperor, Two-Headed Giant | Left out | |
@@ -438,11 +441,12 @@ These situations can come up with cards that count as Full, and the engine then 
 
 ## Official rulings
 
-Scryfall has the rulings of each card. Those of the 8,200 most played Commander cards were read and compared with what the engine does. About 2,280 checks
+Scryfall has the rulings of each card. Those of the 9,300 most played Commander cards were read and compared with what the engine does. About 3,350 checks
 of the ones that looked most likely to go wrong are in `RulingTests`, `WiderRulingTests`, `LaterRulingTests`, `FurtherRulingTests`, `LongTailRulingTests` and
 `DeepRulingTests` for the first 2,000, in `RulingTests2001To2500`, `RulingTests2501To3000` and `RulingTests3001To3500` for the next, in
-`RulingTests3501To4500`, `RulingTests4501To5750`, `RulingTests5751To7000` and `RulingTests7001To8200` for the rest, and in `LastCardRulingTests` and
-`NewCardRulingTests` for cards that were finished later than their neighbors. The rulings of cards after place 8,200 were not read.
+`RulingTests3501To4500`, `RulingTests4501To5750`, `RulingTests5751To7000`, `RulingTests7001To8200` and `RulingTests8201To9300` for the rest, and in
+`LastCardRulingTests` and `NewCardRulingTests` for cards that were finished later than their neighbors. The rulings of cards after place 9,300 were not read, except for
+those that became Full with pull request 83.
 
 `QuietTriggerTests` sets off triggered abilities of cards after place 3,500 that nothing sets off in the usual test games.
 

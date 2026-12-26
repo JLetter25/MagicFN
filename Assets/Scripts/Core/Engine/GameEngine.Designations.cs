@@ -33,19 +33,26 @@ namespace Commander.Core.Engine
         {
             foreach (var player in State.LivingPlayers.ToList())
             {
-                if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
-                if (!player.HasEnduringStory && player.Battlefield.Any(c => c.HasKeyword("Storied")) && player.Battlefield.Count(c => c.Effective.HasType("Artifact") || c.Effective.HasType("Legendary") || c.Effective.HasType("Saga")) >= 3)
-                {
-                    player.HasEnduringStory = true;
-                    AddDesignation(player, Designations.EnduringStory);
-                    WriteLog($"{player.Name} has an enduring story for the rest of the game.");
-                }
+                CheckBlessingAndStory(player);
                 if (player.Speed == 0 && player.Battlefield.Any(c => c.HasKeyword(Keyword.StartYourEngines)))
                 {
                     AddDesignation(player, Designations.Speed);
                     ((IGameEffects)this).IncreaseSpeed(player.PlayerId);
                 }
             }
+        }
+
+        /// <summary>
+        /// Ascend and storied work at once, also in the middle of an effect that asks about them next (702.131b, 702.195a), and before the game
+        /// looks at what triggers (702.131d, 702.195c).
+        /// </summary>
+        private void CheckBlessingAndStory(PlayerState player)
+        {
+            if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
+            if (player.HasEnduringStory || !player.Battlefield.Any(c => c.HasKeyword("Storied")) || player.Battlefield.Count(c => c.Effective.HasType("Artifact") || c.Effective.HasType("Legendary") || c.Effective.HasType("Saga")) < 3) return;
+            player.HasEnduringStory = true;
+            AddDesignation(player, Designations.EnduringStory);
+            WriteLog($"{player.Name} has an enduring story for the rest of the game.");
         }
 
         private void CheckCitysBlessing(PlayerState player)

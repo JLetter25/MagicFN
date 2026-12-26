@@ -199,10 +199,9 @@ namespace Commander.Core.Effects
 
         /// <summary>What happens to a card that fits, and what to one that does not. Each gets it as the selected card.</summary>
         public (CardFilter Filter, Effect Then, bool IsOptional)[] Cases { get; set; } = Array.Empty<(CardFilter, Effect, bool)>();
-        public Effect Otherwise { get; set; }
 
-        /// <summary>For "if you don't put the card onto the battlefield": also when the player does not want to.</summary>
-        public bool IsAlsoForNo { get; set; }
+        /// <summary>Also when the player does not want what they may do with a card that fits.</summary>
+        public Effect Otherwise { get; set; }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
@@ -221,11 +220,7 @@ namespace Commander.Core.Effects
                     {
                         var ask = ChoiceRequest.YesOrNo(context.ControllerId, $"{context.Source.Name}: the top card is {card.Name}. Use it?", card.InstanceId);
                         yield return ask;
-                        if (!ask.IsYes)
-                        {
-                            isDone = !IsAlsoForNo;
-                            break;
-                        }
+                        if (!ask.IsYes) break;
                     }
                     foreach (var request in then.Run(context)) yield return request;
                     isDone = true;
@@ -308,11 +303,10 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            // Everybody's number is counted before anything changes.
-            foreach (var (player, count) in _who.Find(context).Select(p => (p, _count(p, context))).ToList())
-            {
-                foreach (var request in _create(new PlayerSet(player.Name, _ => new[] { player }), count).Run(context)) yield return request;
-            }
+            // Everybody's number is counted before anything changes, and then all of them do it at the same time (101.4).
+            var counts = _who.Find(context).Select(p => (Player: p, Count: _count(p, context))).ToList();
+            var players = new PlayerSet(string.Join(" and ", counts.Select(c => c.Player.Name)), _ => counts.Select(c => c.Player));
+            return _create(players, new Amount("their number", c => counts.Where(n => n.Player.PlayerId == c.CurrentPlayerId).Sum(n => n.Count))).Run(context);
         }
     }
 

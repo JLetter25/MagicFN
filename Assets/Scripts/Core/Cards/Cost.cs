@@ -178,7 +178,7 @@ namespace Commander.Core.Cards
         /// <summary>For "behold a Dragon": what the player controls counts as well.</summary>
         internal bool IsBeheld { get; set; }
 
-        /// <summary>For "discard a card with mana value X" and "sacrifice an artifact with mana value X".</summary>
+        /// <summary>For "discard a card with mana value X", "sacrifice an artifact with mana value X" and "exile a blue card with mana value X from your hand".</summary>
         internal bool IsOfValueX { get; set; }
 
         /// <summary>For casualty X: "sacrifice a creature with power X or greater".</summary>

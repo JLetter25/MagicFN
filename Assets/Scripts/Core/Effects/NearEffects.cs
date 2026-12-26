@@ -36,18 +36,12 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Discards half the cards in their hand, rounded down", and the same with sacrificed permanents.</summary>
+        /// <param name="who">All of them choose before anything happens.</param>
         /// <param name="filter">What is sacrificed, or null for cards from the hand.</param>
-        public static IEnumerable<ChoiceRequest> LoseHalf(EffectContext c, PlayerSet who, CardFilter filter, bool isUp)
-        {
-            foreach (var player in who.Find(c).ToList())
-            {
-                var all = filter == null ? player.Hand.Count : player.Battlefield.Count(o => filter.Matches(o, c));
-                var half = (all + (isUp ? 1 : 0)) / 2;
-                if (half == 0) continue;
-                var one = new PlayerSet(player.Name, x => new[] { x.State.GetPlayer(player.PlayerId) });
-                foreach (var request in (filter == null ? (Effect)new DiscardCards(one, half) : new Sacrifice(one, half, filter)).Run(c)) yield return request;
-            }
-        }
+        /// <param name="isUp">Whether it is rounded up.</param>
+        public static Effect LoseHalf(PlayerSet who, CardFilter filter, bool isUp) => new ForEachOwnAmount(who,
+            (player, c) => ((filter == null ? player.Hand.Count : player.Battlefield.Count(o => filter.Matches(o, c))) + (isUp ? 1 : 0)) / 2,
+            (players, half) => filter == null ? (Effect)new DiscardCards(players, half) : new Sacrifice(players, half, filter));
 
         /// <summary>Both life totals are looked at before either changes (701.12c).</summary>
         public static void TradeLife(EffectContext c, PlayerState one, PlayerState two)

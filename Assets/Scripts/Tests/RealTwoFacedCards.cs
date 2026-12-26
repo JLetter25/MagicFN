@@ -64,6 +64,11 @@ namespace Commander.Tests
                 Card("Avacyn, the Purifier", "", "Legendary Creature — Angel",
                     "Flying\nWhen this creature transforms into Avacyn, the Purifier, it deals 3 damage to each other creature and each opponent.", "6", "5")),
             TestCards.TwoFaced("transform",
+                Card("Arguel's Blood Fast", "{1}{B}", "Legendary Enchantment",
+                    "{1}{B}, Pay 2 life: Draw a card.\nAt the beginning of your upkeep, if you have 5 or less life, you may transform Arguel's Blood Fast."),
+                Card("Temple of Aclazotz", "", "Legendary Land",
+                    "(Transforms from Arguel's Blood Fast.)\n{T}: Add {B}.\n{T}, Sacrifice a creature: You gain life equal to the sacrificed creature's toughness.")),
+            TestCards.TwoFaced("transform",
                 Card("Arlinn Kord", "{2}{R}{G}", "Legendary Planeswalker — Arlinn",
                     "+1: Until end of turn, up to one target creature gets +2/+2 and gains vigilance and haste.\n0: Create a 2/2 green Wolf creature token. " +
                     "Transform Arlinn Kord.", loyalty: 3),
@@ -220,6 +225,11 @@ namespace Commander.Tests
                     "At the beginning of your upkeep, surveil 1. You win the game if there are eight or more different names among unlocked doors of Rooms " +
                     "you control.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked " +
                     "door to unlock it.)")),
+            TestCards.TwoFaced("transform",
+                Card("Chalice of Life", "{3}", "Artifact",
+                    "{T}: You gain 1 life. Then if you have at least 10 life more than your starting life total, transform this artifact."),
+                Card("Chalice of Death", "", "Artifact",
+                    "{T}: Target player loses 5 life.")),
             TestCards.TwoFaced("split",
                 Card("Charred Foyer", "{3}{R}", "Enchantment — Room",
                     "At the beginning of your upkeep, exile the top card of your library. You may play it this turn.\n(You may cast either half. That door unlocks " +
@@ -343,6 +353,12 @@ namespace Commander.Tests
                 Card("Geode Grotto", "", "Land — Cave",
                     "(Transforms from Dowsing Device.)\n{T}: Add {R}.\n{2}{R}, {T}: Until end of turn, target creature gains haste and gets +X/+0, where X is the " +
                     "number of artifacts you control. Activate only as a sorcery.")),
+            TestCards.TwoFaced("adventure",
+                Card("Dread Linnorm", "{6}{G}", "Creature — Snake Dragon",
+                    "This creature can't be blocked by creatures with power 3 or less.", "7", "6"),
+                Card("Scale Deflection", "{3}{G}", "Instant — Adventure",
+                    "Put two +1/+1 counters on target creature and untap it. It gains hexproof until end of turn. (Then exile this card. You may cast the creature " +
+                    "later from exile.)")),
             TestCards.TwoFaced("modal_dfc",
                 Card("Drowner of Truth", "{5}{G/U}{G/U}", "Creature — Eldrazi",
                     "Devoid (This card has no color.)\nWhen you cast this spell, if {C} was spent to cast it, create two 0/1 colorless Eldrazi Spawn creature " +
@@ -586,6 +602,12 @@ namespace Commander.Tests
                     "Equipment attached to a creature you control to target creature you control.", "4", "4"),
                 Card("Sword of the Realms", "{1}{W}", "Legendary Artifact — Equipment",
                     "Equipped creature gets +2/+0 and has vigilance.\nWhenever equipped creature dies, return it to its owner's hand.\nEquip {1}{W}")),
+            TestCards.TwoFaced("transform",
+                Card("Hanweir Militia Captain", "{1}{W}", "Creature — Human Soldier",
+                    "At the beginning of your upkeep, if you control four or more creatures, transform this creature.", "2", "2"),
+                Card("Westvale Cult Leader", "", "Creature — Human Cleric",
+                    "Westvale Cult Leader's power and toughness are each equal to the number of creatures you control.\nAt the beginning of your end step, create a " +
+                    "1/1 white and black Human Cleric creature token.", "*", "*")),
             TestCards.TwoFaced("prepare",
                 Card("Harmonized Trio", "{U}", "Creature — Merfolk Bard Wizard",
                     "{T}, Tap two untapped creatures you control: This creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing " +
@@ -840,6 +862,14 @@ namespace Commander.Tests
                     "Other Wolves and Werewolves you control get +1/+1.\nWhenever this creature attacks, add {R} or {G}. Until end of turn, you don't lose " +
                     "this mana as steps and phases end.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next " +
                     "turn.)", "3", "3")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Kolvori, God of Kinship", "{2}{G}{G}", "Legendary Creature — God",
+                    "As long as you control three or more legendary creatures, Kolvori gets +4/+2 and has vigilance.\n{1}{G}, {T}: Look at the top six cards of " +
+                    "your library. You may reveal a legendary creature card from among them and put it into your hand. Put the rest on the bottom of your library " +
+                    "in a random order.", "2", "4"),
+                Card("The Ringhart Crest", "{1}{G}", "Legendary Artifact",
+                    "As The Ringhart Crest enters, choose a creature type.\n{T}: Add {G}. Spend this mana only to cast a creature spell of the chosen type or a " +
+                    "legendary creature spell.")),
             TestCards.TwoFaced("transform",
                 Card("Kuja, Genome Sorcerer", "{2}{B}{R}", "Legendary Creature — Human Mutant Wizard",
                     "At the beginning of your end step, create a tapped 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, this token " +
@@ -890,6 +920,12 @@ namespace Commander.Tests
                 Card("The Core", "", "Legendary Land",
                     "(Transforms from Matzalantli.)\nFathomless descent — {T}: Add X mana of any one color, where X is the number of permanent cards in your " +
                     "graveyard.")),
+            TestCards.TwoFaced("transform",
+                Card("Mayor of Avabruck", "{1}{G}", "Creature — Human Advisor Werewolf",
+                    "Other Human creatures you control get +1/+1.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.", "1", "1"),
+                Card("Howlpack Alpha", "", "Creature — Werewolf",
+                    "Each other creature you control that's a Werewolf or a Wolf gets +1/+1.\nAt the beginning of your end step, create a 2/2 green Wolf creature " +
+                    "token.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.", "3", "3")),
             TestCards.TwoFaced("split",
                 Card("Meat Locker", "{2}{U}", "Enchantment — Room",
                     "When you unlock this door, tap up to one target creature and put two stun counters on it. (If a permanent with a stun counter would become " +
@@ -1525,7 +1561,7 @@ namespace Commander.Tests
                     "At the beginning of your end step, put a +1/+1 counter on target creature you control. Then if that creature has power 7 or greater, " +
                     "this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
                 Card("Channel", "{G}{G}", "Sorcery",
-                    "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}.")),
+                    "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}."))
         }.ToDictionary(c => c.CardFaces[0].Name);
 
         /// <summary>The names of the front faces.</summary>

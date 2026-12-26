@@ -395,10 +395,11 @@ namespace Commander.Core.Cards
             new Rule("lose (?<n>#) life unless that player sacrifices (?<what>an? .+?) of their choice or discards a card", (p, m) =>
             {
                 var filter = p.ParsePermanents(Regex.Replace(m.Groups["what"].Value, "^an? ", "", Options));
+                if (filter == null) return null;
                 // "For each blight counter on it, ...": they choose that often, and not once about all of it.
-                var times = p._scope.Factor;
-                (p._scope.Factor, p._scope.UsesFactor) = (null, times != null);
-                return filter == null ? null : p.With(m, n => new EachUnless(p._who, new[] { ("Sacrifice " + m.Groups["what"].Value, new Cost { Sacrifice = filter }), ("Discard a card", new Cost { DiscardCount = 1 }) }, new LoseLife(PlayerSet.Deciding, n)) { Times = times });
+                var times = p._scope.Factor ?? 1;
+                (p._scope.Factor, p._scope.UsesFactor) = (null, true);
+                return p.With(m, n => new EachUnless(p._who, new[] { ("Sacrifice " + m.Groups["what"].Value, new Cost { Sacrifice = filter }), ("Discard a card", new Cost { DiscardCount = 1 }) }, new LoseLife(PlayerSet.Deciding, n)) { Times = times });
             }),
             new Rule("shuffle (?:your|their) (?<which>hand and graveyard|graveyard|hand) into (?:your|their) library", (p, m) =>
             {

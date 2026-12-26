@@ -13,6 +13,10 @@ namespace Commander.Core.Engine
     {
         /// <summary>How much generic mana each of these takes off when a card is targeted. Less than 0 means that it costs more.</summary>
         private readonly List<Func<GameTarget, int>> _targetReductions = new List<Func<GameTarget, int>>();
+
+        /// <summary>How much generic mana it takes off when two targets are like this.</summary>
+        private readonly List<(Func<CardInstance, bool> Fits, int Less)> _reductionsForTwo = new List<(Func<CardInstance, bool>, int)>();
+
         /// <summary>How much generic mana each target takes off, whatever it is.</summary>
         private int _reductionForEachTarget;
         private GameTarget? _candidate;
@@ -30,6 +34,12 @@ namespace Commander.Core.Engine
             Context.CanPayWithTarget = CanPayWithTarget;
         }
 
+        private void AddReductionForTwo(Func<CardInstance, bool> fits, int less)
+        {
+            _reductionsForTwo.Add((fits, less));
+            Context.CanPayWithTarget = CanPayWithTarget;
+        }
+
         private void AddReductionForEachTarget(int reduction)
         {
             _reductionForEachTarget += reduction;
@@ -37,7 +47,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>True when the cost depends on the targets in any way.</summary>
-        internal bool CostsByTargets => CostsByNumber || _targetReductions.Count > 0;
+        internal bool CostsByTargets => CostsByNumber || _targetReductions.Count > 0 || _reductionsForTwo.Count > 0;
 
         /// <summary>True when the cost depends on how many targets there are, as with strive.</summary>
         internal bool CostsByNumber => Face?.Behavior.Strive != null || _reductionForEachTarget != 0;
@@ -74,7 +84,7 @@ namespace Commander.Core.Engine
         {
             get
             {
-                if (_targetReductions.Count == 0 || _isWorkingOutTargets) return 0;
+                if ((_targetReductions.Count == 0 && _reductionsForTwo.Count == 0) || _isWorkingOutTargets) return 0;
                 var specs = TargetSpecs;
                 var chosen = Targets.Where(t => t.CardId != null || t.AbilityId != null).ToList();
                 var count = Targets.Count;
@@ -84,8 +94,16 @@ namespace Commander.Core.Engine
                     count++;
                 }
                 var isOpen = count < specs.Count || (Ability != null && Modes.Count == 0);
-                if (isOpen) chosen.AddRange(FindTargetCards(specs.Count == 0 && Ability != null ? Ability.Modes.SelectMany(m => m.Targets).ToList() : specs));
-                return _targetReductions.Sum(r =>
+                var isBeforeModes = specs.Count == 0 && Ability != null;
+                var forTwo = _reductionsForTwo.Sum(r =>
+                {
+                    bool Fits(GameTarget target) => target.CardId is int id && r.Fits(State.GetCard(id));
+                    var open = !isOpen ? 0 : (isBeforeModes ? Ability.Modes.SelectMany(m => m.Targets) : specs.Skip(count)).Count(s => FindTargetCards(new[] { s }).Any(Fits));
+                    return chosen.Count(Fits) + open >= 2 ? r.Less : 0;
+                });
+                if (_targetReductions.Count == 0) return forTwo;
+                if (isOpen) chosen.AddRange(FindTargetCards(isBeforeModes ? Ability.Modes.SelectMany(m => m.Targets).ToList() : specs));
+                return forTwo + _targetReductions.Sum(r =>
                 {
                     var amounts = chosen.Select(r).DefaultIfEmpty(0).ToList();
                     return isOpen ? amounts.Max() : amounts.OrderByDescending(Math.Abs).First();

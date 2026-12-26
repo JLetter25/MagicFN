@@ -259,6 +259,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   (`WhoActsTests`). It changes only `Core` and tests. New on the screen are only the answer "All of them" and a question about who draws, which old apps can show too, so `Protocol.Version` stays 10.
 - Pull request 83 makes 122 more cards Full, all but one that were left of places 7,001 to 10,500, with the rules that they need and corrections for cards that worked before (`CHANGELOG.md` lists them).
   `Protocol.Version` is 11, because a guest is asked new questions and is shown open hands and top cards.
+- After 0.15.0, pull request 85 compares the finished cards ranked 8,201 to 9,300 with their official rulings (`RulingTests8201To9300`). When several players choose, all of them do it before
+  anything happens (`Effect.ForAll`, `IGameEffects.PayTogether`, `EachUnless`). It changes only `Core`, tests and one line of `WordHelp`. The questions are of the kinds that old apps know, so
+  `Protocol.Version` stays 11. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

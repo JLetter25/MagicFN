@@ -32,6 +32,9 @@ namespace Commander.Core.Effects
         /// </summary>
         internal virtual bool IsForGroup => false;
 
+        /// <summary>What it does to <see cref="PlayerSet.Deciding"/>, in words for a button. Null when it does something else.</summary>
+        internal virtual string DescribeForDeciding(EffectContext context) => null;
+
         /// <summary>Lets several players do this, together if it can be done together. The active player is the first (101.4).</summary>
         internal static IEnumerable<ChoiceRequest> RunFor(IReadOnlyCollection<PlayerState> all, Effect effect, EffectContext context)
         {
@@ -250,7 +253,7 @@ namespace Commander.Core.Effects
                 foreach (var request in context.Game.Pay(player.PlayerId, Cost.For(context), question, context.Source, payment)) yield return request;
                 if (payment.IsSuccess) doing.Add((player, payment));
             }
-            if (Cost != null && players.Count > 1) context.Game.PayTogether(doing.Select(d => d.Payment));
+            if (Cost != null && players.Count > 1) context.Game.PayTogether(doing.Select(d => d.Payment).ToList());
             if (IsOncePerTurn && doing.Count > 0) context.Source.UseOncePerTurn(this);
 
             foreach (var together in _effect.IsForGroup ? new[] { doing } : doing.Select(d => new List<(PlayerState Player, Outcome Payment)> { d }))
@@ -364,8 +367,11 @@ namespace Commander.Core.Effects
         /// <summary>The cards that were chosen for this payment, and before that those that another one already needs.</summary>
         internal List<int> Chosen { get; set; } = new List<int>();
 
-        /// <summary>Pays what was chosen, except for mana, which is spent already. Null when nothing is held.</summary>
-        internal Action Give { get; set; }
+        /// <summary>What was chosen and is not paid yet, except for mana, which is spent already. Null when nothing is held.</summary>
+        internal Announcement Held { get; set; }
+
+        /// <summary>Whether the player has already said yes to this cost, so that only the cards for it are left to choose.</summary>
+        internal bool IsAgreed { get; set; }
     }
 
     /// <summary>

@@ -294,9 +294,19 @@ namespace Commander.Core.Effects
     internal sealed class AddPhases : SimpleEffect
     {
         private readonly TurnStep[] _phases;
-        public AddPhases(params TurnStep[] phases) => _phases = phases;
+        private readonly string _after;
 
-        protected override void Apply(EffectContext context) => context.Game.AddExtraPhases(_phases);
+        /// <param name="after">"After this main phase" and "after this combat phase" add nothing in any other phase. "After this phase" always does.</param>
+        /// <param name="phases">What begins after it.</param>
+        public AddPhases(string after, params TurnStep[] phases) => (_after, _phases) = (after.ToLowerInvariant(), phases);
+
+        protected override void Apply(EffectContext context)
+        {
+            var step = context.State.Step;
+            if (_after.Contains("main") && step != TurnStep.PrecombatMain && step != TurnStep.PostcombatMain) return;
+            if (_after.Contains("combat") && !step.IsCombat()) return;
+            context.Game.AddExtraPhases(_phases);
+        }
     }
 
     /// <summary>"It doesn't untap during its controller's next untap step."</summary>
@@ -384,19 +394,45 @@ namespace Commander.Core.Effects
         /// <summary>For "If it's a permanent spell, the copy gains haste".</summary>
         internal bool OnlyPermanentsChange { get; set; }
 
-        internal override bool IsPossible(EffectContext context) => _find(context) != null;
+        /// <summary>For "The copy targets that token." Nothing is copied when that is not there or can't be the target.</summary>
+        internal Func<EffectContext, CardInstance> OnlyTarget { get; set; }
+
+        internal override bool IsPossible(EffectContext context) => _find(context) is StackItem item && (OnlyTarget == null ||
+            (OnlyTarget(context) is CardInstance aim && context.Game.CouldOnlyTarget(item, context.ControllerId, GameTarget.Card(aim.InstanceId))));
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var original = _find(context);
-            if (original == null) yield break;
+            var aim = OnlyTarget?.Invoke(context);
+            if (original == null || (OnlyTarget != null && aim == null)) yield break;
             var changes = OnlyPermanentsChange && !context.State.GetCard(original.SourceCardId).Face.IsPermanent ? null : FindChanges?.Invoke(original) ?? Changes;
             var count = _count.Evaluate(context);
             var usual = count;
             if (count > 0 && original.Kind == StackItemKind.Spell) count += context.State.FindRules(RuleType.CopiesSpellsMore, context.Controller).Count();
+            var before = context.State.Stack.Count;
             for (var i = 0; i < count; i++)
             {
-                foreach (var request in context.Game.CopyStackItem(original, context.ControllerId, MayChooseTargets || i >= usual, changes)) yield return request;
+                var isMore = i >= usual;
+                if (isMore && context.State.Stack.Count == before) yield break;
+                foreach (var request in context.Game.CopyStackItem(original, context.ControllerId, MayChooseTargets || isMore, changes, aim == null || isMore ? (GameTarget?)null : GameTarget.Card(aim.InstanceId))) yield return request;
+            }
+        }
+
+        /// <summary>"Copy that spell for each other creature that the spell could target. Each copy targets a different one of those creatures."</summary>
+        /// <param name="context">Whose source is the creature that has the original as its target.</param>
+        /// <param name="playerId">Who gets the copies, which are about the creatures of this player.</param>
+        internal static IEnumerable<ChoiceRequest> ForOthers(EffectContext context, int playerId)
+        {
+            if (!(context.Trigger?.Item is StackItem spell)) yield break;
+            var before = context.State.Stack.Count;
+            foreach (var other in context.State.GetPlayer(playerId).Battlefield.Where(o => o.IsCreature && o != context.Source).ToList())
+            {
+                foreach (var request in context.Game.CopyStackItem(spell, playerId, false, null, GameTarget.Card(other.InstanceId))) yield return request;
+            }
+            if (spell.Kind != StackItemKind.Spell) yield break;
+            for (var more = context.State.FindRules(RuleType.CopiesSpellsMore, context.State.GetPlayer(playerId)).Count(); more > 0 && context.State.Stack.Count > before; more--)
+            {
+                foreach (var request in context.Game.CopyStackItem(spell, playerId, true)) yield return request;
             }
         }
     }

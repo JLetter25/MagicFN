@@ -53,7 +53,7 @@ namespace Commander.Core.Cards
                 if (cards == null) return null;
                 var type = match.Groups["type"].Success ? match.Groups["type"].Value : null;
                 var rest = match.Groups["which"].Value.Equals("odd", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-                return new Condition(text, c => cards.Recall(c).Take(1).Any(o => (type == null ? o.Counters.Values.Sum() : o.GetCounters(type)) % 2 == rest));
+                return new Condition(text, c => cards.Recall(c).Take(1).Select(o => c.Remember(o).Counters).Any(o => (type == null ? o.Values.Sum() : o.TryGetValue(type, out var n) ? n : 0) % 2 == rest));
             }
             if (ControlsNeither.IsMatch(text) && _scope.Exchanged is CardSet both) return new Condition(text, c => both.Find(c).All(o => o.ControllerId != c.ControllerId));
             if (text.Equals("it's neither attacking nor blocking", StringComparison.OrdinalIgnoreCase))

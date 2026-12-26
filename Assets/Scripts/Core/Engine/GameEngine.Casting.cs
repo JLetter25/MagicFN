@@ -47,6 +47,7 @@ namespace Commander.Core.Engine
                 yield break;
             }
 
+            var (before, from) = (new CardSnapshot(card), card.Zone);
             var receiver = player;
             if (option.IsForAnother)
             {
@@ -99,6 +100,7 @@ namespace Commander.Core.Engine
             var types = mana.Select(u => u.Type).ToList();
             Raise(new ManaAdded(receiver.PlayerId, card.InstanceId, types),
                 $"{player.Name} {(option.TapsSource ? "taps" : "uses")} {card.Name} for {ManaCost.Format(types)}{(receiver == player ? "" : " for " + receiver.Name)}.");
+            Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
             DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
             if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
@@ -263,7 +265,7 @@ namespace Commander.Core.Engine
             : way.Option == null ? $"{CastSpell.Normally} for {way.Mana.Text}"
             : way.Option.InsteadOfMana != null || way.Option.IsWithoutMana
                 ? string.Join(" ", new[] { way.Option.Name, way.Option.InsteadOfMana?.Text, way.Option.Extra?.Text }.Where(t => !string.IsNullOrEmpty(t)).Distinct())
-                : way.Option.Extra == null ? way.Option.Name : $"{way.Option.Name} ({way.Option.Extra.Text}{(way.Option.Extra.TapPower > 0 ? "" : " more")})";
+                : way.Option.Extra == null ? way.Option.Name : $"{way.Option.Name} ({way.Option.Extra.Text}{(way.Option.Extra.Text == way.Option.Extra.Mana?.Text ? " more" : "")})";
 
         /// <summary>Who is activating a craft ability right now, or null.</summary>
         private int? _crafterId;
@@ -811,7 +813,13 @@ namespace Commander.Core.Engine
 
         private void PayAll(Announcement a, StackItem item, Outcome outcome)
         {
-            var life = a.PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol + a.Costs.Sum(c => a.GetLife(c, a.X));
+            NoteCosts(a, item, outcome);
+            PayNoted(a);
+        }
+
+        /// <summary>Finds everything that is paid with, and remembers how it was before that.</summary>
+        private void NoteCosts(Announcement a, StackItem item, Outcome outcome)
+        {
             if (a.Costs.Any(c => c.SacrificesSource)) a.CostCards.Add((CostKind.Sacrifice, a.Card.InstanceId));
             if (a.Costs.Any(c => c.DiscardsSource)) a.CostCards.Add((CostKind.Discard, a.Card.InstanceId));
             if (a.Costs.Any(c => c.DiscardsHand)) a.CostCards.AddRange(a.Player.Hand.Where(c => c != a.Card).Select(c => (CostKind.Discard, c.InstanceId)));
@@ -819,6 +827,11 @@ namespace Commander.Core.Engine
             var paid = a.CostCards.Select(c => (c.Kind, new CardSnapshot(State.GetCard(c.CardId)))).ToList();
             if (item != null) item.PaidCards = paid;
             if (outcome != null) outcome.PaidCards = paid;
+        }
+
+        private void PayNoted(Announcement a)
+        {
+            var life = a.PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol + a.Costs.Sum(c => a.GetLife(c, a.X));
             List<CardInstance> CardsFor(CostKind kind) => a.CostCards.Where(c => c.Kind == kind).Select(c => State.GetCard(c.CardId)).ToList();
 
             foreach (var cost in a.Costs)
@@ -866,8 +879,7 @@ namespace Commander.Core.Engine
             }
             foreach (var given in a.Costs.Where(c => c.Gives != null).Select(c => c.Gives.Value)) ((IGameEffects)this).ChangeLife(given.Player.PlayerId, given.Life);
             var sacrificed = CardsFor(CostKind.Sacrifice);
-            if (_sacrificedTogether != null) _sacrificedTogether.AddRange(sacrificed);
-            else if (sacrificed.Count > 0) SacrificeCards(sacrificed);
+            if (sacrificed.Count > 0) SacrificeCards(sacrificed);
         }
 
         /// <summary>The player can tap permanents one by one, or pay right away and leave the tapping to the game.</summary>
@@ -883,18 +895,25 @@ namespace Commander.Core.Engine
                 var manaAbilities = isInPool ? new List<(CardInstance Card, ManaOption Option)>() : FindManaAbilities(player);
                 if (!canPay && (payment.FindCostProblem() != null || !CouldPay(player, payment.Mana, manaAbilities))) yield break;
 
-                var options = new List<ChoiceOption>();
-                if (canPay) options.Add(new ChoiceOption(Wording.DescribePayment(cost.Text), value: -1));
-                options.AddRange(manaAbilities.Select((m, i) => new ChoiceOption(TapForMana.Describe(m.Card, m.Option), m.Card.InstanceId, i + 1)));
-                options.Add(new ChoiceOption("Don't pay"));
-                var ask = new ChoiceRequest(ChoiceType.Payment, playerId, $"{source.Name}: {question}", options, source.InstanceId);
-                yield return ask;
-                if (ask.Value == 0) yield break;
-                if (ask.Value > 0)
+                if (!outcome.IsAgreed)
                 {
-                    var chosen = manaAbilities[ask.Value - 1];
-                    foreach (var request in UseManaAbility(player, chosen.Card, chosen.Option)) yield return request;
-                    continue;
+                    var options = new List<ChoiceOption>();
+                    if (canPay) options.Add(new ChoiceOption(Wording.DescribePayment(cost.Text), value: -1));
+                    options.AddRange(manaAbilities.Select((m, i) => new ChoiceOption(TapForMana.Describe(m.Card, m.Option), m.Card.InstanceId, i + 1)));
+                    options.Add(new ChoiceOption("Don't pay"));
+                    var ask = new ChoiceRequest(ChoiceType.Payment, playerId, $"{source.Name}: {question}", options, source.InstanceId);
+                    yield return ask;
+                    if (ask.Value == 0)
+                    {
+                        if (outcome.IsHeld) WriteLog($"{player.Name} will not pay for {source.Name}.");
+                        yield break;
+                    }
+                    if (ask.Value > 0)
+                    {
+                        var chosen = manaAbilities[ask.Value - 1];
+                        foreach (var request in UseManaAbility(player, chosen.Card, chosen.Option)) yield return request;
+                        continue;
+                    }
                 }
 
                 foreach (var request in ChooseCostCards(payment, false, outcome)) yield return request;
@@ -904,35 +923,73 @@ namespace Commander.Core.Engine
                 outcome.IsSuccess = mana != null;
                 if (mana == null) yield break;
                 SpendMana(player, mana);
-                if (!outcome.IsHeld) PayCosts(payment, outcome: outcome);
-                else
+                if (outcome.IsHeld)
                 {
-                    // Who comes later knows what was chosen before, but not which card in a hand (101.4b).
-                    var open = payment.CostCards.Select(c => State.GetCard(c.CardId)).Where(c => c.Zone != ZoneType.Hand).Select(c => c.Name).ToList();
-                    if (open.Count > 0) WriteLog($"{player.Name} chooses {string.Join(" and ", open)}.");
+                    outcome.Held = payment;
                     outcome.Chosen.AddRange(payment.CostCards.Select(c => c.CardId));
-                    outcome.Give = () => PayCosts(payment, outcome: outcome);
+                    WriteLog($"{player.Name} will {DescribeHeld(payment, question)} for {source.Name}.");
+                    yield break;
                 }
+                PayCosts(payment, outcome: outcome);
                 WriteLog($"{player.Name} pays {cost.Text} for {source.Name}.");
                 yield break;
             }
         }
 
-        /// <summary>What several players sacrifice at the same time, while they pay. Null otherwise.</summary>
-        private List<CardInstance> _sacrificedTogether;
-
-        void IGameEffects.PayTogether(IEnumerable<Outcome> payments)
+        /// <summary>Who decides later knows what was chosen before, but not which card in a hand (101.4b).</summary>
+        private string DescribeHeld(Announcement payment, string question)
         {
-            _sacrificedTogether = new List<CardInstance>();
-            try
+            var cards = payment.CostCards.Select(c => (c.Kind, Card: State.GetCard(c.CardId))).ToList();
+            if (cards.Count > 0 && cards.All(c => c.Card.Zone != ZoneType.Hand && c.Kind == cards[0].Kind)) return $"{VerbOf(cards[0].Kind).ToLowerInvariant()} {string.Join(" and ", cards.Select(c => c.Card.Name))}";
+            return question.Substring(0, 1).ToLowerInvariant() + question.Substring(1).Split('?')[0].Replace("your ", "their ");
+        }
+
+        public IEnumerable<ChoiceRequest> Pay(int playerId, IReadOnlyList<(string Text, Cost Cost)> ways, string note, string refusal, CardInstance source, Outcome outcome)
+        {
+            var possible = ways.Where(w => CouldPay(playerId, w.Cost, source, outcome.Chosen)).ToList();
+            if (possible.Count == 0) yield break;
+            var (question, cost) = ($"{possible[0].Text}?{note}", possible[0].Cost);
+            if (ways.Count > 1)
             {
-                foreach (var payment in payments.Where(p => p.Give != null)) payment.Give();
+                var ask = new ChoiceRequest(ChoiceType.Mode, playerId, $"{source.Name}: choose one{note}.", possible.Select((w, i) => new ChoiceOption(w.Text, value: i + 1)).Append(new ChoiceOption(refusal)), source.InstanceId);
+                yield return ask;
+                if (ask.Value == 0)
+                {
+                    if (outcome.IsHeld) WriteLog($"{State.GetPlayer(playerId).Name} will not pay for {source.Name}.");
+                    yield break;
+                }
+                (question, cost) = ($"{possible[ask.Value - 1].Text}?{note}", possible[ask.Value - 1].Cost);
+                // Only mana needs another question, because it may have to be made first.
+                outcome.IsAgreed = cost.Mana == null;
             }
-            finally
+            foreach (var request in Pay(playerId, cost, question, source, outcome)) yield return request;
+        }
+
+        void IGameEffects.PayTogether(IReadOnlyCollection<Outcome> payments)
+        {
+            var held = payments.Where(p => p.Held != null).ToList();
+            foreach (var payment in held) NoteCosts(payment.Held, null, payment);
+            List<CardInstance> TakeOut(IEnumerable<Outcome> from, CostKind kind)
             {
-                var sacrificed = _sacrificedTogether;
-                _sacrificedTogether = null;
-                if (sacrificed.Count > 0) SacrificeCards(sacrificed);
+                var cards = new List<CardInstance>();
+                foreach (var payment in from.Select(p => p.Held))
+                {
+                    cards.AddRange(payment.CostCards.Where(c => c.Kind == kind).Select(c => State.GetCard(c.CardId)));
+                    payment.CostCards.RemoveAll(c => c.Kind == kind);
+                }
+                return cards;
+            }
+            // What leaves the battlefield leaves together, whoever controls it, and does not see the discards any more (603.10).
+            var sacrificed = TakeOut(held, CostKind.Sacrifice);
+            if (sacrificed.Count > 0) SacrificeCards(sacrificed);
+            foreach (var paid in held.GroupBy(p => p.Held.Player).ToList())
+            {
+                var discarded = TakeOut(paid, CostKind.Discard);
+                DoAs(paid.Key.PlayerId, () =>
+                {
+                    foreach (var payment in paid) PayNoted(payment.Held);
+                    if (discarded.Count > 0) DiscardCards(paid.Key, discarded);
+                });
             }
         }
 
@@ -941,11 +998,13 @@ namespace Commander.Core.Engine
             ((cost.Sacrifice != null || cost.SacrificesSource) && IsProtectedFromOpponents(player, "sacrifice")) ||
             ((cost.DiscardCount > 0 || cost.IsDiscardX || cost.DiscardsHand || cost.DiscardsSource) && IsProtectedFromOpponents(player, "discard"));
 
-        public bool CouldPay(int playerId, Cost cost, CardInstance source)
+        public bool CouldPay(int playerId, Cost cost, CardInstance source) => CouldPay(playerId, cost, source, null);
+
+        private bool CouldPay(int playerId, Cost cost, CardInstance source, IReadOnlyCollection<int> taken)
         {
             var player = State.GetPlayer(playerId);
             if (IsKeptFromPaying(player, cost)) return false;
-            var payment = Announcement.ForPayment(State, player, source, cost, tapsForMana: true);
+            var payment = Announcement.ForPayment(State, player, source, cost, tapsForMana: true, taken: taken);
             return payment.FindProblem() == null || (payment.FindCostProblem() == null && CouldPay(player, payment.Mana, FindManaAbilities(player)));
         }
 

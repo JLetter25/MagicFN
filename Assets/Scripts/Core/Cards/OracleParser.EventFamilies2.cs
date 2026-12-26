@@ -197,7 +197,7 @@ namespace Commander.Core.Cards
             if (match.Success && !Regex.IsMatch(match.Groups["type"].Value, "^(?:no|more|the)$", Options))
             {
                 var type = match.Groups["type"].Value.ToLowerInvariant();
-                return new Condition(text, c => c.Source.GetCounters(type) > 0);
+                return new Condition(text, c => c.CountOnSource(type) > 0);
             }
             match = OpponentsHaveNone.Match(text);
             if (match.Success && ParsePermanents(match.Groups["what"].Value) is CardFilter filter && filter.Side == Side.Any)

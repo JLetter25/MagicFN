@@ -477,8 +477,6 @@ namespace Commander.Core.Cards
 
     public enum ReplacementType
     {
-        /// <summary>The number of cards for each card that would be drawn.</summary>
-        Draw,
         GainLife,
         CreateTokens,
         PlaceCounters,
@@ -530,9 +528,6 @@ namespace Commander.Core.Cards
 
         /// <summary>For "if an effect would put one or more counters": not for costs, combat damage and the lore counter of each turn.</summary>
         internal bool OnlyByEffects { get; set; }
-
-        /// <summary>For draws "except the first one you draw in each of your draw steps".</summary>
-        public bool ExceptFirstInDrawStep { get; internal set; }
 
         /// <summary>For "if a card would be put into a graveyard": tokens are no cards, so they still die.</summary>
         internal bool OnlyCards { get; set; }

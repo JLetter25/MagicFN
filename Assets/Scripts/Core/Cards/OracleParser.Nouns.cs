@@ -565,8 +565,11 @@ namespace Commander.Core.Cards
             return _isSeldom ? ParseSeldomCards(text) : null;
         }
 
-        /// <summary>For "any number of target creatures". More than this is never needed in practice.</summary>
-        private const int MaximumTargets = 20;
+        /// <summary>
+        /// For "any number of target creatures" and "X target creatures". There is no such number in the rules, but nobody chooses
+        /// more than this one by one: it is enough for a whole graveyard or for the tokens of a large board.
+        /// </summary>
+        private const int MaximumTargets = 200;
 
         /// <summary>Whether "another" can be said of the second with the first in mind: of a creature after a Dinosaur, but not after an Equipment.</summary>
         private static bool MayMeanTheSame(CardFilter first, CardFilter second)

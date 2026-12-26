@@ -457,7 +457,7 @@ namespace Commander.Core.Engine
                     var source = choice.CardId is int id && state.TryGetCard(id, out var found) ? found : null;
                     var spec = choice.Prompt.Substring(choice.Prompt.IndexOf("choose ", StringComparison.Ordinal) + "choose ".Length).TrimEnd('.');
                     var target = ChooseTarget(state, options.Select(o => o.Target).Where(t => !t.IsNone).ToList(), GetTextAbout(source?.Face.OracleText ?? "", spec));
-                    return target == null ? options.FirstOrDefault(o => o.Target.IsNone) : options.First(o => o.Target == target);
+                    return target == null ? options.FirstOrDefault(o => o.Target.IsNone && o.AllTargets == null) : options.First(o => o.Target == target);
 
                 case ChoiceType.Card:
                     return ChooseCard(state, player, options);

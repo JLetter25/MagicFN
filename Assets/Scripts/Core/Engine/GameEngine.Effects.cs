@@ -11,49 +11,15 @@ namespace Commander.Core.Engine
     // The basic changes that card effects are made of.
     public sealed partial class GameEngine
     {
-        /// <param name="player">Who draws.</param>
-        /// <param name="count">How many cards.</param>
-        /// <param name="thieves">What has already changed who draws them. Each does that only once.</param>
-        private void DrawCards(PlayerState player, int count, IReadOnlyCollection<CardInstance> thieves = null)
+        /// <summary>Puts the top cards into the hand. What may happen instead of that was decided before, see <see cref="Draws"/>.</summary>
+        private void DrawCards(PlayerState player, int count)
         {
             if (player.HasLost || count <= 0) return;
-            if (State.Step != TurnStep.Setup && State.FindRules(RuleType.StealsDraws, player).FirstOrDefault(r => thieves?.Contains(r.Source) != true) is ActiveStatic thief && thief.Source != null)
-            {
-                var own = IsFirstDrawInDrawStep(player) ? 1 : 0;
-                if (count > own)
-                {
-                    WriteLog($"{thief.Source.Name} draws for {State.GetPlayer(thief.ControllerId).Name} instead of {player.Name}.");
-                    DrawCards(State.GetPlayer(thief.ControllerId), count - own, (thieves ?? Array.Empty<CardInstance>()).Concat(new[] { thief.Source }).ToList());
-                }
-                count = Math.Min(own, count);
-                if (count == 0) return;
-            }
-            if (State.Step != TurnStep.Setup && count > 1 && State.FindRules(RuleType.SharesDraws, player).Select(r => (ActiveStatic?)r).FirstOrDefault() is ActiveStatic sharer)
-            {
-                WriteLog($"{sharer.Source.Name}: {State.GetPlayer(sharer.ControllerId).Name} and {player.Name} each draw a card instead.");
-                DrawCards(State.GetPlayer(sharer.ControllerId), 1, thieves);
-                count = 1;
-            }
-            if (State.Step != TurnStep.Setup)
-            {
-                var isFirst = IsFirstDrawInDrawStep(player);
-                if (thieves == null) count = ReplaceAmount(ReplacementType.DrawSeveral, player.PlayerId, null, count);
-                foreach (var replacement in FindReplacements(ReplacementType.Draw, player.PlayerId, null).ToList())
-                {
-                    var spared = replacement.ExceptFirstInDrawStep && isFirst ? 1 : 0;
-                    count = spared + (count - spared) * replacement.Times + replacement.Plus;
-                }
-            }
             var drawn = 0;
             for (; drawn < count; drawn++)
             {
                 if (!State.CanDraw(player)) break;
                 var card = player.Library.FirstOrDefault(c => !IsAwaitingMove(c));
-                if (card == null && State.FindRules(RuleType.WinsInsteadOfDrawing, player).Any())
-                {
-                    ((IGameEffects)this).WinGame(player.PlayerId, $"{player.Name} won by drawing from an empty library");
-                    break;
-                }
                 if (card == null)
                 {
                     player.AttemptedDrawFromEmptyLibrary = true;
@@ -699,6 +665,8 @@ namespace Commander.Core.Engine
         void IGameEffects.ChangeLife(int playerId, int change) => ChangeLife(State.GetPlayer(playerId), change);
 
         void IGameEffects.DrawCards(int playerId, int count) => DrawCards(State.GetPlayer(playerId), count);
+        int IGameEffects.CountDraws(int playerId, int count) => ReplaceAmount(ReplacementType.DrawSeveral, playerId, null, count);
+        bool IGameEffects.IsFirstDrawInDrawStep(int playerId) => IsFirstDrawInDrawStep(State.GetPlayer(playerId));
 
         void IGameEffects.Discard(int playerId, IReadOnlyList<int> cardIds) => DiscardCards(State.GetPlayer(playerId), FindCards(cardIds));
 

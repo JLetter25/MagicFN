@@ -44,6 +44,11 @@ namespace Commander.Tests
                     "Wretched Bonemass's power and toughness are each equal to the total power of the exiled cards used to craft it.\nThis creature has flying as " +
                     "long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, " +
                     "indestructible, lifelink, menace, protection, reach, trample, and vigilance.", "*", "*")),
+            TestCards.TwoFaced("adventure",
+                Card("An Unexpected Party", "{2}{W}{W}", "Enchantment",
+                    "As this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +2/+2."),
+                Card("At the Door", "{X}{2}{W}", "Sorcery — Adventure",
+                    "Create X 2/2 red Dwarf creature tokens. (Then exile this card. You may cast the enchantment later from exile.)")),
             TestCards.TwoFaced("transform",
                 Card("Archangel Avacyn", "{3}{W}{W}", "Legendary Creature — Angel",
                     "Flash\nFlying, vigilance\nWhen Archangel Avacyn enters, creatures you control gain indestructible until end of turn.\nWhen a non-Angel " +
@@ -911,6 +916,11 @@ namespace Commander.Tests
                     "Flying, vigilance", "1", "3"),
                 Card("Free the Fae", "{1}{U}", "Instant — Adventure",
                     "Mill four cards. Then put an instant, sorcery, or Faerie card from among the milled cards into your hand.")),
+            TestCards.TwoFaced("adventure",
+                Card("Pollen-Shield Hare", "{1}{W}", "Creature — Rabbit",
+                    "Creature tokens you control get +1/+1.", "2", "2"),
+                Card("Hare Raising", "{G}", "Sorcery — Adventure",
+                    "Target creature you control gains vigilance and gets +X/+X until end of turn, where X is the number of creatures you control.")),
             TestCards.TwoFaced("split",
                 Card("Polluted Cistern", "{1}{B}", "Enchantment — Room",
                     "Whenever one or more cards are put into your graveyard from your library, each opponent loses 1 life for each card type among those " +

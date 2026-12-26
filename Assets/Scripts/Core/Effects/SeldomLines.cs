@@ -540,7 +540,7 @@ namespace Commander.Core.Effects
                 c.Game.AddCounters(id, type, -1);
                 removed++;
             }
-            if (removed > 0) c.Game.DrawCards(c.ControllerId, removed);
+            foreach (var request in Draws.Take(c, c.ControllerId, removed)) yield return request;
         }
 
         /// <summary>For Arna Kennerüd: the copy enters attached to the same creature.</summary>

@@ -56,7 +56,7 @@ namespace Commander.Core.Effects
             yield return ask;
             if (ask.Value == 0) yield break;
             c.Game.ChangeLife(c.ControllerId, -ask.Value);
-            c.Game.DrawCards(c.ControllerId, ask.Value);
+            foreach (var request in Draws.Take(c, c.ControllerId, ask.Value)) yield return request;
         }
 
         /// <summary>"Choose a card at random in your graveyard. If it's a creature card, put it onto the battlefield. Otherwise, put it into your hand."</summary>

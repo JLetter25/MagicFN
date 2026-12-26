@@ -47,7 +47,12 @@ namespace Commander.Core.Engine
         /// <summary>Deals a different amount to each of them at the same time.</summary>
         void DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
+        /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
+
+        /// <summary>How many cards a player draws who should draw this many, for "if you would draw one or more cards, you draw that many cards plus one instead".</summary>
+        int CountDraws(int playerId, int count);
+        bool IsFirstDrawInDrawStep(int playerId);
 
         /// <summary>Discards cards without a question, as a cost does. What an effect says uses <see cref="DiscardByEffect"/>.</summary>
         void Discard(int playerId, IReadOnlyList<int> cardIds);

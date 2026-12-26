@@ -193,13 +193,13 @@ namespace Commander.Core.Effects
             switch (then)
             {
                 case FromHand.Discard:
-                    c.Game.Discard(player.PlayerId, new[] { id });
-                    c.Game.DrawCards(player.PlayerId, 1);
+                    foreach (var request in c.Game.DiscardByEffect(player.PlayerId, new[] { id })) yield return request;
+                    foreach (var request in Draws.Take(c, player.PlayerId, 1)) yield return request;
                     break;
                 case FromHand.Bottom:
                     c.Game.Write($"{player.Name} reveals {card.Name}.");
                     c.Game.MoveCard(id, ZoneType.Library, toLibraryBottom: true);
-                    c.Game.DrawCards(player.PlayerId, 1);
+                    foreach (var request in Draws.Take(c, player.PlayerId, 1)) yield return request;
                     break;
                 case FromHand.ExileWhileHere:
                     // If the permanent is gone already, nothing is exiled (610.3b).
@@ -225,7 +225,7 @@ namespace Commander.Core.Effects
             var chosen = new List<CardInstance>();
             foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which cards do you discard?", "Discard {0}", picked => c.Controller.Hand.Where(o => filter.Matches(o, c)).Except(picked), chosen)) yield return request;
             if (chosen.Count == 0) yield break;
-            c.Game.Discard(c.ControllerId, Ids(chosen));
+            foreach (var request in c.Game.DiscardByEffect(c.ControllerId, Ids(chosen))) yield return request;
             var yours = new CardFilter(buried.Text + " from your graveyard") { Where = (card, x) => card.OwnerId == x.ControllerId && buried.Matches(card, x) };
             var targets = chosen.Select(_ => new TargetSpec("target " + yours.Text, yours, ZoneType.Graveyard) { IsOptional = true, CanStop = true, IsDistinct = true }).ToArray();
             var text = $"When you do, return up to {chosen.Count} target cards from your graveyard to your hand.";
@@ -248,10 +248,10 @@ namespace Commander.Core.Effects
                 chosen.Add((player, c.State.GetCard(ask.CardId.Value)));
             }
             var before = chosen.ToDictionary(o => o.Card.InstanceId, o => o.Card.ZoneChangeCount);
-            foreach (var (player, card) in chosen.Where(o => o.Card.Zone == ZoneType.Hand)) c.Game.Discard(player.PlayerId, new[] { card.InstanceId });
+            foreach (var (player, card) in chosen.Where(o => o.Card.Zone == ZoneType.Hand)) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, new[] { card.InstanceId })) yield return request;
             c.Game.Sacrifice(Ids(chosen.Select(o => o.Card).Where(o => o.Zone == ZoneType.Battlefield)));
             var lands = chosen.Count(o => o.Card.Zone == ZoneType.Graveyard && o.Card.ZoneChangeCount == before[o.Card.InstanceId] + 1 && o.Card.GetFace(0).IsLand);
-            if (lands > 0) c.Game.DrawCards(c.ControllerId, lands);
+            foreach (var request in Draws.Take(c, c.ControllerId, lands)) yield return request;
         }
 
         // ---------------------------------------------------------------- What was milled or lies in a graveyard
@@ -432,7 +432,7 @@ namespace Commander.Core.Effects
             if (!(c.Trigger?.Card is CardInstance token) || !(who.Find(c).FirstOrDefault() is PlayerState player)) yield break;
             var created = new List<int>();
             foreach (var request in c.Game.CreateTokenCopies(player.PlayerId, new[] { c.Remember(token) }, 1, false, null, created)) yield return request;
-            if (created.Count > 0 && player.PlayerId != c.ControllerId) c.Game.DrawCards(c.ControllerId, 1);
+            if (created.Count > 0 && player.PlayerId != c.ControllerId) foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
         }
 
         /// <summary>For Timothar, Baron of Bats: the token remembers the card.</summary>

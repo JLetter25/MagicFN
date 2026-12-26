@@ -186,7 +186,7 @@ namespace Commander.Core.Effects
                 var ask = new ChoiceRequest(ChoiceType.X, player.PlayerId, $"{context.Source.Name}: how many cards do you draw?",
                     Enumerable.Range(0, count + 1).Reverse().Select(n => new ChoiceOption(n.ToString(), value: n)), context.Source.InstanceId);
                 yield return ask;
-                context.Game.DrawCards(player.PlayerId, ask.Value);
+                foreach (var request in Draws.Take(context, player.PlayerId, ask.Value)) yield return request;
             }
         }
     }
@@ -548,7 +548,7 @@ namespace Commander.Core.Effects
                 chosen.Add(ask.CardId.Value);
             }
             context.Game.MoveCards(chosen, ZoneType.Library, toLibraryBottom: true);
-            context.Game.DrawCards(player.PlayerId, chosen.Count + _more);
+            foreach (var request in Draws.Take(context, player.PlayerId, chosen.Count + _more)) yield return request;
         }
     }
 
@@ -612,7 +612,7 @@ namespace Commander.Core.Effects
             var may = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: draw two additional cards?", context.Source.InstanceId, "Draw two cards", "No");
             yield return may;
             if (!may.IsYes) yield break;
-            context.Game.DrawCards(player.PlayerId, 2);
+            foreach (var request in Draws.Take(context, player.PlayerId, 2)) yield return request;
             var chosen = new List<CardInstance>();
             while (chosen.Count < 2)
             {

@@ -59,9 +59,11 @@ namespace Commander.Tests
             foreach (var player in new[] { 0, 1 }) game.Put(player, RealCards.Real("Notion Thief"));
             var hands = game.State.Players.Select(p => p.Hand.Count).ToArray();
             game.Resolve(0, RulesText.Instant("Target player draws a card."), "G", At(2));
+            // The player who would draw chooses which of the two applies first, and then the other one takes the card back.
+            Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(2));
+            game.Say("P0 draws it");
             var drawn = game.State.Players.Select((p, i) => p.Hand.Count - hands[i]).ToArray();
-            Assert.That(drawn.Sum(), Is.EqualTo(1));
-            Assert.That(drawn[2] + drawn[3], Is.Zero);
+            Assert.That(drawn, Is.EqualTo(new[] { 0, 1, 0, 0 }));
         }
 
         /// <summary>701.22a: look at all the cards first, then choose which go to the bottom and in which order the others stay.</summary>

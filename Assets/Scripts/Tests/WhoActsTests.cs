@@ -33,16 +33,16 @@ namespace Commander.Tests
         {
             // "If an effect replaces the number of counters that would be placed on a planeswalker, such as that of Vorinclex ..., that replacement happens only once, at the time payment is made."
             var game = new TestGame().Main(0);
-            game.Put(0, Real("Vorinclex, Monstrous Raider"));
             var walker = game.Put(0, Planeswalker(3, "+1: You gain 1 life.\n−2: Draw a card."));
+            game.Put(0, Real("Vorinclex, Monstrous Raider"));
             game.Use(0, walker, "+1");
             Assert.That(walker.Loyalty, Is.EqualTo(5));
             Finish(game);
             Assert.That(walker.Loyalty, Is.EqualTo(5));
 
             var other = new TestGame().Main(0);
-            other.Put(1, Real("Vorinclex, Monstrous Raider"));
             walker = other.Put(0, Planeswalker(3, "+1: You gain 1 life.\n−2: Draw a card."));
+            other.Put(1, Real("Vorinclex, Monstrous Raider"));
             other.Use(0, walker, "+1");
             Assert.That(walker.Loyalty, Is.EqualTo(3), "Half of one, rounded down.");
         }
@@ -52,8 +52,8 @@ namespace Commander.Tests
         {
             // "If you activate an ability whose cost has you put loyalty counters on a planeswalker, the number you put on isn't doubled."
             var game = new TestGame().Main(0);
-            game.Put(0, Real("Doubling Season"));
             var walker = game.Put(0, Planeswalker(3, "+1: You gain 1 life.\n−2: Draw a card."));
+            game.Put(0, Real("Doubling Season"));
             game.Use(0, walker, "+1");
             Assert.That(walker.Loyalty, Is.EqualTo(4));
             Finish(game);

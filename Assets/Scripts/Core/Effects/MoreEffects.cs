@@ -316,7 +316,7 @@ namespace Commander.Core.Effects
         {
             var cards = context.Selected.ToList();
             if (cards.Count > 0) foreach (var request in context.Game.DiscardByEffect(context.ControllerId, cards)) yield return request;
-            if (cards.Count + _more > 0) context.Game.DrawCards(context.ControllerId, cards.Count + _more);
+            foreach (var request in Draws.Take(context, context.ControllerId, cards.Count + _more)) yield return request;
         }
     }
 

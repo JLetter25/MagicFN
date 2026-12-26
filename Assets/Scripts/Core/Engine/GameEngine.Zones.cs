@@ -871,7 +871,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>"~ can be attached only to a creature with power 4 or greater."</summary>
-        private static bool MayAttachTo(CardInstance card, CardInstance to) => card.Effective.Statics.Where(s => s.Rule?.Type == RuleType.AttachesOnlyTo)
+        internal static bool MayAttachTo(CardInstance card, CardInstance to) => card.Effective.Statics.Where(s => s.Rule?.Type == RuleType.AttachesOnlyTo)
             .All(s => s.Rule.Cards.Matches(to, new EffectContext(card.Game, card, card.ControllerId)));
 
         // ---------------------------------------------------------------- Commanders

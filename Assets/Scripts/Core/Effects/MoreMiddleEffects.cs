@@ -361,7 +361,7 @@ namespace Commander.Core.Effects
                 options.RemoveAll(o => o.InstanceId == id);
             }
             if (chosen.Count == 0) yield break;
-            c.Game.Discard(c.ControllerId, chosen);
+            foreach (var request in c.Game.DiscardByEffect(c.ControllerId, chosen)) yield return request;
             c.LastAmount = chosen.Count;
             foreach (var request in then.Run(c)) yield return request;
         }
@@ -433,8 +433,8 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes) willing.Add(player);
             }
-            foreach (var player in willing) c.Game.Discard(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList());
-            foreach (var player in willing) c.Game.DrawCards(player.PlayerId, count);
+            foreach (var player in willing) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList())) yield return request;
+            foreach (var player in willing) foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;
             var hurt = willing.Where(o => o.PlayerId != c.ControllerId).Select(o => GameTarget.Player(o.PlayerId)).ToList();
             if (hurt.Count > 0) c.Game.DealDamage(c.Source.InstanceId, hurt, damage);
         }

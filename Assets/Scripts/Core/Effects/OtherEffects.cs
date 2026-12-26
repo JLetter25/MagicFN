@@ -32,8 +32,8 @@ namespace Commander.Core.Effects
         {
             foreach (var card in what.Find(c).Where(o => o.Zone == ZoneType.Battlefield).ToList())
             {
-                var options = to.FindIn(ZoneType.Battlefield, c).Where(o => o != card).ToList();
-                if (options.Count == 0) yield break;
+                var options = to.FindIn(ZoneType.Battlefield, c).Where(o => SceneScripts.CanBeAttached(card, o, c)).ToList();
+                if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: choose what {card.Name} is attached to.", options, "Attach it to {0}");
                 yield return ask;
                 c.Game.Attach(card.InstanceId, ask.CardId.Value);
@@ -94,55 +94,6 @@ namespace Commander.Core.Effects
             if (zone != ZoneType.Battlefield) c.Game.MoveCard(id, zone);
             else foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, isTapped)) yield return request;
             c.Selected.Add(id);
-        }
-    }
-
-    /// <summary>
-    /// Draws that something else may take the place of: dredge, and "if you would draw a card, instead ...". The one who draws
-    /// decides when there are several, and none of them applies twice to the same draw (614.5).
-    /// </summary>
-    internal static class Draws
-    {
-        private static IEnumerable<ActiveStatic> FindOthers(GameState state, PlayerState player, ICollection<RuleChange> used) =>
-            state.FindRules(RuleType.DrawsOtherwise, player).Where(r => !used.Contains(r.Ability.Rule) && (!r.Ability.Rule.OnlyWithoutLibrary || player.Library.Count == 0));
-
-        public static bool CanBeReplaced(GameState state, PlayerState player, ICollection<RuleChange> used) => state.CanDraw(player) && (Dredge.IsPossible(player) || FindOthers(state, player, used).Any());
-
-        public static IEnumerable<ChoiceRequest> Draw(GameState state, IGameEffects game, PlayerState player, int count, ICollection<RuleChange> used)
-        {
-            // A draw that is not possible cannot be replaced either (rule 614.17c).
-            for (; count > 0 && state.CanDraw(player); count--)
-            {
-                var others = FindOthers(state, player, used).ToList();
-                if (others.Count == 0)
-                {
-                    foreach (var request in Dredge.Draw(state, game, player, 1)) yield return request;
-                    continue;
-                }
-                var isForced = others.Any(o => !o.Ability.Rule.IsChoice);
-                var canDredge = Dredge.IsPossible(player);
-                var choice = 0;
-                if (!isForced || others.Count > 1 || canDredge)
-                {
-                    var options = others.Select((o, i) => new ChoiceOption($"Use {o.Source.Name}", value: i)).ToList();
-                    if (canDredge || !isForced) options.Add(new ChoiceOption(canDredge ? "Draw or dredge" : "Draw a card", value: -1));
-                    var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, "What happens instead of drawing a card?", options, others[0].Source.InstanceId);
-                    yield return ask;
-                    choice = ask.Value;
-                }
-                if (choice < 0)
-                {
-                    foreach (var request in Dredge.Draw(state, game, player, 1)) yield return request;
-                    continue;
-                }
-                var (source, ability) = others[choice];
-                game.Write($"{source.Name} changes how {player.Name} draws.");
-                var item = new StackItem(state.NextId++, StackItemKind.Ability, player.PlayerId, source) { SourceSnapshot = new CardSnapshot(source) };
-                var context = new EffectContext(game, item, Array.Empty<GameTarget>());
-                context.UsedDraws.AddRange(used);
-                context.UsedDraws.Add(ability.Rule);
-                foreach (var request in ability.Rule.Instead.Run(context)) yield return request;
-            }
         }
     }
 }

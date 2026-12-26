@@ -129,7 +129,7 @@ namespace Commander.Core.Effects
                 }
                 order.AddRange(Ids(left));
                 c.Game.MoveCards(order, ZoneType.Library, toLibraryBottom: true);
-                c.Game.DrawCards(player.PlayerId, order.Count);
+                foreach (var request in Draws.Take(c, player.PlayerId, order.Count)) yield return request;
             }
         }
 
@@ -149,7 +149,7 @@ namespace Commander.Core.Effects
             c.Game.Shuffle(you.PlayerId);
         }
 
-        /// <summary>Several cards for the hand, or for the top of the library, where the one that was found first is on top.</summary>
+        /// <summary>Several cards for the hand, or for the top of the library in an order that the player chooses.</summary>
         public static IEnumerable<ChoiceRequest> SearchSeveral(EffectContext c, CardFilter filter, int count, bool isDifferent, bool toTop, bool notThis)
         {
             c.Selected.Clear();
@@ -159,7 +159,12 @@ namespace Commander.Core.Effects
             if (found.Count > 0) c.Game.Write($"{you.Name} reveals {string.Join(", ", found.Select(o => o.Name))}.");
             if (!toTop) c.Game.MoveCards(Ids(found), ZoneType.Hand);
             c.Game.Shuffle(you.PlayerId);
-            if (toTop && found.Count > 0) c.Game.ArrangeLibraryTop(you.PlayerId, Ids(found.Concat(you.Library.Except(found))));
+            if (toTop)
+            {
+                var order = new List<int>();
+                foreach (var request in ArrangeTop.Arrange(c, you, found, order)) yield return request;
+                c.Game.ArrangeLibraryTop(you.PlayerId, order);
+            }
             c.Selected.AddRange(Ids(found));
         }
 

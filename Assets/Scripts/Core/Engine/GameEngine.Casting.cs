@@ -381,15 +381,17 @@ namespace Commander.Core.Engine
             }
 
             a.Targets = targets.Count == 0 ? new List<GameTarget>() : Targeting.FillUp(a.TargetSpecs, targets);
-            foreach (var spec in targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs)
+            var specs = targets.Count > 0 ? Array.Empty<TargetSpec>() : a.TargetSpecs;
+            while (a.Targets.Count < specs.Count)
             {
                 // "Any number of" and "X" targets have a specification for each of them.
-                if (spec.IsBeyondX(a.Context) || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && a.TargetSpecs[a.Targets.Count - 1].Cards == spec.Cards))
+                var spec = specs[a.Targets.Count];
+                if (spec.IsBeyondX(a.Context) || (spec.IsOptional && spec.IsDistinct && a.Targets.Count > 0 && a.Targets[a.Targets.Count - 1].IsNone && specs[a.Targets.Count - 1].Cards == spec.Cards))
                 {
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
-                var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Where(t => Targeting.CanChooseRest(a.TargetSpecs, a.Targets.Append(t).ToList(), a.Context)).Select(CreateTargetOption).ToList();
+                var options = Targeting.GetLegalTargets(spec, a.Context, a.Targets).Where(t => Targeting.CanChooseRest(specs, a.Targets.Append(t).ToList(), a.Context)).Select(CreateTargetOption).ToList();
                 // Strive: nobody is asked for a target that could not be paid for.
                 if (a.CostsByNumber && options.Count > 0 && (a.Face?.Behavior.Strive == null || a.Targets.Any(t => !t.IsNone)))
                 {
@@ -403,11 +405,12 @@ namespace Commander.Core.Engine
                     a.Targets.Add(GameTarget.None);
                     continue;
                 }
+                options.AddRange(OfferAll(a, specs, options).ToList());
                 if (spec.IsOptional && !spec.IsNeededIfPossible && (spec.NeedsX == 0 || spec.CanStop) && a.CanStopAddingTargets()) options.Add(new ChoiceOption("No target"));
                 var ask = Request(ChoiceType.Target, $"choose {spec.Text}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
-                a.Targets.Add(ask.Answer.Target);
+                a.Targets.AddRange(ask.Answer.AllTargets ?? new[] { ask.Answer.Target });
             }
 
             // 601.2d: how it is divided is announced now, and not decided when it happens.
@@ -455,6 +458,22 @@ namespace Commander.Core.Engine
             }
 
             foreach (var request in ChooseCostCards(a, canCancel, outcome)) yield return request;
+        }
+
+        /// <summary>
+        /// For "any number of target permanents you control": all of them at once, because nobody wants to choose thirty of them one by
+        /// one. It is left out where it matters how many there are, or which ones go together.
+        /// </summary>
+        private IEnumerable<ChoiceOption> OfferAll(Announcement a, IReadOnlyList<TargetSpec> specs, IReadOnlyList<ChoiceOption> options)
+        {
+            var spec = specs[a.Targets.Count];
+            var isFree = spec.IsOptional && spec.CanStop && spec.IsDistinct && spec.NeedsX == 0 && spec.Division == null && spec.Total == null && !spec.HasToFit && !spec.HasOwnName && !spec.SharesToughness && !a.CostsByTargets;
+            var open = specs.Skip(a.Targets.Count).TakeWhile(s => s.Cards == spec.Cards && s.CanStop).Count();
+            if (!isFree || options.Count < 3 || open < options.Count) yield break;
+            var targets = options.Select(o => o.Target).ToList();
+            var yours = targets.Where(t => t.CardId is int id && State.GetCard(id) is CardInstance card && (card.Zone == ZoneType.Battlefield ? card.ControllerId : card.OwnerId) == a.Player.PlayerId).ToList();
+            if (yours.Count > 1 && yours.Count < targets.Count) yield return new ChoiceOption($"All of yours ({yours.Count})") { AllTargets = yours };
+            yield return new ChoiceOption($"All of them ({targets.Count})") { AllTargets = targets };
         }
 
         private ChoiceOption CreateTargetOption(GameTarget target)

@@ -57,27 +57,25 @@ namespace Commander.Core.Effects
     /// <summary>Dredge: a card in the graveyard comes back instead of a card being drawn.</summary>
     internal static class Dredge
     {
-        /// <summary>Asks about each card on its own as long as something can be dredged.</summary>
-        public static IEnumerable<ChoiceRequest> Draw(GameState state, IGameEffects game, PlayerState player, int count)
+        /// <summary>One card is dredged or drawn.</summary>
+        /// <param name="mayDraw">False when something else happens instead of the draw, so that dredging is the only other way.</param>
+        public static IEnumerable<ChoiceRequest> DrawOne(GameState state, IGameEffects game, PlayerState player, bool mayDraw = true)
         {
-            while (count > 0)
+            var cards = player.Graveyard.Where(c => NumberOf(c) > 0 && NumberOf(c) <= player.Library.Count).ToList();
+            if (cards.Count > 0)
             {
-                var cards = player.Graveyard.Where(c => NumberOf(c) > 0 && NumberOf(c) <= player.Library.Count).ToList();
-                if (cards.Count == 0) break;
-                var ask = ChoiceRequest.ForCards(player.PlayerId, "Dredge instead of drawing a card? Dredging mills as many cards as its number says.", cards, "Dredge {0}", "Draw a card");
+                var ask = ChoiceRequest.ForCards(player.PlayerId, "Dredge instead of drawing a card? Dredging mills as many cards as its number says.", cards, "Dredge {0}", mayDraw ? "Draw a card" : null);
                 yield return ask;
-                count--;
-                if (ask.CardId == null)
+                if (ask.CardId is int id)
                 {
-                    game.DrawCards(player.PlayerId, 1);
-                    continue;
+                    var card = state.GetCard(id);
+                    game.Write($"{player.Name} dredges {card.Name}.");
+                    game.MoveCards(player.Library.Take(NumberOf(card)).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+                    game.MoveCard(card.InstanceId, ZoneType.Hand);
+                    yield break;
                 }
-                var card = state.GetCard(ask.CardId.Value);
-                game.Write($"{player.Name} dredges {card.Name}.");
-                game.MoveCards(player.Library.Take(NumberOf(card)).Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
-                game.MoveCard(card.InstanceId, ZoneType.Hand);
             }
-            if (count > 0) game.DrawCards(player.PlayerId, count);
+            game.DrawCards(player.PlayerId, 1);
         }
 
         public static bool IsPossible(PlayerState player) => player.Graveyard.Any(c => NumberOf(c) > 0 && NumberOf(c) <= player.Library.Count);

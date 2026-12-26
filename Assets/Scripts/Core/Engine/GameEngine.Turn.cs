@@ -325,7 +325,7 @@ namespace Commander.Core.Engine
                     // Only in a two-player game does the starting player skip the first draw.
                     var isSkipped = State.TurnNumber == 1 && State.Players.Count == 2;
                     if (active.HasLost || isSkipped) break;
-                    if (Draws.CanBeReplaced(State, active, Array.Empty<RuleChange>())) StartProcess(active, Draws.Draw(State, this, active, 1, Array.Empty<RuleChange>()));
+                    if (Draws.CanBeReplaced(State, active)) StartProcess(active, Draws.Take(State, this, active, 1, Array.Empty<object>()));
                     else DrawCards(active, 1);
                     break;
 

@@ -698,7 +698,6 @@ namespace Commander.Core.Cards
                 return spells == null ? null : Only(m, new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Hand, ForSpells = true, IsFree = true, Cards = spells.Value.Filter });
             }),
 
-            new StaticRule(@"If you would draw a card while your library has no cards in it, you win the game instead", (p, m) => Only(m, new RuleChange(RuleType.WinsInsteadOfDrawing) { Player = Side.You })),
             new StaticRule(@"You gain (?<keyword>protection from everything)", (p, m) => Only(m, new RuleChange(RuleType.PlayerHasKeyword) { Player = Side.You, Keyword = Keyword.ProtectionFrom + "everything" })),
 
             new StaticRule(@"Each creature gets \+1/\+1 for each other creature on the battlefield that shares at least one creature type with it", (p, m) =>
@@ -724,7 +723,7 @@ namespace Commander.Core.Cards
             new StaticRule(@"The ""legend rule"" doesn't apply to permanents you control", (p, m) => Only(m, new RuleChange(RuleType.IgnoresLegendRule) { Player = Side.You })),
             new StaticRule(@"If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead", (p, m) => new[]
             {
-                new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.Draw) { Player = Side.You, Times = 2, ExceptFirstInDrawStep = true } }
+                new StaticAbility(m.Value) { Rule = new RuleChange(RuleType.DrawsOtherwise) { Player = Side.You, Instead = new DrawCards(PlayerSet.You, 2), ExceptFirstInDrawStep = true } }
             }),
             new StaticRule(@"If (?:an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead|you would put one or more counters on a permanent(?: or player)?, put twice that many of each of those kinds of counters on that permanent(?: or player)? instead)", (p, m) => new[]
             {

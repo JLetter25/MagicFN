@@ -201,8 +201,6 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- What spells and abilities do
 
-        private const int MostExtraTargets = 12;
-
         /// <summary>Noted on a creature that adapts as though it had no +1/+1 counters, the next time this turn.</summary>
         private const string AdaptsFreely = "adapts freely";
 
@@ -284,13 +282,13 @@ namespace Commander.Core.Cards
             {
                 var start = p._scope.Targets.Count;
                 var kicked = new Amount("the times it was kicked", c => c.AnnouncedTimes?.Invoke() ?? TimesPaid.Evaluate(c));
-                for (var i = 0; i <= MostExtraTargets; i++)
+                for (var i = 0; i < MaximumTargets; i++)
                 {
                     var target = TargetSpec.AnyTarget;
                     (target.IsDistinct, target.IsOptional, target.NeedsX, target.Number) = (true, i > 0, i, kicked);
                     p._scope.Targets.Add(target);
                 }
-                return new Act(c => c.Game.DealDamage(c.Source.InstanceId, c.Targets.Skip(start).Take(MostExtraTargets + 1).Where(t => !t.IsNone).ToList(), n.Evaluate(c)));
+                return new Act(c => c.Game.DealDamage(c.Source.InstanceId, c.Targets.Skip(start).Take(MaximumTargets).Where(t => !t.IsNone).ToList(), n.Evaluate(c)));
             })),
             // Wheel of Misfortune
             new Rule(@"Each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way\. ~ deals damage equal to the highest number to each player who chose that number\. Each player who didn't choose the lowest number (?<then>discards their hand, then draws (?<n>[a-z]+) cards)\.", (p, m) =>

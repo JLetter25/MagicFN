@@ -486,10 +486,14 @@ namespace Commander.Core.State
         public bool IsAura => Effective.HasType("Aura");
         public bool IsEquipment => Effective.HasType("Equipment");
 
+        /// <summary>The mana value that it would have as a spell with a certain X, while somebody looks whether that spell can be cast (202.3e). Null otherwise.</summary>
+        internal int? ValueAsSpell { get; set; }
+
         public int ManaValue
         {
             get
             {
+                if (ValueAsSpell is int value) return value;
                 if (IsFaceDown) return 0;
                 // A melded permanent has the mana value of both front faces together, unless it has become a copy of something (202.3c).
                 if (MeldedAs != null && CopiedFace == CardCharacteristics.Of(MeldedAs, 0)) return ValueOf(GetFace(0)) + MergedCards.Sum(c => ValueOf(c.GetFace(0)));

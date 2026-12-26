@@ -708,6 +708,10 @@ namespace Commander.Core.Engine
         private static bool FitsSpell(GameState state, PlayerState player, ActiveStatic rule, CardInstance card, int faceIndex, int? manaValueWithX = null) =>
             rule.Ability.Rule.Cards?.MatchesSpell(card, faceIndex, new EffectContext(state, rule.Source, player.PlayerId), manaValueWithX) != false;
 
+        /// <summary>The mana values that a spell with {X} can have, up to an X that says enough about all of them. Only one for any other spell.</summary>
+        private static IEnumerable<int> FindPossibleValues(CardCharacteristics face) =>
+            Enumerable.Range(0, face.ManaCost?.XCount > 0 ? 21 : 1).Select(x => (face.ManaCost?.ManaValue ?? 0) + x * (face.ManaCost?.XCount ?? 0));
+
         /// <summary>The card that forbids to cast this, for a spell with {X} once X has been chosen. Without that, only what forbids it for every X counts.</summary>
         internal static CardInstance FindForbidding(GameState state, PlayerState player, CardInstance card, int faceIndex, int? manaValueWithX = null)
         {
@@ -717,8 +721,7 @@ namespace Commander.Core.Engine
                 var change = rule.Ability.Rule;
                 if (change.Zone != null && change.Zone == card.Zone) continue;
                 if (change.NotFrom != null && !change.NotFrom.Contains(card.Zone)) continue;
-                if (hasOpenX && change.Cards?.MaxManaValue != null) continue;
-                if (FitsSpell(state, player, rule, card, faceIndex, manaValueWithX)) return rule.Source;
+                if (hasOpenX ? FindPossibleValues(card.GetFace(faceIndex)).All(v => FitsSpell(state, player, rule, card, faceIndex, v)) : FitsSpell(state, player, rule, card, faceIndex, manaValueWithX)) return rule.Source;
             }
             return null;
         }
@@ -786,8 +789,9 @@ namespace Commander.Core.Engine
             if (rule.OnlyOwnCards && card.OwnerId != player.PlayerId) return false;
             if (face.IsLand ? !rule.ForLands : !rule.ForSpells) return false;
             if (rule.IsOncePerTurn && active.Source.WasUsedThisTurn(rule.SharedLimit ?? rule)) return false;
+            if (rule.Cards == null) return true;
             var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
-            return rule.Cards == null || FitsSpell(state, player, active, card, index);
+            return face.ManaCost?.XCount > 0 ? FindPossibleValues(face).Any(v => FitsSpell(state, player, active, card, index, v)) : FitsSpell(state, player, active, card, index);
         }
 
         private static PlayPermission PermitBy(PlayerState player, ActiveStatic active, CardInstance card)
@@ -810,7 +814,8 @@ namespace Commander.Core.Engine
                 Extra = rule.Extra,
                 OnceFrom = rule.IsOncePerTurn ? active.Source : null,
                 As = rule.IsOneOfEachType ? rule.Cards.Text : null,
-                OnceKey = rule.SharedLimit ?? rule
+                OnceKey = rule.SharedLimit ?? rule,
+                AllowsManaValue = rule.Cards == null ? null : (faceIndex, value) => FitsSpell(player.Game, player, active, card, faceIndex, value)
             };
         }
 

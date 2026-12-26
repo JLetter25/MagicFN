@@ -75,14 +75,6 @@ namespace Commander.Core.Effects
         public int? MinManaValue { get; internal set; }
         public int? MaxManaValue { get; internal set; }
         internal bool LimitsManaValue => MinManaValue != null || MaxManaValue != null;
-        private CardFilter _withoutManaValue;
-
-        private CardFilter CreateWithoutManaValue()
-        {
-            var filter = (CardFilter)MemberwiseClone();
-            (filter.MinManaValue, filter.MaxManaValue, filter.Kinds) = (null, null, Array.Empty<CardFilter>());
-            return filter;
-        }
 
         public int? MinPower { get; internal set; }
         public int? MaxPower { get; internal set; }
@@ -155,18 +147,25 @@ namespace Commander.Core.Effects
         /// <param name="manaValueWithX">The mana value once X has been chosen. Null counts X as 0.</param>
         internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context, int? manaValueWithX = null)
         {
-            if (Kinds.Count > 0 && !Kinds.Any(k => k.MatchesSpell(card, faceIndex, context, manaValueWithX))) return false;
-            if (manaValueWithX is int withX && LimitsManaValue)
+            if (manaValueWithX != null)
             {
-                _withoutManaValue ??= CreateWithoutManaValue();
-                return !(withX < MinManaValue) && !(withX > MaxManaValue) && _withoutManaValue.MatchesSpell(card, faceIndex, context);
+                card.ValueAsSpell = manaValueWithX;
+                try
+                {
+                    return MatchesSpell(card, faceIndex, context);
+                }
+                finally
+                {
+                    card.ValueAsSpell = null;
+                }
             }
+            if (Kinds.Count > 0 && !Kinds.Any(k => k.MatchesSpell(card, faceIndex, context))) return false;
             if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
             var face = card.GetFace(faceIndex);
             if (IsFaceDown != null && Cards.FaceDown.Is(face) != IsFaceDown) return false;
             if ((MinPower != null || MaxPower != null || MaxToughness != null) && !(face.Power >= (MinPower ?? int.MinValue) && face.Power <= (MaxPower ?? int.MaxValue) && face.Toughness <= (MaxToughness ?? int.MaxValue))) return false;
             if (Side != Side.Any && (card.OwnerId == context.ControllerId) != (Side == Side.You)) return false;
-            var manaValue = face.ManaCost?.ManaValue ?? 0;
+            var manaValue = card.ValueAsSpell ?? face.ManaCost?.ManaValue ?? 0;
             var colors = context.State.ChangeColors(face.Colors);
             return (AnyOf.Count == 0 || AnyOf.Any(face.HasType)) && AllOf.All(face.HasType) && !NoneOf.Any(face.HasType) &&
                    (Colors.Count == 0 || Colors.Any(colors.Contains)) && !NotColors.Any(colors.Contains) &&

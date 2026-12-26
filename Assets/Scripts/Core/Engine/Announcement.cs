@@ -280,11 +280,12 @@ namespace Commander.Core.Engine
         private bool HasXInManaCost => Face?.ManaCost?.XCount > 0;
         private int FindManaValue(int x) => Face.ManaCost.ManaValue + x * Face.ManaCost.XCount;
 
-        /// <summary>False when something forbids the spell with this X, or when it costs too much only with this X.</summary>
+        /// <summary>False when something forbids the spell with this X or allows it only with another one, or when it costs too much only with this X.</summary>
         internal bool AllowsX(int x)
         {
             if (!HasXInManaCost) return true;
             if (ActionRules.FindForbidding(State, Player, Card, FaceIndex, FindManaValue(x)) != null) return false;
+            for (var by = Permission; by != null; by = by.AlsoUses) if (by.AllowsManaValue?.Invoke(FaceIndex, FindManaValue(x)) == false) return false;
             return _extraByManaValue.Count == 0 || GetPhyrexianChoices(x).Any();
         }
 

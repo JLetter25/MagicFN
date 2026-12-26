@@ -2858,7 +2858,7 @@ namespace Commander.Tests
             var tovolar = game.Put(0, TwoFaced("Tovolar, Dire Overlord"));
             for (var i = 0; i < 2; i++) game.Put(0, Creature("Wolf " + i, "{G}", 2, 2, "Wolf"));
             game.AdvanceTo(TurnStep.PrecombatMain, 0);
-            Assert.That((tovolar.Name, game.State.IsNight), Is.EqualTo(("Tovolar, the Midnight Scourge", true)));
+            Assert.That((tovolar.Name, game.State.IsNight.Value), Is.EqualTo(("Tovolar, the Midnight Scourge", true)));
             game.GiveMana(0, "RGCC");
             var wolf = game.Named(0, "Wolf 0").Single();
             game.Submit(new ActivateAbility(0, tovolar.InstanceId, 0, new[] { At(wolf) }));

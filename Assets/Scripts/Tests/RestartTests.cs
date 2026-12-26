@@ -183,7 +183,7 @@ namespace Commander.Tests
         {
             GameState Create() => new GameEngine(1, new[] { new PlayerSeat("A", new CardDefinition[0], new[] { Bear }), new PlayerSeat("B", new CardDefinition[0], new[] { Bear }) }).State;
             var (used, fresh) = (Create(), Create());
-            var stays = new[] { "_cards", "Random", "NextId", "Version", "Restarts", "Players", "Rules", "Seed", "Recalculating", "PlayerId", "Name", "Game", "HasLost", "CommanderColorIdentity", "_zones", "ManaPool" };
+            var stays = new[] { "_cards", "Random", "NextId", "Version", "Restarts", "Players", "Rules", "Seed", "Recalculating", "PlayerId", "Name", "Game", "HasLost", "CommanderColorIdentity", "_zones", "ManaPool", "CountLostLife" };
             // These are only worked out again when something has changed, which the version says.
             bool IsRemembered(FieldInfo field) => !field.Name.EndsWith("Version", StringComparison.Ordinal) && !new[] { "_given", "_typeChanges", "_appliedChanges", "_colorChanges" }.Contains(field.Name) && !stays.Contains(NameOf(field));
             foreach (var one in new object[] { used }.Concat(used.Players)) foreach (var field in FieldsOf(one).Where(IsRemembered)) Fill(one, field);

@@ -346,6 +346,51 @@ namespace Commander.Core.State
         internal void Touch() => Version++;
 
         /// <summary>
+        /// Works out how much life a player would lose in the end, by damage from a permanent or, without one, by paying life. The engine sets this,
+        /// because it knows what changes damage.
+        /// </summary>
+        internal Func<PlayerState, CardInstance, int, int> CountLostLife { get; set; }
+
+        /// <summary>Answers a question that changes nothing. What <see cref="Recall"/> finds meanwhile is kept until the end of it.</summary>
+        internal T Ask<T>(Func<T> find)
+        {
+            if (_recalled != null) return find();
+            _recalled = new Dictionary<object, object>();
+            try
+            {
+                return find();
+            }
+            finally
+            {
+                _recalled = null;
+            }
+        }
+
+        /// <summary>Works something out that is needed for many cards, such as all the mana that a player could make. During <see cref="Ask"/> once is enough.</summary>
+        /// <param name="key">What it is.</param>
+        /// <param name="find">Works it out.</param>
+        internal T Recall<T>(object key, Func<T> find)
+        {
+            if (_recalled == null) return find();
+            ForgetOld();
+            if (_recalled.TryGetValue(key, out var known)) return (T)known;
+            var found = find();
+            // It may have looked at the game as if something was different. By now everything is as it was.
+            ForgetOld();
+            _recalled[key] = found;
+            return found;
+
+            void ForgetOld()
+            {
+                if (_recalledVersion != Version) _recalled.Clear();
+                _recalledVersion = Version;
+            }
+        }
+
+        private Dictionary<object, object> _recalled;
+        private int _recalledVersion;
+
+        /// <summary>
         /// Works something out as if a card had already left its zone. A spell that is being cast is on the stack while its cost is
         /// determined (601.2a, 601.2f), so it no longer counts among the cards in a hand or a graveyard.
         /// </summary>
@@ -366,6 +411,22 @@ namespace Commander.Core.State
             {
                 owner.ExchangeZone(zone, before);
                 if (changesOthers) Touch();
+            }
+        }
+
+        /// <summary>Works something out as if these permanents had already left the battlefield, such as lands that are sacrificed for mana.</summary>
+        internal T WithoutPermanents<T>(IReadOnlyCollection<CardInstance> gone, Func<T> find)
+        {
+            var before = Players.Select(p => (Player: p, Battlefield: p.ExchangeZone(ZoneType.Battlefield, p.Battlefield.Where(c => !gone.Contains(c)).ToList()))).ToList();
+            Touch();
+            try
+            {
+                return find();
+            }
+            finally
+            {
+                foreach (var (player, battlefield) in before) player.ExchangeZone(ZoneType.Battlefield, battlefield);
+                Touch();
             }
         }
 

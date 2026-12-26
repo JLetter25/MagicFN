@@ -137,6 +137,15 @@ namespace Commander.Core.Engine
         /// <param name="grant">When something gave the ability to the source, or 0 for its own. The same ability given twice has its own limit each time.</param>
         private bool IsTriggered(TriggeredAbility ability, CardInstance source, TriggerEvent happened, int grant)
         {
+            if (!WaitsFor(State, ability, source, happened)) return false;
+            var (when, context) = (ability.When, new EffectContext(State, source, source.ControllerId));
+            return (ability.DoneOnce == null || !context.WasDone(ability.DoneOnce)) && FitsHistory(when, source, happened, context) && EffectContext.ForEvent(State, source, happened).Allows(ability) &&
+                   (!when.IsOncePerMoment || IsNewMoment(ability, when, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(grant == 0 ? ability.SharedLimit ?? ability : (ability.SharedLimit ?? ability, grant)));
+        }
+
+        /// <summary>Whether something is what an ability waits for. What has happened before it, and an "if", can still keep the ability from triggering.</summary>
+        internal static bool WaitsFor(GameState state, TriggeredAbility ability, CardInstance source, TriggerEvent happened)
+        {
             var when = ability.When;
             var type = when.Type == TriggerType.OpponentCastsSpell ? TriggerType.CastSpell
                 : when.Type == TriggerType.Landfall ? TriggerType.EntersBattlefield : when.Type;
@@ -155,7 +164,7 @@ namespace Commander.Core.Engine
             if (source.Zone != ZoneType.Battlefield && when.Subject != TriggerSubject.Source && !source.IsEmblem && ability.Zone != ZoneType.Graveyard && ability.Zone != ZoneType.Exile &&
                 !(ability.IsAlsoInCommandZone && source.Zone == ZoneType.Command)) return false;
 
-            var context = new EffectContext(State, source, source.ControllerId);
+            var context = new EffectContext(state, source, source.ControllerId);
             if (when.Type == TriggerType.Landfall)
             {
                 if (!happened.Card.Effective.HasType("Land") || happened.Card.ControllerId != source.ControllerId) return false;
@@ -164,9 +173,7 @@ namespace Commander.Core.Engine
             {
                 return false;
             }
-            if (when.Fits?.Invoke(happened, context) == false || (ability.DoneOnce != null && context.WasDone(ability.DoneOnce))) return false;
-            return FitsHistory(when, source, happened, context) && EffectContext.ForEvent(State, source, happened).Allows(ability) &&
-                   (!when.IsOncePerMoment || IsNewMoment(ability, when, source, happened)) && (!ability.IsOncePerTurn || source.UseOncePerTurn(grant == 0 ? ability.SharedLimit ?? ability : (ability.SharedLimit ?? ability, grant)));
+            return when.Fits?.Invoke(happened, context) != false;
         }
 
         private static bool FitsSubject(TriggerCondition when, CardInstance source, TriggerEvent happened, EffectContext context)

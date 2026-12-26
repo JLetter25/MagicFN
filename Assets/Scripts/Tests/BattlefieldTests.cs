@@ -275,7 +275,7 @@ namespace Commander.Tests
             var test = new TestGame(2).Main();
             Assert.That(Look(test).Mana, Is.Empty);
             test.GiveMana(0, "GGRC");
-            Assert.That(Look(test).Mana, Is.EqualTo(new[] { (ManaType.R, 1), (ManaType.G, 2), (ManaType.C, 1) }));
+            Assert.That(Look(test).Mana.Select(m => (m.Type, m.Count)), Is.EqualTo(new[] { (ManaType.R, 1), (ManaType.G, 2), (ManaType.C, 1) }));
             Assert.That(Look(test, 0, 1).Mana.Count, Is.EqualTo(3), "Everybody may see it.");
             Assert.That(Look(test).Details, Is.Empty);
             test.AdvanceTo(TurnStep.EndOfCombat);

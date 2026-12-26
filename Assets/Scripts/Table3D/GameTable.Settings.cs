@@ -81,6 +81,7 @@ namespace Commander.Table3D
             else if (_stats.IsOpen) _stats.Close();
             else if (_onlinePanel.IsOpen) _onlinePanel.Close();
             else if (!_isAtTable && _match.IsOpen) OpenMainMenu();
+            else if (_isAtTable && _selected != null) CloseCardMenu();
             else OpenSettings();
         }
 

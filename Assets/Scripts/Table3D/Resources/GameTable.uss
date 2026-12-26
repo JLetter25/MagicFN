@@ -992,3 +992,165 @@
 .chance-result--lost {
     color: var(--danger);
 }
+
+/* What a card can do, beside the card. */
+.card-menu {
+    position: absolute;
+    width: 380px;
+    max-height: 80%;
+    padding: 8px 10px 4px 10px;
+    border-width: 2px;
+    border-radius: 14px;
+    border-color: var(--accent);
+    background-color: rgb(8, 10, 19);
+    box-shadow: 0 6px 26px rgba(0, 0, 0, 0.6);
+}
+
+.card-menu-top {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin: 0 0 6px 0;
+}
+
+.card-menu-title {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0 0 0 4px;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 17px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+.card-menu-rows {
+    flex-shrink: 1;
+}
+
+.card-menu-note {
+    margin: 0 4px 8px 4px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.card-menu-rows .plain-button {
+    margin: 0 0 6px 0;
+}
+
+/* One thing to choose, with its cost and what it does: see ActionRow. */
+.action-row {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 7px 12px 8px 12px;
+    -unity-text-align: upper-left;
+}
+
+.action-row--closed,
+.action-row--closed:hover {
+    border-color: rgba(150, 170, 230, 0.10);
+    background-color: rgba(66, 78, 118, 0.14);
+    translate: 0 0;
+}
+
+.action-row-top {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin: 0 0 2px 0;
+}
+
+.action-row-name {
+    flex-shrink: 0;
+    max-width: 60%;
+    margin: 0 10px 0 0;
+    padding: 0;
+    font-size: 16px;
+    white-space: normal;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+}
+
+/* Without a basis its width would come from its text, and it would be too low when that needs two lines. */
+.action-row-cost {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    font-size: 15px;
+    color: var(--warning);
+}
+
+.action-row-text {
+    font-size: 15px;
+}
+
+.action-row-note {
+    margin: 3px 0 0 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.action-row-problem {
+    margin: 3px 0 0 0;
+    font-size: 13px;
+    color: var(--danger);
+}
+
+.action-row--closed > .action-row-top,
+.action-row--closed > .action-row-text,
+.action-row--closed > .action-row-note {
+    opacity: 0.55;
+}
+
+/* What the ability under the mouse could be aimed at. */
+.table-card.table-card--target > .table-card-face {
+    border-color: var(--respond);
+    box-shadow: 0 0 18px 2px rgba(84, 220, 255, 0.55);
+}
+
+.seat.seat--target {
+    border-color: var(--respond);
+}
+
+/* Below what is asked, while something is chosen on the table: what it is for. */
+.callout-outcome {
+    flex-shrink: 1;
+    margin: 4px 0 0 0;
+    overflow: hidden;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* Right above the buttons, because the next part of the turn takes it away. */
+.unspent-mana {
+    flex-shrink: 0;
+    margin: 0 0 8px 0;
+    padding: 6px 10px;
+    border-width: 1px;
+    border-radius: 10px;
+    border-color: var(--line);
+    background-color: var(--panel);
+}
+
+.unspent-mana--lost {
+    border-color: var(--warning);
+}
+
+.unspent-mana-pips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.unspent-mana-title {
+    margin: 0 8px 0 0;
+    padding: 0;
+    font-size: 15px;
+}
+
+.unspent-mana-note {
+    margin: 4px 0 0 0;
+    padding: 0;
+    font-size: 13px;
+    color: var(--warning);
+    white-space: normal;
+}

@@ -144,6 +144,8 @@ namespace Commander.Table3D
             if (Time.unscaledTime < _explainAt) return;
             _explainAt = float.MaxValue;
 
+            // The list beside the card explains it already, and is in the same place.
+            if (IsCardMenuOpen && card?.CardIds.Contains(_selected.CardIds[0]) == true) card = null;
             var lines = card == null || !_local.ExplainsWords ? Enumerable.Empty<string>() : WordHelp.Explain(card, MostWords);
             if (card != null && _game.ExplainWhyNotPlay(card) is string reason) lines = new[] { reason }.Concat(lines);
             var text = string.Join("\n", lines);

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Engine;
 using Commander.Core.Models;
@@ -57,7 +56,8 @@ namespace Commander.Tests
         [Test]
         public void EachWayToCastSaysWhatIsDifferent()
         {
-            var (_, game) = CreateRich(("Burst Lightning", ZoneType.Hand), ("Cyclonic Rift", ZoneType.Hand));
+            var (test, game) = CreateRich(("Burst Lightning", ZoneType.Hand), ("Cyclonic Rift", ZoneType.Hand));
+            test.Put(1, TestGame.Bear);
             Assert.That(game.Submit(game.GetActions(FindNamed(game, "Burst Lightning")).Single()).Error, Is.Null);
             foreach (var table in new Table[] { game, CreateGuest(game) })
             {

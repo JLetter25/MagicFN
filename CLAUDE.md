@@ -244,7 +244,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 105, and 107, are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 107 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -347,6 +347,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   hand, conspire, unleash and tribute.
 - Pull request 105 calls and shows coins, shows dice, and keeps the board of a player who has lost (`CoinAndDiceTests`, `LosingTests`). `Protocol.Version` is 13, because guests are sent the coins and dice, so
   `main` cannot play with 0.17.0. Looked at with the skill `run-manafn`, with the new styles put in by hand. The styles themselves have not been seen in Unity yet.
+- Pull request 106 makes Stop Hosting a red button in the lobby and offers it in the main menu, too (a friend of Javon could not find it). Guests are sent nothing new. Looked at with the skill `run-manafn`,
+  with the new styles put in by hand, so the styles themselves have not been seen in Unity yet.
 - Pull request 107 corrects about 180 finished cards, and words that were not clear in about 200 more. Everything that was written for one card or a few was read next to the texts of the cards, and so was
   the first third of the text reader. `QuietPartTests.Second.cs` and `.Third.cs` have a test for every kind of mistake (more than 200). New are extra turns that remember who gave them (`ExtraTurn`), crewing with
   more creatures than necessary, and questions that name what they are about. Guests get them as text, so `Protocol.Version` stays 13. Not looked at on the screen, and not compiled in Unity yet.

@@ -301,6 +301,20 @@
     white-space: nowrap;
 }
 
+/* Ends the online game. It has the width of its longest text, so that it does not move under the mouse. */
+.menu-online > .menu-leave {
+    min-width: 170px;
+    min-height: 42px;
+    border-color: var(--danger);
+    background-color: rgba(190, 50, 60, 0.42);
+    color: var(--text);
+    font-size: 18px;
+}
+
+.menu-online > .menu-leave:hover {
+    background-color: rgba(214, 62, 72, 0.72);
+}
+
 /* A seat that belongs to somebody else, so it cannot be selected. */
 .menu-seat--guest {
     border-width: 2px;

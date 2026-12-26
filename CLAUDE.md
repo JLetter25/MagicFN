@@ -307,7 +307,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 96 is a new automatic payment: `ManaPlanner` finds the best way to pay out of all there are, and leaves as much as possible for the other cards in the hand. `ManaPlannerTests` compares it
   on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
   mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
-- The pull request after it adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
+- Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
   cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-magicfn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not
   compiled in Unity yet, and not tried on real monitors.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also

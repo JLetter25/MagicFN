@@ -344,7 +344,7 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
   cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-manafn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.
 - Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-manafn`. It shares `Protocol.Version` 12 with pull request 98.
-- Version 0.17.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
+- Version 0.18.0 has pull requests 102 to 107 and 109. `Protocol.Version` is 14, so it cannot play with 0.17.0.
 - Pull request 103 lets players make mana in the middle of a payment (601.2g, 605.3a, 508.1i, 509.1e) with what the game never uses by itself, such as Ashnod's Altar and storage lands, also for costs
   while something resolves and for attacks and blocks (`ManaByHandTests`). Automatic payment uses Vivi Ornitier, Pentad Prism and other cards that make mana without being tapped, and Treasures next to a
   sacrifice. The plays that need this are offered by `TableGame.PlaysByHand`. They were looked at with the skill `run-manafn`, and random games play them, too. Guests answer with the same offers and questions as
@@ -362,9 +362,10 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   more creatures than necessary, and questions that name what they are about. Guests get them as text, so `Protocol.Version` stays 13. Not looked at on the screen, and not compiled in Unity yet.
 - Pull request 109 adds mats and card backs (`TableStyleTests`, `OnlineTests.Styles.cs`): `Protocol.Version` is 14, because guests are sent what everybody has chosen. Looked at with the skill `run-manafn`, also online between two copies and with the
   file window of Windows in Wine. A built Mac app was looked at with scripted clicks: the menu, the settings and a game with three bots. The file window of macOS has not been tried.
+- On 2026-12-26 everything up to pull request 109 compiled in Unity 6000.7.1f1 on the Mac, and all 18,840 tests passed there. Nobody has played it by hand yet.
+- Version 0.18.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
 - Pull request 110 builds assist, banding and effects that change blocks (`AssistTests`, `BandingTests`). New on the screen are only questions, the note "in a band with" and lines of `WordHelp`, and guests are sent
   nothing of a new kind, so `Protocol.Version` stays 14. Bands were looked at with the skill `run-manafn`. Not compiled in Unity yet.
-- On 2026-12-26 everything up to pull request 109 compiled in Unity 6000.7.1f1 on the Mac, and all 18,840 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

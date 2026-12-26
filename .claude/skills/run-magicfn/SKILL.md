@@ -108,6 +108,7 @@ With Unity: open `Assets/Scenes/GameTable.unity` and press Play. That is not pos
 
 - **Card pictures are missing** unless the network allows `cards.scryfall.io`. Cards are then colored frames with their name.
   That is not a mistake in your change. Adding decks needs `archidekt.com`; the ready-made decks work without it.
+- **Light and sparks are missing** when the published app is older than `TableEffects.shader`, because only Unity can put a shader into an app. Arrows and lifted cards are there without it.
 - **The version on the screen** is that of the published app, whatever the working tree is.
 - **Drawing is slow without a graphics card** (6 pictures per second at 1080p), and the game counts at most 0.1 seconds per picture. The bridge therefore
   draws only every 30th frame, and all of them for a screenshot. So this cannot tell you how smooth an animation is.

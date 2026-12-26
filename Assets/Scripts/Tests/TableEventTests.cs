@@ -255,6 +255,75 @@ namespace Commander.Tests
             CheckArrived(motion, layout);
         }
 
+        /// <summary>Moves cards, and tells what the table is told about it.</summary>
+        private static IReadOnlyList<TableEvent> Move(TestGame test, params (CardInstance Card, ZoneType To)[] moves)
+        {
+            var events = new List<GameEvent>();
+            foreach (var (card, to) in moves)
+            {
+                var from = card.Zone;
+                test.Engine.MoveCard(card, to);
+                events.Add(new CardMoved(card.InstanceId, card.OwnerId, from, to));
+            }
+            return Record(test, events);
+        }
+
+        /// <summary>A card is taken up and put down again, and one from a library turns over on its way.</summary>
+        [Test]
+        public void ACardIsLiftedOnItsWay()
+        {
+            var test = new TestGame(2).Main();
+            var card = test.Put(0, TestGame.Bear, ZoneType.Library);
+            var motion = new TableMotion();
+            motion.Show(Lay(test), new TableEvent[0]);
+            var events = Move(test, (card, ZoneType.Hand));
+            motion.Show(Lay(test), events);
+            Assert.That(Find(motion, card).Lift.Flip, Is.EqualTo(1), "Its back is up at first.");
+            motion.Tick(0.1f);
+            Assert.That(Find(motion, card).Lift.Height, Is.GreaterThan(0));
+            Assert.That(Find(motion, card).Lift.Flip, Is.InRange(0.01f, 0.99f));
+            for (var i = 0; i < 20; i++) motion.Tick(0.05f);
+            Assert.That(motion.Cards.All(c => c.Lift.IsFlat), Is.True);
+        }
+
+        [Test]
+        public void EffectsFollowWhatHappensAndNothingWaitsForThem()
+        {
+            var test = new TestGame(2).Main();
+            var bear = test.Put(0, TestGame.Bear);
+            var land = test.Put(0, MockDecks.BasicLand('G'), ZoneType.Hand);
+            var other = test.Put(0, TestGame.Bear, ZoneType.Hand);
+            var motion = new TableMotion();
+            motion.Show(Lay(test), new TableEvent[0]);
+            Assert.That(motion.TakeEffects(), Is.Empty);
+            var place = Find(motion, bear).Now;
+
+            var events = Move(test, (bear, ZoneType.Graveyard), (land, ZoneType.Battlefield), (other, ZoneType.Battlefield));
+            motion.Show(Lay(test), events);
+            var effects = motion.TakeEffects();
+            Assert.That(effects.Select(e => e.Kind), Is.EquivalentTo(new[] { TableEffectKind.Destroy, TableEffectKind.Land }), "A land comes quietly.");
+            var end = effects.Single(e => e.Kind == TableEffectKind.Destroy);
+            Assert.That((end.X, end.Z, end.Color), Is.EqualTo((place.X, place.Z, TableEffectColor.Green)), "It is where the card was.");
+            Assert.That(motion.TakeEffects(), Is.Empty, "Each is shown once.");
+
+            for (var i = 0; i < 9; i++) motion.Tick(0.05f);
+            Assert.That(motion.IsBusy, Is.False);
+        }
+
+        [Test]
+        public void ManyPermanentsThatLeaveMakeOneWave()
+        {
+            var test = new TestGame(2).Main();
+            var bears = Enumerable.Range(0, 30).Select(i => test.Put(i % 2, MockDecks.Creature("Bear " + i, "{G}", "Bear", 2, 2))).ToList();
+            var motion = new TableMotion();
+            motion.Show(Lay(test), new TableEvent[0]);
+            var events = Move(test, bears.Select(b => (b, ZoneType.Graveyard)).ToArray());
+            motion.Show(Lay(test), events);
+            var effects = motion.TakeEffects();
+            Assert.That(effects.Count(e => e.Kind == TableEffectKind.Wave), Is.EqualTo(1));
+            Assert.That(effects.Count, Is.LessThanOrEqualTo(TableMotion.MostEffects + 1));
+        }
+
         [Test]
         public void WithoutAnimationsCardsAreThereAtOnce()
         {
@@ -264,7 +333,51 @@ namespace Commander.Tests
             test.Put(0, TestGame.Bear);
             motion.Show(Lay(test), new TableEvent[0]);
             Assert.That(motion.IsBusy, Is.False);
+            Assert.That(motion.TakeEffects(), Is.Empty);
             CheckArrived(motion, Lay(test));
+        }
+
+        [Test]
+        public void WhatIsAttachedGoesAlongWithAnAttacker()
+        {
+            var test = new TestGame(2).Main();
+            var bear = test.Put(0, TestGame.Bear);
+            foreach (var name in new[] { "Boots", "Gloves" }) test.Put(0, MockDecks.Card(name, "{2}", "Artifact — Equipment", "Equipped creature has haste.\nEquip {1}")).AttachedToId = bear.InstanceId;
+            var motion = new TableMotion();
+            motion.Show(Lay(test), new TableEvent[0]);
+            var hit = new TableEvent(TableEventKind.Damage, 0) { Card = TableCard.FaceUp(test.State, 0, new[] { bear }, 0), TargetPlayerId = 1, Amount = 2, IsCombat = true };
+            motion.Show(Lay(test), new[] { hit });
+            var (host, attached) = (motion.Cards.Single(c => c.Card.Name == bear.Name), motion.Cards.Where(c => c.Card.IsTucked).ToList());
+            Assert.That(attached.Count, Is.EqualTo(2));
+            var places = attached.Select(c => (X: c.Now.X - host.Now.X, Z: c.Now.Z - host.Now.Z)).ToList();
+            var start = host.Now.Z;
+            motion.Tick(0.21f);
+            Assert.That(host.Now.Z - start, Is.GreaterThan(1));
+            for (var i = 0; i < 2; i++)
+            {
+                Assert.That(attached[i].Now.X - host.Now.X, Is.EqualTo(places[i].X).Within(0.05f));
+                Assert.That(attached[i].Now.Z - host.Now.Z, Is.EqualTo(places[i].Z).Within(0.05f));
+            }
+            motion.Tick(1);
+            CheckArrived(motion, Lay(test));
+        }
+
+        /// <summary>The steps of a slow or fast computer do not end exactly when a flight does.</summary>
+        [Test]
+        public void ACardIsPutDownWhateverTheSteps([Values(0.007f, 0.0166667f, 0.05f, 0.1f, 0.13f)] float step)
+        {
+            var test = new TestGame(2).Main();
+            var bear = test.Put(0, TestGame.Bear);
+            var motion = new TableMotion();
+            motion.Show(Lay(test), new TableEvent[0]);
+            foreach (var zone in new[] { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand, ZoneType.Battlefield })
+            {
+                var events = Move(test, (bear, zone));
+                motion.Show(Lay(test), events);
+                Assert.That(motion.IsBusy, Is.True);
+                for (var i = 0; i < 500 && motion.IsBusy; i++) motion.Tick(step);
+                CheckArrived(motion, Lay(test));
+            }
         }
 
         /// <summary>Whatever happens in a game, every card ends where the layout has it.</summary>
@@ -339,6 +452,7 @@ namespace Commander.Tests
         private static void CheckArrived(TableMotion motion, TableLayout layout)
         {
             Assert.That(motion.DrawOrder.Any(c => c.IsLeaving), Is.False);
+            Assert.That(motion.Cards.All(c => c.Lift.Height == 0 && c.Lift.Flip == 0), Is.True, "Every card lies on the table.");
             for (var i = 0; i < layout.Cards.Count; i++)
             {
                 var (now, place, pose) = (motion.Cards[i].Now, layout.Cards[i], layout.Cards[i].Pose);

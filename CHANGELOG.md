@@ -20,6 +20,13 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Cards, arrows and magic in three dimensions.** What lies on the table looks as before, and what moves has height now:
+  - Cards are lifted, lean into their flight, cast a shadow, and turn over when they come from a library or a hidden hand. Attackers draw back and then hit their target together with what is attached to them, and what is hit gives way.
+  - Arrows are solid, rise over the table, and light runs along them to their target.
+  - Spells arrive in a circle of light in their color. Damage flies as a bolt with a trail and bursts. Creatures that die, are exiled or countered, large creatures, tokens, counters and life each have
+    their own look, and a board wipe or a player who is out shakes the table a little.
+  - Nothing takes longer than before: the game waits only for the cards, as always, and never for the light. Lands and abilities stay quiet. A slow computer gets fewer sparks by itself.
+  - "Special effects" in the settings turns off the light, the sparks and the shaking. "Animations" still turns off everything.
 - **The battlefield is easier to read,** as Javon's friends wished:
   - A damaged creature shows the toughness that it has left: a 4/4 with 1 damage is a red 4/3 until the turn ends.
   - Abilities have symbols on the card, with a golden edge when another card gives them. The large card at the side says their names. They are drawn for this game, because Wizards of the Coast does not

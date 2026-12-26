@@ -393,13 +393,14 @@ namespace Commander.Table3D
             {
                 var place = _layout.Cards[i];
                 var moving = _motion.Cards[i];
-                SetBounds(_cardLabels[i].Root, GetBounds(place, moving.Now));
+                var now = Project(moving.Now, moving.Lift);
+                SetBounds(_cardLabels[i].Root, GetBounds(place, now));
                 // The mouse finds a raised card in its old place, so that it does not lose the cards next to it.
                 var isRaised = moving.Raised > 0;
-                var bounds = isRaised ? GetFullBounds(place.Card.IsTapped, moving.Shown) : GetBounds(place, moving.Now);
+                var bounds = isRaised ? GetFullBounds(place.Card.IsTapped, moving.Shown) : GetBounds(place, now);
                 var (width, height) = (bounds.width, bounds.height);
                 if (float.IsNaN(height)) continue;
-                PlaceFace(_cardLabels[i], bounds, isRaised, isRaised ? moving.Shown : moving.Now, isRaised ? _images.Get(place.Card) : null, GetFullBounds(place.Card.IsTapped, moving.Now).width);
+                PlaceFace(_cardLabels[i], bounds, isRaised, isRaised ? moving.Shown : now, isRaised ? _images.Get(place.Card) : null, GetFullBounds(place.Card.IsTapped, now).width);
                 // The lower edge of a tapped card is on the left.
                 var isTapped = place.Card.IsTapped;
                 _cardLabels[i].Text.style.left = isTapped ? height * TableLayout.CardDepth / TableLayout.CardWidth * CreditLines : 0;

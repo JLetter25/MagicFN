@@ -22,7 +22,7 @@ namespace Commander.Core.Engine
             if (attackers.Count == 0) return;
             // The attackers are tapped before the cost is paid, so they cannot be tapped for it.
             var tax = ActionRules.GetAttackTax(State, action.Attacks);
-            if (tax != null || attackers.Any(a => FindAttackOffers(State.GetCard(a.CardId)).Any())) StartProcess(player, PayToAttack(player, action, tax, attackers));
+            if (tax != null || CanFormBands(attackers) || attackers.Any(a => FindAttackOffers(State.GetCard(a.CardId)).Any())) StartProcess(player, PayToAttack(player, action, tax, attackers));
             else AnnounceAttack(player, action, attackers);
         }
 
@@ -45,7 +45,7 @@ namespace Commander.Core.Engine
             _tapping = attackers;
             foreach (var card in attackers.Select(a => State.GetCard(a.CardId)))
             {
-                if (!card.HasKeyword(Keyword.Vigilance)) SetTapped(card, true);
+                if (ActionRules.TapsToAttack(State, card)) SetTapped(card, true);
             }
             _tapping = null;
             return attackers;
@@ -69,6 +69,7 @@ namespace Commander.Core.Engine
 
         private IEnumerable<ChoiceRequest> PayToAttack(PlayerState player, DeclareAttackers action, Cost tax, List<AttackingCreature> attackers)
         {
+            foreach (var request in FormBands(player, attackers)) yield return request;
             if (tax != null) foreach (var request in PayForCombat(player, ActionRules.CreateAttackPayment(State, action, tax), "to attack")) yield return request;
             // Then what the player may pay as a creature attacks (508.1g). "When you do" triggers together with "whenever this creature attacks" (508.2b).
             foreach (var attack in attackers)
@@ -115,6 +116,7 @@ namespace Commander.Core.Engine
         private void AnnounceAttack(PlayerState player, DeclareAttackers action, List<AttackingCreature> attackers)
         {
             Raise(new AttackersDeclared(player.PlayerId, action.Attacks), $"{player.Name}: {action.Describe(State)}.");
+            foreach (var band in attackers.Where(a => a.Band != null).GroupBy(a => a.Band)) WriteLog($"{NameAll(band)} attack as a band.");
 
             foreach (var card in attackers.Select(a => State.GetCard(a.CardId)).Where(c => c.HasKeyword(Keyword.Decayed))) SacrificeAfterCombat(card);
 
@@ -222,27 +224,17 @@ namespace Commander.Core.Engine
 
         private void AnnounceBlocks(PlayerState player, DeclareBlockers action)
         {
-            foreach (var block in action.Blocks)
-            {
-                State.Combat.Attackers.First(a => a.CardId == block.AttackerId).AddBlocker(block.BlockerId);
-            }
+            // Whoever blocks one of a band blocks all of it.
+            var blocks = action.Blocks.SelectMany(b => AddBlocks(b.BlockerId, State.Combat.Attackers.First(a => a.CardId == b.AttackerId))).ToArray();
             State.Touch();
-            Raise(new BlockersDeclared(player.PlayerId, action.Blocks),
-                action.Blocks.Count == 0 ? null : $"{player.Name}: {action.Describe(State)}.");
+            Raise(new BlockersDeclared(player.PlayerId, blocks), blocks.Length == 0 ? null : $"{player.Name}: {new DeclareBlockers(player.PlayerId, blocks).Describe(State)}.");
 
             // "Whenever this blocks" happens once, also when it blocks several attackers (509.3a).
-            foreach (var blocker in action.Blocks.Select(b => b.BlockerId).Distinct().Select(State.GetCard))
+            foreach (var blocker in blocks.Select(b => b.BlockerId).Distinct().Select(State.GetCard))
             {
                 Trigger(new TriggerEvent(TriggerType.Blocks) { Card = blocker, PlayerId = player.PlayerId });
             }
-            foreach (var block in action.Blocks)
-            {
-                Trigger(new TriggerEvent(TriggerType.IsBlockedBy) { Card = State.GetCard(block.AttackerId), Source = State.GetCard(block.BlockerId), PlayerId = player.PlayerId });
-            }
-            foreach (var attacker in action.Blocks.Select(b => b.AttackerId).Distinct().Select(State.GetCard))
-            {
-                Trigger(new TriggerEvent(TriggerType.BecomesBlocked) { Card = attacker, PlayerId = player.PlayerId, Moment = action });
-            }
+            TriggerBlocks(player.PlayerId, blocks, blocks.Select(b => b.AttackerId), action);
         }
 
         /// <summary>
@@ -252,15 +244,14 @@ namespace Commander.Core.Engine
         private void RemoveNoncreaturesFromCombat()
         {
             if (State.Combat == null) return;
-            var fighters = State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds)).Where(id => !State.GetCard(id).IsCreature);
+            var fighters = State.Combat.Fighters.Where(id => !State.GetCard(id).IsCreature);
             var attacked = State.Combat.Attackers.Where(a => !a.HasLostTarget && a.Target.CardId != null).Select(a => a.Target.CardId.Value)
                 .Where(id => !State.GetCard(id).IsPlaneswalker && !State.GetCard(id).IsBattle);
             foreach (var id in fighters.Concat(attacked).Distinct().ToList()) State.Combat.Remove(id);
         }
 
-        /// <summary>The first strike step is left out when it would make no difference.</summary>
-        private bool NeedsFirstStrikeStep() =>
-            State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds)).Select(State.GetCard).Any(HasFirstStrike);
+        /// <summary>Without first strike and double strike there is only one step for damage (510.4).</summary>
+        private bool NeedsFirstStrikeStep() => State.Combat.Fighters.Select(State.GetCard).Any(HasFirstStrike);
 
         private static bool HasFirstStrike(CardInstance card) => ActionRules.HasFirstStrike(card);
         private bool DealsDamageNow(CardInstance card) => ActionRules.DealsDamageNow(State, card);
@@ -270,14 +261,15 @@ namespace Commander.Core.Engine
         /// Lets the attacking player divide the damage of every creature that is blocked by several others. After that the defending
         /// players do it for creatures that block several attackers. Trample over planeswalkers comes last of the attackers, because it
         /// counts what the others deal to the same planeswalker. In the same way a creature with trample counts what the others deal to a
-        /// blocker that they share. See <see cref="CombatDivision"/>.
+        /// blocker that they share. See <see cref="CombatDivision"/>. With banding it is the other player (<see cref="Banding"/>). What the defending
+        /// player divides comes first, because creatures with trample may count that, too.
         /// </summary>
         /// <returns>False when the player has to decide first.</returns>
         private bool AssignCombatDamage()
         {
             foreach (var attack in State.Combat.Attackers.Where(a => a.Assignment == null && a.IsBlocked && (a.BlockerIds.Count > 1 || ActionRules.CanGoBeyondBlockers(State, a)))
                 .Concat(State.Combat.Attackers.Where(a => a.Assignment == null && !a.IsBlocked && ActionRules.TramplesOverPlaneswalker(State, a)))
-                .OrderBy(a => ActionRules.TramplesOverPlaneswalker(State, a) ? 2 : a.BlockerIds.Count > 1 || ActionRules.DamagesAsUnblocked(State, a) ? 1 : 0).ToList())
+                .OrderBy(a => Banding.IsLeftToDefender(State, a) ? 0 : ActionRules.TramplesOverPlaneswalker(State, a) ? 3 : a.BlockerIds.Count > 1 || ActionRules.DamagesAsUnblocked(State, a) ? 2 : 1).ToList())
             {
                 var attacker = State.GetCard(attack.CardId);
                 if (ActionRules.GetCombatDamage(State, attacker) <= 0 || !DealsDamageNow(attacker)) continue;
@@ -287,15 +279,19 @@ namespace Commander.Core.Engine
                     continue;
                 }
                 State.AssigningCardId = attack.CardId;
-                WaitFor(DecisionType.AssignDamage, State.GetPlayer(attacker.ControllerId));
+                WaitFor(DecisionType.AssignDamage, State.GetPlayer(Banding.FindDivider(State, attack.CardId)));
                 return false;
             }
             foreach (var blocker in State.Combat.Attackers.SelectMany(a => a.BlockerIds).Distinct().Where(id => !State.Combat.BlockerAssignments.ContainsKey(id)).Select(State.GetCard))
             {
                 if (State.Combat.FindBlockedBy(blocker.InstanceId).Count() < 2 || ActionRules.GetCombatDamage(State, blocker) <= 0 || !DealsDamageNow(blocker)) continue;
-                if (_options.AutoAssignDamage) continue; // The usual division counts when there is no other.
+                if (_options.AutoAssignDamage)
+                {
+                    State.Combat.BlockerAssignments[blocker.InstanceId] = LegalActionGenerator.GetDefaultAssignment(State, blocker.InstanceId);
+                    continue;
+                }
                 State.AssigningCardId = blocker.InstanceId;
-                WaitFor(DecisionType.AssignDamage, State.GetPlayer(blocker.ControllerId));
+                WaitFor(DecisionType.AssignDamage, State.GetPlayer(Banding.FindDivider(State, blocker.InstanceId)));
                 return false;
             }
             return true;
@@ -371,8 +367,7 @@ namespace Commander.Core.Engine
 
             if (State.Step == TurnStep.FirstStrikeDamage)
             {
-                var fighters = State.Combat.Attackers.SelectMany(a => new[] { a.CardId }.Concat(a.BlockerIds));
-                State.Combat.FirstStrikers.UnionWith(fighters.Where(id => HasFirstStrike(State.GetCard(id))));
+                State.Combat.FirstStrikers.UnionWith(State.Combat.Fighters.Where(id => HasFirstStrike(State.GetCard(id))));
             }
             DealDamage(hits, isCombatDamage: true);
         }

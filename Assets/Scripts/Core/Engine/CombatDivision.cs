@@ -66,7 +66,7 @@ namespace Commander.Core.Engine
         {
             var levels = attack.BlockerIds.Select(id => (Target: GameTarget.Card(id), Level: 0)).ToList();
             var isOverPlaneswalker = ActionRules.TramplesOverPlaneswalker(state, attack);
-            if (!isOverPlaneswalker && !state.GetCard(attack.CardId).HasKeyword(Keyword.Trample)) return levels;
+            if (!isOverPlaneswalker && !ActionRules.Tramples(state, attack)) return levels;
             // A planeswalker that is a creature as well can block what attacks it.
             if (ActionRules.CanDamageTarget(state, attack) && levels.All(l => l.Target != attack.Target)) levels.Add((attack.Target, 1));
             if (isOverPlaneswalker) levels.Add((GameTarget.Player(attack.DefendingPlayerId), 2));

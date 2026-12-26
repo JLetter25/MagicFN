@@ -1086,6 +1086,8 @@ namespace Commander.Core.Cards
                     : match.Groups["life"].Success ? $"{Keyword.Ward} {match.Groups["life"].Value} life" : Keyword.Ward + " discard"
                 };
             }
+            match = Regex.Match(text, @"^bands with other (?<others>legendary creatures|creatures named .+?)\.?$", Options);
+            if (match.Success) return new[] { Keyword.BandsWithOther + match.Groups["others"].Value };
             match = Regex.Match(text, @"^toxic (?<number>\d+)$", Options);
             return match.Success ? new[] { $"{Keyword.Toxic} {match.Groups["number"].Value}" } : null;
         }

@@ -315,7 +315,7 @@ namespace Commander.Core.Engine
         {
             var attackers = action.Attacks.Select(a => state.GetCard(a.AttackerId)).ToList();
             var payment = Announcement.ForPayment(state, state.GetPlayer(action.PlayerId), attackers[0], tax, tapsForMana: true);
-            payment.Reserved = attackers.Where(c => !c.HasKeyword(Keyword.Vigilance)).ToList();
+            payment.Reserved = attackers.Where(c => TapsToAttack(state, c)).ToList();
             return payment;
         }
 
@@ -333,6 +333,10 @@ namespace Commander.Core.Engine
         /// <summary>Whether its {T} abilities have to wait for the next turn.</summary>
         public static bool IsHeldBySummoningSickness(GameState state, CardInstance card) => card.IsHeldBySummoningSickness &&
             !state.FindRules(RuleType.IgnoresSummoningSickness, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card));
+
+        /// <summary>Whether a creature is tapped as it attacks (508.1f). It is not with vigilance, nor with "Attacking doesn't cause creatures you control to tap."</summary>
+        internal static bool TapsToAttack(GameState state, CardInstance creature) => !creature.HasKeyword(Keyword.Vigilance) &&
+            !state.FindRules(RuleType.AttacksWithoutTapping).Any(r => r.Fits(r.Ability.Rule.Cards, creature));
 
         /// <summary>Whether something requires this creature itself to attack.</summary>
         internal static bool HasToAttack(CardInstance card) => FindAttackDuties(card).Count > 0;
@@ -353,11 +357,18 @@ namespace Commander.Core.Engine
             : !state.Combat.FirstStrikers.Contains(card.InstanceId) || card.HasKeyword(Keyword.DoubleStrike);
 
         /// <summary>
+        /// Whether what its blockers do not need goes on to whom it attacks (702.19b). Not when the defending player divides the damage because of
+        /// banding, because they do it only among the blockers (702.22j).
+        /// </summary>
+        internal static bool Tramples(GameState state, AttackingCreature attack) =>
+            state.GetCard(attack.CardId).HasKeyword(Keyword.Trample) && !Banding.IsLeftToDefender(state, attack);
+
+        /// <summary>
         /// Whether damage of this attacker can go on to the player whose planeswalker it attacks (702.19c). Also when that planeswalker was
         /// removed from combat (702.19e).
         /// </summary>
         internal static bool TramplesOverPlaneswalker(GameState state, AttackingCreature attack) => attack.IsAtPlaneswalker &&
-            state.GetCard(attack.CardId).HasKeyword(Keyword.TrampleOverPlaneswalkers) && !state.GetPlayer(attack.DefendingPlayerId).HasLost;
+            state.GetCard(attack.CardId).HasKeyword(Keyword.TrampleOverPlaneswalkers) && !state.GetPlayer(attack.DefendingPlayerId).HasLost && !Banding.IsLeftToDefender(state, attack);
 
         /// <summary>
         /// For trample over planeswalkers: how much the planeswalker has to get before the rest may go to the player. Its loyalty, less what
@@ -463,14 +474,18 @@ namespace Commander.Core.Engine
 
             foreach (var group in action.Blocks.GroupBy(b => b.AttackerId))
             {
-                var attacker = state.GetCard(group.Key);
-                if (attacker.HasKeyword(Keyword.NeedsThreeBlockers) && group.Count() < 3) return $"It takes three or more creatures to block {attacker.Name}.";
-                if (attacker.HasKeyword(Keyword.NeedsAllBlockers) && group.Select(b => b.BlockerId).Distinct().Count() < state.GetPlayer(action.PlayerId).Battlefield.Count(o => o.IsCreature)) return $"{attacker.Name} can only be blocked by all of your creatures together.";
-                if (attacker.HasKeyword(Keyword.OnlyOneBlocker) && group.Count() > 1) return $"{attacker.Name} can't be blocked by more than one creature.";
+                if (GetCrowdError(state, action.PlayerId, state.GetCard(group.Key), group.Count()) is string wrong) return wrong;
             }
-            var menace = action.Blocks.GroupBy(b => b.AttackerId).Where(g => g.Count() == 1)
-                .Select(g => state.GetCard(g.Key)).FirstOrDefault(c => c.HasKeyword(Keyword.Menace));
-            return menace == null ? null : $"{menace.Name} has menace, so it takes two or more creatures to block it.";
+            return null;
+        }
+
+        /// <summary>Why a number of creatures cannot block an attacker together, or null when they can.</summary>
+        internal static string GetCrowdError(GameState state, int playerId, CardInstance attacker, int count)
+        {
+            if (attacker.HasKeyword(Keyword.NeedsThreeBlockers) && count < 3) return $"It takes three or more creatures to block {attacker.Name}.";
+            if (attacker.HasKeyword(Keyword.NeedsAllBlockers) && count < state.GetPlayer(playerId).Battlefield.Count(o => o.IsCreature)) return $"{attacker.Name} can only be blocked by all of your creatures together.";
+            if (attacker.HasKeyword(Keyword.OnlyOneBlocker) && count > 1) return $"{attacker.Name} can't be blocked by more than one creature.";
+            return attacker.HasKeyword(Keyword.Menace) && count < 2 ? $"{attacker.Name} has menace, so it takes two or more creatures to block it." : null;
         }
 
         /// <summary>
@@ -501,7 +516,7 @@ namespace Commander.Core.Engine
             var isOverPlaneswalker = TramplesOverPlaneswalker(state, attack);
             var player = GameTarget.Player(attack.DefendingPlayerId);
             if (beyond.Any(p => !(p.Target == attack.Target && CanDamageTarget(state, attack)) && !(p.Target == player && isOverPlaneswalker)) ||
-                !(isUnblocked || !attack.IsBlocked || attacker.HasKeyword(Keyword.Trample) || isOverPlaneswalker))
+                !(isUnblocked || !attack.IsBlocked || Tramples(state, attack) || isOverPlaneswalker))
             {
                 return "Damage can only go to creatures that block this attacker.";
             }
@@ -547,7 +562,7 @@ namespace Commander.Core.Engine
 
         /// <summary>Whether some of an attacker's damage may go to what it attacks although it is blocked.</summary>
         internal static bool CanGoBeyondBlockers(GameState state, AttackingCreature attack) =>
-            state.GetCard(attack.CardId).HasKeyword(Keyword.Trample) || TramplesOverPlaneswalker(state, attack) || DamagesAsUnblocked(state, attack);
+            Tramples(state, attack) || TramplesOverPlaneswalker(state, attack) || DamagesAsUnblocked(state, attack);
 
         /// <summary>How much marked damage is lethal: as much as the toughness, unless a card says otherwise.</summary>
         internal static int GetDamageToDie(CardInstance creature) =>

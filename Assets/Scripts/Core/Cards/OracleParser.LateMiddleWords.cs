@@ -356,6 +356,6 @@ namespace Commander.Core.Cards
             return null;
         }
 
-        private static readonly Regex LateAfterMana = new Regex(@"^(?:Remove an? [a-z]+ counter from ~|When you next cast an? [^,.]+? spell this turn, that spell gains sunburst)\.$", Options);
+        private static readonly Regex LateAfterMana = new Regex(@"^(?:Remove an? [a-z]+ counter from ~|When you next cast an? [^,.]+? spell this turn, that spell gains sunburst|If this ability has been activated [a-z]+ or more times this turn, [^,.]+)\.$", Options);
     }
 }

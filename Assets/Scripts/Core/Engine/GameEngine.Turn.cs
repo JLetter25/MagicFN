@@ -227,9 +227,10 @@ namespace Commander.Core.Engine
             Raise(new PhaseChanged(State.TurnNumber, State.ActivePlayerId, step), text ?? $"[{step}]");
         }
 
-        /// <summary>Unspent mana is lost as a step ends, except for what cards let a player keep.</summary>
-        private void LoseMana(bool isEndOfTurn, bool isEndOfCombat)
+        /// <summary>As a step ends, what lasts until then is over, and unspent mana is lost, except for what cards let a player keep (500.5).</summary>
+        private void EndStep(bool isEndOfTurn, bool isEndOfCombat)
         {
+            if (isEndOfCombat) EndTemporaryRules((duration, _, __) => duration == Duration.EndOfCombat);
             foreach (var player in State.Players.Where(p => p.ManaPool.Total > 0))
             {
                 var kept = State.FindRules(RuleType.KeepsMana, player).Select(r => r.Ability.Rule).ToList();
@@ -244,7 +245,7 @@ namespace Commander.Core.Engine
 
         private void AdvanceStep()
         {
-            LoseMana(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat);
+            EndStep(State.Step == TurnStep.Cleanup, State.Step == TurnStep.EndOfCombat);
 
             switch (State.Step)
             {
@@ -419,7 +420,7 @@ namespace Commander.Core.Engine
                         card.IsSaddled = false;
                         card.SaddledBy.Clear();
                     }
-                    EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
+                    EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn || duration == Duration.EndOfCombat ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
                     foreach (var over in State.Emblems.Where(e => e.IsOnlyThisTurn).ToList()) RemoveCopy(over);
                     foreach (var card in State.Cards) card.EndTextChanges(c => c.Lasts == Duration.EndOfTurn);

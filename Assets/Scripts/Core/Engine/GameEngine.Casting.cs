@@ -114,7 +114,7 @@ namespace Commander.Core.Engine
             if (option.OnceFor != null) card.UseOncePerTurn(option.OnceFor);
             var yield = changes.Apply(mana);
             var open = MakeMana(player, receiver, card, yield, option.Choices == null ? null : types, option.TapsSource ? "taps" : "uses");
-            Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
+            Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield, ManaAbility = option });
             DealDamage(new[] { new DamagePart(card, GameTarget.Player(player.PlayerId), option.DamageToController) }, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
             if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId, Produced = yield.Own.Select(u => u.Type).ToList() });
@@ -122,7 +122,7 @@ namespace Commander.Core.Engine
             if (option.After != null)
             {
                 // It needs a source and a controller like any ability, but never goes on the stack (605.3b).
-                var item = new StackItem(State.NextId++, StackItemKind.Ability, player.PlayerId, card) { SourceSnapshot = new CardSnapshot(card) };
+                var item = new StackItem(State.NextId++, StackItemKind.Ability, player.PlayerId, card) { SourceSnapshot = new CardSnapshot(card), ManaAbility = option };
                 foreach (var request in option.After.Run(new EffectContext(this, item, Array.Empty<GameTarget>()))) yield return request;
             }
             foreach (var request in AddMana(player, open, changes)) yield return request;
@@ -430,7 +430,7 @@ namespace Commander.Core.Engine
                 var (made, like) = (new List<ManaUnit>(), ManaUses.CreateMana(card));
                 PayCosts(announcement, direct);
                 if (State.IsMoveOpen) yield return null;
-                if (ability.IsManaAbility) Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
+                if (ability.IsManaAbility) Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield, ManaAbility = ability });
                 if (ability.IsExhaust) Trigger(new TriggerEvent(TriggerType.ActivatesExhaustAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId });
                 _making = (made, like, player.PlayerId);
                 try

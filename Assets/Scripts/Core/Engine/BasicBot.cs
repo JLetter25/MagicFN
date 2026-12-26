@@ -69,7 +69,7 @@ namespace Commander.Core.Engine
                 case DecisionType.DeclareBlockers: return Block(state);
                 case DecisionType.AssignDamage:
                     var creature = state.AssigningCardId.Value;
-                    if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature) is AttackingCreature attack && ActionRules.DamagesAsUnblocked(state, attack))
+                    if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature) is AttackingCreature attack && attack.DefendingPlayerId != _playerId && ActionRules.DamagesAsUnblocked(state, attack))
                     {
                         var goesOn = new AssignDamage(_playerId, creature, new DamageAssignment(attack.Target, ActionRules.GetCombatDamage(state, state.GetCard(creature))));
                         if (ActionRules.GetError(state, goesOn) == null) return goesOn;
@@ -244,7 +244,7 @@ namespace Commander.Core.Engine
         // ---------------------------------------------------------------- What things are worth
 
         /// <summary>A rough number for comparing cards with each other.</summary>
-        private static double GetValue(CardInstance card)
+        internal static double GetValue(CardInstance card)
         {
             var value = (card.IsToken ? 0 : 1) + card.ManaValue + (card.IsCommander ? 3 : 0) + (card.IsPlaneswalker ? 3 : 0);
             if (!card.IsCreature) return value + (card.Effective.HasType("Land") ? 1 : 0);
@@ -294,7 +294,7 @@ namespace Commander.Core.Engine
             while (round < LastRound && IsInDanger(attacks))
             {
                 // Creatures that tap to attack stay home, beginning with the weakest, until there are enough blockers.
-                var weakest = attacks.Where(a => !a.Attacker.HasKeyword(Keyword.Vigilance) && !forced.Contains(a.Attacker)).OrderBy(a => a.Attacker.Power).FirstOrDefault();
+                var weakest = attacks.Where(a => ActionRules.TapsToAttack(state, a.Attacker) && !forced.Contains(a.Attacker)).OrderBy(a => a.Attacker.Power).FirstOrDefault();
                 if (weakest.Attacker == null) break;
                 attacks.Remove(weakest);
             }
@@ -304,7 +304,7 @@ namespace Commander.Core.Engine
 
             bool IsInDanger(List<(CardInstance Attacker, PlayerState Defender)> leaving)
             {
-                var blockers = player.Battlefield.Count(c => CanBlockNow(c) && !(leaving.Any(a => a.Attacker == c) && !c.HasKeyword(Keyword.Vigilance)));
+                var blockers = player.Battlefield.Count(c => CanBlockNow(c) && !(leaving.Any(a => a.Attacker == c) && ActionRules.TapsToAttack(state, c)));
                 return opponents.Any(o => o.Battlefield.Where(c => c.IsCreature).Select(c => Math.Max(0, c.Power)).OrderByDescending(p => p).Skip(blockers).Sum() >= player.Life);
             }
 
@@ -461,7 +461,11 @@ namespace Commander.Core.Engine
                 case ChoiceType.LibraryInstead: return options[options.Count - 1];
 
                 // It does not pay for the spells of others.
-                case ChoiceType.Assistance: return options[options.Count - 1];
+                case ChoiceType.Assistance:
+
+                // And its creatures attack one by one.
+                case ChoiceType.Band:
+                    return options[options.Count - 1];
 
                 // The usual division is good enough, and "Cancel" leads back to it.
                 case ChoiceType.CombatDamage: return choice.Options.First(o => o.IsCancel);

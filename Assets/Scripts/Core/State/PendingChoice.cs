@@ -71,7 +71,10 @@ namespace Commander.Core.State
         Assistant,
 
         /// <summary>How much that player pays.</summary>
-        Assistance
+        Assistance,
+
+        /// <summary>Which other attacker is in a band with a creature.</summary>
+        Band
     }
 
     public sealed class ChoiceOption

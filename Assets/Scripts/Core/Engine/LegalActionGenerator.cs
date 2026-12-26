@@ -217,6 +217,7 @@ namespace Commander.Core.Engine
         public static IReadOnlyList<DamageAssignment> GetDefaultAssignment(GameState state, AttackingCreature attack)
         {
             var attacker = state.GetCard(attack.CardId);
+            if (Banding.IsLeftToDefender(state, attack)) return Banding.SpareMost(state, attacker, attack.BlockerIds.Select(state.GetCard));
             if (CombatDivision.IsShared(state, attack)) return CombatDivision.DivideAsUsual(state, attack);
             if (ActionRules.TramplesOverPlaneswalker(state, attack)) return DivideOverPlaneswalker(state, attack, attacker);
 
@@ -248,7 +249,9 @@ namespace Commander.Core.Engine
         {
             if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creatureId) is AttackingCreature attack) return GetDefaultAssignment(state, attack);
             var blocker = state.GetCard(creatureId);
-            return DivideInOrder(state, blocker, state.Combat.FindBlockedBy(creatureId).Select(a => a.CardId), null, victim => ActionRules.GetLethalDamage(blocker, victim));
+            var blocked = state.Combat.FindBlockedBy(creatureId).Select(a => state.GetCard(a.CardId)).ToList();
+            if (Banding.DividesDamage(blocked)) return Banding.SpareMost(state, blocker, blocked);
+            return DivideInOrder(state, blocker, blocked.Select(c => c.InstanceId), null, victim => ActionRules.GetLethalDamage(blocker, victim));
         }
 
         /// <summary>Lethal damage to each in turn, and the rest beyond them, or to the last one when there is nothing.</summary>
@@ -318,7 +321,10 @@ namespace Commander.Core.Engine
 
         /// <summary>Whether what the blockers do not need, of the damage that is divided now, goes on to whom the creature attacks.</summary>
         public static bool CanTrample(GameState state) => state.AssigningCardId is int id && state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack &&
-            state.GetCard(id).HasKeyword(Keyword.Trample) && ActionRules.CanDamageTarget(state, attack);
+            ActionRules.Tramples(state, attack) && ActionRules.CanDamageTarget(state, attack);
+
+        /// <summary>Whether the damage that is divided now is that of a creature of somebody else, because of banding.</summary>
+        public static bool IsDividedByVictim(GameState state) => state.AssigningCardId is int id && Banding.FindDivider(state, id) != state.GetCard(id).ControllerId;
 
         /// <summary>
         /// Whether the question that is open now is how cards lie on the bottom of a library that is still large. Hardly anybody ever gets there,

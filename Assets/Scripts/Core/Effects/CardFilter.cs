@@ -110,9 +110,8 @@ namespace Commander.Core.Effects
             if (IsFaceDown != null && (card.IsFaceDown || card.IsHidden) != IsFaceDown) return false;
             if (IsAttacking != null || IsBlocking != null)
             {
-                var attackers = context.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>();
-                var fits = (IsAttacking == true && attackers.Any(a => a.CardId == card.InstanceId)) ||
-                           (IsBlocking == true && attackers.Any(a => a.BlockerIds.Contains(card.InstanceId)));
+                var combat = context.State.Combat;
+                var fits = (IsAttacking == true && combat?.Attackers.Any(a => a.CardId == card.InstanceId) == true) || (IsBlocking == true && combat?.IsBlocking(card.InstanceId) == true);
                 if (!fits) return false;
             }
             if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;

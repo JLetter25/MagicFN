@@ -190,9 +190,9 @@ namespace Commander.Core.Cards
                 var hurt = new DealDamage(n, p.AddOpponentOrBattle());
                 return p.ParseClause($"you gain {m.Groups["life"].Value} life") is Effect gain ? new Sequence(hurt, gain) : null;
             })),
-            new Rule(@"~ deals (?<n>#|X) damage to target player or planeswalker and each creature that player or that planeswalker's controller controls", (p, m) => p.With(m, n =>
+            new Rule(@"~ deals (?<n>#|X) damage to (?<whom>target (?:player|opponent) or planeswalker) and each creature that player or that planeswalker's controller controls", (p, m) => p.With(m, n =>
             {
-                if (!(p.ParseClause($"~ deals {m.Groups["n"].Value} damage to target player or planeswalker") is Effect)) return null;
+                if (!(p.ParseClause($"~ deals {m.Groups["n"].Value} damage to {m.Groups["whom"].Value}") is Effect)) return null;
                 var index = p._scope.Targets.Count - 1;
                 return new Act(c => SeldomOffer.Sweep(c, c.Targets[index], n.Evaluate(c)));
             })),

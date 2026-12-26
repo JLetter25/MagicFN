@@ -18,6 +18,7 @@
     margin-bottom: 14px;
 }
 
+.menu-top > #match-settings,
 .menu-top > .primary-button {
     margin-left: 10px;
 }

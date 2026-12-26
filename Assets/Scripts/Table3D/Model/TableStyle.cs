@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Models;
 
 namespace Commander.Table3D
@@ -11,13 +12,14 @@ namespace Commander.Table3D
     /// <summary>A play mat or a card back that comes with the game.</summary>
     public sealed class ReadyStyle
     {
-        internal ReadyStyle(StyleKind kind, string id, string name, char color, float light = 0)
+        internal ReadyStyle(StyleKind kind, string id, string name, char color, float light = 0, float focus = 0.5f)
         {
             Kind = kind;
             Id = id;
             Name = name;
             Color = color;
             Light = light;
+            Focus = focus;
         }
 
         public StyleKind Kind { get; }
@@ -31,6 +33,9 @@ namespace Commander.Table3D
 
         /// <summary>How bright the picture is, see <see cref="MatShape.FindShade"/>.</summary>
         public float Light { get; }
+
+        /// <summary>Where on the picture is what tells its color best, from 0 at the left to 1 at the right.</summary>
+        public float Focus { get; }
 
         /// <summary>Where Unity finds the picture.</summary>
         public string Resource => (Kind == StyleKind.Mat ? "Mats/" : "Backs/") + Id;
@@ -48,7 +53,7 @@ namespace Commander.Table3D
             _text = text;
         }
 
-        /// <summary>In the colors of the commander. Everybody has this until they choose something, also the bots.</summary>
+        /// <summary>In the colors of the deck. Everybody has this until they choose something, also the bots.</summary>
         public static StyleChoice Automatic => default;
 
         /// <summary>A mat without a picture.</summary>
@@ -121,8 +126,8 @@ namespace Commander.Table3D
 
         public static readonly IReadOnlyList<ReadyStyle> Mats = new[]
         {
-            new ReadyStyle(StyleKind.Mat, "white-castle", "White Castle", 'W', 0.319f), new ReadyStyle(StyleKind.Mat, "blue-island", "Blue Island", 'U', 0.253f),
-            new ReadyStyle(StyleKind.Mat, "black-castle", "Black Castle", 'B', 0.056f), new ReadyStyle(StyleKind.Mat, "red-burning-village", "Burning Village", 'R', 0.058f),
+            new ReadyStyle(StyleKind.Mat, "white-castle", "White Castle", 'W', 0.319f, 0.62f), new ReadyStyle(StyleKind.Mat, "blue-island", "Blue Island", 'U', 0.253f, 0.36f),
+            new ReadyStyle(StyleKind.Mat, "black-castle", "Black Castle", 'B', 0.056f, 0.56f), new ReadyStyle(StyleKind.Mat, "red-burning-village", "Burning Village", 'R', 0.058f, 0.24f),
             new ReadyStyle(StyleKind.Mat, "green-forest", "Green Forest", 'G', 0.083f), new ReadyStyle(StyleKind.Mat, "colorless-steelyard", "Steelyard", Colorless, 0.113f)
         };
 
@@ -136,35 +141,96 @@ namespace Commander.Table3D
         public static IReadOnlyList<ReadyStyle> Get(StyleKind kind) => kind == StyleKind.Mat ? Mats : Backs;
 
         /// <summary>
-        /// What fits a commander. With several colors one of them is taken, always the same for the same commander, so that all screens show
-        /// the same. Therefore it only looks at what is known on all of them.
+        /// What fits a deck. All screens have to show the same for the same commanders, so this only looks at what is known on all of them. For a mat
+        /// it is one for each color, which <see cref="MatBlend"/> puts together. Of the card backs it is always one, which depends on the name.
         /// </summary>
         /// <param name="kind">Mat or back.</param>
-        /// <param name="commander">The commander as it lies on the table, or null.</param>
-        /// <returns>Null for no picture.</returns>
-        public static ReadyStyle FindAutomatic(StyleKind kind, TableCard commander) => commander == null ? kind == StyleKind.Mat ? null : Backs[0]
-            : FindAutomatic(kind, commander.Name, FindColors(commander));
+        /// <param name="commanders">The commanders as they lie on the table when the game begins. There may be none.</param>
+        /// <returns>Nothing for no picture.</returns>
+        public static IReadOnlyList<ReadyStyle> FindAutomatic(StyleKind kind, IReadOnlyList<TableCard> commanders) =>
+            FindAutomatic(kind, commanders.Select(c => c.Name).FirstOrDefault(), FindColors(commanders));
 
         /// <summary>The same before there is a table.</summary>
-        public static ReadyStyle FindAutomatic(StyleKind kind, CardDefinition commander)
+        public static IReadOnlyList<ReadyStyle> FindAutomatic(StyleKind kind, IReadOnlyList<CardDefinition> commanders)
         {
-            var face = commander.CardFaces.Length > 0 ? commander.CardFaces[0] : new CardFace { Name = commander.Name, ManaCost = commander.ManaCost, OracleText = commander.OracleText };
-            return FindAutomatic(kind, face.Name, FindColors(face.ManaCost + face.OracleText));
+            var faces = commanders.Select(c => c.CardFaces.Length > 0 ? c.CardFaces[0] : new CardFace { Name = c.Name, ManaCost = c.ManaCost, OracleText = c.OracleText }).ToList();
+            return FindAutomatic(kind, faces.Select(f => f.Name).FirstOrDefault(), FindColors(string.Concat(faces.Select(f => f.ManaCost + f.OracleText))));
         }
 
-        private static ReadyStyle FindAutomatic(StyleKind kind, string name, IReadOnlyList<string> colors)
+        private static IReadOnlyList<ReadyStyle> FindAutomatic(StyleKind kind, string name, IReadOnlyList<string> colors)
         {
-            var color = colors.Count == 0 ? Colorless : colors[name.Sum(c => c) % colors.Count][0];
-            return Get(kind).First(s => s.Color == color);
+            if (name == null) return kind == StyleKind.Mat ? new ReadyStyle[0] : new[] { Backs[0] };
+            ReadyStyle Find(char color) => Get(kind).First(s => s.Color == color);
+            if (colors.Count == 0) return new[] { Find(Colorless) };
+            return kind == StyleKind.Mat ? colors.Select(c => Find(c[0])).ToList() : new List<ReadyStyle> { Find(colors[name.Sum(c => c) % colors.Count][0]) };
         }
 
-        /// <summary>The colors of the mana symbols on a card, as letters from WUBRG.</summary>
-        public static IReadOnlyList<string> FindColors(TableCard card) => FindColors(card.ManaCost + card.Text);
+        /// <summary>The colors of the mana symbols on some cards, as letters from WUBRG and in that order.</summary>
+        public static IReadOnlyList<string> FindColors(IReadOnlyList<TableCard> cards) => FindColors(string.Concat(cards.Select(c => c.ManaCost + c.Text)));
 
+        /// <summary>Reminder text does not count (903.4), such as the white and black symbol in that of extort.</summary>
         private static IReadOnlyList<string> FindColors(string text)
         {
-            var symbols = text.Split('{').Skip(1).Select(s => s.Split('}')[0]).ToList();
+            var symbols = Regex.Replace(text, @"\([^)]*\)", "").Split('{').Skip(1).Select(s => s.Split('}')[0]).ToList();
             return Colors.Where(c => symbols.Any(s => s.IndexOf(c) >= 0)).Select(c => c.ToString()).ToList();
+        }
+    }
+
+    /// <summary>One of the mats in a <see cref="MatBlend"/>. It covers everything from its left edge on, until the next one covers it.</summary>
+    public readonly struct MatLayer
+    {
+        internal MatLayer(ReadyStyle mat, float shade, float shift, float? edge, float fade)
+        {
+            Mat = mat;
+            Shade = shade;
+            Shift = shift;
+            Edge = edge;
+            Fade = fade;
+        }
+
+        public ReadyStyle Mat { get; }
+
+        /// <summary>By how much it has to be darkened, so that no part of the whole is brighter than the others.</summary>
+        public float Shade { get; }
+
+        /// <summary>How far the picture is moved to the right, so that what matters on it can be seen. All measures are parts of the width.</summary>
+        public float Shift { get; }
+
+        /// <summary>Where it begins at half the height. Null for the first one, which lies under all others.</summary>
+        public float? Edge { get; }
+
+        /// <summary>From so far left of the edge to so far right of it, the picture slowly appears.</summary>
+        public float Fade { get; }
+    }
+
+    /// <summary>
+    /// The mats of several colors side by side, one flowing into the next. It is what a deck of these colors has until its player chooses something else.
+    /// </summary>
+    public static class MatBlend
+    {
+        /// <summary>The edges lean by this much from the bottom to the top.</summary>
+        public const float Slant = 0.12f;
+        private const float MostFade = 0.1f;
+
+        /// <summary>The mats of opponents are narrower, and there the sides of the picture are cut off. All colors share what can always be seen.</summary>
+        private const float Middle = 0.78f;
+
+        /// <param name="mats">Those of the colors, from left to right.</param>
+        public static IReadOnlyList<MatLayer> Make(IReadOnlyList<ReadyStyle> mats)
+        {
+            var layers = new List<MatLayer>();
+            var part = Middle / mats.Count;
+            var fade = Math.Min(MostFade, part * 0.45f);
+            for (var i = 0; i < mats.Count; i++)
+            {
+                var (left, right) = (i == 0 ? 0 : (1 - Middle) / 2 + i * part, i == mats.Count - 1 ? 1 : (1 - Middle) / 2 + (i + 1) * part);
+                // A picture must not end where it can still be seen.
+                var most = i == 0 ? 0 : left - fade - Slant / 2;
+                var least = i == mats.Count - 1 ? 0 : right + fade + Slant / 2 - 1;
+                var shift = mats.Count == 1 ? 0 : Math.Max(least, Math.Min(most, (left + right) / 2 - mats[i].Focus));
+                layers.Add(new MatLayer(mats[i], MatShape.FindShade(mats[i].Light), shift, i == 0 ? (float?)null : left, fade));
+            }
+            return layers;
         }
     }
 

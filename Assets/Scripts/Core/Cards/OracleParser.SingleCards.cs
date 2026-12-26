@@ -48,9 +48,13 @@ namespace Commander.Core.Cards
 
         private static CardFilter Such(string text, Func<CardInstance, EffectContext, bool> fits, params string[] types) => new CardFilter(text, types) { Where = fits };
 
-        /// <summary>Whether a creature attacks the controller of the ability or a planeswalker of theirs.</summary>
-        private static bool AttacksYou(CardInstance card, EffectContext c) => c.State.Combat?.Attackers.Any(a => a.CardId == card.InstanceId &&
-            (a.Target.PlayerId == c.ControllerId || (a.Target.CardId is int id && c.State.GetCard(id).ControllerId == c.ControllerId))) == true;
+        /// <summary>
+        /// How many of the creatures that attacked together with this trigger attack the controller of the ability or a planeswalker of theirs. A creature that has
+        /// left the battlefield still counts for whom it attacked, and one that was only removed from combat does not.
+        /// </summary>
+        private static int CountAttacksOnYou(EffectContext c) => c.State.History.Count(e => e.Type == TriggerType.Attacks && e.Card != null && Equals(e.Moment, c.Trigger?.Moment) &&
+            (e.IsCardStillThere ? c.State.Combat?.Attackers.Any(a => a.CardId == e.Card.InstanceId && ActionRules.IsAttackOn(c.State, a.Target, c.ControllerId)) == true
+                : e.DoneTo == c.ControllerId || (e.IsToPlaneswalker && e.PlayerId == c.ControllerId)));
 
         /// <summary>"Up to one target creature card from that player's graveyard", for each opponent.</summary>
         private CardSet AimAtEachGraveyard(string what, CardFilter filter)
@@ -360,17 +364,7 @@ namespace Commander.Core.Cards
             ["Each opponent loses two times X life. You gain life equal to the life lost this way."] = p =>
             {
                 p._scope.UsesX = true;
-                return new Act(c =>
-                {
-                    var lost = 0;
-                    foreach (var player in PlayerSet.Opponents.Find(c))
-                    {
-                        var before = player.Life;
-                        c.Game.ChangeLife(player.PlayerId, -2 * c.X);
-                        lost += Math.Max(0, before - player.Life);
-                    }
-                    if (lost > 0) c.Game.ChangeLife(c.ControllerId, lost);
-                });
+                return new Sequence(new LoseLife(PlayerSet.Opponents, Amount.X.Times(2)), new GainLife(PlayerSet.You, Amount.ThatMany));
             },
             // Praetor's Grasp
             ["Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled."] = p => p.Run(SingleCards.PraetorsGrasp, TargetSpec.Opponent),
@@ -537,7 +531,7 @@ namespace Commander.Core.Cards
             // Mangara, the Diplomat
             ["Whenever an opponent attacks with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, draw a card."] = (p, line) => p.When(line,
                 new TriggerCondition(TriggerType.Attacks, TriggerSubject.Matching, new CardFilter("creatures", "Creature") { Side = Side.Opponent }) { IsOncePerMoment = true },
-                new DrawCards(PlayerSet.You, 1), new Condition("two or more of them attack you", c => c.State.Battlefield.Count(o => AttacksYou(o, c)) >= 2)),
+                new DrawCards(PlayerSet.You, 1), new Condition("two or more of them attack you", c => CountAttacksOnYou(c) >= 2)),
             // Incubation Druid
             ["{T}: Add one mana of any type that a land you control could produce. If ~ has a +1/+1 counter on it, add three mana of that type instead."] = (p, line) =>
             {

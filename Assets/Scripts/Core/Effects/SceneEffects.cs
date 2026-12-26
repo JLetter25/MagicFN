@@ -271,7 +271,7 @@ namespace Commander.Core.Effects
                 var ask = new ChoiceRequest(ChoiceType.YesOrNo, player.PlayerId, $"{c.Source.Name}: the top cards are {(names.Length == 0 ? "none" : names)}.", options, c.Source.InstanceId) { IsAlwaysAsked = true }.Showing(player.Library.Take(5));
                 yield return ask;
                 if (!ask.IsYes) break;
-                c.Game.ChangeLife(player.PlayerId, -1);
+                c.Game.PayLife(player.PlayerId, 1);
                 c.Game.MoveCards(player.Library.Take(5).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
                 if (c.State.IsMoveOpen) yield return null;
             }

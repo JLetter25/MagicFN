@@ -125,8 +125,7 @@ namespace Commander.Core.Cards
 
         private Func<ManaPurpose, bool> ParseSpellPurpose(string text)
         {
-            // Only the card knows whose it is and who is casting it.
-            if (Regex.IsMatch(text, "^spells you don't own$", Options)) return p => p.SpellCard != null && p.SpellCard.OwnerId != p.SpellCard.ControllerId;
+            if (Regex.IsMatch(text, "^spells you don't own$", Options)) return p => p.SpellCard != null && p.SpellCard.OwnerId != p.CasterId;
             if (text.Contains("don't own")) return null;
             ZoneType? from = null;
             var where = Regex.Match(text, "^(?<rest>(?:.+? )?spells?) from (?<zone>exile|your graveyard|(?<other>anywhere other than your hand))$", Options);

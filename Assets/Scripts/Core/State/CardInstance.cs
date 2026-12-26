@@ -844,10 +844,10 @@ namespace Commander.Core.State
             }
         }
 
-        // For "if this is the second time this ability has resolved this turn".
-        private readonly Dictionary<object, int> _resolvedThisTurn = new Dictionary<object, int>();
-        internal void CountResolution(object ability) => _resolvedThisTurn[ability] = GetResolutions(ability) + 1;
-        internal int GetResolutions(object ability) => _resolvedThisTurn.TryGetValue(ability, out var n) ? n : 0;
+        // For "if this is the second time this ability has resolved this turn", by the object that it belongs to.
+        private readonly Dictionary<(object Ability, int ZoneChanges), int> _resolvedThisTurn = new Dictionary<(object Ability, int ZoneChanges), int>();
+        internal void CountResolution(object ability, int zoneChanges) => _resolvedThisTurn[(ability, zoneChanges)] = GetResolutions(ability, zoneChanges) + 1;
+        internal int GetResolutions(object ability, int zoneChanges) => _resolvedThisTurn.TryGetValue((ability, zoneChanges), out var n) ? n : 0;
 
         internal int EffectiveVersion => _effectiveVersion;
 
@@ -989,6 +989,7 @@ namespace Commander.Core.State
             _grantedKeywords.Clear();
             _usedThisTurn.Clear();
             _exhausted.Clear();
+            StartedTurnUntapped = false;
             _state.Touch();
         }
 

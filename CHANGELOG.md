@@ -20,6 +20,9 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **A play mat in all colors of your deck.** Until you choose a mat, a deck with several colors gets the mats of all of them as one picture, each flowing into the next, and so do the bots. Before, it got only one of its
+  colors. Both commanders of a pair count. A mat that you have chosen stays.
+- In the lobby there is a gap between Mats & Backs and Settings.
 - **Assist** (702.132): another player can help to pay for a spell, such as The Crowd Goes Wild or Game Plan. You choose whom you ask, and they decide how much of the generic mana they pay. All 17 cards with
   it work, also Yume, Chronicler of Valor, who gives assist to your first spell each turn. The game offers it with "Click it to ask another player to help pay for it", and asks only people and no bots.
 - **Banding and "bands with other"** (702.22), the last old combat keyword that was missing. While you attack, you are asked who attacks in a band. Whoever blocks one of them blocks all, and you divide the damage of
@@ -35,6 +38,19 @@ Changes are first listed under Unreleased. To make a version:
   - Nothing connives 0 (701.50e), and when several creatures connive at once, you choose which one is next (701.50c). Nobody can blight who has no creature that can get the counters (701.68b), and
     nothing evolves that is no creature (702.100c).
   - Something that makes the first equip ability in your turn free no longer does so in the turns of others.
+  - **What was really lost counts, and not what somebody was meant to lose** (608.2c). Gray Merchant of Asphodel, Exsanguinate, Kokusho, the Evening Star, extort, Debt to the Deathless and others give you
+    twice as much life with Bloodletter of Aclazotz, and nothing for a player whose life total cannot change.
+  - Life that is paid in the middle of an effect is paid, and not only lost (119.4). So Font of Agonies sees what you pay for Sylvan Library, Killing Wave, Lim-Dûl's Vault, Plague of Vermin and Protection
+    Racket.
+  - **Counters that are put somewhere at the same time are one event** (603.2c), also when they are of several kinds or come from several creatures with toxic or wither. So All Will Be One deals its
+    damage once for all of them, and Generous Patron, Hapatra, Vizier of Poisons, Nest of Scarabs, The Great Goblin and about 35 others trigger once. Call the Spirit Dragons and Vastwood Hydra put all of
+    theirs somewhere at the same time.
+  - The copies of Renewed Solidarity are created together, so each of them sees the others enter.
+  - The mana of Thieving Varmint pays for spells that you don't own. Before, it could not pay for anything. Nightkin Ambusher looks at the protector of a battle that it attacks (508.5), and Mangara, the
+    Diplomat still counts attackers that have died since.
+  - "If this is the second time this ability has resolved this turn" begins to count again for a permanent that has left and come back (400.7), such as Omnath, Locus of Creation.
+  - Eumidian Wastewaker draws no card for a token that is a land. Wheel of Potential asks only players who can draw that many cards (121.3), and the cascade of Bigger on the Inside knows the X of a spell
+    that has left the stack.
 - **Every official keyword has a test of its own now,** written from the rules and the rulings of its cards. What is left out are only Attractions, and what belongs to other formats.
 - Cards with fading, such as Parallax Wave and Saproling Burst, Aegis of the Legion, Savior of Ollenbock, Dragonkin Berserker, Frenzied Raider, Bottled Cloister, Steamflogger Boss, and Wolverine, Fierce Fighter
   work completely.

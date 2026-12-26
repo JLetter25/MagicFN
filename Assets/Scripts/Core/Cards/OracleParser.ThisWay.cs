@@ -124,7 +124,7 @@ namespace Commander.Core.Cards
                 {
                     if (!m.Groups[group].Success) return new Nothing();
                     var step = p.ParseEffect(m.Groups[group].Value + ".");
-                    return step == null ? null : new Conditional(new Condition($"it is time {number}", c => c.Item?.Ability != null && c.Source.GetResolutions(c.Item.Ability) == number), step);
+                    return step == null ? null : new Conditional(new Condition($"it is time {number}", c => c.CountResolutions() == number), step);
                 }
                 var any = m.Groups["any"].Success ? p.ParseEffect(m.Groups["any"].Value + ".") : new Nothing();
                 var steps = new[] { any, Only("first", 1), Only("second", 2), Only("third", 3) };

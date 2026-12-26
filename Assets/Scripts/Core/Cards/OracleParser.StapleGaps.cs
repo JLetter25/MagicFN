@@ -200,7 +200,7 @@ namespace Commander.Core.Cards
             {
                 return !_hadCounters ? null : On(match, cards => new Act(c =>
                 {
-                    foreach (var card in cards.Find(c).ToList()) foreach (var pair in c.Trigger?.Snapshot?.Counters ?? new Dictionary<string, int>()) c.Game.AddCounters(card.InstanceId, pair.Key, pair.Value);
+                    c.PutCounters(cards.Find(c), c.Trigger?.Snapshot?.Counters);
                 }));
             }
             match = MovesCounters.Match(text);

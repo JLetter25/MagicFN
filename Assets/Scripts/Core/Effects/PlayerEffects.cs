@@ -138,9 +138,10 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            var losses = _who.Find(context).Select(p => (Player: p, Amount: Math.Max(0, context.EvaluateFor(p, _amount)))).ToList();
-            foreach (var (player, amount) in losses) context.Game.ChangeLife(player.PlayerId, -amount);
-            context.LastAmount = losses.Sum(l => l.Amount);
+            var losses = _who.Find(context).Select(p => (Player: p, p.Life, Amount: Math.Max(0, context.EvaluateFor(p, _amount)))).ToList();
+            foreach (var (player, _, amount) in losses) context.Game.ChangeLife(player.PlayerId, -amount);
+            // "The life lost this way" is what they really lost, which can be more or less than it was meant to be.
+            context.LastAmount = losses.Sum(l => Math.Max(0, l.Life - l.Player.Life));
         }
 
         /// <summary>How much life one player would lose now.</summary>

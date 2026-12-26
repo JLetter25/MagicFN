@@ -552,7 +552,7 @@ namespace Commander.Core.Engine
                 foreach (var (target, amount) in hits)
                 {
                     var before = State.ExcessDamage;
-                    DealTo(card, keywords, target, amount, isCombatDamage);
+                    PutTogether(moment, () => DealTo(card, keywords, target, amount, isCombatDamage));
                     excess[target] = State.ExcessDamage - before;
                 }
                 if (!card.HasDealtDamage)

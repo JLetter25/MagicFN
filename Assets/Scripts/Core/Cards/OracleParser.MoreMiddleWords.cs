@@ -404,7 +404,7 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Condition>[] MoreMiddleConditions =
         {
-            new Reading<Condition>("this is the first or second time this ability has resolved this turn", (p, m) => new Condition(m.Value, c => c.Item?.Ability != null && c.Source.GetResolutions(c.Item.Ability) <= 2)),
+            new Reading<Condition>("this is the first or second time this ability has resolved this turn", (p, m) => new Condition(m.Value, c => c.Item?.Ability != null && c.CountResolutions() <= 2)),
             new Reading<Condition>("(?<cards>its|that creature's) (?<stat>power|toughness) is (?<how>less|greater) than ~'s (?<other>power|toughness)", (p, m) =>
             {
                 var cards = m.Groups["cards"].Value.Equals("its", StringComparison.OrdinalIgnoreCase) ? p._scope.It : p._scope.That;

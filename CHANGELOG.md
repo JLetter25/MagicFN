@@ -45,6 +45,8 @@ Changes are first listed under Unreleased. To make a version:
   - Ashiok, Dream Render and Opposition Agent care only about players who search their own library.
   - A cost that is reduced by hybrid mana is reduced by either half of it (118.7e).
   - Whoever leaves the game while they choose targets for a copy gets no copy (800.4b).
+- **Assist** (702.132): another player can help to pay for a spell, such as The Crowd Goes Wild or Game Plan. You choose whom you ask, and they decide how much of the generic mana they pay. All 17 cards with
+  it work, also Yume, Chronicler of Valor, who gives assist to your first spell each turn. The game offers it with "Click it to ask another player to help pay for it", and asks only people and no bots.
 - **You can make mana in the middle of paying for something** (601.2g, 605.3a), also with what the game never uses by itself because it costs you something else: Ashnod's Altar, Phyrexian Altar,
   Krark-Clan Ironworks, Spirit Guides, storage lands, Urza, Lord High Artificer and others.
   - What a spell costs stays as it is, whatever you give up for it, as the official rulings say. With three creatures on the battlefield Blasphemous Act costs {5}{R}, and you can still sacrifice them for

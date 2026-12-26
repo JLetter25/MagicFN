@@ -126,6 +126,7 @@ namespace Commander.Table3D
         private readonly int _seat;
         private IReadOnlyList<GameAction> _plays;
         private IReadOnlyList<PlayByHand> _playsByHand;
+        private IReadOnlyList<CastSpell> _playsWithHelp;
         private string _loopStop;
         private string _notice;
 
@@ -391,6 +392,7 @@ namespace Commander.Table3D
             Revision++;
             _plays = null;
             _playsByHand = null;
+            _playsWithHelp = null;
             Combat = null;
             _next = null;
             _isResponse = _isHeld = false;
@@ -454,7 +456,7 @@ namespace Commander.Table3D
                 {
                     case TurnStep.PrecombatMain: return null;
                     case TurnStep.DeclareBlockers: return CanAnswer ? null : pass;
-                    case TurnStep.PostcombatMain: return CanPlaySomething || CanPlayByHand ? null : pass;
+                    case TurnStep.PostcombatMain: return CanPlaySomething || CanPlayByHand || PlaysWithHelp.Count > 0 ? null : pass;
                     default: return pass;
                 }
             }
@@ -573,6 +575,7 @@ namespace Commander.Table3D
                 if (Plays.Any(p => p is PlayLand)) return $"{turn} You can still play a land. Click a glowing card to play it.";
                 if (CanPlaySomething) return $"{turn} Click a glowing card to play it.";
                 if (CanPlayByHand) return $"{turn} {DescribePlaysByHand()}";
+                if (PlaysWithHelp.Count > 0) return $"{turn} You can still play {State.GetCard(PlaysWithHelp[0].CardId).Name} if another player helps to pay for it. Click it to ask.";
                 return State.Step == TurnStep.PrecombatMain && CanAttack ? $"{turn} There is nothing left to play, but you can attack." : $"{turn} There is nothing left to do.";
             }
         }
@@ -724,7 +727,9 @@ namespace Commander.Table3D
         protected override string FindPlayProblem(int cardId)
         {
             var problem = LegalActionGenerator.ExplainNoPlay(State, Actor, cardId);
-            return problem != null && PlaysByHand.Any(p => p.IsOnlyWay && GetCardId(p.Play) == cardId) ? problem + " Click it to make the rest of the mana yourself." : problem;
+            if (problem == null) return null;
+            if (PlaysByHand.Any(p => p.IsOnlyWay && GetCardId(p.Play) == cardId)) return problem + " Click it to make the rest of the mana yourself.";
+            return PlaysWithHelp.Any(p => p.CardId == cardId) ? problem + " Click it to ask another player to help pay for it." : problem;
         }
 
         /// <summary>Why your cards cannot be played, for those that cannot.</summary>
@@ -747,6 +752,7 @@ namespace Commander.Table3D
             if (!IsYourDecision || State.Decision != DecisionType.Priority) return Array.Empty<TableAction>();
             var actions = LegalActionGenerator.GetLegalActions(State, Actor).OfType<TapForMana>().Select(ToTableAction).ToList();
             actions.AddRange(PlaysByHand.Where(p => p.IsOnlyWay && !Plays.Contains(p.Play)).Select(p => ToTableAction(p.Play)));
+            actions.AddRange(PlaysWithHelp.Where(p => !Plays.Contains(p)).Select(p => new TableAction(p.Describe(State) + " (ask for help)", p, p.CardId)));
             // A click plays what the game can pay for. That it stays cheaper when something is given up only while it is cast can be found at what does that, such as an altar.
             actions.AddRange(PlaysByHand.SelectMany(p => p.GiverIds.Select(id => new TableAction(p.Play.Describe(State), p.Play, id))));
             return actions;
@@ -772,11 +778,31 @@ namespace Commander.Table3D
         /// The cards that glow. They are worked out once per decision, because every card on the table asks for them. In answer to something, this includes what you
         /// have to make the mana for yourself, because there is not much time to find that.
         /// </summary>
-        private IReadOnlyList<GameAction> Plays => _plays ?? (_plays = LegalActionGenerator.GetPlays(State, Actor)
-            .Concat(IsYourMain ? Enumerable.Empty<GameAction>() : PlaysByHand.Where(p => p.IsOnlyWay).Select(p => p.Play)).ToList());
+        private IReadOnlyList<GameAction> Plays => _plays ?? (_plays = LetAsk(LegalActionGenerator.GetPlays(State, Actor))
+            .Concat(IsYourMain ? Enumerable.Empty<GameAction>() : PlaysByHand.Where(p => p.IsOnlyWay).Select(p => p.Play).Concat(PlaysWithHelp)).ToList());
 
         /// <summary>See <see cref="LegalActionGenerator.GetPlaysByHand"/>.</summary>
-        private IReadOnlyList<PlayByHand> PlaysByHand => _playsByHand ?? (_playsByHand = LegalActionGenerator.GetPlaysByHand(State, Actor));
+        private IReadOnlyList<PlayByHand> PlaysByHand
+        {
+            get
+            {
+                if (_playsByHand == null) LetAsk((_playsByHand = LegalActionGenerator.GetPlaysByHand(State, Actor)).Select(p => p.Play).ToList());
+                return _playsByHand;
+            }
+        }
+
+        /// <summary>The spells with assist that you can only cast when another player helps to pay for them.</summary>
+        private IReadOnlyList<CastSpell> PlaysWithHelp => _playsWithHelp ?? (_playsWithHelp = LegalActionGenerator.GetPlaysWithHelp(State, Actor, OtherPeople)
+            .Where(p => !PlaysByHand.Any(o => o.IsOnlyWay && GetCardId(o.Play) == p.CardId)).ToList());
+
+        /// <summary>Who can be asked to help pay for a spell with assist. Bots never do that.</summary>
+        private IReadOnlyList<int> OtherPeople => _table.Where(t => !t._isAway && t._seat != Actor).Select(t => t._seat).ToList();
+
+        private IReadOnlyList<GameAction> LetAsk(IReadOnlyList<GameAction> plays)
+        {
+            foreach (var spell in plays.OfType<CastSpell>()) spell.Assistants = OtherPeople;
+            return plays;
+        }
 
         private static int GetCardId(GameAction play) => play is CastSpell cast ? cast.CardId : ((ActivateAbility)play).CardId;
 

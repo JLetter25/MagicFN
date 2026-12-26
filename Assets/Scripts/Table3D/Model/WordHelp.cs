@@ -188,6 +188,7 @@ namespace Commander.Table3D
             ("Buyback", "Pay this as well, and the card goes back to your hand."),
             ("Offspring", "Pay this as well to get a 1/1 copy of it too."),
             ("Improvise", "Your artifacts can be tapped to help pay for it."),
+            ("Assist", "Another player can pay for some of it if you ask them. Bots never do that."),
             ("Escape", "Can be cast from your graveyard for this cost."),
             ("Retrace", "Can be cast from your graveyard if you discard a land as well."),
             ("Jump-start", "Can be cast from your graveyard once if you discard a card as well."),

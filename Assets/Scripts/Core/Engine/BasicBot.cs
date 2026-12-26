@@ -460,6 +460,9 @@ namespace Commander.Core.Engine
                 // Another card is worth as much as the same one again.
                 case ChoiceType.LibraryInstead: return options[options.Count - 1];
 
+                // It does not pay for the spells of others.
+                case ChoiceType.Assistance: return options[options.Count - 1];
+
                 // The usual division is good enough, and "Cancel" leads back to it.
                 case ChoiceType.CombatDamage: return choice.Options.First(o => o.IsCancel);
 

@@ -49,6 +49,9 @@ namespace Commander.Core.State
         public const string Convoke = "Convoke";
         public const string Delve = "Delve";
         public const string Improvise = "Improvise";
+
+        /// <summary>Another player may pay for some of the generic mana (702.132).</summary>
+        public const string Assist = "Assist";
         public const string SplitSecond = "Split second";
         public const string Rebound = "Rebound";
         public const string Daybound = "Daybound";
@@ -123,7 +126,7 @@ namespace Commander.Core.State
         internal static readonly string[] Simple =
         {
             Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, TrampleOverPlaneswalkers, Lifelink, Infect, Wither, Vigilance, Haste,
-            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
+            Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise, Assist,
             SplitSecond, Rebound, Riot, Unleash, Phasing, UmbraArmor, Ascend, Paradigm, Epic, Decayed, SpaceSculptor
         };
 

@@ -76,6 +76,27 @@ namespace Commander.Core.Engine
             return state.Ask(() => ManaByHand.FindPlays(state, player, GetCardPlays(state, player, tapsForMana: true).Where(p => p is CastSpell).Concat(GetAbilities(state, player, tapsForMana: true))));
         }
 
+        /// <summary>The spells with assist that a player can only cast when another one helps to pay for them (702.132a).</summary>
+        /// <param name="state">The game.</param>
+        /// <param name="playerId">Who has priority.</param>
+        /// <param name="assistants">Who can be asked for help.</param>
+        public static IReadOnlyList<CastSpell> GetPlaysWithHelp(GameState state, int playerId, IReadOnlyList<int> assistants)
+        {
+            if (state.IsGameOver || state.PriorityPlayerId != playerId || assistants.Count == 0) return Array.Empty<CastSpell>();
+            var player = state.GetPlayer(playerId);
+            bool NeedsHelp(CastSpell play)
+            {
+                if (ActionRules.GetError(state, play) == null) return false;
+                play.Assistants = assistants;
+                if (!ActionRules.GetWaysToCast(state, player, state.GetCard(play.CardId), play).Any(w => w.Assistants.Count > 0)) return false;
+                if (ActionRules.GetError(state, play) == null) return true;
+                // Both of them together may have to do something that the game never does by itself.
+                play.PaysByHand = true;
+                return ActionRules.GetError(state, play) == null;
+            }
+            return state.Ask(() => GetCardPlays(state, player, tapsForMana: true).OfType<CastSpell>().Where(NeedsHelp).ToList());
+        }
+
         /// <summary>
         /// Whether most people would think of using this in answer to what is about to happen: because it can counter it, or
         /// because it is about the player's own things or about everybody.

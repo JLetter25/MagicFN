@@ -233,19 +233,31 @@ namespace Commander.Core.Engine
                     gifted = State.GetPlayer(ask.Value);
                 }
             }
+            if (spell.Assistants.Count > 0)
+            {
+                foreach (var request in AskForAssistance(spell, !isForced)) yield return request;
+                if (!spell.IsCancelled && !spell.IsByHand) foreach (var request in ChooseHelp(spell, !isForced)) yield return request;
+                if (spell.IsCancelled || (spell.ChosenHelpers != null && !spell.CanPayNow)) yield break;
+            }
             if (spell.IsByHand)
             {
                 var paid = new Outcome();
                 foreach (var request in PayByHand(spell, paid)) yield return request;
                 if (!paid.IsSuccess) yield break;
             }
+            var help = spell.Assistance;
+            if (help?.Player.HasLost == true) yield break;
+            if (help != null) foreach (var request in TapForCost(help.Player, help)) yield return request;
             foreach (var request in TapForCost(player, spell)) yield return request;
             var payment = spell.FindPayment();
-            if (payment == null) yield break;
+            var assisted = help == null ? Array.Empty<ManaUnit>() : help.FindPayment();
+            if (payment == null || assisted == null) yield break;
 
             // Something that resolves is still in the middle of its effect, and the active player gets priority after it.
             if (action != null) KeepPriority(player);
             SpendMana(player, payment);
+            if (help != null) SpendMana(help.Player, assisted);
+            var spent = payment.Select(u => (Unit: u, By: player.PlayerId)).Concat(assisted.Select(u => (Unit: u, By: help.Player.PlayerId))).ToList();
             if (spell.Permission != null) UsePermission(spell.Permission, card);
             var castFrom = card.Zone;
             var isSorceryTime = action != null && ActionRules.IsSorceryTime(State, player);
@@ -259,20 +271,21 @@ namespace Commander.Core.Engine
             if (isFromCommandZone) player.AddCommanderTax(card.InstanceId, CommanderTaxStep);
 
             var item = PutOnStack(spell, StackItemKind.Spell);
-            item.Payment = payment.Where(u => !u.IsHelp).ToList();
+            item.Payment = spent.Select(s => s.Unit).Where(u => !u.IsHelp).ToList();
+            item.AssistantId = help?.Player.PlayerId;
             item.ManaSpent = item.Payment.Select(u => u.Type).ToList();
             item.Noted = card.Face.Behavior.NotedAsCast?.Evaluate(new EffectContext(State, card, player.PlayerId)) ?? 0;
             // Known at once, for "When you cast ~, ... where X is the amount of mana spent to cast it" and for what it is worth as it enters.
             card.ManaSpent = item.ManaSpent;
             card.Convokers = item.Convokers = _convoked.ToList();
-            card.TreasureMana = item.TreasureMana = payment.Count(u => u.IsFromTreasure);
-            card.ArtifactMana = item.ArtifactMana = payment.Count(u => u.IsFromArtifact);
-            item.ManaGifts = payment.Select(u => u.Restriction?.Gift).Append(spell.Permission?.Gift).Where(g => g != null && g.Fits(card, State, player.PlayerId)).ToList();
+            card.TreasureMana = item.TreasureMana = spent.Count(s => s.Unit.IsFromTreasure);
+            card.ArtifactMana = item.ArtifactMana = spent.Count(s => s.Unit.IsFromArtifact);
+            item.ManaGifts = spent.Select(s => (s.Unit.Restriction?.Gift, s.By)).Append((Gift: spell.Permission?.Gift, By: player.PlayerId)).Where(g => g.Gift != null && g.Gift.Fits(card, State, g.By)).Select(g => g.Gift).ToList();
             card.ChangeAsSpell = item.ManaGifts.FirstOrDefault(g => g.AlsoChangesSpell)?.Change;
             item.CastFrom = AsSeenBy(player.PlayerId, card, castFrom);
             item.WasSorceryTime = isSorceryTime;
             item.CommanderTaxPaid = spell.Tax;
-            item.CannotBeCountered = payment.Any(u => u.Restriction?.MakesUncounterable == true || (u.Restriction?.Gift?.CannotBeCountered == true && u.Restriction.Gift.Fits(card, State, player.PlayerId)));
+            item.CannotBeCountered = spent.Any(s => s.Unit.Restriction?.MakesUncounterable == true || (s.Unit.Restriction?.Gift?.CannotBeCountered == true && s.Unit.Restriction.Gift.Fits(card, State, s.By)));
             UseUpRules(player, card, item);
             item.CastingOption = CastingOption.JoinNames(spell.Permission?.Name, spell.Option?.Name);
             item.GiftedPlayerId = gifted?.PlayerId;
@@ -290,12 +303,13 @@ namespace Commander.Core.Engine
                 card.Given = item.Given = FindGivenAbilities(card, spell.Option, left);
             }
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +
-                (isFromCommandZone ? $" from the command zone (tax {spell.Tax})" : "") + (gifted == null ? "" : $", with a gift for {gifted.Name}") + TellModes(item));
+                (isFromCommandZone ? $" from the command zone (tax {spell.Tax})" : "") + (gifted == null ? "" : $", with a gift for {gifted.Name}") + (help == null ? "" : $", and {help.Player.Name} pays {{{spell.AssistedMana}}} of it") + TellModes(item));
             State.SpellsCast.Add((player.PlayerId, card.Name));
             if (card.OnlyFace != null) ForgetPreparedCopy(card);
             player.SpellsCastThisGame++;
             Trigger(new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = item });
             TriggerManaSpent(player, card, item, payment);
+            if (help != null) TriggerManaSpent(help.Player, card, item, assisted);
             TriggerTargets(item);
             ReportDeeds(item);
             outcome.IsSuccess = true;
@@ -482,9 +496,11 @@ namespace Commander.Core.Engine
                 SourceSnapshot = kind == StackItemKind.Ability ? new CardSnapshot(announcement.Card) : null
             };
 
-        private string DescribeTargets(StackItem item)
+        private string DescribeTargets(StackItem item) => DescribeTargets(item.Targets);
+
+        private string DescribeTargets(IEnumerable<GameTarget> targets)
         {
-            var names = item.Targets.Where(t => !t.IsNone).Select(t => DeclareAttackers.NameOf(State, t)).ToList();
+            var names = targets.Where(t => !t.IsNone).Select(t => DeclareAttackers.NameOf(State, t)).ToList();
             return names.Count == 0 ? "" : " targeting " + string.Join(" and ", names);
         }
 
@@ -719,7 +735,7 @@ namespace Commander.Core.Engine
                 a.X = possible[0];
                 yield break;
             }
-            var ask = request(ChoiceType.X, "choose X.", possible.Select(n => new ChoiceOption("X = " + n, value: n)));
+            var ask = request(ChoiceType.X, "choose X.", possible.Select(n => new ChoiceOption($"X = {n}{(a.NeedsAssistance(n) ? " (with help)" : "")}", value: n)));
             yield return ask;
             a.IsCancelled = ask.Answer.IsCancel;
             if (!a.IsCancelled) a.X = ask.Value;
@@ -834,8 +850,8 @@ namespace Commander.Core.Engine
                     total += State.GetCard(ask.CardId.Value).ManaValue;
                 }
             }
-            // Whoever makes the mana by hand decides about that later, because it is a part of paying (601.2h).
-            if (!a.IsByHand) foreach (var request in ChooseHelp(a, canCancel)) yield return request;
+            // Whoever makes the mana by hand or asks another player for some of it decides about that later, because it is a part of paying (601.2h).
+            if (!a.IsByHand && a.Assistants.Count == 0) foreach (var request in ChooseHelp(a, canCancel)) yield return request;
             outcome.IsSuccess = !a.IsCancelled && (a.ChosenHelpers == null || a.CanPayNow);
         }
 

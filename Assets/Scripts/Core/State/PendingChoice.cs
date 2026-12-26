@@ -62,7 +62,13 @@ namespace Commander.Core.State
         CombatDamage,
 
         /// <summary>Which of several cards that go to the same place of a library or to the same graveyard lies above the others.</summary>
-        CardOrder
+        CardOrder,
+
+        /// <summary>Which other player is asked to help pay for a spell with assist.</summary>
+        Assistant,
+
+        /// <summary>How much that player pays.</summary>
+        Assistance
     }
 
     public sealed class ChoiceOption

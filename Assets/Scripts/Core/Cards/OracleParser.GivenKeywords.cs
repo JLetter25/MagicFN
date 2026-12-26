@@ -17,6 +17,8 @@ namespace Commander.Core.Cards
         {
             new Reading<object>(@"The first (?<what>[A-Za-z ,-]*?)spell you cast(?<from> from [^.]+?)? (?:each turn|(?<yours>during each of your turns)) has (?<has>[^.""]+)\.", (p, m) =>
                 p.TryFirstSpells(m.Groups["what"].Value, m.Groups["from"].Value, m.Groups["yours"].Success, m.Groups["has"].Value) ? (object)true : null),
+            new Reading<object>(@"(?<first>The first (?<what>[A-Za-z ,-]*?)spell you cast (?<when>each turn|during each of your turns) has [^.""]+\.) When you cast that spell, (?<then>.+)", (p, m) =>
+                p.TryBoth(m.Groups["first"].Value, $"Whenever you cast your first {m.Groups["what"].Value}spell {m.Groups["when"].Value}, {m.Groups["then"].Value}") ? (object)true : null),
             new Reading<object>(@"(?<one>[A-Za-z ]+ you control) and (?<two>[A-Za-z ]*?spells you control) (?<have>have [a-z ,]+)\.", (p, m) =>
                 p.TryBoth($"{m.Groups["one"].Value} {m.Groups["have"].Value}.", $"{Wording.Capitalize(m.Groups["two"].Value)} {m.Groups["have"].Value}.") ? (object)true : null),
         };

@@ -56,7 +56,7 @@ namespace Commander.Table3D
         /// <summary>For questions that come up while a spell or ability is announced, and not while it happens.</summary>
         private static bool IsAnnouncement(PendingChoice choice) =>
             choice.Type == ChoiceType.Target || choice.Type == ChoiceType.CastingOption || choice.Type == ChoiceType.PhyrexianPayment || choice.Type == ChoiceType.TriggerOrder ||
-            choice.Type == ChoiceType.Division || IsMakingMana(choice);
+            choice.Type == ChoiceType.Division || choice.Type == ChoiceType.Assistant || choice.Type == ChoiceType.Assistance || IsMakingMana(choice);
 
         /// <summary>True while a player makes the mana for something that they can still take back: a spell, an ability, or attacks and blocks that cost something.</summary>
         private static bool IsMakingMana(PendingChoice choice) => choice.Type == ChoiceType.Payment && choice.Options.Any(o => o.IsCancel);
@@ -99,6 +99,8 @@ namespace Commander.Table3D
                     return choice.Prompt.Contains("graveyard") ? "Usually this does not matter, but one of the cards that you know of looks at how others lie in a graveyard."
                         : choice.Prompt.Contains("bottom") ? "You draw these only after all the others in your library, the highest one first." : "The card on top is the next one to be drawn.";
                 case ChoiceType.X: return "A higher X costs more mana and does more.";
+                case ChoiceType.Assistant: return "The spell has assist: one other player may pay for some of it, but not for its colored mana. They choose how much. Nothing is paid before that.";
+                case ChoiceType.Assistance: return "The spell has assist, so you may pay for some of it. The game taps your lands for that. You do not have to help.";
                 case ChoiceType.Payment when canCancel && choice.Options.Count == 1: return "The mana that you have made stays until this step is over. You can still use it for something else.";
                 case ChoiceType.Payment when canCancel:
                     return "The price stays as it is now, whatever you give up for it. Choose what to make mana with. When you pay, the game taps your lands for the rest. " +
@@ -175,6 +177,8 @@ namespace Commander.Table3D
                 case ChoiceType.TriggerOrder: return "puts triggered abilities in order";
                 case ChoiceType.CardOrder: return $"puts cards in order{about}";
                 case ChoiceType.Player: return $"chooses a player{about}";
+                case ChoiceType.Assistant: return "chooses whom to ask for help with a spell";
+                case ChoiceType.Assistance: return "decides whether to help pay for a spell";
                 case ChoiceType.Card: return $"chooses a card{about}";
                 default: return $"makes a choice{about}";
             }

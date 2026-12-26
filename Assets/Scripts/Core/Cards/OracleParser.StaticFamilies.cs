@@ -255,7 +255,7 @@ namespace Commander.Core.Cards
                 if (from != null) change.Applies = (c, _, card) => from(card.Zone);
                 return new[] { new StaticAbility(m.Value) { CostChange = change } };
             }),
-            new StaticRule("(?<what>.*?spells) you (?:cast|control)(?<from> from [^.]+?)? have (?<keyword>convoke|improvise|delve|split second)", (p, m) =>
+            new StaticRule("(?<what>.*?spells) you (?:cast|control)(?<from> from [^.]+?)? have (?<keyword>convoke|improvise|delve|assist|split second)", (p, m) =>
             {
                 var spells = p.ParseSpells(m.Groups["what"].Value);
                 var from = m.Groups["from"].Success ? ParseCastFrom(m.Groups["from"].Value) : null;

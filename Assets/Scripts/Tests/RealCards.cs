@@ -1928,6 +1928,9 @@ namespace Commander.Tests
             Card("Blood on the Snow", "{4}{B}{B}", "Snow Sorcery",
                 "Choose one —\n• Destroy all creatures.\n• Destroy all planeswalkers.\nThen return a creature or planeswalker card with mana value X or " +
                 "less from your graveyard to the battlefield, where X is the amount of {S} spent to cast this spell. ({S} is mana from a snow source.)"),
+            Card("Bloodborn Scoundrels", "{5}{B}", "Creature — Vampire Rogue",
+                "Assist (Another player can pay up to {5} of this spell's cost.)\nWhen this creature enters, target opponent loses 2 life and you gain 2 " +
+                "life.", "4", "4"),
             Card("Bloodbraid Elf", "{2}{R}{G}", "Creature — Elf Berserker",
                 "Haste (This creature can attack and {T} as soon as it comes under your control.)\nCascade (When you cast this spell, exile cards from the top " +
                 "of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the " +
@@ -2302,6 +2305,8 @@ namespace Commander.Tests
             Card("Brineborn Cutthroat", "{1}{U}", "Creature — Merfolk Pirate",
                 "Flash (You may cast this spell any time you could cast an instant.)\nWhenever you cast a spell during an opponent's turn, put a +1/+1 counter on " +
                 "this creature.", "2", "1"),
+            Card("Bring Down", "{3}{W}", "Sorcery",
+                "Assist (Another player can pay up to {3} of this spell's cost.)\nDestroy target creature with power 4 or greater."),
             Card("Bring to Light", "{3}{G}{U}", "Sorcery",
                 "Converge — Search your library for a creature, instant, or sorcery card with mana value less than or equal to the number of colors of mana spent " +
                 "to cast this spell, exile that card, then shuffle. You may cast that card without paying its mana cost."),
@@ -2978,6 +2983,8 @@ namespace Commander.Tests
                 "of turn.\nDraw a card."),
             Card("Charge Through", "{G}", "Instant",
                 "Target creature gains trample until end of turn.\nDraw a card."),
+            Card("Charging Binox", "{7}{G}", "Creature — Beast",
+                "Assist (Another player can pay up to {7} of this spell's cost.)\nTrample", "7", "5"),
             Card("Charismatic Conqueror", "{1}{W}", "Creature — Vampire Soldier",
                 "Vigilance\nWhenever an artifact or creature an opponent controls enters untapped, they may tap that permanent. If they don't, you create a 1/1 " +
                 "white Vampire creature token with lifelink.", "2", "2"),
@@ -5046,6 +5053,9 @@ namespace Commander.Tests
                 "{2}, Sacrifice a land: Put a +2/+2 counter on target creature. Activate only during any upkeep step."),
             Card("Dwarven Bloodboiler", "{R}{R}{R}", "Creature — Dwarf",
                 "Tap an untapped Dwarf you control: Target creature gets +2/+0 until end of turn.", "2", "2"),
+            Card("Dwarven Lightsmith", "{5}{W}", "Creature — Dwarf Cleric",
+                "Assist (Another player can pay up to {5} of this spell's cost.)\nWhen this creature enters, creatures your team controls get +1/+1 until " +
+                "end of turn.", "3", "4"),
             Card("Dwarven Mauler", "{R}", "Creature — Dwarf Warrior",
                 "Equip abilities you activate that target this creature cost {2} less to activate.", "2", "1"),
             Card("Dwarven Mine", "", "Land — Mountain",
@@ -5969,6 +5979,9 @@ namespace Commander.Tests
                 "Ward {3}\nDevour land 3 (As this creature enters, you may sacrifice any number of lands. It enters with three times that many +1/+1 counters on " +
                 "it.)\nWhen this creature enters, look at the top X cards of your library, where X is this creature's power. Put any number of land cards from " +
                 "among them onto the battlefield tapped, then shuffle.", "0", "0"),
+            Card("Fan Favorite", "{3}{B}", "Creature — Human Rogue",
+                "Assist (Another player can pay up to {3} of this spell's cost.)\n{2}: This creature gets +1/+1 until end of turn. Any player may activate " +
+                "this ability.", "2", "2"),
             Card("Fanatic of Mogis", "{3}{R}", "Creature — Minotaur Shaman",
                 "When this creature enters, it deals damage to each opponent equal to your devotion to red. (Each {R} in the mana costs of permanents you " +
                 "control counts toward your devotion to red.)", "4", "2"),
@@ -6675,10 +6688,15 @@ namespace Commander.Tests
                 "Whenever you cast an instant or sorcery spell from your hand, you may cast up to one target card of the other type from your graveyard. If a " +
                 "spell cast from your graveyard this way would be put into your graveyard, exile it instead.\nChoose a Background (You can have a Background as a " +
                 "second commander.)", "1", "3"),
+            Card("Game Plan", "{5}{U}", "Sorcery",
+                "Assist (Another player can pay up to {5} of this spell's cost.)\nEach player shuffles their hand and graveyard into their library, then " +
+                "draws seven cards. Exile Game Plan."),
             Card("Game of Chaos", "{R}{R}{R}", "Sorcery",
                 "Flip a coin. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again. If you lose the " +
                 "flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again. Double the life stakes with each " +
                 "flip."),
+            Card("Gang Up", "{X}{B}", "Instant",
+                "Assist (Another player can pay up to {X} of this spell's cost. You choose the value of X.)\nDestroy target creature with power X or less."),
             Card("Gardenize", "{1}{G}{G}", "Enchantment",
                 "Whenever a creature you control dies, put a charge counter on this enchantment.\nAt the beginning of your first main phase, add {G} for each " +
                 "charge counter on this enchantment."),
@@ -8363,6 +8381,8 @@ namespace Commander.Tests
                 "Teamwork 4 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 4 or " +
                 "more.)\nChoose one. If this spell was cast using teamwork, choose both instead.\n• Destroy target noncreature artifact.\n• Target " +
                 "creature you control deals damage equal to its power to target creature an opponent controls."),
+            Card("Huddle Up", "{2}{U}", "Sorcery",
+                "Assist (Another player can pay up to {2} of this spell's cost.)\nTwo target players each draw a card."),
             Card("Hulk, Gamma Goliath", "{3}{R}{G}", "Legendary Creature — Gamma Berserker Hero",
                 "Reach, trample\nPower-up abilities of other creatures you control cost {3} less to activate.\nPower-up — {6}{R}{G}: Put five +1/+1 " +
                 "counters on Hulk. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)", "6", "5"),
@@ -9919,6 +9939,9 @@ namespace Commander.Tests
             Card("Launch the Fleet", "{W}", "Sorcery",
                 "Strive — This spell costs {1} more to cast for each target beyond the first.\nUntil end of turn, any number of target creatures each gain " +
                 "\"Whenever this creature attacks, create a 1/1 white Soldier creature token that's tapped and attacking.\""),
+            Card("Lava-Field Overlord", "{7}{R}{R}", "Creature — Dragon",
+                "Assist (Another player can pay up to {7} of this spell's cost.)\nFlying\nWhen this creature enters, it deals 4 damage to target creature " +
+                "an opponent controls.", "5", "4"),
             Card("Lavaball Trap", "{6}{R}{R}", "Instant — Trap",
                 "If an opponent had two or more lands enter the battlefield under their control this turn, you may pay {3}{R}{R} rather than pay this " +
                 "spell's mana cost.\nDestroy two target lands. Lavaball Trap deals 4 damage to each creature."),
@@ -10560,6 +10583,8 @@ namespace Commander.Tests
                 "Flying\nWill of the council — When this creature enters, starting with you, each player votes for grace or condemnation. If grace gets more " +
                 "votes, each player returns each creature card from their graveyard to the battlefield. If condemnation gets more votes or the vote is tied, " +
                 "destroy all creatures other than this creature.", "4", "4"),
+            Card("Magma Hellion", "{6}{R}", "Creature — Hellion",
+                "Assist (Another player can pay up to {6} of this spell's cost.)\nTrample, haste", "5", "4"),
             Card("Magma Opus", "{6}{U}{R}", "Instant",
                 "Magma Opus deals 4 damage divided as you choose among any number of targets. Tap two target permanents. Create a 4/4 blue and red Elemental " +
                 "creature token. Draw two cards.\n{U/R}{U/R}, Discard this card: Create a Treasure token."),
@@ -12437,6 +12462,8 @@ namespace Commander.Tests
             Card("Oubliette", "{1}{B}{B}", "Enchantment",
                 "When this enchantment enters, target creature phases out until this enchantment leaves the battlefield. Tap that creature as it phases in this " +
                 "way. (Auras and Equipment phase out with it. While permanents are phased out, they're treated as though they don't exist.)"),
+            Card("Out of Bounds", "{3}{U}", "Instant",
+                "Assist (Another player can pay up to {3} of this spell's cost.)\nCounter target spell."),
             Card("Out of Time", "{1}{W}{W}", "Enchantment",
                 "When this enchantment enters, untap all creatures, then those creatures phase out until this enchantment leaves the battlefield. Put a time " +
                 "counter on this enchantment for each creature that phased out this way.\nVanishing (At the beginning of your upkeep, remove a time counter from " +
@@ -12581,6 +12608,8 @@ namespace Commander.Tests
                 "color.\")", "1", "4"),
             Card("Plague Stinger", "{1}{B}", "Creature — Phyrexian Insect Horror",
                 "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)", "1", "1"),
+            Card("Play of the Game", "{6}{W}{W}", "Sorcery",
+                "Assist (Another player can pay up to {6} of this spell's cost.)\nExile all nonland permanents."),
             Card("Poetic Ingenuity", "{2}{R}", "Enchantment",
                 "Whenever one or more Dinosaurs you control attack, create that many Treasure tokens.\nWhenever you cast an artifact spell, create a 3/1 red " +
                 "Dinosaur creature token. This ability triggers only once each turn."),
@@ -13394,6 +13423,8 @@ namespace Commander.Tests
                 "Cast this spell only if you've cast another spell this turn.\nFlying", "2", "2"),
             Card("Skyshroud Elf", "{1}{G}", "Creature — Elf Druid",
                 "{T}: Add {G}.\n{1}: Add {R} or {W}.", "1", "1"),
+            Card("Skystreamer", "{4}{W}", "Creature — Griffin",
+                "Assist (Another player can pay up to {4} of this spell's cost.)\nFlying\nWhen this creature enters, target player gains 4 life.", "3", "2"),
             Card("Sleight of Mind", "{U}", "Instant",
                 "Change the text of target spell or permanent by replacing all instances of one color word with another. (For example, you may change " +
                 "\"target black spell\" to \"target blue spell.\" This effect lasts indefinitely.)"),
@@ -13535,6 +13566,9 @@ namespace Commander.Tests
             Card("Spellgyre", "{2}{U}{U}", "Instant",
                 "Choose one —\n• Counter target spell.\n• Surveil 2, then draw two cards. (To surveil 2, look at the top two cards of your library, then put " +
                 "any number of them into your graveyard and the rest on top of your library in any order.)"),
+            Card("Spellweaver Duo", "{6}{U}", "Creature — Human Wizard",
+                "Assist (Another player can pay up to {6} of this spell's cost.)\nWhen this creature enters, you may return target tapped creature to its " +
+                "owner's hand.", "4", "4"),
             Card("Sphere of Resistance", "{2}", "Artifact",
                 "Spells cost {1} more to cast."),
             Card("Sphinx of the Final Word", "{5}{U}{U}", "Creature — Sphinx",
@@ -13967,6 +14001,9 @@ namespace Commander.Tests
                 "Search your library for a Mountain or Cave card, reveal it, put it into your hand, then shuffle.\nIII — Earthbend 3. (Target land you control " +
                 "becomes a 0/0 creature with haste that's still a land. Put three +1/+1 counters on it. When it dies or is exiled, return it to the battlefield " +
                 "tapped.)"),
+            Card("The Crowd Goes Wild", "{X}{G}", "Sorcery",
+                "Assist (Another player can pay up to {X} of this spell's cost. You choose the value of X.)\nSupport X. (Put a +1/+1 counter on each of up " +
+                "to X target creatures.)\nEach creature with a +1/+1 counter on it gains trample until end of turn."),
             Card("The Deck of Many Things", "{5}", "Legendary Artifact",
                 "{2}, {T}: Roll a d20 and subtract the number of cards in your hand. If the result is 0 or less, discard your hand.\n1—9 | Return a card at random " +
                 "from your graveyard to your hand.\n10—19 | Draw two cards.\n20 | Put a creature card from any graveyard onto the battlefield under your control. " +
@@ -14406,6 +14443,9 @@ namespace Commander.Tests
                 "If a Lizard, Mouse, Otter, or Raccoon you control would deal damage to a permanent or player, it deals that much damage plus 1 instead.", "3", "3"),
             Card("Valleymaker", "{5}{R/G}", "Creature — Giant Shaman",
                 "{T}, Sacrifice a Mountain: This creature deals 3 damage to target creature.\n{T}, Sacrifice a Forest: Choose a player. That player adds {G}{G}{G}.", "5", "5"),
+            Card("Vampire Charmseeker", "{6}{U}{B}", "Creature — Vampire Wizard",
+                "Assist (Another player can pay up to {6} of this spell's cost.)\nFlying\nWhen this creature enters, return target instant, sorcery, or " +
+                "creature card from a graveyard to its owner's hand.", "3", "4"),
             Card("Vampire Hexmage", "{B}{B}", "Creature — Vampire Shaman",
                 "First strike\nSacrifice this creature: Remove all counters from target permanent.", "2", "1"),
             Card("Vampiric Rites", "{B}", "Enchantment",
@@ -14729,6 +14769,10 @@ namespace Commander.Tests
             Card("Yuma, Proud Protector", "{5}{R}{G}{W}", "Legendary Creature — Human Ranger",
                 "This spell costs {1} less to cast for each land card in your graveyard.\nWhenever Yuma enters or attacks, you may sacrifice a land. If you do, " +
                 "draw a card.\nWhenever a Desert card is put into your graveyard from anywhere, create a 4/2 green Plant Warrior creature token with reach.", "6", "6"),
+            Card("Yume, Chronicler of Valor", "{1}{W}", "Legendary Creature — Human Druid",
+                "The first spell you cast during each of your turns has assist. When you cast that spell, if another player spent mana to cast it, you and " +
+                "that player each draw a card. (As you cast a spell with assist, you may choose another player. They may pay some or all of the generic " +
+                "mana in the spell's cost.)", "1", "2"),
             Card("Yuriko, the Tiger's Shadow", "{1}{U}{B}", "Legendary Creature — Human Ninja",
                 "Commander ninjutsu {U}{B} ({U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand or the " +
                 "command zone tapped and attacking.)\nWhenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put " +

@@ -306,9 +306,15 @@ namespace Commander.Core.Effects
         public static PlayerSet TriggerPlayer => new PlayerSet("that player", c =>
             c.Trigger?.PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 
-        /// <summary>For Curses. When the Aura has left, it is the player it was on.</summary>
+        /// <summary>The other player who has helped to pay for the spell in the event (702.132a).</summary>
+        internal static PlayerSet Assistant => new PlayerSet("the player who helped to pay for it", c =>
+            c.Trigger?.Item?.AssistantId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+
+        /// <summary>The opponent who has chosen the modes of the spell (700.2e).</summary>
         internal static PlayerSet ModeChooser => new PlayerSet("the opponent who has chosen", c =>
             c.ModeChooserId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+
+        /// <summary>For Curses. When the Aura has left, it is the player it was on.</summary>
         internal static PlayerSet Enchanted => new PlayerSet("enchanted player", c =>
             (c.Source.AttachedToPlayerId ?? c.Remember(c.Source).EnchantedPlayerId) is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 

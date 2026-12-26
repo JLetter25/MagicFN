@@ -114,6 +114,9 @@ namespace Commander.Core.State
         /// <summary>The opponent who was promised the gift, which is part of casting the spell (rule 702.174a). Null without a gift.</summary>
         public int? GiftedPlayerId { get; internal set; }
 
+        /// <summary>For assist: the other player who has paid for some of the spell, or null.</summary>
+        public int? AssistantId { get; internal set; }
+
         /// <summary>The abilities that came with the way it was cast, when something else gave that to it.</summary>
         internal Cards.CardBehavior Given { get; set; }
         public IReadOnlyList<ManaType> ManaSpent { get; internal set; } = Array.Empty<ManaType>();

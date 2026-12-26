@@ -874,7 +874,11 @@ namespace Commander.Core.Engine
                     .Where(w => isTime || permission.IsAnyTime || w.Option?.IsAnyTime == true)
                     .Where(w => action.Option == null || action.Option == permission.Name || action.Option == (w.Option?.Name ?? permission.Name ?? CastSpell.Normally) || action.Option == CastingOption.JoinNames(permission.Name, w.Option?.Name)));
             }
-            foreach (var way in ways) way.IsByHand = action.PaysByHand;
+            foreach (var way in ways)
+            {
+                way.IsByHand = action.PaysByHand;
+                way.MayAsk(action.Assistants);
+            }
             return ways;
         }
 

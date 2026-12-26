@@ -37,7 +37,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Tokens and copies
 
-        private static readonly Regex TokenThatCounts = new Regex(@"^(?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) (?<types>[A-Z][A-Za-z ]*?) (?<artifact>artifact )?creature tokens?(?: with (?<keywords>[a-z ,]+?))?,?(?: with| and) ""(?<quote>(?:This token|This creature|~)'s power and toughness are each equal to [^""]+)""$", RegexOptions.CultureInvariant);
+        private static readonly Regex TokenThatCounts = new Regex(@"^(?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) (?<types>[A-Z][A-Za-z]*(?: [A-Z][A-Za-z]*)*) (?:(?<kind>artifact|enchantment) )?creature tokens?(?: with (?<keywords>[a-z ,]+?))?,?(?: with| and) ""(?<quote>(?:This token|This creature|~)'s power and toughness are each equal to [^""]+)""$", RegexOptions.CultureInvariant);
         private static readonly Regex ObjectToken = new Regex(@"^(?<legendary>legendary )?colorless (?<snow>snow )?(?:(?<type>[A-Z][a-z]+) )?artifact tokens? named (?<name>[^""]+?) with (?:(?<keywords>[a-z][a-z ,]*?) and )?""(?<quote>[^""]+)""$", RegexOptions.CultureInvariant);
 
         /// <summary>Tokens without fixed power and toughness, and tokens that are no creatures.</summary>
@@ -61,7 +61,7 @@ namespace Commander.Core.Cards
                 if (types.Split(' ').Any(t => ParseType(t) == null)) return null;
                 var colors = Regex.Matches(match.Groups["colors"].Value, "white|blue|black|red|green", Options).Cast<Match>().Select(c => "WUBRG"[(int)ParseColor(c.Value).Value].ToString()).ToArray();
                 var text = (match.Groups["keywords"].Success ? match.Groups["keywords"].Value + "\n" : "") + match.Groups["quote"].Value;
-                token = Tokens.Creature(types, 0, 0, colors, text, match.Groups["artifact"].Success ? new[] { "Artifact" } : null);
+                token = Tokens.Creature(types, 0, 0, colors, text, match.Groups["kind"].Success ? new[] { Capitalize(match.Groups["kind"].Value) } : null);
             }
             return CardCharacteristics.Of(token, 0).Behavior.UnimplementedLines.Count == 0 ? _ => token : (Func<EffectContext, CardDefinition>)null;
         }

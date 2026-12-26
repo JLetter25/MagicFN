@@ -74,23 +74,29 @@ namespace Commander.Core.Cards
             return true;
         }
 
+        /// <summary>
+        /// Who attacks the player that a Curse triggered for: whoever controls a creature that is attacking that player when this is asked.
+        /// Once all of them are gone, nobody does.
+        /// </summary>
+        private static readonly PlayerSet OpponentsAttackingThatPlayer = new PlayerSet("each opponent attacking that player", c =>
+            (c.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>()).Where(a => a.Target.PlayerId != null && a.Target.PlayerId == c.Trigger?.PlayerId)
+            .Select(a => c.State.GetCard(a.CardId).ControllerId).Where(id => id != c.ControllerId).Distinct().Select(c.State.GetPlayer));
+
         /// <summary>"Whenever enchanted player is attacked, create a Gold token. Each opponent attacking that player does the same."</summary>
 #pragma warning disable UAL0010, UAL0013 // Tables that never change.
         private static readonly Rule[] EnchantedPlayerPassages =
         {
             new Rule(@"(?<you>you )?(?<what>[^.]+)\. Each opponent attacking that player does the same\.", (p, m) =>
             {
-                var attacker = new PlayerSet("the opponent who attacks", c => c.State.ActivePlayerId == c.ControllerId || IsEnchanted(c, c.State.ActivePlayerId)
-                    ? Array.Empty<PlayerState>() : new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
                 var own = p.ParsePredicate(PlayerSet.You, m.Groups["what"].Value);
-                var theirs = own == null ? null : p.ParsePredicate(attacker, m.Groups["what"].Value);
+                var theirs = own == null ? null : p.ParsePredicate(OpponentsAttackingThatPlayer, m.Groups["what"].Value);
                 return theirs == null ? null : new Sequence(own, theirs);
             }),
             new Rule(@"untap all nonland permanents you control\. Each opponent attacking that player untaps all nonland permanents they control\.", (p, m) =>
                 new Act(c =>
                 {
-                    var attacker = c.State.ActivePlayerId;
-                    foreach (var card in c.State.Battlefield.Where(o => !o.Effective.HasType("Land") && (o.ControllerId == c.ControllerId || (o.ControllerId == attacker && !IsEnchanted(c, attacker)))).ToList()) c.Game.SetTapped(card.InstanceId, false);
+                    var players = OpponentsAttackingThatPlayer.Find(c).Select(o => o.PlayerId).Append(c.ControllerId).ToList();
+                    foreach (var card in c.State.Battlefield.Where(o => !o.Effective.HasType("Land") && players.Contains(o.ControllerId)).ToList()) c.Game.SetTapped(card.InstanceId, false);
                 }))
         };
 #pragma warning restore UAL0010, UAL0013

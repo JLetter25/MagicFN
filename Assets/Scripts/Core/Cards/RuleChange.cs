@@ -89,6 +89,9 @@ namespace Commander.Core.Cards
         /// <summary>Matching cards can be cast in the ways that <see cref="RuleChange.Gives"/> has, such as for a prowl cost.</summary>
         SpellsHaveAbilities,
 
+        /// <summary>The next matching spell gets <see cref="RuleChange.Gift"/>, such as a counter that it enters with.</summary>
+        SpellsGetMore,
+
         /// <summary>"Whenever you tap a land for mana, add an additional {G}" and "it produces twice as much".</summary>
         ExtraMana,
 

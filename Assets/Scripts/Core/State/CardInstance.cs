@@ -468,12 +468,16 @@ namespace Commander.Core.State
 
         private bool _isShownAsSpell;
 
-        /// <summary>What something becomes that copies it: without the text box of another card, not flipped, not bestowed, and with both doors locked (707.2).</summary>
+        /// <summary>
+        /// What something becomes that copies it: without the text box of another card, not flipped, not bestowed, and with both doors locked
+        /// (707.2). Of a face-down permanent it is what everybody sees, so the copy can neither be turned face up nor tell what it is (708.2).
+        /// </summary>
         internal CardCharacteristics FaceToCopy
         {
             get
             {
                 var face = FaceByStatus;
+                if (IsFaceDown && FaceDownLook == null) return CardCharacteristics.Of(FaceDown.GetPublicDefinition(face), 0);
                 if (IsFaceDown || face.Faces == null || Zone == ZoneType.Stack || (face.Faces.IsSplit && !face.Faces.IsRoom)) return face.WithoutParts;
                 return face.Faces.IsRoom ? face.Faces[SpecialFace.RoomWithoutDoors] : face.Faces.IsFlipCard || IsBestowed ? face.Faces[0] : face;
             }
@@ -556,10 +560,14 @@ namespace Commander.Core.State
         public bool IsAura => Effective.HasType("Aura");
         public bool IsEquipment => Effective.HasType("Equipment");
 
+        /// <summary>The mana value that it would have as a spell with a certain X, while somebody looks whether that spell can be cast (202.3e). Null otherwise.</summary>
+        internal int? ValueAsSpell { get; set; }
+
         public int ManaValue
         {
             get
             {
+                if (ValueAsSpell is int value) return value;
                 if (IsFaceDown) return 0;
                 // A melded permanent has the mana value of both front faces together, unless it has become a copy of something (202.3c).
                 if (MeldedAs != null && CopiedFace == CardCharacteristics.Of(MeldedAs, 0)) return ValueOf(GetFace(0)) + MergedCards.Sum(c => ValueOf(c.GetFace(0)));

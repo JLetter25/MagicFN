@@ -200,6 +200,9 @@ namespace Commander.Core.Cards
         /// <summary>What counts for <see cref="IsOncePerTurn"/>. An ability with several events ("enters or attacks") is one <see cref="TriggeredAbility"/> for each, and they share this.</summary>
         internal object SharedLimit { get; set; }
 
+        /// <summary>For "Do this only once each turn": it does not trigger any more once its controller has done it this turn (603.2h). See <see cref="EffectContext.WasDone"/>.</summary>
+        internal object DoneOnce { get; set; }
+
         /// <summary>It only prepares something for later, such as the return of a dashed creature, so nobody has to put it in order.</summary>
         public bool IsForLater { get; internal set; }
 

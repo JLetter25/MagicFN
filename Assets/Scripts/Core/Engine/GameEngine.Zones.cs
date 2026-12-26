@@ -51,7 +51,8 @@ namespace Commander.Core.Engine
             }
             bool GoesUnder(CardInstance c) => destination == ZoneType.Graveyard && c.Zone == ZoneType.Stack && !c.IsExiledFromStack && c.Ends.Any(e => !e.OnlyAsItResolves && e.Zone == ZoneType.Library);
             var under = cards.Where(GoesUnder).ToList();
-            var moves = cards.Where(c => !c.HasLeftGame).Select(c => (Card: c, To: toLibrary?.Contains(c) == true || under.Contains(c) ? ZoneType.Library : ReplaceDestination(c, destination)))
+            // A token that has left the battlefield stays where it is until it ceases to exist (111.8).
+            var moves = cards.Where(c => !c.HasLeftGame && !State.StrayTokens.Contains(c)).Select(c => (Card: c, To: toLibrary?.Contains(c) == true || under.Contains(c) ? ZoneType.Library : ReplaceDestination(c, destination)))
                 .OrderBy(m => toLibrary == null ? -1 : toLibrary.ToList().IndexOf(m.Card)).ToList();
             foreach (var (card, to) in moves)
             {
@@ -60,7 +61,7 @@ namespace Commander.Core.Engine
                 {
                     Attachments = card.FindAttachments().ToList(), AttachedIds = State.Battlefield.Where(o => o.AttachedToId == card.InstanceId).Select(o => o.InstanceId).ToList()
                 };
-                if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host)) snapshot.Host = (host, host.ZoneChangeCount);
+                if (card.AttachedToId is int hostId && State.TryGetCard(hostId, out var host) && host.Zone == ZoneType.Battlefield) snapshot.Host = (host, host.ZoneChangeCount);
                 if (to == ZoneType.Graveyard) Trigger(new TriggerEvent(TriggerType.Dies) { Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment });
                 Trigger(new TriggerEvent(TriggerType.LeavesBattlefield) { IsDeath = to == ZoneType.Graveyard, MovesTo = to, Card = card, Snapshot = snapshot, PlayerId = card.ControllerId, Moment = moment, CrafterId = _crafterId });
                 EndLinkedExiles(card);
@@ -245,7 +246,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>One owner at a time, because the others still get their cards when that player leaves the game.</summary>
-        private void ReturnNextExiledCards()
+        private IEnumerable<ChoiceRequest> ReturnNextExiledCards()
         {
             var ownerId = State.GetCard(State.CardsToReturn[0].CardId).OwnerId;
             bool IsNext(LinkedExile link) => State.GetCard(link.CardId).OwnerId == ownerId;
@@ -257,7 +258,21 @@ namespace Commander.Core.Engine
                 cards.Remove(card);
                 MoveCard(card, card.CameFrom.Value);
             }
-            StartProcess(State.GetPlayer(ownerId), ReturnToBattlefield(cards));
+            foreach (var request in ReturnToBattlefield(cards)) yield return request;
+        }
+
+        IEnumerable<ChoiceRequest> IGameEffects.ReturnExiledCards()
+        {
+            if (!HasCardsToReturn()) yield break;
+            var game = (IGameEffects)this;
+            // What an effect says about something else that it puts onto the battlefield is not about these.
+            var before = (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting);
+            (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = (null, false, null);
+            while (HasCardsToReturn())
+            {
+                foreach (var request in ReturnNextExiledCards()) yield return request;
+            }
+            (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = before;
         }
 
         private IEnumerable<ChoiceRequest> ReturnToBattlefield(IReadOnlyList<CardInstance> cards)
@@ -359,6 +374,13 @@ namespace Commander.Core.Engine
             card.ControllerId = controllerId;
             card.BaseControllerId = controllerId;
             if (zone == ZoneType.Stack) return; // The caller adds the stack item, which knows what was paid and chosen.
+            if (card.IsToken && zone != ZoneType.Battlefield)
+            {
+                // It is not a card (108.2b), so nothing that looks for cards in this zone may find it until it ceases to exist (111.7).
+                State.StrayTokens.Add(card);
+                State.Touch();
+                return;
+            }
 
             var cards = State.GetPlayer(controllerId).MutableZone(zone);
             if (zone == ZoneType.Library && !toBottom) cards.Insert(0, card);
@@ -366,7 +388,6 @@ namespace Commander.Core.Engine
             // Static abilities also work from the graveyard, and those of emblems from the command zone.
             if (zone == ZoneType.Battlefield || zone == ZoneType.Graveyard || zone == ZoneType.Command) card.Timestamp = State.NextId++;
             if (zone == ZoneType.Battlefield) card.SummoningSickness = true;
-            else if (card.IsToken) State.StrayTokens.Add(card);
             State.Touch();
             if (zone == ZoneType.Command && card.IsCommander) Trigger(new TriggerEvent(TriggerType.PutIntoCommandZone) { Card = card, PlayerId = card.OwnerId });
         }
@@ -582,7 +603,7 @@ namespace Commander.Core.Engine
                 }
                 else if (enchant.Cards == null)
                 {
-                    var players = State.TurnOrderFrom(controllerId).Where(p => enchant.Players != Side.Opponent || p != player).ToList();
+                    var players = FindPlayersToEnchant(card, enchant, player);
                     if (players.Count == 0) yield break;
                     var ask = new ChoiceRequest(ChoiceType.Player, controllerId, $"{face.Name}: choose which player it enchants.", players.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), card.InstanceId);
                     yield return ask;
@@ -590,10 +611,8 @@ namespace Commander.Core.Engine
                 }
                 else
                 {
-                    // Without a spell nothing is targeted, so hexproof does not matter.
-                    var context = new EffectContext(State, card, controllerId);
-                    var hosts = enchant.Cards?.FindIn(enchant.Zone, context).Where(c => !c.IsProtectedFrom(card) && entered?.Contains(c) != true).ToList();
-                    if (hosts == null || hosts.Count == 0) yield break;
+                    var hosts = FindCardsToEnchant(card, enchant, controllerId, entered);
+                    if (hosts.Count == 0) yield break;
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it enchants.", hosts, "Enchant {0}");
                     yield return ask;
                     attachTo = ask.CardId;
@@ -614,7 +633,7 @@ namespace Commander.Core.Engine
             enterContext.ChosenType = chosenType;
             isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true;
             var isTappedAnyway = isTapped;
-            if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
+            if (!isTapped && rule?.IsTapped == true && (rule.UntappedIf == null || !State.Before(entered, () => rule.UntappedIf.IsMet(enterContext))))
             {
                 isTapped = true;
                 if (rule.LifeToEnterUntapped > 0 && player.CanPayLife(rule.LifeToEnterUntapped))
@@ -631,7 +650,7 @@ namespace Commander.Core.Engine
             }
             if (isTapped && rule?.RevealToEnterUntapped != null && !isTappedAnyway)
             {
-                var cards = player.Hand.Concat(rule.IsBeheld ? player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != card && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
+                var cards = player.Hand.Concat(rule.IsBeheld ? player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != card && entered?.Contains(c) != true && rule.RevealToEnterUntapped.Matches(c, enterContext)).ToList();
                 if (cards.Count > 0)
                 {
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: reveal a card so that it enters untapped?", cards, "Reveal {0}", "Let it enter tapped");
@@ -643,8 +662,9 @@ namespace Commander.Core.Engine
                     }
                 }
             }
-            var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
-            var moreCounters = (rule?.MoreCounters ?? new List<(string, Amount)>()).Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList();
+            var counters = rule?.CounterCount == null ? 0 : State.Before(entered, () => rule.CounterCount.Evaluate(enterContext));
+            var moreCounters = rule?.MoreCounters == null ? new List<(string Type, int Count)>()
+                : State.Before(entered, () => rule.MoreCounters.Select(m => (Type: m.Item1, Count: m.Item2.Evaluate(enterContext))).Where(m => m.Count > 0).ToList());
             if (exiledToo?.Power > 0) moreCounters.Add((CounterType.PlusOnePlusOne, exiledToo.Power));
             if (rule?.CounterChoice != null)
             {
@@ -873,6 +893,21 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
         }
 
+        // What an Aura that was not cast can enter attached to. Nothing is targeted, so hexproof does not matter, but protection does (303.4f).
+
+        private List<CardInstance> FindCardsToEnchant(CardInstance aura, TargetSpec enchant, int controllerId, ICollection<CardInstance> entered) =>
+            enchant.Cards.FindIn(enchant.Zone, new EffectContext(State, aura, controllerId)).Where(c => !c.IsProtectedFrom(aura) && entered?.Contains(c) != true).ToList();
+
+        private List<PlayerState> FindPlayersToEnchant(CardInstance aura, TargetSpec enchant, PlayerState player) =>
+            State.TurnOrderFrom(player.PlayerId).Where(p => (enchant.Players != Side.Opponent || p != player) && !p.IsProtectedFrom(aura)).ToList();
+
+        bool IGameEffects.HasSomethingToEnchant(int cardId, int controllerId)
+        {
+            var card = State.GetCard(cardId);
+            if (!card.Face.HasType("Aura") || !(card.Face.Behavior.Enchant is TargetSpec enchant)) return true;
+            return enchant.Cards == null ? FindPlayersToEnchant(card, enchant, State.GetPlayer(controllerId)).Count > 0 : FindCardsToEnchant(card, enchant, controllerId, null).Count > 0;
+        }
+
         /// <summary>
         /// Attaches an Aura or Equipment, unless it is there already or could not stay on that permanent.
         /// </summary>
@@ -883,8 +918,10 @@ namespace Commander.Core.Engine
             if (card.IsAura && (card.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
             card.AttachedToId = to.InstanceId;
-            Trigger(new TriggerEvent(TriggerType.BecomesAttached) { Card = card, PlayerId = card.ControllerId, Amount = to.InstanceId });
             card.Timestamp = State.NextId++;
+            // Whoever gets control of a creature this way has it already when their abilities look at what has happened to it.
+            if (card.Effective.Statics.Any(a => a.GrantsControl)) UpdateControl();
+            Trigger(new TriggerEvent(TriggerType.BecomesAttached) { Card = card, PlayerId = card.ControllerId, Amount = to.InstanceId });
             Raise(new PermanentAttached(card.InstanceId, to.InstanceId), $"{card.Name} is attached to {to.Name}.");
         }
 

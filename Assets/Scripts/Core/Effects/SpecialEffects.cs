@@ -387,11 +387,12 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            // What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it" (608.2h).
+            // What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it" (608.2h). If that was a Clone,
+            // it is the creature that the Clone was a copy of, and no longer what the card says in exile.
             var there = _original.Find(context);
             foreach (var original in there.DefaultIfEmpty(_original.Recall(context).FirstOrDefault()).Where(o => o != null).Take(1).ToList())
             {
-                var face = there.Contains(original) ? original.FaceToCopy : context.Remember(original).Face;
+                var face = original.Zone == ZoneType.Battlefield && there.Contains(original) ? original.FaceToCopy : context.Remember(original).Face;
                 foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, face.With(_changes, card.Face), _isUntilEndOfTurn ? Duration.EndOfTurn : Lasts, context.ControllerId);
             }
         }
@@ -720,12 +721,12 @@ namespace Commander.Core.Effects
         {
             var from = _from.Find(context).FirstOrDefault();
             var to = _to.Find(context).FirstOrDefault();
-            var types = from?.Counters.Where(c => c.Value > 0 && (Type == null || c.Key == Type)).Select(c => c.Key).ToList();
-            if (to == null || types == null || types.Count == 0) yield break;
+            if (from == null || to == null || from == to) yield break;
+            var types = from.Counters.Where(c => c.Value > 0 && (Type == null || c.Key == Type) && context.Game.CanGetCounters(to.InstanceId, c.Key)).Select(c => c.Key).ToList();
+            if (types.Count == 0) yield break;
             var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: which counter moves?", types.Select((t, i) => new ChoiceOption(t, value: i)), context.Source.InstanceId);
             yield return ask;
-            context.Game.AddCounters(from.InstanceId, types[ask.Value], -1);
-            context.Game.AddCounters(to.InstanceId, types[ask.Value], 1);
+            context.Game.MoveCounters(from.InstanceId, to.InstanceId, types[ask.Value]);
         }
     }
 

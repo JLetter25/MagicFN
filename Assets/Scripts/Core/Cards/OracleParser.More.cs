@@ -219,8 +219,8 @@ namespace Commander.Core.Cards
             if ((ParseMoreCondition(text) ?? ParsePlaytestCondition(text)) is Condition more) return more;
             if (Regex.IsMatch(text, "^you cast ~ during your main phase$", Options))
             {
-                // Nothing moves on while it is on the stack, so it is still the same phase.
-                return new Condition(text, c => c.State.ActivePlayerId == c.ControllerId && c.State.Step.IsMainPhase());
+                // Nothing moves on while it is on the stack, so it is still the same phase. A copy was never cast (707.10).
+                return new Condition(text, c => c.State.ActivePlayerId == c.ControllerId && c.State.Step.IsMainPhase() && c.Item?.IsCopy != true);
             }
             var total = Regex.Match(text, "^creatures you control have total power (?<n>\\d+) or greater$", Options);
             if (total.Success)

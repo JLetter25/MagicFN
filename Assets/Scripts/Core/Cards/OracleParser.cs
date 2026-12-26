@@ -221,6 +221,9 @@ namespace Commander.Core.Cards
             /// <summary>For "that's tapped and attacking that player".</summary>
             public PlayerSet AttacksWhom;
 
+            /// <summary>What "Do this only once each turn" is noted down as, once it was done.</summary>
+            public object DoneOnce;
+
             public Scope Copy()
             {
                 var copy = (Scope)MemberwiseClone();

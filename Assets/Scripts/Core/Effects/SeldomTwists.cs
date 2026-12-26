@@ -265,16 +265,20 @@ namespace Commander.Core.Effects
             var kind = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: do you choose land or nonland? An opponent guesses whether your top card is that.", c.Source.InstanceId, "Land", "Nonland");
             yield return kind;
             foreach (var request in new ChooseOpponent(PlayerSet.Opponents, false).Run(c)) yield return request;
-            if (!(c.ChosenPlayerId is int guesser) || c.Controller.Library.Count == 0) yield break;
-            var name = kind.IsYes ? "a land" : "a nonland card";
-            var guess = ChoiceRequest.YesOrNo(guesser, $"{c.Source.Name}: is the top card of {c.Controller.Name}'s library {name}?", c.Source.InstanceId);
-            yield return guess;
-            var top = c.Controller.Library[0];
-            c.Game.Write($"{c.Controller.Name} reveals {top.Name}.");
-            if (guess.IsYes == (top.Face.IsLand == kind.IsYes))
+            if (!(c.ChosenPlayerId is int guesser)) yield break;
+            // Without a card nobody can guess right.
+            if (c.Controller.Library.Count > 0)
             {
-                c.Game.RemoveFromCombat(c.Source.InstanceId);
-                yield break;
+                var name = kind.IsYes ? "a land" : "a nonland card";
+                var guess = ChoiceRequest.YesOrNo(guesser, $"{c.Source.Name}: is the top card of {c.Controller.Name}'s library {name}?", c.Source.InstanceId);
+                yield return guess;
+                var top = c.Controller.Library[0];
+                c.Game.Write($"{c.Controller.Name} reveals {top.Name}.");
+                if (guess.IsYes == (top.Face.IsLand == kind.IsYes))
+                {
+                    c.Game.RemoveFromCombat(c.Source.InstanceId);
+                    yield break;
+                }
             }
             foreach (var request in new DrawCards(PlayerSet.You, 1).Run(c)) yield return request;
             foreach (var request in new ChangeUntilEot(CardSet.Source, _ => new Modification { Keywords = new[] { Keyword.CannotBeBlocked } }).Run(c)) yield return request;

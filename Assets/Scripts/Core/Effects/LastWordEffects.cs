@@ -16,10 +16,10 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            if (context.Source.WasUsedThisTurn(this)) yield break;
+            if (context.WasDone(this)) yield break;
             context.LastAmount = 0;
             foreach (var request in _effect.Run(context)) yield return request;
-            if (context.LastAmount > 0) context.Source.UseOncePerTurn(this);
+            if (context.LastAmount > 0) context.NoteDone(this);
         }
     }
 

@@ -109,7 +109,8 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, "^(?<rest>.+?) while (?<if>.+)$", Options);
             if (!match.Success || Regex.IsMatch(match.Groups["if"].Value, "exiled|saddled", Options)) return null;
             var events = ParseEvent(match.Groups["rest"].Value);
-            if (events == null) return null;
+            // "You cycle ~ or cycle another card while ~ is on the battlefield" says this about the other card only, and abilities about others work nowhere else.
+            if (events == null || match.Groups["if"].Value.Equals("~ is on the battlefield", StringComparison.OrdinalIgnoreCase)) return events;
             var meaning = _scope;
             var condition = ParseCondition(match.Groups["if"].Value);
             _scope = meaning;

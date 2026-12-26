@@ -251,6 +251,11 @@ namespace Commander.Tests
                 Card("Memory", "{4}{U}{U}", "Sorcery",
                     "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach player shuffles their hand and graveyard into their library, then " +
                     "draws seven cards.")),
+            TestCards.TwoFaced("split",
+                Card("Connive", "{2}{U/B}{U/B}", "Sorcery",
+                    "Gain control of target creature with power 2 or less."),
+                Card("Concoct", "{3}{U}{B}", "Sorcery",
+                    "Surveil 3, then return a creature card from your graveyard to the battlefield.")),
             TestCards.TwoFaced("transform",
                 Card("Conqueror's Galleon", "{4}", "Artifact — Vehicle",
                     "When this Vehicle attacks, exile it at end of combat, then return it to the battlefield transformed under your control.\nCrew 4 (Tap any " +
@@ -273,6 +278,13 @@ namespace Commander.Tests
                     "10 or less life, transform this artifact."),
                 Card("Aurora of Emrakul", "", "Creature — Eldrazi Reflection",
                     "Flying, deathtouch\nWhenever this creature attacks, each opponent loses 3 life.", "1", "4")),
+            TestCards.TwoFaced("transform",
+                Card("Curious Homunculus", "{1}{U}", "Creature — Homunculus",
+                    "{T}: Add {C}. Spend this mana only to cast an instant or sorcery spell.\nAt the beginning of your upkeep, if there are three or more instant " +
+                    "and/or sorcery cards in your graveyard, transform this creature.", "1", "1"),
+                Card("Voracious Reader", "", "Creature — Eldrazi Homunculus",
+                    "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nInstant and sorcery spells you cast cost {1} " +
+                    "less to cast.", "3", "4")),
             TestCards.TwoFaced("split",
                 Card("Cut", "{1}{R}", "Sorcery",
                     "Cut deals 4 damage to target creature."),
@@ -767,6 +779,13 @@ namespace Commander.Tests
                     "Ephara has lifelink and indestructible as long as you control at least three other enchantments.\nWhenever another enchantment you control " +
                     "enters, draw a card.", "4", "4")),
             TestCards.TwoFaced("transform",
+                Card("Invasion of Tolvada", "{3}{W}{B}", "Battle — Siege",
+                    "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\n" +
+                    "When this Siege enters, return target nonbattle permanent card from your graveyard to the battlefield.", defense: "5"),
+                Card("The Broken Sky", "", "Enchantment",
+                    "Creature tokens you control get +1/+0 and have lifelink.\nAt the beginning of your end step, create a 1/1 white and black Spirit creature " +
+                    "token with flying.")),
+            TestCards.TwoFaced("transform",
                 Card("Invasion of Zendikar", "{3}{G}", "Battle — Siege",
                     "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it " +
                     "transformed.)\nWhen this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.", defense: "3"),
@@ -870,6 +889,12 @@ namespace Commander.Tests
                 Card("The Ringhart Crest", "{1}{G}", "Legendary Artifact",
                     "As The Ringhart Crest enters, choose a creature type.\n{T}: Add {G}. Spend this mana only to cast a creature spell of the chosen type or a " +
                     "legendary creature spell.")),
+            TestCards.TwoFaced("transform",
+                Card("Kruin Outlaw", "{1}{R}{R}", "Creature — Human Rogue Werewolf",
+                    "First strike\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.", "2", "2"),
+                Card("Terror of Kruin Pass", "", "Creature — Werewolf",
+                    "Double strike\nWerewolves you control have menace. (A creature with menace can't be blocked except by two or more creatures.)\nAt the " +
+                    "beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.", "3", "3")),
             TestCards.TwoFaced("transform",
                 Card("Kuja, Genome Sorcerer", "{2}{B}{R}", "Legendary Creature — Human Mutant Wizard",
                     "At the beginning of your end step, create a tapped 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, this token " +
@@ -1116,6 +1141,11 @@ namespace Commander.Tests
                 Card("Valkmira, Protector's Shield", "{3}{W}", "Legendary Artifact",
                     "If a source an opponent controls would deal damage to you or a permanent you control, prevent 1 of that damage.\nWhenever you or another " +
                     "permanent you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {1}.")),
+            TestCards.TwoFaced("split",
+                Card("Repudiate", "{G/U}{G/U}", "Instant",
+                    "Counter target activated or triggered ability. (Mana abilities can't be targeted.)"),
+                Card("Replicate", "{1}{G}{U}", "Sorcery",
+                    "Create a token that's a copy of target creature you control.")),
             TestCards.TwoFaced("split",
                 Card("Restricted Office", "{2}{W}{W}", "Enchantment — Room",
                     "When you unlock this door, destroy all creatures with power 3 or greater.\n(You may cast either half. That door unlocks on the battlefield. " +
@@ -1561,7 +1591,7 @@ namespace Commander.Tests
                     "At the beginning of your end step, put a +1/+1 counter on target creature you control. Then if that creature has power 7 or greater, " +
                     "this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
                 Card("Channel", "{G}{G}", "Sorcery",
-                    "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}.")),
+                    "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}."))
         }.ToDictionary(c => c.CardFaces[0].Name);
 
         /// <summary>The names of the front faces.</summary>

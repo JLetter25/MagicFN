@@ -489,7 +489,11 @@ namespace Commander.Core.Cards
                 !c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == card && e.Snapshot?.ZoneChangeCount == card.ZoneChangeCount)),
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+? cards? in a graveyard) that was milled this turn", (p, m) => (card, c) =>
                 c.State.History.Any(e => e.Type == TriggerType.Mills && e.Card == card && card.ZoneChangeCount == e.Snapshot?.ZoneChangeCount)),
-            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) named ~", (p, m) => (card, c) => card.HasNameOf(c.Remember(c.Source).Names)),
+            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) named ~", (p, m) =>
+            {
+                var name = p._name;
+                return (card, _) => card.IsNamed(name);
+            }),
         };
 
         private bool AddMoreMiddleQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)

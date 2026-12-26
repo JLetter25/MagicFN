@@ -77,6 +77,9 @@ namespace Commander.Core.State
         /// <summary>For "as an Adventure": only the side with this type can be cast. Null for all.</summary>
         internal string OnlyType { get; set; }
 
+        /// <summary>For "a permanent spell with mana value 2 or less": whether a side of the card may be cast with the mana value that a chosen X gives it. Null when that does not matter.</summary>
+        internal Func<int, int, bool> AllowsManaValue { get; set; }
+
         /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token". Null for always.</summary>
         internal Func<bool> IsUsable { get; set; }
 

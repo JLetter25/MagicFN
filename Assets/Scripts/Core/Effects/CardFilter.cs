@@ -75,14 +75,6 @@ namespace Commander.Core.Effects
         public int? MinManaValue { get; internal set; }
         public int? MaxManaValue { get; internal set; }
         internal bool LimitsManaValue => MinManaValue != null || MaxManaValue != null;
-        private CardFilter _withoutManaValue;
-
-        private CardFilter CreateWithoutManaValue()
-        {
-            var filter = (CardFilter)MemberwiseClone();
-            (filter.MinManaValue, filter.MaxManaValue, filter.Kinds) = (null, null, Array.Empty<CardFilter>());
-            return filter;
-        }
 
         public int? MinPower { get; internal set; }
         public int? MaxPower { get; internal set; }
@@ -155,11 +147,17 @@ namespace Commander.Core.Effects
         /// <param name="manaValueWithX">The mana value once X has been chosen. Null counts X as 0.</param>
         internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context, int? manaValueWithX = null)
         {
-            if (Kinds.Count > 0 && !Kinds.Any(k => k.MatchesSpell(card, faceIndex, context, manaValueWithX))) return false;
-            if (manaValueWithX is int withX && LimitsManaValue)
+            if (manaValueWithX != null)
             {
-                _withoutManaValue ??= CreateWithoutManaValue();
-                return !(withX < MinManaValue) && !(withX > MaxManaValue) && _withoutManaValue.MatchesSpell(card, faceIndex, context);
+                card.ValueAsSpell = manaValueWithX;
+                try
+                {
+                    return MatchesSpell(card, faceIndex, context);
+                }
+                finally
+                {
+                    card.ValueAsSpell = null;
+                }
             }
             return card.AsSpell(faceIndex, () => Matches(card, context));
         }
@@ -232,11 +230,15 @@ namespace Commander.Core.Effects
             c => c.Trigger?.Card != null ? new[] { c.Trigger.Card } : Array.Empty<CardInstance>());
 
         /// <summary>The permanent that this Aura or Equipment is attached to, or was attached to when it left the battlefield.</summary>
-        public static CardSet Attached => new CardSet("the attached permanent", c =>
+        public static CardSet Attached => new CardSet("the attached permanent", c => FindHost(c, false), c => FindHost(c, true));
+
+        /// <param name="c">What is attached is the source.</param>
+        /// <param name="alsoIfGone">Also a permanent that left at the same moment as the source, or after it.</param>
+        private static CardInstance[] FindHost(EffectContext c, bool alsoIfGone)
         {
             if (c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var card)) return new[] { card };
-            return c.Source.Zone != ZoneType.Battlefield && c.Source.LastKnown?.Host is (CardInstance host, int moves) && host.ZoneChangeCount == moves ? new[] { host } : Array.Empty<CardInstance>();
-        });
+            return c.Source.Zone != ZoneType.Battlefield && c.Source.LastKnown?.Host is (CardInstance host, int moves) && (alsoIfGone || host.ZoneChangeCount == moves) ? new[] { host } : Array.Empty<CardInstance>();
+        }
 
         /// <summary>What was sacrificed as a cost or because an effect said so.</summary>
         internal static CardSet Sacrificed => new CardSet("the sacrificed permanent", _ => Array.Empty<CardInstance>(),
@@ -290,7 +292,10 @@ namespace Commander.Core.Effects
             c => c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => p.PlayerId != c.ControllerId));
 
         public static PlayerSet Target(int index = 0) => new PlayerSet("target player", c =>
-            index < c.Targets.Count && c.Targets[index].PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+            index < c.Targets.Count && c.Targets[index].PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>()) { TargetIndex = index };
+
+        /// <summary>For "target player": which one of the targets that is. Null for everybody else.</summary>
+        internal int? TargetIndex { get; private set; }
 
         /// <summary>The player in the event that set off the trigger, such as whoever cast the spell.</summary>
         public static PlayerSet TriggerPlayer => new PlayerSet("that player", c =>

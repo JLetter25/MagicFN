@@ -132,6 +132,10 @@ namespace Commander.Core.Engine
                 Taken = taken ?? Array.Empty<int>()
             };
 
+        /// <summary>What a mana ability costs besides mana, life and tapping its source. What is tapped for {T} cannot be the other permanent that is tapped as well.</summary>
+        internal static Announcement ForMana(GameState state, PlayerState player, CardInstance source, ManaOption option) =>
+            ForPayment(state, player, source, option.Extra, taken: option.TapsSource && option.Extra.TapCount > 0 ? new[] { source.InstanceId } : null);
+
         /// <param name="state">The game.</param>
         /// <param name="player">Who controls it.</param>
         /// <param name="card">The card with the ability.</param>
@@ -276,11 +280,12 @@ namespace Commander.Core.Engine
         private bool HasXInManaCost => Face?.ManaCost?.XCount > 0;
         private int FindManaValue(int x) => Face.ManaCost.ManaValue + x * Face.ManaCost.XCount;
 
-        /// <summary>False when something forbids the spell with this X, or when it costs too much only with this X.</summary>
+        /// <summary>False when something forbids the spell with this X or allows it only with another one, or when it costs too much only with this X.</summary>
         internal bool AllowsX(int x)
         {
             if (!HasXInManaCost) return true;
             if (ActionRules.FindForbidding(State, Player, Card, FaceIndex, FindManaValue(x)) != null) return false;
+            for (var by = Permission; by != null; by = by.AlsoUses) if (by.AllowsManaValue?.Invoke(FaceIndex, FindManaValue(x)) == false) return false;
             return _extraByManaValue.Count == 0 || GetPhyrexianChoices(x).Any();
         }
 
@@ -369,10 +374,21 @@ namespace Commander.Core.Engine
         {
             get
             {
-                var specs = Ability != null ? Modes.SelectMany(m => Ability.Modes[m].Targets).ToList()
+                var specs = Ability != null ? FindTargetsOfModes()
                     : Face?.Behavior.Enchant != null ? new[] { Face.Behavior.Enchant } : (IReadOnlyList<TargetSpec>)Array.Empty<TargetSpec>();
                 return Option?.OnlyTargets == null ? specs : specs.Select(s => s.Narrow(Option.OnlyTargets)).ToList();
             }
+        }
+
+        private List<TargetSpec> FindTargetsOfModes()
+        {
+            var specs = new List<TargetSpec>();
+            foreach (var mode in Modes)
+            {
+                var start = specs.Count;
+                specs.AddRange(start == 0 || Ability.HasOwnPlayerForEachMode ? Ability.Modes[mode].Targets : Ability.Modes[mode].Targets.Select(t => t.StartingAt(start)));
+            }
+            return specs;
         }
 
         /// <summary>Modes that could be chosen now, because there are targets for them.</summary>
@@ -725,6 +741,13 @@ namespace Commander.Core.Engine
         /// <summary>Adds commander tax and additional costs first, and then takes reductions off.</summary>
         private void ApplyCostChanges(ManaCost mana)
         {
+            // Something like "costs {X} less, where X is the greatest toughness among creatures you control" can depend on the hand as well.
+            var looksAtOthers = new[] { Face.Behavior.CostsLess, Option?.CostsLess, Permission?.CostsLess }.Any(a => a != null && (a.Text.Contains("power") || a.Text.Contains("toughness")));
+            State.Without(Card, looksAtOthers, () => ChangeCosts(mana));
+        }
+
+        private bool ChangeCosts(ManaCost mana)
+        {
             foreach (var cost in Costs) mana = mana.Plus(cost.Mana);
             _extraGeneric = Tax;
 
@@ -787,6 +810,7 @@ namespace Commander.Core.Engine
                 mana = mana.WithOnePhyrexian(rule.Ability.Rule.ManaSymbol);
             }
             Mana = mana;
+            return true;
         }
     }
 }

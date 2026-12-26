@@ -692,15 +692,14 @@ namespace Commander.Core.Effects
             var moved = 0;
             while (host != null && c.IsSourceStillThere)
             {
-                var kinds = c.Source.Counters.Where(o => o.Value > 0).Select(o => o.Key).ToList();
+                var kinds = c.Source.Counters.Where(o => o.Value > 0 && c.Game.CanGetCounters(host.InstanceId, o.Key)).Select(o => o.Key).ToList();
                 if (kinds.Count == 0) yield break;
                 var options = kinds.Select((k, i) => new ChoiceOption($"Move a {k} counter", value: i)).ToList();
                 if (moved > 0) options.Add(new ChoiceOption("Nothing more", value: -1));
                 var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which counter do you move onto {host.Name}?", options, host.InstanceId);
                 yield return ask;
                 if (ask.Value < 0) yield break;
-                c.Game.AddCounters(c.Source.InstanceId, kinds[ask.Value], -1);
-                c.Game.AddCounters(host.InstanceId, kinds[ask.Value], 1);
+                if (c.Game.MoveCounters(c.Source.InstanceId, host.InstanceId, kinds[ask.Value]) == 0) yield break;
                 moved++;
             }
         }

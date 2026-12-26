@@ -107,11 +107,7 @@ namespace Commander.Core.Cards
                 return new Sequence(one, new DealDamage(second, start), new DealDamage(second, start + 1));
             }),
             new Rule(@"(?<effect>.+)\. Do this only once each turn\.", (p, m) =>
-            {
-                if (!(p.ParseEffect(m.Groups["effect"].Value + ".") is OptionalMay may)) return null;
-                may.IsOncePerTurn = true;
-                return may;
-            }),
+                p.ParseEffect(m.Groups["effect"].Value + ".") is OptionalMay may ? p.DoOnce(may) : null),
             new Rule(@"You gain half X life and draw half X cards\. Round down each time\.", (p, m) =>
             {
                 p._scope.UsesX = true;

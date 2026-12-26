@@ -47,14 +47,13 @@ namespace Commander.Core.Effects
             var target = to.Find(c).FirstOrDefault(o => o.Zone == ZoneType.Battlefield);
             while (target != null)
             {
-                var options = c.Controller.Battlefield.Where(o => o.IsCreature && o != target).SelectMany(o => o.Counters.Where(p => p.Value > 0).Select(p => (Card: o, Kind: p.Key, Count: p.Value))).ToList();
+                var options = c.Controller.Battlefield.Where(o => o.IsCreature && o != target).SelectMany(o => o.Counters.Where(p => p.Value > 0 && c.Game.CanGetCounters(target.InstanceId, p.Key)).Select(p => (Card: o, Kind: p.Key, Count: p.Value))).ToList();
                 if (options.Count == 0) yield break;
                 var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: move a counter onto {target.Name}?",
                     options.Select((o, i) => new ChoiceOption($"{o.Kind} counter from {o.Card.Name} ({o.Count} there)", o.Card.InstanceId, value: i)).Append(new ChoiceOption("Nothing more", value: -1)), target.InstanceId);
                 yield return ask;
                 if (ask.Value < 0) yield break;
-                c.Game.AddCounters(options[ask.Value].Card.InstanceId, options[ask.Value].Kind, -1);
-                c.Game.AddCounters(target.InstanceId, options[ask.Value].Kind, 1);
+                c.Game.MoveCounters(options[ask.Value].Card.InstanceId, target.InstanceId, options[ask.Value].Kind);
             }
         }
 

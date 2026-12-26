@@ -299,23 +299,23 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   stays 11. The new questions were looked at with the skill `run-magicfn`.
 - After 0.16.0, pull request 92 decides for all attackers together, and for all blockers, what they have to do (508.1d, 509.1c). `AttackDemands` and `BlockDemands` look for what meets the most demands
   without breaking a restriction, and `GainNetwork` works that out. `CombatDemandTests` compares them on random boards with a plain count of all attacks and blocks. It changes only `Core`, `Table3D/Model`
-  and one line of `Client`, and guests are sent nothing new, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  and one line of `Client`, and guests are sent nothing new, so `Protocol.Version` stays 11.
 - Pull request 93 builds more rules that `RULES.md` listed as missing or different: phasing (`PhasingTests`), who may look at hidden cards (`HiddenCardTests`), who chooses for a player who has left
   (`PlayersWhoLeftTests`, `ChoiceRequest.OrSomebodyElse`), battles without a protector, mana abilities that do more than add mana (`UnusualManaAbilityTests`, `ActivatedAbility.IsManaAbility`), draws that
-  are not possible, and damage of attackers that share a blocker (`CombatDivision`). The new questions are sent as text, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  are not possible, and damage of attackers that share a blocker (`CombatDivision`). The new questions are sent as text, so `Protocol.Version` stays 11.
 - Pull request 94 tests popular cards that meet (`StapleInteractionTests`), and every ability, amount and condition of the 10,500 most played cards that no test and no watched game had used
   before (`QuietPartTests`). A throwaway build that noted what was ever used found those. With them came 22 corrections, which `CHANGELOG.md` lists. It changes only `Core`, tests and
-  `Commander.Tools`, and guests are asked nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  `Commander.Tools`, and guests are asked nothing of a new kind, so `Protocol.Version` stays 11.
 - Pull request 95 builds text that changes (612: `TextChange`, `CardInstance.ChangeText`, `TextChangeTests`), "when" with any condition, attacks that depend on whom you attack, sectors
   (`GameEngine.Sectors.cs`), limits for counters, and what cannot happen (614.17: `Effect.IsPossible` and `GameState.CanGainLife`). `OracleParser.RareRules.cs` has the wordings, only for lines that nothing
-  else explains, and `UnusualRuleTests` and `ReplacementRuleTests` the tests. A new question (`ChoiceType.Sector`) is sent as text, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  else explains, and `UnusualRuleTests` and `ReplacementRuleTests` the tests. A new question (`ChoiceType.Sector`) is sent as text, so `Protocol.Version` stays 11.
 - Pull request 96 is a new automatic payment: `ManaPlanner` finds the best way to pay out of all there are, and leaves as much as possible for the other cards in the hand. `ManaPlannerTests` compares it
   on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
-  mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+  mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11.
 - Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
-  cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-magicfn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not
-  compiled in Unity yet, and not tried on real monitors.
-- Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-magicfn`. It shares `Protocol.Version` 12 with pull request 98. Not compiled in Unity yet.
+  cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-magicfn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not tried on real monitors.
+- Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-magicfn`. It shares `Protocol.Version` 12 with pull request 98.
+- On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

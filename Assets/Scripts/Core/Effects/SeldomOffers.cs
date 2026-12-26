@@ -32,9 +32,6 @@ namespace Commander.Core.Effects
         public static IEnumerable<string> FindOpenDoors(PlayerState player) =>
             player.Battlefield.Where(o => o.IsRoom).SelectMany(o => Enumerable.Range(0, 2).Where(o.IsUnlocked).Select(half => o.Doors[half].Name));
 
-        /// <summary>The attacking creature that an ability is about: the permanent itself, or the one that it equips or enchants.</summary>
-        public static CardInstance FindAttacker(EffectContext c) => c.Source.IsCreature ? c.Source : c.Source.AttachedToId is int id && c.State.TryGetCard(id, out var host) ? host : null;
-
         /// <summary>For Lavalanche: a player or planeswalker, and all creatures of that player or of the planeswalker's controller.</summary>
         public static void Sweep(EffectContext c, GameTarget target, int amount)
         {
@@ -46,8 +43,7 @@ namespace Commander.Core.Effects
         /// <summary>For Nuka-Nuke Launcher.</summary>
         public static void Irradiate(EffectContext c)
         {
-            var attacker = FindAttacker(c);
-            if (!(c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == attacker?.InstanceId) is AttackingCreature attack) || !(attack.DefendingPlayerId is int id)) return;
+            if (!(c.Trigger?.PlayerId is int id)) return;
             var (state, victim) = (c.State, c.State.GetPlayer(id));
             var last = victim.TurnsTaken + 1;
             bool IsOver() => victim.TurnsTaken > last || (victim.TurnsTaken == last && state.ActivePlayerId != id);

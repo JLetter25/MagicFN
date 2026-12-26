@@ -127,7 +127,8 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"(?<cards>target creature|that creature) becomes forced to block ~ this turn", (p, m) => p.On(m, cards => new Act(c =>
             {
-                if (!(SeldomOffer.FindAttacker(c) is CardInstance attacker)) return;
+                // The creature that attacked, also when the Equipment that says it is somewhere else by now.
+                if (!(c.Trigger?.Card is CardInstance attacker)) return;
                 c.Game.AddContinuousEffect(new ContinuousEffect(cards.Find(c), new Modification { Keywords = new[] { Keyword.MustBlockCard + attacker.InstanceId } }, Duration.EndOfTurn, c.ControllerId));
             }))),
             new Rule(@"the base power and toughness of (?<cards>[^.]+?) becomes? equal to ~'s power and toughness until end of turn", (p, m) => p.On(m, cards => new Act(c =>

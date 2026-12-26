@@ -922,6 +922,11 @@ namespace Commander.Tests
                 Card("Atzal, Cave of Eternity", "", "Legendary Land",
                     "(Transforms from Journey to Eternity.)\n{T}: Add one mana of any color.\n{3}{B}{G}, {T}: Return target creature card from your graveyard to " +
                     "the battlefield.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Jwari Disruption", "{1}{U}", "Instant",
+                    "Counter target spell unless its controller pays {1}."),
+                Card("Jwari Ruins", "", "Land",
+                    "This land enters tapped.\n{T}: Add {U}.")),
             TestCards.TwoFaced("transform",
                 Card("Katilda, Dawnhart Martyr", "{1}{W}{W}", "Legendary Creature — Spirit Warlock",
                     "Flying, lifelink, protection from Vampires\nKatilda's power and toughness are each equal to the number of permanents you control that are " +

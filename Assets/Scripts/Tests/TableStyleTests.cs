@@ -56,7 +56,7 @@ namespace Commander.Tests
         }
 
         [Test]
-        public void EveryPictureThatComesWithTheGameIsThere([Values] StyleKind kind)
+        public void EachOneHasItsOwnFile([Values] StyleKind kind)
         {
             Assert.That(TableStyles.Get(kind).Select(s => s.Id).Distinct().Count(), Is.EqualTo(TableStyles.Get(kind).Count));
             Assert.That(TableStyles.Get(kind).All(s => s.Resource.EndsWith("/" + s.Id)), Is.True);

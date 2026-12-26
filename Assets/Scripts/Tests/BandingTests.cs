@@ -85,6 +85,7 @@ namespace Commander.Tests
             game.Say("Benalish Infantry");
             Assert.That(game.State.PendingChoice, Is.Null, "Nobody else could join them, and the wolf has no banding.");
             Assert.That((BandOf(game, hero), BandOf(game, bear), BandOf(game, wolf)), Is.EqualTo(("Benalish Infantry, Bear", "Benalish Hero, Benalish Infantry", "")));
+            Assert.That(game.Engine.Log, Does.Contain("Benalish Hero and Bear and Benalish Infantry attack in a band."));
         }
 
         [Test]
@@ -527,6 +528,44 @@ namespace Commander.Tests
             game.Use(0, avenger, "your choice of");
             game.ResolveStack("anding");
             Assert.That((avenger.Power, avenger.Toughness, avenger.HasKeyword(Keyword.Banding)), Is.EqualTo((3, 3, true)));
+        }
+
+        [Test]
+        public void AyeshaTanakaWatchesArtifacts()
+        {
+            var game = Start();
+            var ayesha = game.Put(0, Real("Ayesha Tanaka"));
+            ayesha.SummoningSickness = false;
+            var (relic, sage) = (game.Put(1, MockDecks.Card("Relic", "{1}", "Artifact", "{T}: You gain 5 life.")), game.Put(1, Named("Sage", 1, 1, "{T}: You gain 5 life.")));
+            sage.SummoningSickness = false;
+            game.Pass();
+            game.Use(1, sage, "You gain 5 life");
+            var ofSage = game.State.Stack.Last().Id;
+            game.Use(1, relic, "You gain 5 life");
+            var ofRelic = game.State.Stack.Last().Id;
+            game.Pass();
+            game.AssertRejected(new ActivateAbility(0, ayesha.InstanceId, 0, new[] { GameTarget.Ability(ofSage) }), "");
+            game.Use(0, ayesha, "Counter target activated ability", GameTarget.Ability(ofRelic));
+            game.ResolveStack();
+            Assert.That(game.Player(1).Life, Is.EqualTo(45), "Nobody could pay {W} for the ability of the artifact.");
+        }
+
+        [Test]
+        public void SplinteringWindHurtsWhoeverLetsTheSplinterGo()
+        {
+            var game = Start();
+            var (wind, bear, elf) = (game.Put(0, Real("Splintering Wind")), game.Put(1, Bear), game.Put(0, Named("Elf", 1, 1)));
+            game.GiveMana(0, "CCG");
+            game.Use(0, wind, "deals 1 damage", On(bear));
+            game.ResolveStack();
+            var splinter = game.Named(0, "Splinter").Single();
+            Assert.That((bear.DamageMarked, splinter.HasKeyword(Keyword.Flying)), Is.EqualTo((1, true)));
+            game.Main(1);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.ResolveStack();
+            if (game.State.PendingChoice != null) game.Say("Don't pay");
+            game.ResolveStack();
+            Assert.That((game.Named(0, "Splinter").Count, game.Player(0).Life, elf.Zone, bear.Zone), Is.EqualTo((0, 39, ZoneType.Graveyard, ZoneType.Battlefield)));
         }
 
         [Test]

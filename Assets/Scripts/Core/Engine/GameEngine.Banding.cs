@@ -31,7 +31,9 @@ namespace Commander.Core.Engine
                     band.Add(partners.First(p => p.CardId == ask.CardId));
                     open.Remove(band.Last());
                 }
-                if (band.Count > 1) foreach (var attack in band) attack.Band = first.CardId;
+                if (band.Count == 1) continue;
+                foreach (var attack in band) attack.Band = first.CardId;
+                WriteLog($"{NameAll(band)} attack in a band.");
             }
             State.Touch();
         }

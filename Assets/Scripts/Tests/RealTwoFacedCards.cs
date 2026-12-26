@@ -630,6 +630,14 @@ namespace Commander.Tests
                     "Return up to two target creature cards from your graveyard to your hand."),
                 Card("Finality", "{4}{B}{G}", "Sorcery",
                     "You may put two +1/+1 counters on a creature you control. Then all creatures get -4/-4 until end of turn.")),
+            TestCards.TwoFaced("transform",
+                Card("Flamewar, Brash Veteran", "{1}{B}{R}", "Legendary Artifact Creature — Robot",
+                    "More Than Meets the Eye {B}{R} (You may cast this card converted for {B}{R}.)\nSacrifice another artifact: Put a +1/+1 counter on " +
+                    "Flamewar and convert it. Activate only as a sorcery.\n{1}, Discard your hand: Put all exiled cards you own with intel counters on " +
+                    "them into your hand.", "3", "2"),
+                Card("Flamewar, Streetwise Operative", "", "Legendary Artifact — Vehicle",
+                    "Living metal (During your turn, this Vehicle is also a creature.)\nMenace, deathtouch\nWhenever Flamewar deals combat damage to a " +
+                    "player, exile that many cards from the top of your library face down. Put an intel counter on each of them. Convert Flamewar.", "2", "1")),
             TestCards.TwoFaced("adventure",
                 Card("Foulmire Knight", "{B}", "Creature — Zombie Knight",
                     "Deathtouch", "1", "1"),
@@ -796,6 +804,11 @@ namespace Commander.Tests
                     "choice.\n• You draw a card and you lose 1 life.\n• Transform Henrika.", "1", "3"),
                 Card("Henrika, Infernal Seer", "", "Legendary Creature — Vampire",
                     "Flying, deathtouch, lifelink\n{1}{B}{B}: Each creature you control with flying, deathtouch, and/or lifelink gets +1/+0 until end of turn.", "3", "4")),
+            TestCards.TwoFaced("split",
+                Card("Hide", "{R}{W}", "Instant",
+                    "Put target artifact or enchantment on the bottom of its owner's library."),
+                Card("Seek", "{W}{B}", "Instant",
+                    "Search target opponent's library for a card and exile it. You gain life equal to its mana value. Then that player shuffles.")),
             TestCards.TwoFaced("adventure",
                 Card("Hildibrand Manderville", "{1}{W}", "Legendary Creature — Human Detective",
                     "Creature tokens you control get +1/+1.\nWhen Hildibrand Manderville dies, you may cast it from your graveyard as an Adventure until " +
@@ -2004,7 +2017,7 @@ namespace Commander.Tests
                     "My First Friend — When Zenos yae Galvus enters, choose a creature an opponent controls. Until end of turn, creatures other than Zenos yae Galvus " +
                     "and the chosen creature get -2/-2.\nWhen the chosen creature leaves the battlefield, transform Zenos yae Galvus.", "4", "4"),
                 Card("Shinryu, Transcendent Rival", "", "Legendary Creature — Dragon",
-                    "Flying\nAs this creature transforms into Shinryu, choose an opponent.\nBurning Chains — When the chosen player loses the game, you win the game.", "8", "8"))
+                    "Flying\nAs this creature transforms into Shinryu, choose an opponent.\nBurning Chains — When the chosen player loses the game, you win the game.", "8", "8")),
         }.ToDictionary(c => c.CardFaces[0].Name);
 
         /// <summary>The names of the front faces.</summary>

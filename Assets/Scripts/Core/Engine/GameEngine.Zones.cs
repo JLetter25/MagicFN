@@ -828,8 +828,9 @@ namespace Commander.Core.Engine
         {
             if (card.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield || card == to || card.AttachedToId == to.InstanceId) return;
             // Nothing else can be attached (701.3b), such as a Food that is created together with a Role.
-            if (!card.IsAura && !card.IsEquipment && !card.Effective.HasType("Fortification")) return;
+            if (!card.IsAura && !card.IsEquipment && !card.IsFortification) return;
             if (to.IsProtectedFrom(card) || (card.IsCreature && !card.Face.Behavior.IsReconfigurable) || (card.IsEquipment && !to.IsCreature && !MakesCreature(card)) || !MayAttachTo(card, to)) return;
+            if (card.IsFortification && !to.Effective.HasType("Land")) return;
             if (card.IsAura && (card.Enchant != null || card.EnchantsOnly != null) && !CanEnchant(card, to)) return;
             TakeOff(card);
             card.AttachedToId = to.InstanceId;

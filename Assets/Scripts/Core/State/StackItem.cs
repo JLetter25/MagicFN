@@ -292,6 +292,9 @@ namespace Commander.Core.State
         /// <summary>For Bends: "air", "earth", "fire" or "water".</summary>
         internal string Element { get; set; }
 
+        /// <summary>For TapsForMana: what came from the permanent.</summary>
+        internal IReadOnlyList<ManaType> Produced { get; set; } = Array.Empty<ManaType>();
+
         /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
         internal bool IsFirstInDrawStep { get; set; }
     }

@@ -85,7 +85,7 @@ namespace Commander.Core.Cards
                     DoneOnce = _scope.DoneOnce,
                     Condition = condition,
                     IsAlsoInCommandZone = isAlsoInCommandZone,
-                    Zone = onlyIn ?? ((FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source && when.Subject != TriggerSubject.Attached ? ZoneType.Graveyard : ZoneType.Battlefield)
+                    Zone = onlyIn ?? when.WorksIn ?? ((FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source && when.Subject != TriggerSubject.Attached ? ZoneType.Graveyard : ZoneType.Battlefield)
                 }, minimum, maximum);
                 _behavior.Triggers.Add(ability);
                 _scope.KeepsThisAbility?.Abilities.Triggers.Add(ability);
@@ -219,7 +219,7 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>What an Aura or Equipment is attached to. With an article or in the plural, it is about anything that has an Aura or Equipment.</summary>
-        private static readonly Regex AttachedOne = new Regex("^(?:equipped creature|enchanted (?:creature|permanent|land|artifact|planeswalker|enchantment|Forest|Island|Swamp|Mountain|Plains))$", Options);
+        private static readonly Regex AttachedOne = new Regex("^(?:equipped creature|fortified land|enchanted (?:creature|permanent|land|artifact|planeswalker|enchantment|Forest|Island|Swamp|Mountain|Plains))$", Options);
 
         /// <summary>Which card an ability is about. "Anything" means that the phrase was not understood.</summary>
         private (TriggerSubject Subject, CardFilter Cards) ParseSubject(string text)

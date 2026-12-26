@@ -430,6 +430,7 @@ namespace Commander.Core.Cards
                 text = match.Groups["rest"].Value;
                 return true;
             }
+            if (_isSeldom && AddExileZone(ref text, noun, conditions)) return true;
             match = FamilyQualifier.Match(text);
             if (!match.Success) return false;
             if (match.Groups["kinds"].Success)

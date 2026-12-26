@@ -221,13 +221,33 @@ namespace Commander.Table3D
             ("Connive", "Draw a card, then discard one. If that was no land, it gets a +1/+1 counter."),
             ("Discover", "Exile cards from the top of your library until one costs no more than this and is no land. Cast it for free, or take it."),
             ("Populate", "Get a copy of one of your creature tokens."),
+            ("Landwalk", "Cannot be blocked if the defending player controls such a land."),
+            ("Unleash", "Enters with a +1/+1 counter if you like, and then it cannot block."),
+            ("Tribute", "An opponent may put this many +1/+1 counters on it as it enters. If they do not, something else happens."),
+            ("Amplify", "As it enters, show cards from your hand that share a creature type with it. It gets this many +1/+1 counters for each."),
+            ("Rampage", "Gets this much power and toughness for each creature that blocks it beyond the first."),
+            ("Provoke", "When it attacks, you may untap a creature of that player, which then has to block it if it can."),
+            ("Soulshift", "When it dies, you may take back a Spirit card from your graveyard that costs this much or less."),
+            ("Ingest", "Its combat damage to a player also exiles the top card of their library."),
+            ("Surge", "Can be cast for this cost if you or a teammate has cast another spell this turn."),
+            ("Conspire", "Tap two of your creatures that share a color with the spell, and it is copied."),
+            ("Transfigure", "Sacrifice it for this cost to search for a creature card with the same mana value and put it onto the battlefield."),
+            ("Absorb", "This much of the damage that anything deals to it is prevented each time."),
+            ("Frenzy", "Gets this much power for the turn when it attacks and is not blocked."),
+            ("Recover", "When a creature goes to your graveyard from the battlefield, you may pay this to take the card back from your graveyard. If you do not, it is exiled."),
+            ("Epic", "For the rest of the game you cannot cast spells, but this one is copied in each of your upkeeps."),
+            ("Haunt", "When it dies, or has done what it says, it is exiled and haunts a creature. When that creature dies, it does something again."),
+            ("Aura swap", "Pay this to exchange it with another Aura from your hand, which goes on the same permanent."),
+            ("Fortify", "Pay the cost to attach it to a land of yours, in your main phase."),
+            ("Fateseal", "Look at that many cards from the top of an opponent's library. Each may go to the bottom."),
+            ("Beam me up", "Can be cast from your graveyard for this cost if one of your creatures goes back to your hand. It is exiled after that."),
             ("Airbend", "Exile it. Its owner can cast it from there for two mana."),
             ("Counter target", "The spell is stopped and does nothing."),
             ("Exile", "Put it aside, out of the game unless something brings it back.")
         };
 
         private static readonly (Regex Pattern, string Word, string Meaning)[] Patterns = Words
-            .Select(w => (new Regex($@"\b{Regex.Escape(w.Word)}(s|d|ed|es|ing)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), w.Word, w.Meaning)).ToArray();
+            .Select(w => (new Regex(w.Word == "Landwalk" ? @"\b(?!planes)[a-z]+walk\b" : $@"\b{Regex.Escape(w.Word)}(s|d|ed|es|ing)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), w.Word, w.Meaning)).ToArray();
 
         // Many cards already explain their words in brackets.
         private static readonly Regex Reminder = new Regex(@"\([^)]*\)", RegexOptions.CultureInvariant);

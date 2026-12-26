@@ -635,6 +635,7 @@ namespace Commander.Core.State
         public bool IsBattle => Effective.HasType("Battle");
         public bool IsAura => Effective.HasType("Aura");
         public bool IsEquipment => Effective.HasType("Equipment");
+        public bool IsFortification => Effective.HasType("Fortification");
 
         /// <summary>The mana value that it would have as a spell with a certain X, while somebody looks whether that spell can be cast (202.3e). Null otherwise.</summary>
         internal int? ValueAsSpell { get; set; }
@@ -882,6 +883,13 @@ namespace Commander.Core.State
 
         internal void EndPair() => Change(ref _pairedWithId, null);
 
+        /// <summary>For a card in exile: the creature that it haunts, and how often that card had moved (702.55b). Null for all others.</summary>
+        internal (int CardId, int Moves)? Haunts { get => _haunts; set => Change(ref _haunts, value); }
+        private (int CardId, int Moves)? _haunts;
+
+        /// <summary>What this card in exile haunts, as long as that is on the battlefield, or null.</summary>
+        public CardInstance FindHaunted() => _haunts is (int id, int moves) && Zone == ZoneType.Exile && _state.TryGetCard(id, out var other) && other.Zone == ZoneType.Battlefield && other.ZoneChangeCount == moves ? other : null;
+
         /// <summary>Forgets everything that does not follow a card into another zone.</summary>
         internal void ResetForZoneChange()
         {
@@ -953,6 +961,7 @@ namespace Commander.Core.State
             NotedBy = null;
             NotedCard = null;
             _pairedWithId = null;
+            _haunts = null;
             _mergedCards.Clear();
             MeldedAs = null;
             TopPart = this;

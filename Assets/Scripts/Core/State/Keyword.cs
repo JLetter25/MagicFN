@@ -92,9 +92,15 @@ namespace Commander.Core.State
         internal const string BlocksMore = "Can block more than one creature, additional: ";
         public const string DamageByToughness = "Assigns combat damage equal to its toughness";
         public const string CannotBeSacrificed = "Can't be sacrificed";
+
+        /// <summary>It can't be returned to a hand to pay for beam me up (702.196b).</summary>
+        public const string CannotBeBeamedUp = "Can't be beamed up";
         internal const string NoCombatDamage = "Assigns no combat damage";
         public const string Ascend = "Ascend";
         public const string Paradigm = "Paradigm";
+
+        /// <summary>For the rest of the game its controller can't cast spells, and copies it at the beginning of each of their upkeeps (702.50).</summary>
+        public const string Epic = "Epic";
         public const string StartYourEngines = "Start your engines!";
 
         /// <summary>Creatures belong to one of three sectors (702.158).</summary>
@@ -118,7 +124,7 @@ namespace Commander.Core.State
         {
             Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, TrampleOverPlaneswalkers, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
-            SplitSecond, Rebound, Riot, Unleash, Phasing, UmbraArmor, Ascend, Paradigm, Decayed, SpaceSculptor
+            SplitSecond, Rebound, Riot, Unleash, Phasing, UmbraArmor, Ascend, Paradigm, Epic, Decayed, SpaceSculptor
         };
 
         /// <summary>
@@ -132,7 +138,7 @@ namespace Commander.Core.State
         private static readonly string[] Restrictions =
         {
             CannotBeBlocked, CannotBlock, CannotAttack, CannotAttackAlone, CannotBlockAlone, OnlyAttacksAlone, MustAttack, MustBlock, MustBeBlocked, MustBeBlockedByAll, AttacksDespiteDefender, NeedsThreeBlockers, OnlyOneBlocker, BlocksOnlyFlying, BlocksAnyNumber, DoesNotUntap, MayStayTapped,
-            DamageByToughness, CannotBeSacrificed, NoCombatDamage
+            DamageByToughness, CannotBeSacrificed, CannotBeBeamedUp, NoCombatDamage
         };
 
         private static readonly string[] KindsOfLand = { "Snow", "Legendary", "Basic", "Nonbasic", "Artifact" };

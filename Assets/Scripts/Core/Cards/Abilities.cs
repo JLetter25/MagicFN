@@ -558,6 +558,9 @@ namespace Commander.Core.Cards
         /// <summary>For "attacks alone".</summary>
         public bool IsAlone { get; internal set; }
 
+        /// <summary>Where the card has to be for this event, when that is not the battlefield, such as in exile for "the creature it haunts dies". Null for all others.</summary>
+        internal ZoneType? WorksIn { get; set; }
+
         /// <summary>For "except the first one they draw in each of their draw steps".</summary>
         public bool ExceptFirstInDrawStep { get; internal set; }
 

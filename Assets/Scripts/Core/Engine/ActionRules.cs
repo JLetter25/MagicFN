@@ -821,7 +821,7 @@ namespace Commander.Core.Engine
                 ExilesAfterwards = rule.ExilesAfterwards,
                 Spends = rule.Spends,
                 Gift = rule.Gift,
-                Extra = rule.Extra,
+                Extra = rule.ExtraFrom?.Invoke(active.Source) ?? rule.Extra,
                 Name = rule.WayToCast,
                 IsInsteadOfMana = rule.IsInsteadOfMana,
                 OnceFrom = rule.IsOncePerTurn ? active.Source : null,

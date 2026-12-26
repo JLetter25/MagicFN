@@ -376,7 +376,7 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"search that player's library for a card, then that player chooses a card name\. If you searched for a creature card that doesn't have that name, you may put it onto the battlefield under your control\. Then that player shuffles\.", (p, m) =>
                 p._scope.ThatPlayer is PlayerSet who ? new Script(c => SeldomLine.Riddle(c, who)) : null),
-            new Rule(@"search your graveyard, hand, and(?:/or)? library for a card named (?<name>[^.,]+), put it onto the battlefield, then shuffle\.", (p, m) => new Script(c => SeldomLine.FetchNamed(c, m.Groups["name"].Value))),
+            new Rule(@"search your graveyard, hand, and(?:/or)? library for a card named (?<name>[^.,]+?)(?:,| and) put it onto the battlefield, then shuffle\.", (p, m) => new Script(c => SeldomLine.FetchNamed(c, m.Groups["name"].Value))),
             new Rule(@"Search your library for a basic land card\. If (?<if>[^,.]+), instead search your library for (?<what>[^.]+? card)\. Reveal that card, put it into your hand, then shuffle\.", (p, m) =>
             {
                 var condition = p.ParseCondition(m.Groups["if"].Value);

@@ -671,6 +671,7 @@ namespace Commander.Core.Cards
 
         private static readonly (Regex When, Func<GameState, int, bool> IsNow)[] Moments = new (string, Func<GameState, int, bool>)[]
         {
+            ("^During your main phase, ", (state, you) => state.ActivePlayerId == you && (state.Step == TurnStep.PrecombatMain || state.Step == TurnStep.PostcombatMain)),
             ("^During your end step, ", (state, you) => state.ActivePlayerId == you && state.Step == TurnStep.EndStep),
             ("^During each opponent's end step, ", (state, you) => state.ActivePlayerId != you && state.Step == TurnStep.EndStep),
             ("^During (?:turns other than yours|each opponent's turn), ", (state, you) => state.ActivePlayerId != you)

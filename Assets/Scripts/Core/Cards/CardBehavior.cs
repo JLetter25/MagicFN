@@ -120,6 +120,9 @@ namespace Commander.Core.Cards
         internal bool KeepsName { get; set; }
         internal bool LosesSoulbond { get; set; }
 
+        /// <summary>For the copies that epic makes: "except for its epic ability".</summary>
+        internal bool LosesEpic { get; set; }
+
         /// <summary>For "its power and toughness are equal to ~'s": the card that enters as the copy keeps its own size.</summary>
         internal bool KeepsSize { get; set; }
 

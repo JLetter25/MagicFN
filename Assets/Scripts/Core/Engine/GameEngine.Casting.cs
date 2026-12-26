@@ -112,7 +112,7 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
             DealDamage(new[] { new DamagePart(card, GameTarget.Player(player.PlayerId), option.DamageToController) }, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
-            if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
+            if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId, Produced = yield.Own.Select(u => u.Type).ToList() });
             Trigger(new TriggerEvent(TriggerType.ManaAbilityResolves) { Card = card, PlayerId = player.PlayerId, Amount = yield.Own.Count });
             if (option.After != null)
             {
@@ -399,8 +399,9 @@ namespace Commander.Core.Engine
                 }
                 if (made.Count > 0)
                 {
-                    var open = MakeMana(player, player, card, changes.Apply(made), null, ability.Cost.TapsSource ? "taps" : "uses");
-                    if (ability.Cost.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
+                    var yield = changes.Apply(made);
+                    var open = MakeMana(player, player, card, yield, null, ability.Cost.TapsSource ? "taps" : "uses");
+                    if (ability.Cost.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId, Produced = yield.Own.Select(u => u.Type).ToList() });
                     Trigger(new TriggerEvent(TriggerType.ManaAbilityResolves) { Card = card, PlayerId = player.PlayerId, Amount = made.Count });
                     foreach (var request in AddMana(player, open, changes)) yield return request;
                     yield break;

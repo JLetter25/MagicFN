@@ -18,6 +18,7 @@ namespace Commander.Core.Cards
             var name = match.Groups["name"].Value.ToLowerInvariant();
             if (match.Groups["cost"].Success) return TryRareCostKeyword(name, match.Groups["cost"].Value, text);
             var number = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 0;
+            if (number == 0 ? TryOldKeyword(name, text) : TryOldNumberKeyword(name, number, text)) return true;
             if (_isSpell)
             {
                 if (name != "conspire" || number > 0) return false;
@@ -58,6 +59,7 @@ namespace Commander.Core.Cards
         {
             var cost = ParseCost(costText);
             if (cost == null || cost.TapsSource || cost.SacrificesSource || cost.RemovesCounterType != null) return false;
+            if (TryOldCostKeyword(name, cost, costText, text)) return true;
             switch (name)
             {
                 case "surge":

@@ -350,6 +350,9 @@ namespace Commander.Core.Cards
         /// <summary>For PlayFromZone: what has to be paid as well.</summary>
         public Cost Extra { get; internal set; }
 
+        /// <summary>The same when it depends on the permanent that has this ability, such as "return a creature other than this one". Null for all others.</summary>
+        internal System.Func<CardInstance, Cost> ExtraFrom { get; set; }
+
         /// <summary>For PlayFromZone: "If a spell cast this way would be put into your graveyard, exile it instead."</summary>
         public bool ExilesAfterwards { get; internal set; }
 

@@ -32,7 +32,7 @@ namespace Commander.Core.Cards
             }
             // A cost after a dash can be a list itself, as in "Flashback—{1}{U}, Pay 3 life".
             // "Enchant creature, land, or planeswalker" is one ability.
-            var parts = Regex.IsMatch(line, "^(?:partner with |enchant [a-z ,]+, or )|^(?:flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|ward|madness|morph|megamorph|disguise|bestow|equip|sneak|squad|entwine|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
+            var parts = Regex.IsMatch(line, "^(?:partner with |enchant [a-z ,]+, or )|^(?:flashback|evoke|escape|embalm|eternalize|unearth|buyback|spectacle|dash|blitz|warp|cumulative upkeep|crew|outlast|offspring|ninjutsu|encore|reconfigure|ward|madness|morph|megamorph|disguise|bestow|equip|sneak|squad|entwine|recover|beam me up|suspend \\d+|impending \\d+)—", Options) ? new[] { line } : Regex.Split(line, @"[,;] (?!and from|from)", Options);
             // Everything else has a sentence in it. Costs after a dash may end with a full stop, though.
             if (parts.Any(p => !Regex.IsMatch(p, @"^[A-Za-z][A-Za-z' -]*?(?: (?:\d+|MANA|from [^.]+))?$|^[A-Z][a-z]+(?: [a-z]+)?(?: \d+)?—.+$|^(?:Start your engines|For Mirrodin)!$|^Enchant [a-z ,]+$".Replace("MANA", Mana), Options)) || (line.EndsWith(".", StringComparison.Ordinal) && !line.Contains("—"))) return false;
 

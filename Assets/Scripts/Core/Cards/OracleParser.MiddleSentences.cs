@@ -45,7 +45,7 @@ namespace Commander.Core.Cards
         private static readonly Regex TurnsFaceDown = new Regex("^turn (?<cards>target creature) face down$", Options);
         private static readonly Regex ExilesUnlessBearer = new Regex("^at the beginning of the next end step, exile that token unless ~ is your Ring-bearer$", Options);
         private static readonly Regex TakesCommanders = new Regex("^put all commanders you own from the command zone and from your graveyard into your hand$", Options);
-        private static readonly Regex FreesPrisoner = new Regex(@"^put (?<cards>target card with mana value X exiled with ~) into its owner's graveyard$", Options);
+        private static readonly Regex FreesPrisoner = new Regex(@"^put (?<cards>target (?:creature )?card with mana value X exiled with ~) into its owner's graveyard$", Options);
         private static readonly Regex PutsOneOrBoth = new Regex("^(?<may>you may )put an? (?<one>[a-z]+ card) and/or an? (?<two>[a-z]+ card) from your hand onto the battlefield$", Options);
         private static readonly Regex FreesAll = new Regex("^return all cards exiled with ~ to their owner's hand and you lose that much life$", Options);
         private static readonly Regex StunsOthers = new Regex("^put a stun counter on each of those creatures (?:you don't control|your opponents control)$", Options);
@@ -224,8 +224,9 @@ namespace Commander.Core.Cards
             if (FreesPrisoner.IsMatch(text))
             {
                 var index = _scope.Targets.Count;
+                var isCreature = Regex.IsMatch(text, " creature card ", Options);
                 _scope.UsesX = true;
-                _scope.Targets.Add(new TargetSpec("target card with mana value X exiled with ~", new CardFilter("card exiled with it") { Where = (card, c) => (c.IsXOpen || card.ManaValue == c.X) && FindExiledWith(c.State, c.Source).Contains(card) }, ZoneType.Exile) { DependsOnX = true });
+                _scope.Targets.Add(new TargetSpec($"target {(isCreature ? "creature " : "")}card with mana value X exiled with ~", new CardFilter("card exiled with it") { Where = (card, c) => (!isCreature || (!card.IsHidden && card.Face.HasType("Creature"))) && (c.IsXOpen || card.ManaValue == c.X) && FindExiledWith(c.State, c.Source).Contains(card) }, ZoneType.Exile) { DependsOnX = true });
                 return new Act(c =>
                 {
                     foreach (var card in CardSet.Target(index).Find(c).ToList()) c.Game.MoveCard(card.InstanceId, ZoneType.Graveyard);

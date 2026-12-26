@@ -32,6 +32,9 @@ namespace Commander.Core.Cards
         private static readonly Regex PileCastSome = new Regex(@"^you may cast up to (?<n>[a-z]+|X) (?<what>[a-z/ ]*spells) from among them without paying their mana costs$", Options);
         // It counts whether you control it when you play the card, and not when it was exiled.
         private static readonly Regex PlayIfControlled = new Regex("^you may (?<verb>play|cast) (?:that card|those cards) for as long as (?:it remains|they remain) exiled if (?<if>you control [^,.]+)$", Options);
+        /// <summary>For "for as long as you control ~".</summary>
+        private static readonly Condition StillYours = new Condition("you still control it", c => c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield && c.Source.ControllerId == c.ControllerId);
+
         private static readonly Regex PlayWhile = new Regex(@"^(?:during any turn (?<if>[^,]+), )?you may (?<verb>play|cast) (?:it|that card|them|those cards)(?: (?:for as long as (?<control>you control ~)|until you exile (?<another>another card with ~)))?$", Options);
         private static readonly Regex PileRest = new Regex($@"^(?:(?<who>that player|the player|they|you) )?(?:puts? {TheRest} (?<to>{Place})|(?<exile>exile) {TheRest}|(?<shuffle>shuffles?) {TheRest} into (?:your|their) library)$", Options);
         private static readonly Regex PileChoose = new Regex(@"^(?:then )?choose one(?: of (?:them|those cards))?$", Options);
@@ -279,10 +282,13 @@ namespace Commander.Core.Cards
             match = PlayWhile.Match(text);
             if (match.Success && (match.Groups["if"].Success || match.Groups["control"].Success || match.Groups["another"].Success))
             {
-                var usable = match.Groups["control"].Success ? new Condition("you still control it", c => c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield && c.Source.ControllerId == c.ControllerId)
+                var usable = match.Groups["control"].Success ? StillYours
                     : match.Groups["another"].Success ? new Condition("nothing else was exiled with it", c => FindExiledLast(c) is int last && c.Selected.Contains(last))
                     : ParseCondition(match.Groups["if"].Value + " this turn");
-                return usable == null || _isSpell ? null : _scope.Permission = new AllowPlaying(CardSet.Selected, Duration.Permanent) { Whenever = usable, OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase) };
+                return usable == null || _isSpell ? null : _scope.Permission = new AllowPlaying(CardSet.Selected, Duration.Permanent)
+                {
+                    Whenever = usable == StillYours ? null : usable, AsLongAs = usable == StillYours ? usable : null, OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase)
+                };
             }
             match = PlayIfControlled.Match(text);
             if (match.Success)

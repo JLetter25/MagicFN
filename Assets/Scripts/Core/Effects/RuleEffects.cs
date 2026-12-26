@@ -74,8 +74,11 @@ namespace Commander.Core.Effects
         /// <summary>For "you may play one of those cards": how many. Null for all of them.</summary>
         public Amount Most { get; set; }
 
-        /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token".</summary>
+        /// <summary>For "during any turn you attacked with a token".</summary>
         public Condition Whenever { get; set; }
+
+        /// <summary>For "for as long as you control this creature": it ends for good when this is no longer so, and never starts when it is not so any more (611.2b).</summary>
+        internal Condition AsLongAs { get; set; }
 
         /// <summary>Which spells can be cast, or null for all.</summary>
         public CardFilter Spells { get; set; }
@@ -89,8 +92,9 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var limit = Most == null ? null : new PlayLimit { Left = Most.Evaluate(context) };
-            if (limit?.Left < 1) return;
+            if (limit?.Left < 1 || AsLongAs?.IsMet(context) == false) return;
             var isUsable = Whenever == null ? null : (Func<bool>)(() => Whenever.IsMet(context));
+            var isOver = AsLongAs == null ? null : (Func<bool>)(() => !AsLongAs.IsMet(context));
             foreach (var player in Who.Find(context))
             {
                 foreach (var card in _cards.Find(context).Where(c => Spells?.Matches(c, context) != false))
@@ -99,7 +103,7 @@ namespace Commander.Core.Effects
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, ForSpells = !OnlyLands, From = context.Source.Name, Duration = _duration,
                         Spends = Spends, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, IsInsteadOfMana = IsInsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
-                        PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
+                        PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable, IsOver = isOver,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
                 }

@@ -148,6 +148,9 @@ namespace Commander.Core.Cards
             /// <summary>An effect asks for a creature type, which "that type" and "the chosen type" then mean.</summary>
             public bool ChoosesType;
 
+            /// <summary>An effect asks for the name of a card, which "that name" then means.</summary>
+            public bool ChoosesName;
+
             /// <summary>True inside ParseSimple, the only place that takes notice of <see cref="Before"/>.</summary>
             public bool CanAsk;
 

@@ -24,11 +24,12 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- What is attached to what
 
-        /// <summary>Whether an Aura or Equipment could be on this permanent. (303.4, 301.5)</summary>
+        /// <summary>Whether an Aura, Equipment or Fortification could be on this permanent. (303.4, 301.5, 301.6)</summary>
         public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c)
         {
             if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card) || IsNoLongerAttachable(card)) return false;
-            return IsAura(card) ? card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true : host.IsCreature && GameEngine.MayAttachTo(card, host);
+            if (IsAura(card)) return card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, c.ControllerId)) == true;
+            return (card.IsFortification && !card.IsEquipment ? host.Effective.HasType("Land") : host.IsCreature) && GameEngine.MayAttachTo(card, host);
         }
 
         /// <summary>Whether this is an Aura that could be on this player.</summary>

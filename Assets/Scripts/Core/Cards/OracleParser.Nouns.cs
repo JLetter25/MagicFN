@@ -645,6 +645,8 @@ namespace Commander.Core.Cards
             }
             // In "destroy target land an opponent controls. That player ...", that is its controller.
             _scope.ControlledTarget = count == 1 && noun.Filter.Side == Side.Opponent && noun.Zone == ZoneType.Battlefield ? CardSet.Target(first) : null;
+            // "Exile target card from an opponent's graveyard. That player ..." is about the owner of the card.
+            if (_isSeldom && _scope.ThatPlayer == null && count == 1 && noun.IsCard && noun.Zone == ZoneType.Graveyard && noun.Filter.Side == Side.Opponent) _scope.ThatPlayer = PlayerSet.OwnerOf(CardSet.Target(first));
             return _scope.Mention(count == 1 ? CardSet.Target(first) : TargetRange(first, count));
         }
 

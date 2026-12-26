@@ -446,6 +446,9 @@ namespace Commander.Core.Effects
         /// <summary>In front of the kind of card, such as "nonland", in <see cref="CardBehavior.ChoosesTypeFrom"/>.</summary>
         public const string Prefix = "card name: ";
 
+        /// <summary>The kind for "a card name other than a basic land card name".</summary>
+        public const string NoBasicLand = "other than a basic land card name";
+
         /// <summary>
         /// Offers the names of all cards that the player may know: what lies open anywhere, and the cards of their own deck. Names
         /// from other decks would tell what is in them, and names of tokens are not allowed. What opponents have on the battlefield comes first, and there what has activated abilities.
@@ -453,10 +456,12 @@ namespace Commander.Core.Effects
         public static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, string kind)
         {
             bool IsKnown(CardInstance c) => !c.IsToken && !c.HasLeftGame && !c.IsEmblem && !c.IsHidden && !FaceDown.Is(c.Face) && (c.OwnerId == playerId || (c.Zone != ZoneType.Library && c.Zone != ZoneType.Hand));
-            bool Fits(CardCharacteristics side) => kind.Length == 0 || (kind == "nonland" ? !side.HasType("Land") : side.HasType(Wording.Capitalize(kind)));
+            var words = kind == NoBasicLand ? Array.Empty<string>() : kind.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
+            bool Fits(CardCharacteristics side) => (kind != NoBasicLand || !(side.HasType("Basic") && side.HasType("Land"))) &&
+                words.All(w => w.StartsWith("non", StringComparison.Ordinal) ? !side.HasType(Wording.Capitalize(w.Substring(3))) : side.HasType(Wording.Capitalize(w)));
             var names = state.Cards.Where(IsKnown).OrderBy(c => (c.ControllerId == playerId ? 4 : 0) + (c.Zone == ZoneType.Battlefield ? 0 : 2) + (c.Effective.Activated.Any() ? 0 : 1)).ThenBy(c => c.Name, StringComparer.Ordinal)
                 .SelectMany(c => FindSides(c).Where(Fits).SelectMany(s => s.Names)).Distinct().DefaultIfEmpty(name).ToList();
-            return new ChoiceRequest(ChoiceType.CardName, playerId, $"{name}: choose {(kind.Length == 0 ? "a" : Wording.AddArticle(kind))} card name.", names.Select(n => new ChoiceOption(n)), card.InstanceId);
+            return new ChoiceRequest(ChoiceType.CardName, playerId, $"{name}: choose {(words.Length == 0 ? "a" : Wording.AddArticle(kind))} card name{(kind == NoBasicLand ? " " + kind : "")}.", names.Select(n => new ChoiceOption(n)), card.InstanceId);
         }
 
         /// <summary>

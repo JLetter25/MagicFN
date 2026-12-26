@@ -130,7 +130,10 @@ namespace Commander.Core.Effects
         DiscardedUnseen,
 
         /// <summary>From exile into the graveyard, because it was not cast for its madness cost.</summary>
-        NotCast
+        NotCast,
+
+        /// <summary>A spell that has just resolved.</summary>
+        Resolved
     }
 
     /// <summary>

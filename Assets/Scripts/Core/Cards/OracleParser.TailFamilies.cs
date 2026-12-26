@@ -97,7 +97,7 @@ namespace Commander.Core.Cards
         private static readonly Regex ControlledByTarget = new Regex(@"^(?<what>[^,]+?) target (?<who>player|opponent) controls$", Options);
         private static readonly Regex ColorsOf = new Regex(@"^(?:of (?<what>that [a-z]+|its)(?:'s)? colors|colors? of (?<what>that [a-z]+|it))$", Options);
         private static readonly Regex StatOf = new Regex(@"^the (?<stat>power|toughness|mana value) of (?<cards>(?:another )?target .+|that [a-z]+)$", Options);
-        private static readonly Regex OwnCommander = new Regex(@"^the (?:greatest )?mana value of a commander you own on the battlefield or in the command zone$", Options);
+        private static readonly Regex OwnCommander = new Regex(@"^the (?<greatest>greatest )?mana value of a commander you own on the battlefield or in the command zone$", Options);
         private static readonly Regex DamageThisTurn = new Regex(@"^the (?:total )?amount of (?<non>non)?combat damage dealt to (?<who>your opponents|you) this turn$", Options);
 
         private Amount ParseTailCount(string text)
@@ -146,9 +146,13 @@ namespace Commander.Core.Cards
                     : match.Groups["stat"].Value.StartsWith("t", StringComparison.OrdinalIgnoreCase) ? Amount.ToughnessOf(cards) : Amount.ManaValueOf(cards);
             }
             if (text.Equals("your starting life total", StringComparison.OrdinalIgnoreCase)) return new Amount(text, c => c.State.Rules.StartingLife);
-            if (OwnCommander.IsMatch(text))
+            match = OwnCommander.Match(text);
+            if (match.Success)
             {
-                return new Amount(text, c => c.State.Cards.Where(o => o.IsCommander && o.OwnerId == c.ControllerId && (o.Zone == ZoneType.Battlefield || o.Zone == ZoneType.Command)).Select(o => o.ManaValue).DefaultIfEmpty(0).Max());
+                Amount value = null;
+                value = new Amount(text, c => c.Settled.TryGetValue(value, out var chosen) ? chosen : ChooseCommander.Find(c).Select(o => o.ManaValue).DefaultIfEmpty(0).Max());
+                if (!match.Groups["greatest"].Success) _scope.Before.Add(new ChooseCommander(value));
+                return value;
             }
             match = DamageThisTurn.Match(text);
             if (!match.Success) return null;

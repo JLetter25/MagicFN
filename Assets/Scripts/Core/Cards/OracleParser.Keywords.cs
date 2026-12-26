@@ -212,8 +212,9 @@ namespace Commander.Core.Cards
         private static readonly Amount SpellsBefore = new Amount("the spells cast before it this turn",
             c => c.State.History.TakeWhile(e => e != c.Trigger).Count(e => e.Type == TriggerType.CastSpell));
 
+        /// <summary>For melee: also those whose attacker is gone by now, and not those that only a creature put onto the battlefield attacking is attacking (702.121).</summary>
         private static readonly Amount AttackedOpponents = new Amount("the opponents you attacked this combat",
-            c => c.State.Combat?.Attackers.Where(a => a.Target.PlayerId != null).Select(a => a.Target.PlayerId).Distinct().Count() ?? 0);
+            c => FindAttacks(c, null, false, onSamePlayer: false).Select(e => e.DoneTo).Distinct().Count());
 
         /// <summary>Reads the sentences that a keyword stands for.</summary>
         private bool Expand(params string[] lines) => lines.All(line =>

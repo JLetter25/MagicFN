@@ -552,7 +552,7 @@ namespace Commander.Core.Effects
             CardOrders.PutOnBottomAtRandom(c, revealed.Where(o => o.Zone == ZoneType.Library));
         }
 
-        /// <summary>"Look at the top X cards of your library. Put one of those cards into your hand and the rest on the bottom of your library in a random order."</summary>
+        /// <summary>"You may put a land card from your hand onto the battlefield tapped. If you do, draw a card and repeat this process."</summary>
         public static IEnumerable<ChoiceRequest> CultivatorColossus(EffectContext c)
         {
             while (true)

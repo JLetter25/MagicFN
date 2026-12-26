@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Commander.Core.Effects;
+using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -133,7 +134,7 @@ namespace Commander.Core.Cards
                 var times = match.Groups["times"].Value.Trim().ToLowerInvariant();
                 Amount count = 1;
                 if (times == "twice") count = 2;
-                else if (times.StartsWith("for each", StringComparison.Ordinal)) count = new Amount("the casts of your commander", c => c.Controller.CommanderTaxByCardId.Values.Sum() / 2);
+                else if (times.StartsWith("for each", StringComparison.Ordinal)) count = new Amount("the casts of your commander", c => c.Controller.CommanderTaxByCardId.Values.Sum() / GameEngine.CommanderTaxStep);
                 else if (times.Length > 0) count = ParseNumber(match.Groups["times"].Value.Trim().Split(' ')[0]);
                 if (count == null) return null;
                 return new SetUpTrigger("Copy that spell.", new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, noun.Filter) { Player = Side.You },

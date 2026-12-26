@@ -139,7 +139,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>The greatest mana value of a commander that a player owns on the battlefield or in the command zone.</summary>
-        public static int GreatestCommander(EffectContext c, int playerId) => c.State.Cards.Where(o => o.IsCommander && o.OwnerId == playerId && (o.Zone == ZoneType.Battlefield || o.Zone == ZoneType.Command))
+        public static int GreatestCommander(EffectContext c, int playerId) => ChooseCommander.Find(c, playerId)
             .Select(o => o.ManaValue).DefaultIfEmpty(0).Max();
 
         /// <summary>For Prisoner's Dilemma. The answers are only told when all have chosen.</summary>

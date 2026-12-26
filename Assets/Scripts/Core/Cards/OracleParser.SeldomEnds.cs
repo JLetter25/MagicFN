@@ -182,7 +182,7 @@ namespace Commander.Core.Cards
                 var name = Wording.Capitalize(match.Groups["name"].Value.ToLowerInvariant());
                 _behavior.Statics.Add(new StaticAbility(line)
                 {
-                    Rule = new RuleChange(RuleType.OptionCostsLess) { Player = Side.You, Keyword = name, Amount = new Amount("the times you cast your commander", c => c.Controller.CommanderTaxByCardId.Values.Sum() / 2) }
+                    Rule = new RuleChange(RuleType.OptionCostsLess) { Player = Side.You, Keyword = name, Amount = new Amount("the times you cast your commander", c => c.Controller.CommanderTaxByCardId.Values.Sum() / GameEngine.CommanderTaxStep) }
                 });
                 return true;
             }

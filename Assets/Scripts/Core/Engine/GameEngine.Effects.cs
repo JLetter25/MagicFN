@@ -125,10 +125,10 @@ namespace Commander.Core.Engine
             }
             card.IsTapped = isTapped;
             Raise(new CardTapped(card.InstanceId, isTapped));
-            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId, Moment = _tapping ?? State.Resolving ?? (State.Step == TurnStep.Untap ? (object)State.TurnNumber : null) });
+            Trigger(new TriggerEvent(isTapped ? TriggerType.BecomesTapped : TriggerType.BecomesUntapped) { Card = card, PlayerId = card.ControllerId, DoneBy = ActingPlayerId, Moment = _tapping ?? State.Resolving ?? (State.Step == TurnStep.Untap ? (object)State.TurnNumber : null), IsByAttacking = _tapping is List<AttackingCreature> });
         }
 
-        /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking or paying. The untap step is one moment too.</summary>
+        /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking (the list of attackers) or paying (its announcement). The untap step is one moment too.</summary>
         private object _tapping;
 
         /// <param name="player">Whose life it is.</param>
@@ -197,13 +197,14 @@ namespace Commander.Core.Engine
         }
 
         bool IGameEffects.CanGetCounters(int cardId, string counterType) => !CannotGetCounters(State.GetCard(cardId), counterType);
+        bool IGameEffects.CanLoseCounters(int cardId, string counterType) => !CannotLoseCounters(State, State.GetCard(cardId), counterType);
 
         private bool CannotGetCounters(CardInstance card, string type) => CannotGetCounters(State, card, type);
 
         private static bool CannotGetCounters(GameState state, CardInstance card, string type) => state.FindRules(RuleType.CannotGetCounters).Any(r =>
             r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
 
-        private bool CannotLoseCounters(CardInstance card, string type) => State.FindRules(RuleType.KeepsCounters).Any(r =>
+        internal static bool CannotLoseCounters(GameState state, CardInstance card, string type) => state.FindRules(RuleType.KeepsCounters).Any(r =>
             string.Equals(r.Ability.Rule.CounterType, type, StringComparison.OrdinalIgnoreCase) && r.Fits(r.Ability.Rule.Cards, card));
 
         /// <summary>
@@ -230,7 +231,7 @@ namespace Commander.Core.Engine
         private void ChangeCounters(CardInstance card, string type, int amount, int? doneBy = null)
         {
             if (amount > 0 && CannotGetCounters(card, type)) return;
-            if (amount < 0 && CannotLoseCounters(card, type)) return;
+            if (amount < 0 && CannotLoseCounters(State, card, type)) return;
             var before = card.GetCounters(type);
             card.AddCounters(type, amount);
             var after = card.GetCounters(type);
@@ -453,7 +454,7 @@ namespace Commander.Core.Engine
                 var (from, to) = (State.GetCard(fromId), State.GetCard(toId));
                 var count = Math.Min(wanted, from.GetCounters(type));
                 if (count <= 0 || from == to || from.Zone != ZoneType.Battlefield || to.Zone != ZoneType.Battlefield) continue;
-                if (CannotGetCounters(to, type) || CannotLoseCounters(from, type)) continue;
+                if (CannotGetCounters(to, type) || CannotLoseCounters(State, from, type)) continue;
                 game.AddCounters(fromId, type, -count);
                 moved.Add((toId, type, count));
             }

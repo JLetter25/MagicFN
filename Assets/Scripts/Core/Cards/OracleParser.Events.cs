@@ -377,7 +377,7 @@ namespace Commander.Core.Cards
             bool IsEnough(IEnumerable<AttackingCreature> attacks, EffectContext c)
             {
                 var cards = attacks.Select(a => c.State.GetCard(a.CardId)).Where(card => what == null || what.Matches(card, c)).ToList();
-                return cards.Count >= n && cards.Sum(card => Math.Max(0, card.Power)) >= total;
+                return cards.Count >= n && (total == 0 || cards.Sum(card => card.Power) >= total);
             }
             if (!match.Groups["whom"].Success)
             {

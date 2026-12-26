@@ -347,10 +347,10 @@ namespace Commander.Core.Cards
         public bool ForLands { get; internal set; }
         public bool ForSpells { get; internal set; }
 
-        /// <summary>For PlayFromZone: "pay life equal to its mana value rather than pay its mana cost".</summary>
-        /// <summary>"Without paying their mana costs."</summary>
+        /// <summary>For PlayFromZone: "without paying their mana costs".</summary>
         public bool IsFree { get; internal set; }
 
+        /// <summary>For PlayFromZone: "pay life equal to its mana value rather than pay its mana cost".</summary>
         public bool PaysLifeInstead { get; internal set; }
 
         /// <summary>For PlayFromZone: what has to be paid as well.</summary>

@@ -462,7 +462,7 @@ namespace Commander.Core.Cards
         {
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+? cards?) with mana value (?:less than (?<power>~'s power)|less than or equal to the amount of life you lost this turn)(?<zone> from .+)?", (p, m) =>
             {
-                if (m.Groups["power"].Success) return (card, c) => card.ManaValue < c.Source.Power;
+                if (m.Groups["power"].Success) return (card, c) => card.ManaValue < c.Remember(c.Source).Power;
                 var lost = p.ParseExpression("the amount of life you lost this turn");
                 return lost == null ? null : (card, c) => card.ManaValue <= lost.Evaluate(c);
             }),
@@ -489,10 +489,10 @@ namespace Commander.Core.Cards
             }),
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) (?:that's |that are |that is )?attacking (?<whom>that player|your opponents and/or planeswalkers they control)", (p, m) =>
             {
-                var who = m.Groups["whom"].Value.StartsWith("that", StringComparison.OrdinalIgnoreCase) ? p._scope.ThatPlayer : PlayerSet.Opponents;
-                var alsoWalkers = who == PlayerSet.Opponents;
-                return who == null ? null : (card, c) => c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId) is { } attack &&
-                    (alsoWalkers || attack.Target.PlayerId != null) && who.Find(c).Any(o => o.PlayerId == attack.DefendingPlayerId);
+                var alsoWalkers = !m.Groups["whom"].Value.StartsWith("that", StringComparison.OrdinalIgnoreCase);
+                var who = alsoWalkers ? PlayerSet.Opponents : p._scope.ThatPlayer;
+                return who == null ? null : (card, c) => c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId) is { } attack && who.Find(c).Any(o =>
+                    alsoWalkers ? ActionRules.IsAttackOn(c.State, attack.Target, o.PlayerId) : attack.Target.PlayerId == o.PlayerId);
             }),
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>[^,.]*?creatures?[^,.]*?) that didn't attack this turn", (p, m) => (card, c) =>
                 !c.State.History.Any(e => e.Type == TriggerType.Attacks && e.Card == card && e.Snapshot?.ZoneChangeCount == card.ZoneChangeCount)),

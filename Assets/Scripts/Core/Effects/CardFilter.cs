@@ -259,10 +259,10 @@ namespace Commander.Core.Effects
         internal static CardSet Sacrificed => new CardSet("the sacrificed permanent", _ => Array.Empty<CardInstance>(),
             c => c.Paid.Where(p => p.Kind == Cards.CostKind.Sacrifice).Select(p => c.State.GetCard(p.Card.CardId)).Distinct());
 
-        /// <summary>The cards that were exiled as a cost, as long as they have not moved again.</summary>
         private static bool IsExile((Cards.CostKind Kind, CardSnapshot Card) paid) =>
             paid.Kind == Cards.CostKind.Exile || paid.Kind == Cards.CostKind.ExileFromGraveyard || paid.Kind == Cards.CostKind.ExilePermanent;
 
+        /// <summary>The cards that were exiled as a cost, as long as they have not moved again.</summary>
         private static IEnumerable<CardInstance> FindPaidExiles(EffectContext c) => c.Paid.Where(IsExile)
             .Where(p => c.State.TryGetCard(p.Card.CardId, out var card) && card.Zone == ZoneType.Exile && card.ZoneChangeCount == p.Card.ZoneChangeCount + 1).Select(p => c.State.GetCard(p.Card.CardId));
 

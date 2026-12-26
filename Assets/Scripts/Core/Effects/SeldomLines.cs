@@ -474,10 +474,10 @@ namespace Commander.Core.Effects
             var removed = 0;
             if (target.CardId is int id)
             {
-                foreach (var one in c.State.GetCard(id).Counters.Where(o => o.Value > 0).ToList())
+                foreach (var (name, count) in CounterMoves.FindRemovable(c, c.State.GetCard(id)))
                 {
-                    removed += one.Value;
-                    c.Game.AddCounters(id, one.Key, -one.Value);
+                    removed += count;
+                    c.Game.AddCounters(id, name, -count);
                 }
             }
             else if (target.PlayerId is int playerId)
@@ -500,7 +500,7 @@ namespace Commander.Core.Effects
             var removed = 0;
             while (removed < most)
             {
-                var options = c.State.Battlefield.Where(o => o.GetCounters(type) > 0).ToList();
+                var options = c.State.Battlefield.Where(o => o.GetCounters(type) > 0 && c.Game.CanLoseCounters(o.InstanceId, type)).ToList();
                 if (options.Count == 0) break;
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: remove {Wording.AddArticle(type)} counter to draw a card? {most - removed} more at most.", options, "From {0}", "No more");
                 yield return ask;

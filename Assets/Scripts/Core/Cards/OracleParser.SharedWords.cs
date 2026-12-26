@@ -205,7 +205,7 @@ namespace Commander.Core.Cards
         /// <summary>What the condition of a trigger says can be meant again by "that many" or "the difference".</summary>
         private void RememberFromCondition(string condition)
         {
-            if (SpentLess.IsMatch(condition)) _manaSaved = new Amount("the difference", c => c.Trigger?.Card is CardInstance card ? Math.Max(0, card.ManaValue - card.ManaSpent.Count) : 0);
+            if (SpentLess.IsMatch(condition)) _manaSaved = new Amount("the difference", CountManaSaved);
             if (HadSome.IsMatch(condition) && _scope.ThatMuch == null) _scope.ThatMuch = new Amount("that many", c => c.Trigger?.Snapshot?.Counters.Values.Sum() ?? 0);
             if (HasExiledSome.IsMatch(condition) && _scope.Those == null)
             {

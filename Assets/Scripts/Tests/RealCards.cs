@@ -181,6 +181,9 @@ namespace Commander.Tests
             Card("Adrestia", "{3}", "Legendary Artifact — Vehicle",
                 "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\nWhenever Adrestia attacks, if an Assassin " +
                 "crewed it this turn, draw a card. Adrestia becomes an Assassin in addition to its other types until end of turn.\nCrew 1", "4", "3"),
+            Card("Adriana, Captain of the Guard", "{3}{R}{W}", "Legendary Creature — Human Knight",
+                "Melee (Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)\nOther creatures you " +
+                "control have melee. (If a creature has multiple instances of melee, each triggers separately.)", "4", "4"),
             Card("Adric, Mathematical Genius", "{1}{U}", "Legendary Creature — Human Artificer",
                 "{2}{U}, {T}: Copy target activated or triggered ability you control. You may choose new targets for the copy.\nUltimate Sacrifice — {1}{U}, " +
                 "Sacrifice Adric: Counter target activated or triggered ability.\nDoctor's companion (You can have two commanders if the other is the Doctor.)", "1", "1"),
@@ -13047,6 +13050,9 @@ namespace Commander.Tests
                 "Whenever a player casts a spell from their hand, that player exiles it, then exiles cards from the top of their library until they exile a card " +
                 "that shares a card type with it. That player may cast that card without paying its mana cost. Then they put all cards exiled with this " +
                 "enchantment on the bottom of their library in a random order."),
+            Card("Power Conduit", "{2}", "Artifact",
+                "{T}, Remove a counter from a permanent you control: Choose one —\n• Put a charge counter on target artifact.\n• Put a +1/+1 counter on target " +
+                "creature."),
             Card("Power Depot", "", "Artifact Land",
                 "This land enters tapped.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast artifact spells or activate abilities of " +
                 "artifacts.\nModular 1"),

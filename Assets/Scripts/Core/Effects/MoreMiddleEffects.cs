@@ -126,7 +126,7 @@ namespace Commander.Core.Effects
         /// <summary>One counter from each of as many permanents as the player wants. How many there were is "that many".</summary>
         public static IEnumerable<ChoiceRequest> RemoveFromEach(EffectContext c, CardFilter filter, string type)
         {
-            var options = filter.FindIn(ZoneType.Battlefield, c).Where(o => o.GetCounters(type) > 0).ToList();
+            var options = filter.FindIn(ZoneType.Battlefield, c).Where(o => o.GetCounters(type) > 0 && c.Game.CanLoseCounters(o.InstanceId, type)).ToList();
             var count = 0;
             while (options.Count > 0)
             {

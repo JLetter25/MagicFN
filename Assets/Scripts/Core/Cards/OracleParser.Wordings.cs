@@ -491,10 +491,10 @@ namespace Commander.Core.Cards
                 x.LastAmount = 0;
                 foreach (var card in c.Find(x))
                 {
-                    foreach (var counter in card.Counters.Where(o => o.Value > 0 && (!m.Groups["type"].Success || o.Key == m.Groups["type"].Value)).ToList())
+                    foreach (var (name, count) in CounterMoves.FindRemovable(x, card).Where(o => !m.Groups["type"].Success || o.Name == m.Groups["type"].Value))
                     {
-                        x.Game.AddCounters(card.InstanceId, counter.Key, -counter.Value);
-                        x.LastAmount += counter.Value;
+                        x.Game.AddCounters(card.InstanceId, name, -count);
+                        x.LastAmount += count;
                     }
                 }
             }) { Needs = c.IsThere }, allowGroups: true)),

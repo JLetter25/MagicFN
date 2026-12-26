@@ -665,7 +665,8 @@ namespace Commander.Core.Engine
         private int CountCounters(Cost cost, CardInstance card) => card.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key).Sum(n => CountFree(card, n.Key));
 
         /// <summary>The counters on a card that can be used up, without those that <see cref="Around"/> needs.</summary>
-        private int CountFree(CardInstance card, string type) => card.GetCounters(type) - (Around?.CountNeeded(card, type) ?? 0);
+        private int CountFree(CardInstance card, string type) =>
+            GameEngine.CannotLoseCounters(State, card, type) ? 0 : card.GetCounters(type) - (Around?.CountNeeded(card, type) ?? 0);
 
         /// <summary>How many of the counters on a card this takes.</summary>
         private int CountNeeded(CardInstance card, string type) => CostCounters.Count(c => c.CardId == card.InstanceId && c.Type == type) + (Around?.CountNeeded(card, type) ?? 0) +

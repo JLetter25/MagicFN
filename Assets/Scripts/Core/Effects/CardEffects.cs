@@ -456,7 +456,7 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context)
         {
             var amount = _amount.Evaluate(context);
-            return _cards.Find(context).Any(c => c.GetCounters(_type) >= amount);
+            return _cards.Find(context).Any(c => c.GetCounters(_type) >= amount && context.Game.CanLoseCounters(c.InstanceId, _type));
         }
 
         protected override void Apply(EffectContext context)

@@ -30,7 +30,7 @@ namespace Commander.Core.Effects
             var to = _to.Find(context).FirstOrDefault();
             if (from == null || to == null || from == to) yield break;
             var moves = new List<(int FromId, int ToId, string CounterType, int Count)>();
-            foreach (var (type, count) in from.Counters.Where(c => c.Value > 0 && context.Game.CanGetCounters(to.InstanceId, c.Key)).Select(c => (c.Key, c.Value)).ToList())
+            foreach (var (type, count) in CounterMoves.FindRemovable(context, from).Where(c => context.Game.CanGetCounters(to.InstanceId, c.Name)))
             {
                 var number = count;
                 if (!_movesAll)
@@ -86,6 +86,10 @@ namespace Commander.Core.Effects
             c.Game.MoveCounters(picked);
         }
 
+        /// <summary>The counters on a permanent that an effect can remove or move.</summary>
+        public static List<(string Name, int Count)> FindRemovable(EffectContext c, CardInstance card) =>
+            card.Counters.Where(p => p.Value > 0 && c.Game.CanLoseCounters(card.InstanceId, p.Key)).Select(p => (p.Key, p.Value)).ToList();
+
         /// <summary>
         /// The player chooses how many counters of each kind a permanent loses, and all of them are removed at once. <see cref="EffectContext.LastAmount"/>
         /// is how many it really were.
@@ -94,7 +98,7 @@ namespace Commander.Core.Effects
         /// <param name="isExact">For "remove a counter": as many as possible, so that the player only chooses which.</param>
         public static IEnumerable<ChoiceRequest> Remove(EffectContext c, CardInstance card, int most, bool isExact = false)
         {
-            var kinds = card.Counters.Where(p => p.Value > 0).Select(p => (Name: p.Key, Count: p.Value)).ToList();
+            var kinds = FindRemovable(c, card);
             var picked = new List<(string Name, int Count)>();
             if (most == 1 && kinds.Count > 0)
             {
@@ -119,13 +123,8 @@ namespace Commander.Core.Effects
                 }
                 if (count > 0) picked.Add((kinds[i].Name, count));
             }
-            c.LastAmount = 0;
-            foreach (var (name, count) in picked)
-            {
-                var before = card.GetCounters(name);
-                c.Game.AddCounters(card.InstanceId, name, -count);
-                c.LastAmount += before - card.GetCounters(name);
-            }
+            foreach (var (name, count) in picked) c.Game.AddCounters(card.InstanceId, name, -count);
+            c.LastAmount = picked.Sum(p => p.Count);
         }
 
         private static List<(CardInstance From, CardInstance To, string Kind, int Left)> FindOptions(EffectContext c, IReadOnlyList<CardInstance> from, IReadOnlyList<CardInstance> to, string type,
@@ -134,9 +133,9 @@ namespace Commander.Core.Effects
             var found = new List<(CardInstance, CardInstance, string, int)>();
             foreach (var one in from)
             {
-                foreach (var kind in one.Counters.Where(p => p.Value > 0 && (type == null || p.Key == type)).Select(p => p.Key))
+                foreach (var (kind, count) in FindRemovable(c, one).Where(p => type == null || p.Name == type))
                 {
-                    var left = one.GetCounters(kind) - picked.Where(p => p.FromId == one.InstanceId && p.CounterType == kind).Sum(p => p.Count);
+                    var left = count - picked.Where(p => p.FromId == one.InstanceId && p.CounterType == kind).Sum(p => p.Count);
                     if (left > 0) found.AddRange(to.Where(o => o != one && !picked.Any(p => p.FromId == one.InstanceId && p.ToId == o.InstanceId && p.CounterType == kind) && c.Game.CanGetCounters(o.InstanceId, kind)).Select(o => (one, o, kind, left)));
                 }
             }

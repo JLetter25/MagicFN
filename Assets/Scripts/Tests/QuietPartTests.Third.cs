@@ -466,7 +466,6 @@ namespace Commander.Tests
             Assert.That(string.Join(",", log), Is.EqualTo("1,2,1"));
         }
 
-        /// <summary>"For the first time each turn, if it was crewed by exactly two creatures".</summary>
         /// <summary>Lets the first of these creatures crew or saddle, one after the other, and stops then.</summary>
         private static void Crew(TestGame game, CardInstance vehicle, params CardInstance[] crew)
         {
@@ -475,6 +474,7 @@ namespace Commander.Tests
             Finish(game, "That is enough");
         }
 
+        /// <summary>"For the first time each turn, if it was crewed by exactly two creatures".</summary>
         [TestCase(1, false)]
         [TestCase(2, true)]
         [TestCase(3, false)]

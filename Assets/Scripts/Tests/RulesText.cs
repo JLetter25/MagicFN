@@ -13,10 +13,10 @@ namespace Commander.Tests
     internal static class RulesText
     {
         public static CardDefinition Creature(int power, int toughness, string text = "", string subtype = "Beast") =>
-            Understood(MockDecks.Creature($"{power}/{toughness} {subtype} {text}", "{G}", subtype, power, toughness, text));
+            Understood(MockDecks.Creature($"{power}/{toughness} {subtype} {TestCards.Name(text)}".TrimEnd(), "{G}", subtype, power, toughness, text));
 
         public static CardDefinition Permanent(string typeLine, string text = "", string cost = "{G}") =>
-            Understood(MockDecks.Card($"{typeLine}: {text}", cost, typeLine, text));
+            Understood(MockDecks.Card($"{typeLine}: {TestCards.Name(text)}", cost, typeLine, text));
 
         public static CardDefinition Planeswalker(int loyalty, string text = "") =>
             Understood(MockDecks.Card("Walker " + loyalty, "{G}", "Legendary Planeswalker — Walker", text, loyalty: loyalty));

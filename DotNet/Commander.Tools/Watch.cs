@@ -28,6 +28,16 @@ namespace Commander.Tools
 
         private static readonly CardDefinition Shock = MockDecks.Card("Shock", "{0}", "Sorcery", "Shock deals 2 damage to any target.");
 
+        /// <summary>The games without the card are the same for all cards, so each is played only once.</summary>
+        private static readonly Lazy<Watch> WithoutPermanent = Play(Blank, w => w.Run()), WithoutSpell = Play(BlankSpell, w => w.Run()), WithoutMore = Play(Blank, w => w.RunMore()), WithoutStillMore = Play(Blank, w => w.RunStillMore());
+
+        private static Lazy<Watch> Play(CardDefinition card, Action<Watch> run) => new Lazy<Watch>(() =>
+        {
+            var watch = new Watch(card);
+            run(watch);
+            return watch;
+        });
+
         private readonly GameEngine _engine;
         private readonly List<string> _choices = new List<string>();
         private readonly List<(string Stage, List<string> Changes, List<string> Choices)> _stages = new List<(string, List<string>, List<string>)>();
@@ -75,16 +85,14 @@ namespace Commander.Tools
                 usual.Run();
                 wanted.RemoveAll(usual._fired.Contains);
                 if (wanted.Count == 0) return null;
-                foreach (var run in new Action<Watch>[] { w => w.RunMore(), w => w.RunStillMore() })
+                foreach (var (run, without) in new[] { ((Action<Watch>)(w => w.RunMore()), WithoutMore), (w => w.RunStillMore(), WithoutStillMore) })
                 {
                     if (wanted.Count == 0) break;
                     var with = new Watch(card);
                     run(with);
-                    var without = new Watch(Blank);
-                    run(without);
                     // Only what set off one of those abilities.
                     with._stages.RemoveAll(s => !with._firedIn.TryGetValue(s.Stage, out var fired) || !fired.Overlaps(wanted));
-                    text += with.Compare(without);
+                    text += with.Compare(without.Value);
                     wanted.RemoveAll(with._fired.Contains);
                 }
                 return text + string.Concat(wanted.Select(w => "\nNEVER SEEN: " + w));
@@ -102,8 +110,7 @@ namespace Commander.Tools
             {
                 var with = new Watch(card);
                 with.Run();
-                var without = new Watch(with._card.Face.IsPermanent ? Blank : BlankSpell);
-                without.Run();
+                var without = (with._card.Face.IsPermanent ? WithoutPermanent : WithoutSpell).Value;
                 text += with.Compare(without);
                 for (var way = 1; way < with._ways; way++)
                 {

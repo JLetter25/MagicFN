@@ -306,7 +306,8 @@ namespace Commander.Core.State
                 case Layer.SetStats:
                 case Layer.ChangeStats:
                 case Layer.SwitchStats: return Aspects.Stats;
-                default: return Aspects.None;
+                // Restrictions are kept with the keywords, and one can be about another: "Goaded creatures can't block."
+                default: return Aspects.Abilities;
             }
         }
 

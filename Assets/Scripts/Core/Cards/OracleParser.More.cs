@@ -696,7 +696,7 @@ namespace Commander.Core.Cards
 
             // Playing cards from other places.
             new StaticRule(@"Each (?<what>[a-z ]+?) card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (?<n>three) other cards from your graveyard", (p, m) =>
-                Only(m, p.CreateGraveyardRule(m, new Cost { GraveyardExileCount = 3, GraveyardExile = new CardFilter("cards") }, exiles: false))),
+                Only(m, p.CreateGraveyardRule(m, new Cost { GraveyardExileCount = 3, GraveyardExile = new CardFilter("cards") }, exiles: false, wayToCast: "Escape"))),
             new StaticRule(@"(?:Each )?(?<what>[a-z ]+?) cards? in your graveyard (?:has|have) retrace", (p, m) =>
                 Only(m, p.CreateGraveyardRule(m, new Cost { DiscardCount = 1, Discard = new CardFilter("land card", "Land") }, exiles: false))),
             new StaticRule(@"Each (?<what>[a-z ]+?) card in your graveyard (?:has|gains) flashback\. The flashback cost is equal to its mana cost", (p, m) => Only(m, p.CreateGraveyardRule(m, null, exiles: true))),
@@ -792,11 +792,11 @@ namespace Commander.Core.Cards
             AddsAnyColor = m.Groups["any"].Success, AddsChosenColor = m.Groups["chosen"].Success, AddsSameMana = m.Groups["same"].Success
         };
 
-        private RuleChange CreateGraveyardRule(Match m, Cost extra, bool exiles)
+        private RuleChange CreateGraveyardRule(Match m, Cost extra, bool exiles, string wayToCast = null)
         {
             var noun = ParseNoun(m.Groups["what"].Value + " card");
             if (noun == null || !noun.IsCard || noun.HasZone) return null;
-            return new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Graveyard, ForSpells = true, Cards = noun.Filter, Extra = extra, ExilesAfterwards = exiles };
+            return new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Graveyard, ForSpells = true, Cards = noun.Filter, Extra = extra, ExilesAfterwards = exiles, WayToCast = wayToCast };
         }
     }
 }

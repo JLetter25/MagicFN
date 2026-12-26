@@ -96,6 +96,18 @@ namespace Commander.Core.Cards
         });
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Text, bool IsSpell), CardBehavior> GivenKeywords = new System.Collections.Concurrent.ConcurrentDictionary<(string Text, bool IsSpell), CardBehavior>();
 
+        /// <summary>
+        /// "Until end of turn, each creature card in your graveyard gains 'Escape—{3}{B}, ...'": the cards that are there now
+        /// (611.2c). Lasting effects change only permanents, so a rule gives the abilities to these cards.
+        /// </summary>
+        private static Effect GiveInGraveyard(string line, CardFilter filter, CardBehavior abilities) => new Act(c =>
+        {
+            var cards = Fixed(c.Controller.Graveyard.Where(card => filter.Matches(card, c)).ToList(), filter.Text);
+            c.Game.AddRule(c.Source, c.ControllerId, abilities.CastingOptions.Count > 0
+                ? new StaticAbility(line) { Rule = new RuleChange(RuleType.SpellsHaveAbilities) { Player = Side.You, Cards = cards, Zone = ZoneType.Graveyard, Gives = _ => abilities } }
+                : new StaticAbility(line) { GivesElsewhere = new GivenAbilities(cards, ZoneType.Graveyard, false, abilities) }, Duration.EndOfTurn);
+        });
+
         /// <summary>"Each Sliver spell you cast has replicate", "Each creature card in your hand has ninjutsu {2}{U}{B}".</summary>
         private bool TryGivenKeyword(string line)
         {

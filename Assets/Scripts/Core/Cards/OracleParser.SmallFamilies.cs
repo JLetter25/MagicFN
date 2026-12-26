@@ -100,7 +100,9 @@ namespace Commander.Core.Cards
             _scope.IsAfterDoing = true;
             // Targets of the first part cannot be mentioned by number any more.
             if (outer.Targets.Count > 0) _scope.Mention(kept);
-            var then = ParseEffect(text);
+            var onlyIf = OnlyIfSo.Match(text);
+            var condition = onlyIf.Success ? ParseCondition(onlyIf.Groups["if"].Value) : null;
+            var then = onlyIf.Success && condition == null ? null : ParseEffect(onlyIf.Success ? onlyIf.Groups["then"].Value : text);
             var targets = _scope.Targets.ToArray();
             // An X that the second part explains itself is no question for the first one.
             var usesX = _scope.UsesX && _scope.X == outer.X;
@@ -108,8 +110,11 @@ namespace Commander.Core.Cards
             outer.KeepsThisAbility = outer.KeepsThisAbility ?? _scope.KeepsThisAbility;
             _scope = outer;
             _scope.UsesX |= usesX;
-            return then == null ? null : new WhenYouDo("When you do, " + text, new Mode(text, then, targets));
+            return then == null ? null : new WhenYouDo("When you do, " + text, new Mode(text, then, targets)) { Condition = condition };
         }
+
+        /// <summary>"When you do, if it has four or more quest counters on it, ...": the "if" is about all that follows (603.4).</summary>
+        private static readonly Regex OnlyIfSo = new Regex("^if (?<if>[^,.]+), (?<then>.+)$", Options | RegexOptions.Singleline);
 
         private static readonly Rule[] SmallPassages =
         {

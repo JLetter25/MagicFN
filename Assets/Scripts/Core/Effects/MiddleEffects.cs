@@ -793,7 +793,7 @@ namespace Commander.Core.Effects
                 (card.Effective.HasType(type) && card.Effective.HasType("Creature") ? found : rest).Add(card.InstanceId);
             }
             if (found.Count + rest.Count > 0) c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", found.Concat(rest).Select(id => c.State.GetCard(id).Name))}.");
-            c.Game.MoveCards(found, ZoneType.Battlefield);
+            foreach (var request in c.Game.PutOntoBattlefieldTogether(found, _ => c.ControllerId, false)) yield return request;
             CardOrders.PutOnBottomAtRandom(c, rest.Select(c.State.GetCard));
         }
 
@@ -838,7 +838,8 @@ namespace Commander.Core.Effects
                 yield return ask;
                 toBattlefield = ask.IsYes;
             }
-            c.Game.MoveCards(ids, toBattlefield ? ZoneType.Battlefield : ZoneType.Hand);
+            if (toBattlefield) foreach (var request in c.Game.PutOntoBattlefieldTogether(ids, _ => c.ControllerId, false)) yield return request;
+            else c.Game.MoveCards(ids, ZoneType.Hand);
             CardOrders.PutOnBottomAtRandom(c, top.Where(o => !chosen.Contains(o)));
         }
 

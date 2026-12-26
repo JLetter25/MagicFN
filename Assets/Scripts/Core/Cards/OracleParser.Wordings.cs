@@ -727,7 +727,8 @@ namespace Commander.Core.Cards
             }
             else if (match.Groups["any"].Value.Equals("toxic", StringComparison.OrdinalIgnoreCase))
             {
-                conditions.Add((card, _) => card.HasKeyword(Keyword.Toxic));
+                // The keyword is kept together with its number.
+                conditions.Add((card, _) => card.Effective.Keywords.Any(k => k.StartsWith(Keyword.Toxic + " ", StringComparison.OrdinalIgnoreCase)));
             }
             else
             {
@@ -841,7 +842,7 @@ namespace Commander.Core.Cards
             match = Regex.Match(text, "^your library has no cards in it|there are no cards in your library$", Options);
             if (match.Success) return new Condition(text, c => c.Controller.Library.Count == 0);
             if (Regex.IsMatch(text, "^(?:no mana was spent to cast it|no mana was spent to cast that spell)$", Options)) return new Condition(text, c => c.Trigger?.Item != null && c.Trigger.Item.ManaSpent.Count == 0);
-            if (Regex.IsMatch(text, "^it isn't a mana ability$", Options)) return new Condition(text, _ => true);
+            if (Regex.IsMatch(text, "^it isn't a mana ability$", Options)) return new Condition(text, c => c.Trigger?.Type != TriggerType.ActivatesManaAbility);
             if (Regex.IsMatch(text, "^the amount of mana spent to cast (?:it|that spell) (?:is|was) greater than ~'s power$", Options)) return new Condition(text, c => (c.Trigger?.Item?.ManaSpent.Count ?? 0) > c.Remember(c.Source).Power);
             if (Regex.IsMatch(text, "^(?:it's|~ is|that creature is) attacking the player with the most life or tied for most life$", Options))
                 return new Condition(text, c => c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == c.Source.InstanceId)?.Target.PlayerId is int id && c.State.GetPlayer(id).Life >= c.State.LivingPlayers.Max(o => o.Life));
@@ -1130,7 +1131,7 @@ namespace Commander.Core.Cards
                 var kinds = Regex.Split(m.Groups["what"].Value, " or an? ", Options).Select(p.ParsePermanents).ToList();
                 if (kinds.Contains(null)) return null;
                 var by = new CardFilter(m.Groups["what"].Value) { Where = (card, c) => kinds.Any(k => k.Matches(card, c)) };
-                return new[] { TriggerType.EntersBattlefield, TriggerType.LeavesBattlefield, TriggerType.Dies }.Select(cause => new StaticAbility(m.Value)
+                return new[] { TriggerType.EntersBattlefield, TriggerType.LeavesBattlefield }.Select(cause => new StaticAbility(m.Value)
                 {
                     Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Cause = cause, CausedBy = by }
                 }).ToArray();

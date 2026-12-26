@@ -65,9 +65,13 @@ namespace Commander.Tests
             "When this creature enters, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.\n" +
             "When this creature dies, you may draw a card.", 2, 2);
 
-        public static CardDefinition Enchantment(string text) => MockDecks.Card("Enchantment: " + text, "{G}", "Enchantment", text);
-        public static CardDefinition Sorcery(string text, string cost = "{G}") => MockDecks.Card("Sorcery: " + text, cost, "Sorcery", text);
-        public static CardDefinition Instant(string text, string cost = "{G}") => MockDecks.Card("Instant: " + text, cost, "Instant", text);
+        public static CardDefinition Enchantment(string text) => MockDecks.Card("Enchantment: " + Name(text), "{G}", "Enchantment", text);
+
+        /// <summary>A text as the name of a made-up card. Only the texts of cards may have a "~" for the card itself.</summary>
+        internal static string Name(string text) => text.Replace("~", "This card");
+
+        public static CardDefinition Sorcery(string text, string cost = "{G}") => MockDecks.Card("Sorcery: " + Name(text), cost, "Sorcery", text);
+        public static CardDefinition Instant(string text, string cost = "{G}") => MockDecks.Card("Instant: " + Name(text), cost, "Instant", text);
 
         /// <summary>For cards with a star in the corner.</summary>
         public static CardDefinition WithStats(CardDefinition card, string power, string toughness)

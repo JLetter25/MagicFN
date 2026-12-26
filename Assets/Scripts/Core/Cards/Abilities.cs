@@ -26,6 +26,9 @@ namespace Commander.Core.Cards
 
         /// <summary>How many {P} it is worth, for the Seasons.</summary>
         internal int Worth { get; set; }
+
+        /// <summary>The same with the name of the card in its text, which players read.</summary>
+        internal Mode With(string name) => Text.Contains("~") ? new Mode(Text.Replace("~", name), Effect, Targets.ToArray()) { Cost = Cost, Worth = Worth } : this;
     }
 
     /// <summary>
@@ -684,6 +687,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "a triggered ability of this creature or an emblem you own": emblems of its controller count too.</summary>
         internal bool IncludesEmblems { get; set; }
+
+        /// <summary>For "a triggered ability of a colorless spell you control". What does not say "spell" is about permanents only (109.2).</summary>
+        internal bool IncludesSpells { get; set; }
 
         /// <summary>For "with additional counters and as a Mutant in addition to its other types". Null for no types.</summary>
         internal IReadOnlyList<string> AddsTypes { get; set; }

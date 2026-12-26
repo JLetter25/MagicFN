@@ -461,6 +461,20 @@ namespace Commander.Core.Effects
                 : card.LastKnown?.ZoneChangeCount == snapshot.ZoneChangeCount ? card.LastKnown : snapshot;
         }
 
+        /// <summary>
+        /// After cards were put onto the battlefield: "that creature's toughness" is about what entered, but "that card's mana value"
+        /// about the card as it was before, also when it could not enter.
+        /// </summary>
+        /// <param name="before">The cards as they were before.</param>
+        internal void MeetAgain(IReadOnlyList<CardSnapshot> before)
+        {
+            CardsPut = before;
+            foreach (var id in Selected) _snapshots[id] = new CardSnapshot(State.GetCard(id));
+        }
+
+        /// <summary>The cards that were just put onto the battlefield, or should have been, as they were before.</summary>
+        internal IReadOnlyList<CardSnapshot> CardsPut { get; private set; } = Array.Empty<CardSnapshot>();
+
         /// <summary>A card that a cost was about, such as the creature that was tapped: as it is by now, or as it was when it left (608.2h).</summary>
         internal CardSnapshot Update(CardSnapshot paid)
         {

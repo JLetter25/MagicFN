@@ -448,7 +448,7 @@ namespace Commander.Core.Cards
                 var noun = ParseNoun(match.Groups["what"].Value + "card");
                 if (noun == null || !noun.IsCard || noun.HasZone) return null;
                 var own = new CardFilter(match.Value) { Where = (card, c) => card.OwnerId == c.ControllerId && noun.Filter.Matches(card, c) };
-                _scope.Mention(new CardSet("those cards", c => FindMilled(c, own).Where(o => o.Zone == ZoneType.Graveyard)));
+                _scope.Mention(new CardSet("those cards", c => FindMilled(c, noun.Filter).Where(o => o.Zone == ZoneType.Graveyard), c => FindMilled(c, noun.Filter)));
                 _scope.Those = _scope.It;
                 return One(new TriggerCondition(TriggerType.PutIntoGraveyard, TriggerSubject.Matching, own) { IsOncePerMoment = true, Fits = (e, _) => e.CameFrom == ZoneType.Library });
             }
@@ -508,8 +508,9 @@ namespace Commander.Core.Cards
             return null;
         }
 
-        private static IEnumerable<CardInstance> FindMilled(EffectContext c, CardFilter own) => c.Trigger == null ? Enumerable.Empty<CardInstance>()
+        /// <summary>The cards that were put into your graveyard from your library at that moment, also if they are somewhere else by now.</summary>
+        private static IEnumerable<CardInstance> FindMilled(EffectContext c, CardFilter cards) => c.Trigger == null ? Enumerable.Empty<CardInstance>()
             : (c.Trigger.Moment == null ? new List<TriggerEvent> { c.Trigger } : c.State.History.Where(e => e.Type == TriggerType.PutIntoGraveyard && e.CameFrom == ZoneType.Library && Equals(e.Moment, c.Trigger.Moment)).ToList())
-                .Select(e => e.Card).Where(card => own.Matches(card, c)).Distinct();
+                .Where(e => e.Card.OwnerId == c.ControllerId && cards.MatchesSnapshot(e.Snapshot, c)).Select(e => e.Card).Distinct();
     }
 }

@@ -268,6 +268,20 @@ namespace Commander.Core.Effects
         /// <summary>The player who has just said yes to "each player may ...".</summary>
         internal int? DecidingPlayerId { get; set; }
 
+        /// <summary>All players who said yes, while they do it at the same time (101.4). Null when it is about one player.</summary>
+        internal IReadOnlyList<int> DecidingPlayers { get; set; }
+
+        /// <summary>A number for one of several players. "That player" and "they" in it are that player.</summary>
+        internal int EvaluateFor(PlayerState player, Amount amount)
+        {
+            var (one, all) = (DecidingPlayerId, DecidingPlayers);
+            CurrentPlayerId = player.PlayerId;
+            if (all != null) (DecidingPlayerId, DecidingPlayers) = (player.PlayerId, null);
+            var number = amount.Evaluate(this);
+            (DecidingPlayerId, DecidingPlayers) = (one, all);
+            return number;
+        }
+
         /// <summary>
         /// The creature type that "the chosen type" means: from an effect that has just asked for one, or else from
         /// when the source entered. Null when nothing was chosen.

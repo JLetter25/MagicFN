@@ -49,12 +49,18 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>"Each opponent loses 3 life unless that player sacrifices a permanent or discards a card." Everyone decides separately.</summary>
+    /// <summary>
+    /// "Each opponent loses 3 life unless that player sacrifices a permanent or discards a card." Each of them in turn order makes their
+    /// choices, and then all of it happens at the same time.
+    /// </summary>
     internal sealed class EachUnless : Effect
     {
         private readonly PlayerSet _who;
         private readonly (string Text, Cost Cost)[] _ways;
         private readonly Effect _otherwise;
+
+        /// <summary>For "for each blight counter on it, ...": how often each of them chooses. Nothing can be chosen twice.</summary>
+        internal Amount Times { get; set; }
 
         /// <param name="who">The players who decide.</param>
         /// <param name="ways">What they can do instead.</param>
@@ -68,20 +74,33 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var before = context.DecidingPlayerId;
+            var (before, times) = (context.DecidingPlayerId, Times?.Evaluate(context) ?? 1);
+            var (payments, refused) = (new List<Outcome>(), new List<(PlayerState Player, int Times)>());
             foreach (var player in _who.Find(context))
             {
                 context.DecidingPlayerId = player.PlayerId;
-                var payment = new Outcome();
-                foreach (var (text, cost) in _ways)
+                var chosen = new List<int>();
+                var often = 0;
+                for (var i = 0; i < times; i++)
                 {
-                    foreach (var request in context.Game.Pay(player.PlayerId, cost.For(context), text + "?", context.Source, payment)) yield return request;
-                    if (payment.IsSuccess) break;
+                    var payment = new Outcome { IsHeld = true, Chosen = chosen };
+                    foreach (var (text, cost) in _ways)
+                    {
+                        var question = times > 1 ? $"{text}? ({i + 1} of {times})" : text + "?";
+                        foreach (var request in context.Game.Pay(player.PlayerId, cost.For(context), question, context.Source, payment)) yield return request;
+                        if (payment.IsSuccess) break;
+                    }
+                    if (payment.IsSuccess) payments.Add(payment);
+                    else often++;
                 }
-                if (payment.IsSuccess) continue;
-                foreach (var request in _otherwise.Run(context)) yield return request;
+                if (often > 0) refused.Add((player, often));
             }
             context.DecidingPlayerId = before;
+            context.Game.PayTogether(payments);
+            for (var i = 1; refused.Any(r => r.Times >= i); i++)
+            {
+                foreach (var request in RunFor(refused.Where(r => r.Times >= i).Select(r => r.Player).ToList(), _otherwise, context)) yield return request;
+            }
         }
     }
 

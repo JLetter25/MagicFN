@@ -444,6 +444,7 @@ namespace Commander.Core.Cards
                 {
                     var first = ParseClause(text.Substring(0, split.Index));
                     var second = first == null ? null : ParseClause(text.Substring(split.Index + split.Length));
+                    if (first is CreateToken one && second is CreateToken more && !split.Value.Contains("then")) return one.And(more);
                     return second == null ? null : new Sequence(first, second);
                 });
                 if (both != null) return both;
@@ -709,7 +710,7 @@ namespace Commander.Core.Cards
             }
 
             // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
-            foreach (Match split in Regex.Matches(text, ",? (?<how>or|and) (?=an? |one |two |three |four |X |that many |\\d)", Options))
+            foreach (Match split in Regex.Matches(text, "(?:,? (?<how>or|and) |, )(?=an? |one |two |three |four |X |that many |\\d)", Options))
             {
                 if (text.Take(split.Index).Count(c => c == '"') % 2 != 0) continue;
                 var both = Try(() =>
@@ -717,9 +718,10 @@ namespace Commander.Core.Cards
                     var (left, right) = (text.Substring(0, split.Index), text.Substring(split.Index + split.Length));
                     var first = ParseToken(left);
                     var second = first == null ? null : ParseToken(right);
-                    if (!(second is CreateToken)) return null;
+                    if (!(second is CreateToken more)) return null;
                     if (split.Groups["how"].Value == "or") return new ModalChoice(PlayerSet.You, ("Create " + left, first), ("Create " + right, second));
-                    ((CreateToken)second).IsInAddition = true;
+                    if (first is CreateToken one) return one.And(more);
+                    more.IsInAddition = true;
                     return new Sequence(first, second);
                 });
                 if (both != null) return both;

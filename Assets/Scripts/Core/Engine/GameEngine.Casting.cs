@@ -866,7 +866,8 @@ namespace Commander.Core.Engine
             }
             foreach (var given in a.Costs.Where(c => c.Gives != null).Select(c => c.Gives.Value)) ((IGameEffects)this).ChangeLife(given.Player.PlayerId, given.Life);
             var sacrificed = CardsFor(CostKind.Sacrifice);
-            if (sacrificed.Count > 0) SacrificeCards(sacrificed);
+            if (_sacrificedTogether != null) _sacrificedTogether.AddRange(sacrificed);
+            else if (sacrificed.Count > 0) SacrificeCards(sacrificed);
         }
 
         /// <summary>The player can tap permanents one by one, or pay right away and leave the tapping to the game.</summary>
@@ -876,8 +877,8 @@ namespace Commander.Core.Engine
             if (IsKeptFromPaying(player, cost)) yield break;
             while (!player.HasLost)
             {
-                var isInPool = Announcement.ForPayment(State, player, source, cost).FindProblem() == null;
-                var payment = Announcement.ForPayment(State, player, source, cost, tapsForMana: true);
+                var isInPool = Announcement.ForPayment(State, player, source, cost, taken: outcome.Chosen).FindProblem() == null;
+                var payment = Announcement.ForPayment(State, player, source, cost, tapsForMana: true, taken: outcome.Chosen);
                 var canPay = payment.FindProblem() == null;
                 var manaAbilities = isInPool ? new List<(CardInstance Card, ManaOption Option)>() : FindManaAbilities(player);
                 if (!canPay && (payment.FindCostProblem() != null || !CouldPay(player, payment.Mana, manaAbilities))) yield break;
@@ -903,9 +904,35 @@ namespace Commander.Core.Engine
                 outcome.IsSuccess = mana != null;
                 if (mana == null) yield break;
                 SpendMana(player, mana);
-                PayCosts(payment, outcome: outcome);
+                if (!outcome.IsHeld) PayCosts(payment, outcome: outcome);
+                else
+                {
+                    // Who comes later knows what was chosen before, but not which card in a hand (101.4b).
+                    var open = payment.CostCards.Select(c => State.GetCard(c.CardId)).Where(c => c.Zone != ZoneType.Hand).Select(c => c.Name).ToList();
+                    if (open.Count > 0) WriteLog($"{player.Name} chooses {string.Join(" and ", open)}.");
+                    outcome.Chosen.AddRange(payment.CostCards.Select(c => c.CardId));
+                    outcome.Give = () => PayCosts(payment, outcome: outcome);
+                }
                 WriteLog($"{player.Name} pays {cost.Text} for {source.Name}.");
                 yield break;
+            }
+        }
+
+        /// <summary>What several players sacrifice at the same time, while they pay. Null otherwise.</summary>
+        private List<CardInstance> _sacrificedTogether;
+
+        void IGameEffects.PayTogether(IEnumerable<Outcome> payments)
+        {
+            _sacrificedTogether = new List<CardInstance>();
+            try
+            {
+                foreach (var payment in payments.Where(p => p.Give != null)) payment.Give();
+            }
+            finally
+            {
+                var sacrificed = _sacrificedTogether;
+                _sacrificedTogether = null;
+                if (sacrificed.Count > 0) SacrificeCards(sacrificed);
             }
         }
 

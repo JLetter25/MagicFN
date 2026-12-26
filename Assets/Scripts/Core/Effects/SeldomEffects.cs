@@ -52,36 +52,42 @@ namespace Commander.Core.Effects
             foreach (var request in then.Run(c)) yield return request;
         }
 
-        /// <summary>Asks players whether they do something or let it happen. If none of them does, something else happens.</summary>
-        /// <param name="isAny">Whether nobody else is asked once a player does it.</param>
+        /// <summary>
+        /// Asks players in turn order whether they do something or let it happen, also when somebody else already does. Then all of them do it at
+        /// the same time. If none of them does, something else happens.
+        /// </summary>
+        /// <param name="isAny">For "if a player does": what follows happens once, and not for each of them.</param>
+        /// <param name="isOnce">Whether it can only be done once, so that nobody else is asked after that.</param>
         /// <param name="yes">What happens, or null if it is a cost.</param>
-        public static IEnumerable<ChoiceRequest> LetThem(EffectContext c, PlayerSet who, bool isAny, string question, Effect yes, Cost cost, Effect then, Effect otherwise)
+        public static IEnumerable<ChoiceRequest> LetThem(EffectContext c, PlayerSet who, bool isAny, bool isOnce, string question, Effect yes, Cost cost, Effect then, Effect otherwise)
         {
             var before = c.DecidingPlayerId;
-            var hasAny = false;
-            foreach (var player in who.Find(c))
+            var (doing, payments, players) = (new List<PlayerState>(), new List<Outcome>(), who.Find(c));
+            foreach (var player in players)
             {
                 c.DecidingPlayerId = player.PlayerId;
-                bool does;
                 if (cost != null)
                 {
-                    var payment = new Outcome();
+                    var payment = new Outcome { IsHeld = true };
                     foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), question, c.Source, payment)) yield return request;
-                    does = payment.IsSuccess;
+                    if (!payment.IsSuccess) continue;
+                    payments.Add(payment);
                 }
                 else
                 {
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: {question}", c.Source.InstanceId);
                     yield return ask;
-                    does = ask.IsYes;
-                    if (does) foreach (var request in yes.Run(c)) yield return request;
+                    if (players.Count > 1) c.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {c.Source.Name}.");
+                    if (!ask.IsYes) continue;
                 }
-                hasAny |= does;
-                if (does && then != null) foreach (var request in then.Run(c)) yield return request;
-                if (does && isAny) break;
+                doing.Add(player);
+                if (isOnce) break;
             }
+            c.Game.PayTogether(payments);
+            if (yes != null) foreach (var request in Effect.RunFor(doing, yes, c)) yield return request;
+            if (then != null) foreach (var request in Effect.RunFor(isAny ? doing.Take(1).ToList() : doing, then, c)) yield return request;
             c.DecidingPlayerId = before;
-            if (hasAny || otherwise == null) yield break;
+            if (doing.Count > 0 || otherwise == null) yield break;
             foreach (var request in otherwise.Run(c)) yield return request;
         }
 
@@ -145,29 +151,6 @@ namespace Commander.Core.Effects
             c.Game.MoveCard(ask.CardId.Value, ZoneType.Exile);
             if (c.Item?.SourceSnapshot != null) c.Game.LinkExiledCards(c.Item, new[] { ask.CardId.Value }, false);
             if (c.State.GetCard(ask.CardId.Value).Zone == ZoneType.Exile) c.Selected.Add(ask.CardId.Value);
-        }
-
-        /// <summary>Opponents decide in turn order, and pay or are hurt after that.</summary>
-        public static IEnumerable<ChoiceRequest> HurtWhoDoesNot(EffectContext c, IReadOnlyList<(string Text, Cost Cost)> ways, Effect hurt)
-        {
-            var before = c.DecidingPlayerId;
-            var refused = new List<int>();
-            foreach (var player in PlayerSet.Opponents.Find(c))
-            {
-                var payment = new Outcome();
-                foreach (var (text, cost) in ways)
-                {
-                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), text + "?", c.Source, payment)) yield return request;
-                    if (payment.IsSuccess) break;
-                }
-                if (!payment.IsSuccess) refused.Add(player.PlayerId);
-            }
-            foreach (var id in refused)
-            {
-                c.DecidingPlayerId = id;
-                foreach (var request in hurt.Run(c)) yield return request;
-            }
-            c.DecidingPlayerId = before;
         }
 
         /// <summary>"Each player chooses a creature type. Destroy all creatures that aren't of a type chosen this way."</summary>

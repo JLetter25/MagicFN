@@ -397,7 +397,7 @@ namespace Commander.Core.Cards
             new Rule("create (?<n>#) (?<what>[A-Z][a-z]+) tokens? and (?<m>#) (?<other>[A-Z][a-z]+) tokens?", (p, m) =>
             {
                 var (first, second) = (p.ParseToken(m.Groups["n"].Value + " " + m.Groups["what"].Value + " token"), p.ParseToken(m.Groups["m"].Value + " " + m.Groups["other"].Value + " token"));
-                return first == null || second == null ? null : new Sequence(first, second);
+                return first is CreateToken one && second is CreateToken more ? one.And(more) : null;
             }),
             new Rule("draw half X cards, rounded (?<how>up|down)", (p, m) =>
             {

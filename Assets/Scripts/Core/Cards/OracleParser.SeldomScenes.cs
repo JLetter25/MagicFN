@@ -175,7 +175,10 @@ namespace Commander.Core.Cards
         private static readonly Regex HurtsThem = new Regex("^ha(?:ve|s) ~ deals? (?<n>[a-z0-9]+|X|that much) damage to them$", Options);
         private static readonly Regex LetsYou = new Regex("^have you (?<does>.+)$", Options);
 
-        /// <summary>What a player may do or let happen, and what follows then or otherwise. Of several players, only one can do it if the text says "any".</summary>
+        /// <summary>
+        /// What a player may do or let happen, and what follows then or otherwise. With "any player" each of them may do it, unless it is
+        /// something that you do for all of them, such as "have you put that card into your graveyard".
+        /// </summary>
         private Effect ParseMayLet(PlayerSet who, bool isAny, string what, Effect then, Effect otherwise)
         {
             var before = _scope.ThatPlayer;
@@ -189,7 +192,7 @@ namespace Commander.Core.Cards
             _scope.ThatPlayer = before;
             if (yes == null && (cost == null || cost.HasX)) return null;
             var question = Wording.Capitalize(Regex.Replace(Regex.Replace(what, "^has ", "have ", Options), " to them$", " to you", Options)) + "?";
-            return new Script(c => SeldomScripts.LetThem(c, who, isAny, question, yes, cost, then, otherwise));
+            return new Script(c => SeldomScripts.LetThem(c, who, isAny, isAny && lets.Success, question, yes, cost, then, otherwise));
         }
 
         // ---------------------------------------------------------------- Several sentences
@@ -274,7 +277,7 @@ namespace Commander.Core.Cards
                 var ways = new[] { "one", "two" }.Select(g => Regex.Replace(m.Groups[g].Value, " of their choice$", "", Options)).Select(t => (Text: Wording.Capitalize(t), Cost: p.ParseCost(t))).ToArray();
                 p._scope.ThatPlayer = PlayerSet.Deciding;
                 var hurt = p.ParseSentence(m.Groups["does"].Value + "that player");
-                return hurt == null || ways.Any(w => w.Cost == null || w.Cost.HasX) ? null : new Script(c => SeldomScripts.HurtWhoDoesNot(c, ways, hurt));
+                return hurt == null || ways.Any(w => w.Cost == null || w.Cost.HasX) ? null : new EachUnless(PlayerSet.Opponents, ways, hurt);
             }),
             new Rule(@"Choose a number between (?<from>\d+) and (?<to>\d+)\. (?<then>.+)", (p, m) =>
             {

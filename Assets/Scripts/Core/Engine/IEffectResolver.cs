@@ -138,6 +138,9 @@ namespace Commander.Core.Engine
         void CounterStackItem(int stackItemId);
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
 
+        /// <summary>Creates tokens of several kinds or for several players. All of them enter at the same moment.</summary>
+        IReadOnlyList<int> CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens);
+
         /// <summary>Creates tokens that are copies of permanents. They enter together, but may have to ask something.</summary>
         /// <param name="playerId">Who gets them.</param>
         /// <param name="originals">What to copy.</param>
@@ -146,6 +149,9 @@ namespace Commander.Core.Engine
         /// <param name="changes">What is different about the copies, or null.</param>
         /// <param name="created">Gets the new tokens.</param>
         IEnumerable<ChoiceRequest> CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created);
+
+        /// <summary>The same for several players. The tokens of all of them enter at the same moment.</summary>
+        IEnumerable<ChoiceRequest> CreateTokenCopies(IReadOnlyList<PlayerState> players, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created);
 
         /// <summary>Remembers which cards an ability of a permanent has exiled, and whether they come back when it leaves.</summary>
         /// <param name="isOver">For "until an opponent becomes the monarch": looked at again and again, and the cards return as soon as it is true.</param>
@@ -320,6 +326,9 @@ namespace Commander.Core.Engine
         /// the player cannot pay anyway.
         /// </summary>
         IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome);
+
+        /// <summary>Pays at the same moment what several players have chosen. See <see cref="Outcome.IsHeld"/>.</summary>
+        void PayTogether(IEnumerable<Outcome> payments);
 
         /// <summary>Whether <see cref="Pay"/> would ask the player, because the cost looks payable.</summary>
         bool CouldPay(int playerId, Cost cost, CardInstance source);

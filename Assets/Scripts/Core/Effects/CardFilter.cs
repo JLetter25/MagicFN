@@ -278,9 +278,10 @@ namespace Commander.Core.Effects
 
         internal PlayerSet And(PlayerSet other) => new PlayerSet($"{Text} and {other.Text}", c => Find(c).Concat(other.Find(c)).Distinct());
 
-        /// <summary>Inside "each player may ...": the one who does it right now.</summary>
+        /// <summary>Inside "each player may ...": the one who does it right now, or all of them if they do it at the same time.</summary>
         internal static PlayerSet Deciding => new PlayerSet("the player who decides", c =>
-            c.DecidingPlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+            c.DecidingPlayers?.Select(c.State.GetPlayer) ?? (c.DecidingPlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>()));
+        internal bool IsDeciding => Text == Deciding.Text;
         public static PlayerSet Everyone => new PlayerSet("each player", c => c.State.TurnOrderFrom(c.State.ActivePlayerId));
         public static PlayerSet Opponents => new PlayerSet("each opponent",
             c => c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => p.PlayerId != c.ControllerId));

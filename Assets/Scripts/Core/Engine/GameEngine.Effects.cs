@@ -836,10 +836,16 @@ namespace Commander.Core.Engine
         void IGameEffects.CounterStackItem(int stackItemId) => Counter(State.Stack.FirstOrDefault(i => i.Id == stackItemId));
 
         IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped) =>
-            CreateTokens(State.GetPlayer(playerId), token, count, isTapped).Select(c => c.InstanceId).ToList();
+            ((IGameEffects)this).CreateTokens(new[] { (playerId, token, count, isTapped) });
+
+        IReadOnlyList<int> IGameEffects.CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens) =>
+            CreateTokens(tokens).Select(c => c.InstanceId).ToList();
 
         IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
-            CreateTokenCopies(State.GetPlayer(playerId), originals, count, isTapped, changes, created);
+            CreateTokenCopies(new[] { State.GetPlayer(playerId) }, originals, count, isTapped, changes, created);
+
+        IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(IReadOnlyList<PlayerState> players, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
+            CreateTokenCopies(players, originals, count, isTapped, changes, created);
 
         void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver)
         {

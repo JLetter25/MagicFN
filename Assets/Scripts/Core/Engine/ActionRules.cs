@@ -670,7 +670,7 @@ namespace Commander.Core.Engine
                 IsAnyTime = rule.IsAnyTime,
                 InsteadOfMana = rule.InsteadOfMana,
                 ExilesAfterwards = rule.ExilesAfterwards,
-                SpendsAnyMana = rule.SpendsAnyMana,
+                Spends = rule.Spends,
                 Gift = rule.Gift,
                 Extra = rule.Extra,
                 OnceFrom = rule.IsOncePerTurn ? active.Source : null,

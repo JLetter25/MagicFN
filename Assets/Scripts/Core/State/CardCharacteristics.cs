@@ -31,7 +31,16 @@ namespace Commander.Core.State
 
         /// <summary>For "return it to the battlefield face down. It's a Forest land."</summary>
         public const int FaceDownForest = First + 5;
-        public const int Count = 6;
+
+        /// <summary>For "They're 2/2 Cyberman artifact creatures.": what the effect says is what the card is from the start (708.2a).</summary>
+        public const int FaceDownCyberman = First + 6;
+
+        /// <summary>For "They're 2/2 Horror creatures."</summary>
+        public const int FaceDownHorror = First + 7;
+        public const int Count = 8;
+
+        /// <summary>Whether a card with this face lies face down.</summary>
+        public static bool IsDown(int faceIndex) => faceIndex == FaceDown || faceIndex == FaceDownWithWard || faceIndex == FaceDownForest || faceIndex == FaceDownCyberman || faceIndex == FaceDownHorror;
     }
 
     /// <summary>
@@ -177,6 +186,9 @@ namespace Commander.Core.State
                 case SpecialFace.FaceDownWithWard:
                     var hasWard = faceIndex == SpecialFace.FaceDownWithWard;
                     return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(left, hasWard), "2", "2");
+                case SpecialFace.FaceDownCyberman:
+                case SpecialFace.FaceDownHorror:
+                    return Build(FaceDown.Name, "", FaceDown.FindTypeLine(faceIndex), "", Array.Empty<string>(), FaceDown.Create(left, false), "2", "2");
                 case SpecialFace.FaceDownForest:
                     return Build(FaceDown.LandName, "", "Land — Forest", "", Array.Empty<string>(), FaceDown.CreateForest(left));
                 case SpecialFace.Alternate:

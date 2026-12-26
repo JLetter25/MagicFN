@@ -13,7 +13,7 @@ namespace Commander.Core.Effects
     {
         private static readonly string[] KindsToKeep = { "Artifact", "Creature", "Enchantment", "Planeswalker" };
 
-        private static ChoiceRequest AskForNumber(EffectContext c, int playerId, string question, int from, int to) =>
+        internal static ChoiceRequest AskForNumber(EffectContext c, int playerId, string question, int from, int to) =>
             new ChoiceRequest(ChoiceType.X, playerId, $"{c.Source.Name}: {question}", Enumerable.Range(from, to - from + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
 
         /// <summary>For Squee's Revenge.</summary>

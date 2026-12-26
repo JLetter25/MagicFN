@@ -370,7 +370,7 @@ namespace Commander.Core.Cards
         private static readonly Regex MiddleQualifier = new Regex("^(?<noun>.+?) (?:with an? (?<parity>even|odd) mana value|(?<exiled>exiled with ~))$", Options);
 
         private static readonly Regex MilledThisTurn = new Regex("^(?<noun>.+?) that (?:was|were) milled this turn$", Options);
-        private static readonly Regex SharesWithSacrificed = new Regex("^(?<noun>.+?) that shares a creature type with the sacrificed creature(?<and> and (?<more>with .+))?$", Options);
+        private static readonly Regex SharesWithSacrificed = new Regex("^(?<noun>.+?) that shares a creature type with the sacrificed creature(?: and(?<more> with .+)?)?$", Options);
         private static readonly Regex AtMostAmount = new Regex("^(?<noun>.+?) with mana value less than or equal to (?<what>the (?:number|amount|total|greatest) .+)$", Options);
         private static readonly Regex OtherThanTypes = new Regex("^(?<noun>[a-z ]*creatures?) other than (?<one>[A-Z][a-z]+)(?: and (?<two>[A-Z][a-z]+))?$", Options);
         private bool AddMiddleQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
@@ -387,7 +387,8 @@ namespace Commander.Core.Cards
             if (shares.Success)
             {
                 conditions.Add((card, c) => c.Paid.Any(o => o.Kind == CostKind.Sacrifice && LibraryPiles.Share(card.Effective, o.Card.Looks, "creature type")));
-                text = shares.Groups["noun"].Value + (shares.Groups["and"].Success ? " " + shares.Groups["more"].Value : "");
+                // What follows "and" may have been understood already.
+                text = shares.Groups["noun"].Value + shares.Groups["more"].Value;
                 return true;
             }
             var most = AtMostAmount.Match(text);

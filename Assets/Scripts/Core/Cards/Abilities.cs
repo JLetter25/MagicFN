@@ -575,8 +575,17 @@ namespace Commander.Core.Cards
         /// <summary>"Instead create one of each", if the token is one of them.</summary>
         public IReadOnlyList<string> OneOfEach { get; internal set; }
 
-        /// <summary>For "that many 4/4 Angel tokens are created instead".</summary>
+        /// <summary>For "that many 4/4 Angel tokens are created instead". It is about creature tokens, unless <see cref="OnlyWithTokensOf"/> or <see cref="OnlyTokenName"/> says something else.</summary>
         internal CardDefinition InsteadToken { get; set; }
+
+        /// <summary>For "you may instead create that many ... or that many ...": the tokens to choose from.</summary>
+        internal IReadOnlyList<CardDefinition> MayBecome { get; set; }
+
+        /// <summary>For "you may instead create that many tokens that are copies of ...": what can be copied.</summary>
+        internal CardSet MayCopy { get; set; }
+
+        /// <summary>For "the first time you would create one or more tokens each turn".</summary>
+        internal bool OnlyFirstEachTurn { get; set; }
 
         /// <summary>For counters: "if you would put", and not "if an effect would put". Who gets them does not matter then.</summary>
         internal bool IsAboutWhoPuts { get; set; }
@@ -702,6 +711,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For "has all loyalty abilities of ...".</summary>
         internal bool OnlyLoyaltyOf { get; set; }
+
+        /// <summary>For "becomes a legendary Equipment artifact named ...": its new name. Only for what resolved spells and abilities leave behind.</summary>
+        internal string Name { get; set; }
+
+        /// <summary>For "Mana abilities of this land cost an additional 1 life to activate."</summary>
+        internal int LifeForMana { get; set; }
     }
 
     /// <summary>Changes what spells cost.</summary>
@@ -723,6 +738,11 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Spells you cast that target a creature cost {2} less to cast."</summary>
         internal CardFilter IfTarget { get; set; }
+
+        /// <summary>For "Spells your opponents cast that target you or a permanent you control cost {2} more to cast."</summary>
+        internal bool IfTargetsYou { get; set; }
+
+        internal bool IsForTargets => IfTarget != null || IfTargetsYou;
 
         /// <summary>For "for each target".</summary>
         internal bool IsForEachTarget { get; set; }

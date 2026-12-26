@@ -134,7 +134,7 @@ namespace Commander.Core.Cards
                 var spells = p.ParseSpells(m.Groups["what"].Value);
                 return spells == null ? null : Only(m, new RuleChange(RuleType.SpellsHaveKeyword) { Player = Side.You, Cards = spells.Value.Filter, Keyword = Capitalize(m.Groups["keyword"].Value) });
             }),
-            new StaticRule(@"(?<who>You|Players) may spend mana as though it were mana of any color", (p, m) => Only(m, new RuleChange(RuleType.SpendsManaAsAnyColor) { Player = ParseSide(m.Groups["who"].Value) })),
+            new StaticRule(@"(?<who>You|Players) may spend mana as though it were mana of any color", (p, m) => Only(m, new RuleChange(RuleType.SpendsManaAsAnyColor) { Player = ParseSide(m.Groups["who"].Value), Spends = ManaUse.AnyColor })),
             new StaticRule(@"Activated abilities of (?<who>.+?) cost \{(?<n>\d+)\} less to activate(?<limit>\. This effect can't reduce the mana in that cost to less than one mana)?", (p, m) =>
             {
                 var cards = p.ParseRuleCards(m.Groups["who"].Value);
@@ -282,7 +282,7 @@ namespace Commander.Core.Cards
         private List<StaticAbility> ParseStaticRules(string text)
         {
             text = text.Trim().TrimEnd('.');
-            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(LateMiddleStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
+            foreach (var rule in TargetCostRules.Concat(CraftStaticRules).Concat(PlainStaticRules).Concat(PlainFamilyStaticRules).Concat(BroadStaticRules).Concat(RemainingStaticRules).Concat(SharedStaticRules).Concat(MiddleStaticRules).Concat(LastStaticRules).Concat(LateMiddleStaticRules).Concat(_isSeldom ? MoreMiddleStaticRules.Concat(OwnStaticRules).Concat(SeldomStaticRules).Concat(SeldomLineStatics).Concat(SeldomRestStatics).Concat(SeldomEndStatics) : Array.Empty<StaticRule>()).Append(NameStaticRule).Append(DungeonStaticRule).Append(VoteStaticRule).Concat(SumStaticRules).Concat(StaticRules).Concat(RareStaticRules).Concat(MoreStaticRules).Concat(InteractionStaticRules).Concat(DamageStaticRules).Concat(FamilyStaticRules).Append(NewThingRule).Concat(StapleStaticRules).Concat(TailStaticRules).Concat(LateStaticRules).Concat(OtherStaticRules).Concat(NearStaticRules))
             {
                 var before = _scope;
                 _scope = before.Copy();
@@ -331,7 +331,7 @@ namespace Commander.Core.Cards
         }
 
         private static readonly Regex MayPlay = new Regex(@"^(?:(?:Until|Through) (?<until>end of turn|the end of your next turn|your next turn|your next end step), )?you may (?<verb>play|cast) (?<cards>that card|those cards|it|them|cards exiled this way|(?:any number of )?spells from among (?:those cards|them|those exiled cards)|the exiled cards?)" +
-            @"(?: (?<when>this turn|until (?:the )?end of (?:your next )?turn|until your next end step|for as long as (?:it|they) remains? exiled))?(?<free> without paying (?:its|their) mana costs?)?(?:(?:,)? and (?:you may spend )?mana of any type can be spent to cast (?:it|them|those spells|that spell)|(?<any>,? and you may spend mana as though it were mana of any (?:color|type) to cast (?:it|them|those spells|that spell)))?$", Options);
+            @"(?: (?<when>this turn|until (?:the )?end of (?:your next )?turn|until your next end step|for as long as (?:it|they) remains? exiled))?(?<free> without paying (?:its|their) mana costs?)?(?:(?:,)? and (?:you may spend )?mana of any type can be spent to cast (?:it|them|those spells|that spell)|(?<any>,? and you may spend (?:colorless )?mana as though it were mana of any (?:color|type) to cast (?:it|them|those spells|that spell)))?$", Options);
 
         /// <summary>"You may play that card this turn", which is something the player can do later and not a question now.</summary>
         private Effect ParsePermission(string text)
@@ -347,7 +347,7 @@ namespace Commander.Core.Cards
             var duration = when.EndsWith("your next end step", StringComparison.Ordinal) ? Duration.UntilYourNextEndStep : when.Contains("as long as") ? Duration.Permanent : when.Contains("your next turn") ? when.Contains("end of") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn : Duration.EndOfTurn;
             return _scope.Permission = new AllowPlaying(cards, duration)
             {
-                OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase), IsFree = match.Groups["free"].Success, SpendsAnyMana = text.Contains("spend mana") || text.Contains("mana of any type")
+                OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase), IsFree = match.Groups["free"].Success, Spends = FindManaUse(text)
             };
         }
 
@@ -490,10 +490,10 @@ namespace Commander.Core.Cards
             }),
 
             // Sentences that say more about a permission or a free spell.
-            new Rule(@"(?:and )?(?:you may spend mana as though it were mana of any (?:color|type) to cast (?:that spell|those spells|it|them|spells this way)|mana of any type can be spent to cast (?:that spell|those spells|it|them))", (p, m) =>
+            new Rule(@"(?:and )?(?:you may spend (?:colorless )?mana as though it were mana of any (?:color|type) to cast (?:that spell|those spells|it|them|spells this way)|mana of any type can be spent to cast (?:that spell|those spells|it|them))", (p, m) =>
             {
                 if (p._scope.Permission == null) return null;
-                p._scope.Permission.SpendsAnyMana = true;
+                p._scope.Permission.Spends = FindManaUse(m.Value);
                 return new Nothing();
             }),
             new Rule(@"if (?:that spell|a spell cast this way|that card|an instant or sorcery spell cast this way|those spells|a card cast this way) would be put into (?:a|your|their|its owner's) graveyard(?: this turn)?, exile it instead", (p, m) =>

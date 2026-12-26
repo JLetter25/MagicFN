@@ -221,7 +221,7 @@ namespace Commander.Core.Cards
             {
                 if (_scope.Permission == null) return null;
                 if (pays.Groups["life"].Success) _scope.Permission.PaysLifeInstead = true;
-                else _scope.Permission.SpendsAnyMana = true;
+                else _scope.Permission.Spends = FindManaUse(text);
                 return new Nothing();
             }
             if (text.Equals("repeat this process", StringComparison.OrdinalIgnoreCase)) return _scope.CanRepeat ? new Act(c => c.Repeats = true) : null;
@@ -372,7 +372,7 @@ namespace Commander.Core.Cards
                 : when[0].EndsWith("your next end step", StringComparison.Ordinal) ? Duration.UntilYourNextEndStep : when[0].Contains("end of your next turn") ? Duration.UntilEndOfYourNextTurn : Duration.UntilYourNextTurn;
             return _scope.Permission = new AllowPlaying(new CardSet("the cards that are left", c => c.Selected.Select(c.State.GetCard)), duration)
             {
-                OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase), IsFree = match.Groups["free"].Success, SpendsAnyMana = match.Groups["any"].Success, Spells = filter, Most = most
+                OnlySpells = match.Groups["verb"].Value.Equals("cast", StringComparison.OrdinalIgnoreCase), IsFree = match.Groups["free"].Success, Spends = FindManaUse(match.Groups["any"].Value), Spells = filter, Most = most
             };
         }
 

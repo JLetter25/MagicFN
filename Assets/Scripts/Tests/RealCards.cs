@@ -56,6 +56,9 @@ namespace Commander.Tests
                 "to the number of Elves you control plus the number of Elf cards in your graveyard.", "*", "*"),
             Card("About Face", "{R}", "Instant",
                 "Switch target creature's power and toughness until end of turn."),
+            Card("Abstruse Appropriation", "{2}{W}{B}", "Instant",
+                "Devoid (This card has no color.)\nExile target nonland permanent. You may cast that card for as long as it remains exiled, and you may spend " +
+                "colorless mana as though it were mana of any color to cast that spell."),
             Card("Abstruse Archaic", "{4}", "Creature — Avatar",
                 "Vigilance\n{1}, {T}: Copy target activated or triggered ability you control from a colorless source. You may choose new targets for the copy. " +
                 "(Mana abilities can't be targeted.)", "3", "4"),
@@ -2515,6 +2518,8 @@ namespace Commander.Tests
                 "library for a card, put it into your hand, shuffle, then discard a card at random."),
             Card("Copy Artifact", "{1}{U}", "Enchantment",
                 "You may have this enchantment enter as a copy of any artifact on the battlefield, except it's an enchantment in addition to its other types."),
+            Card("Copy Enchantment", "{2}{U}", "Enchantment",
+                "You may have this enchantment enter as a copy of any enchantment on the battlefield."),
             Card("Copy Land", "{2}{U}", "Enchantment",
                 "You may have this enchantment enter as a copy of any land on the battlefield, except it's an enchantment in addition to its other types."),
             Card("Copycrook", "{2}{U}{U}", "Creature — Shapeshifter Rogue",
@@ -2684,6 +2689,9 @@ namespace Commander.Tests
                 "Zombies you control get +1/+1.\n{T}: Target creature card in your graveyard gains embalm until end of turn. The embalm cost is equal to " +
                 "its mana cost. (Exile that card and pay its embalm cost: Create a token that's a copy of it, except it's a white Zombie in addition to " +
                 "its other types and has no mana cost. Embalm only as a sorcery.)"),
+            Card("Cybership", "{6}", "Artifact — Vehicle",
+                "Flying\nWhenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down " +
+                "under your control. They're 2/2 Cyberman artifact creatures.\nCrew 4", "8", "8"),
             Card("Círdan the Shipwright", "{3}{G}{U}", "Legendary Creature — Elf Noble",
                 "Vigilance\nSecret council — Whenever Círdan enters or attacks, each player secretly votes for a player, then those votes are revealed. Each " +
                 "player draws a card for each vote they received. Each player who received no votes may put a permanent card from their hand onto the " +
@@ -2952,6 +2960,9 @@ namespace Commander.Tests
                 "Each player shuffles their hand and graveyard into their library, then draws seven cards. If it's your turn, end the turn. (Exile all spells " +
                 "and abilities from the stack, including this card. Discard down to your maximum hand size. Damage wears off, and \"this turn\" and \"until end " +
                 "of turn\" effects end.)"),
+            Card("Daybreak Coronet", "{W}{W}", "Enchantment — Aura",
+                "Enchant creature with another Aura attached to it\nEnchanted creature gets +3/+3 and has first strike, vigilance, and lifelink. (Damage dealt by " +
+                "the creature also causes its controller to gain that much life.)"),
             Card("Dazzling Sphinx", "{3}{U}{U}", "Creature — Sphinx",
                 "Flying\nWhenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile an " +
                 "instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way " +
@@ -3414,6 +3425,9 @@ namespace Commander.Tests
             Card("Draco", "{16}", "Artifact Creature — Dragon",
                 "Domain — This spell costs {2} less to cast for each basic land type among lands you control.\nFlying\nDomain — At the beginning of your " +
                 "upkeep, sacrifice this creature unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control.", "9", "9"),
+            Card("Draconic Visitor", "{3}{R}{R}", "Creature — Dragon",
+                "Flying\nIf one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with flying are created " +
+                "instead.", "5", "5"),
             Card("Drafna, Founder of Lat-Nam", "{1}{U}", "Legendary Creature — Human Artificer Advisor",
                 "{1}{U}: Return target artifact you control to its owner's hand.\n{3}, {T}: Copy target artifact spell you control. (The copy becomes a token.)", "2", "1"),
             Card("Drag to the Roots", "{2}{B}{G}", "Instant",
@@ -3980,6 +3994,9 @@ namespace Commander.Tests
             Card("Esior, Wardwing Familiar", "{1}{U}", "Legendary Creature — Bird",
                 "Flying\nSpells your opponents cast that target one or more commanders you control cost {3} more to cast.\nPartner (You can have two commanders if " +
                 "both have partner.)", "1", "3"),
+            Card("Esix, Fractal Bloom", "{4}{G}{U}", "Legendary Creature — Fractal",
+                "Flying\nThe first time you would create one or more tokens during each of your turns, you may instead choose a creature other than Esix and " +
+                "create that many tokens that are copies of that creature.", "4", "4"),
             Card("Esoteric Duplicator", "{2}{U}", "Artifact — Clue",
                 "Whenever you sacrifice this artifact or another artifact, you may pay {2}. If you do, at the beginning of the next end step, create a token " +
                 "that's a copy of that artifact.\n{2}, Sacrifice this artifact: Draw a card."),
@@ -4747,6 +4764,10 @@ namespace Commander.Tests
             Card("Gift of Estates", "{1}{W}", "Sorcery",
                 "If an opponent controls more lands than you, search your library for up to three Plains cards, reveal them, put them into your hand, then " +
                 "shuffle."),
+            Card("Gilgamesh, Master-at-Arms", "{4}{R}{R}", "Legendary Creature — Human Samurai",
+                "Whenever Gilgamesh enters or attacks, look at the top six cards of your library. You may put any number of Equipment cards from among them onto " +
+                "the battlefield. Put the rest on the bottom of your library in a random order. When you put one or more Equipment onto the battlefield this way, " +
+                "you may attach one of them to a Samurai you control.", "6", "6"),
             Card("Gimli, Counter of Kills", "{3}{R}", "Legendary Creature — Dwarf Warrior",
                 "Trample\nWhenever a creature an opponent controls dies, Gimli deals 1 damage to that creature's controller.", "4", "3"),
             Card("Gimli's Reckless Might", "{3}{R}", "Enchantment",
@@ -6428,6 +6449,9 @@ namespace Commander.Tests
                 "attacking that player, choose one —\n• Standoff — It gains double strike until end of turn.\n• Ghost — It can't be blocked this turn.", "2", "4"),
             Card("Jin-Gitaxias, Core Augur", "{8}{U}{U}", "Legendary Creature — Phyrexian Praetor",
                 "Flash\nAt the beginning of your end step, draw seven cards.\nEach opponent's maximum hand size is reduced by seven.", "5", "4"),
+            Card("Jinnie Fay, Jetmir's Second", "{R/G}{G}{G/W}", "Legendary Creature — Elf Druid",
+                "If you would create one or more tokens, you may instead create that many 2/2 green Cat creature tokens with haste or that many 3/1 green Dog " +
+                "creature tokens with vigilance.", "3", "3"),
             Card("Jirina, Dauntless General", "{W}{B}", "Legendary Creature — Human Soldier",
                 "When Jirina enters, exile target player's graveyard.\nSacrifice Jirina: Humans you control gain hexproof and indestructible until end of turn.", "2", "2"),
             Card("Jodah, Archmage Eternal", "{1}{U}{R}{W}", "Legendary Creature — Human Wizard",
@@ -7932,6 +7956,9 @@ namespace Commander.Tests
                 "creature.\"\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)"),
             Card("Mirrorform", "{4}{U}{U}", "Instant",
                 "Each nonland permanent you control becomes a copy of target non-Aura permanent."),
+            Card("Mirrormind Crown", "{4}", "Artifact — Equipment",
+                "As long as this Equipment is attached to a creature, the first time you would create one or more tokens each turn, you may instead create that " +
+                "many tokens that are copies of equipped creature.\nEquip {2}"),
             Card("Mirrorpool", "", "Land",
                 "This land enters tapped.\n{T}: Add {C}.\n{2}{C}, {T}, Sacrifice this land: Copy target instant or sorcery spell you control. You may choose " +
                 "new targets for the copy.\n{4}{C}, {T}, Sacrifice this land: Create a token that's a copy of target creature you control."),
@@ -8063,6 +8090,9 @@ namespace Commander.Tests
             Card("Momo, Friendly Flier", "{W}", "Legendary Creature — Lemur Bat Ally",
                 "Flying\nThe first non-Lemur creature spell with flying you cast during each of your turns costs {1} less to cast.\nWhenever another creature you " +
                 "control with flying enters, Momo gets +1/+1 until end of turn.", "1", "1"),
+            Card("Monastery Siege", "{2}{U}", "Enchantment",
+                "As this enchantment enters, choose Khans or Dragons.\n• Khans — At the beginning of your draw step, draw an additional card, then discard a " +
+                "card.\n• Dragons — Spells your opponents cast that target you or a permanent you control cost {2} more to cast."),
             Card("Monologue Tax", "{2}{W}", "Enchantment",
                 "Whenever an opponent casts their second spell each turn, you create a Treasure token."),
             Card("Monstrous Rage", "{R}", "Instant",
@@ -8079,6 +8109,9 @@ namespace Commander.Tests
                 "Trample\nThis creature gets +1/+1 for each creature you control and each creature card in your graveyard.", "0", "0"),
             Card("Moonlight Hunt", "{1}{G}", "Instant",
                 "Choose target creature you don't control. Each creature you control that's a Wolf or a Werewolf deals damage equal to its power to that creature."),
+            Card("Moonlit Meditation", "{2}{U}", "Enchantment — Aura",
+                "Enchant artifact or creature you control\nThe first time you would create one or more tokens each turn, you may instead create that many tokens " +
+                "that are copies of enchanted permanent."),
             Card("Moonmist", "{1}{G}", "Instant",
                 "Transform all Humans. Prevent all combat damage that would be dealt this turn by creatures other than Werewolves and Wolves. (Only double-faced " +
                 "cards can be transformed.)"),
@@ -8746,6 +8779,9 @@ namespace Commander.Tests
             Card("Progenitor's Icon", "{3}", "Artifact",
                 "As this artifact enters, choose a creature type.\n{T}: Add one mana of any color.\n{T}: The next spell of the chosen type you cast this turn can " +
                 "be cast as though it had flash."),
+            Card("Pyre of Heroes", "{2}", "Artifact",
+                "{2}, {T}, Sacrifice a creature: Search your library for a creature card that shares a creature type with the sacrificed creature and has mana " +
+                "value equal to 1 plus that creature's mana value. Put that card onto the battlefield, then shuffle. Activate only as a sorcery."),
             Card("Radiant Lotus", "{6}", "Artifact",
                 "{T}, Sacrifice one or more artifacts: Choose a color. Target player adds three mana of the chosen color for each artifact sacrificed this way. " +
                 "(Activate only as an instant.)"),
@@ -8776,12 +8812,27 @@ namespace Commander.Tests
             Card("Search for Glory", "{2}{W}", "Snow Sorcery",
                 "Search your library for a snow permanent card, a legendary card, or a Saga card, reveal it, put it into your hand, then shuffle. You gain 1 life " +
                 "for each {S} spent to cast this spell. ({S} is mana from a snow source.)"),
+            Card("Season of Loss", "{3}{B}{B}", "Sorcery",
+                "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n{P} — Each player sacrifices a creature of their " +
+                "choice.\n{P}{P} — Draw a card for each creature that died under your control this turn.\n{P}{P}{P} — Each opponent loses X life, where X is the " +
+                "number of creature cards in your graveyard."),
+            Card("Season of the Bold", "{3}{R}{R}", "Sorcery",
+                "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n{P} — Create a tapped Treasure token.\n{P}{P} — Exile the top " +
+                "two cards of your library. Until the end of your next turn, you may play them.\n{P}{P}{P} — Until the end of your next turn, whenever you cast a " +
+                "spell, Season of the Bold deals 2 damage to up to one target creature."),
+            Card("Shelob, Dread Weaver", "{3}{B}", "Legendary Creature — Spider Demon",
+                "Whenever a nontoken creature an opponent controls dies, exile it.\n{2}{B}, Put a creature card exiled with Shelob into its owner's graveyard: Put " +
+                "two +1/+1 counters on Shelob. Draw a card.\n{X}{1}{B}: Put target creature card with mana value X exiled with Shelob onto the battlefield tapped " +
+                "under your control.", "3", "3"),
             Card("Sidisi, Regent of the Mire", "{1}{B}", "Legendary Creature — Zombie Snake Warlock",
                 "{T}, Sacrifice a creature you control with mana value X other than Sidisi: Return target creature card with mana value X plus 1 from your " +
                 "graveyard to the battlefield. Activate only as a sorcery.", "1", "3"),
             Card("Solar Array", "{3}", "Artifact",
                 "{T}: Add one mana of any color. When you next cast an artifact spell this turn, that spell gains sunburst. (If it's a creature, it enters with a " +
                 "+1/+1 counter on it for each color of mana spent to cast it. Otherwise, it enters with that many charge counters on it.)"),
+            Card("Sorceress's Schemes", "{3}{R}", "Sorcery",
+                "Return target instant or sorcery card from your graveyard or exiled card with flashback you own to your hand. Add {R}.\nFlashback {4}{R} (You may " +
+                "cast this card from your graveyard for its flashback cost. Then exile it.)"),
             Card("Sothera, the Supervoid", "{2}{B}{B}", "Legendary Enchantment",
                 "Whenever a creature you control dies, each opponent chooses a creature they control and exiles it.\nAt the beginning of your end step, if a " +
                 "player controls no creatures, sacrifice Sothera, then put a creature card exiled with it onto the battlefield under your control with two " +
@@ -8795,6 +8846,10 @@ namespace Commander.Tests
             Card("Strong, the Brutish Thespian", "{4}{G}{G}", "Legendary Creature — Mutant Berserker",
                 "Ward {2}\nEnrage — Whenever Strong is dealt damage, you get three rad counters and put three +1/+1 counters on Strong.\nYou gain life rather than " +
                 "lose life from radiation.", "7", "7"),
+            Card("Summon: Magus Sisters", "{4}{G}", "Enchantment Creature — Saga Faerie",
+                "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II, III — Choose one at random —\n• Combine Powers! " +
+                "— Put three +1/+1 counters on target creature.\n• Defense! — Put a shield counter on target creature. You gain 3 life.\n• Fight! — This creature " +
+                "fights up to one target creature an opponent controls.\nHaste", "5", "5"),
             Card("Summons of Saruman", "{X}{U}{R}", "Sorcery",
                 "Amass Orcs X. Mill X cards. You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost. (To " +
                 "amass Orcs X, put X +1/+1 counters on an Army you control. It's also an Orc. If you don't control an Army, create a 0/0 black Orc Army creature " +
@@ -8840,6 +8895,9 @@ namespace Commander.Tests
             Card("Tromokratis", "{5}{U}{U}", "Legendary Creature — Kraken",
                 "Tromokratis has hexproof unless it's attacking or blocking.\nTromokratis can't be blocked unless all creatures defending player controls block " +
                 "it. (If any creature that player controls doesn't block this creature, it can't be blocked.)", "8", "8"),
+            Card("Unable to Scream", "{U}", "Enchantment — Aura",
+                "Enchant creature\nEnchanted creature loses all abilities and is a Toy artifact creature with base power and toughness 0/2 in addition to its " +
+                "other types.\nAs long as enchanted creature is face down, it can't be turned face up."),
             Card("Undead Alchemist", "{3}{U}", "Creature — Zombie",
                 "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards.\nWhenever a creature card is put into an " +
                 "opponent's graveyard from their library, exile that card and create a 2/2 black Zombie creature token.", "4", "2"),

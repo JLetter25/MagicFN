@@ -1209,6 +1209,14 @@ namespace Commander.Tests
                 Card("Tergrid's Lantern", "{3}{B}", "Legendary Artifact",
                     "{T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.\n{3}{B}: Untap Tergrid's Lantern.")),
             TestCards.TwoFaced("transform",
+                Card("Terra, Magical Adept", "{1}{R}{G}", "Legendary Creature — Human Wizard Warrior",
+                    "When Terra enters, mill five cards. Put up to one enchantment card milled this way into your hand.\nTrance — {4}{R}{G}, {T}: Exile Terra, then " +
+                    "return it to the battlefield transformed under its owner's control. Activate only as a sorcery.", "4", "2"),
+                Card("Esper Terra", "", "Legendary Enchantment Creature — Saga Wizard",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI, II, III — Create a token that's a copy of target nonlegendary enchantment " +
+                    "you control. It gains haste. If it's a Saga, put up to three lore counters on it. Sacrifice it at the beginning of your next end step.\nIV — Add " +
+                    "{W}{W}, {U}{U}, {B}{B}, {R}{R}, and {G}{G}. Exile Esper Terra, then return it to the battlefield (front face up).\nFlying", "6", "6")),
+            TestCards.TwoFaced("transform",
                 Card("Thaumatic Compass", "{2}", "Artifact",
                     "{3}, {T}: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\nAt the beginning of your end step, if you " +
                     "control seven or more lands, transform this artifact."),

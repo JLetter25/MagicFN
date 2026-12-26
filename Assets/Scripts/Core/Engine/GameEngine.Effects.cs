@@ -773,12 +773,6 @@ namespace Commander.Core.Engine
 
         void IGameEffects.CounterStackItem(int stackItemId) => Counter(State.Stack.FirstOrDefault(i => i.Id == stackItemId));
 
-        IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped) =>
-            CreateTokens(State.GetPlayer(playerId), token, count, isTapped).Select(c => c.InstanceId).ToList();
-
-        IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
-            CreateTokenCopies(State.GetPlayer(playerId), originals, count, isTapped, changes, created);
-
         void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver)
         {
             if (ability.SourceSnapshot == null) return; // A spell is gone afterwards, so nothing can ask what was exiled with it.

@@ -62,8 +62,8 @@ namespace Commander.Core.Engine
                 mana = ManaCost.Parse("{0}");
             }
             if (mana != null) spell.ApplyCostChanges(mana);
-            if (permission?.SpendsAnyMana == true || state.FindRules(RuleType.SpendsManaAsAnyColor, player).Any(r => !r.Ability.Rule.ForAbilities &&
-                r.Ability.Rule.Cards?.MatchesSpell(card, faceIndex, new EffectContext(state, r.Source, r.ControllerId)) != false)) spell.Mana = spell.Mana?.WithAnyColors();
+            spell.Mana = spell.Mana?.PaidWith(FindManaUse(state, player, r => !r.Ability.Rule.ForAbilities &&
+                r.Ability.Rule.Cards?.MatchesSpell(card, faceIndex, new EffectContext(state, r.Source, r.ControllerId)) != false, permission?.Spends ?? ManaUse.AsItIs));
             spell.Context.IsXOpen = spell.HasX;
             return spell;
         }
@@ -77,7 +77,7 @@ namespace Commander.Core.Engine
                 TapsForMana = tapsForMana
             };
             if (state.FindRules(RuleType.PaysLifeForBlack, player).Any()) used.Mana = used.Mana.WithPhyrexianBlack();
-            if (state.FindRules(RuleType.SpendsManaAsAnyColor, player).Any(r => r.Ability.Rule.ForAbilities && r.Fits(r.Ability.Rule.Cards, card))) used.Mana = used.Mana.WithAnyColors();
+            used.Mana = used.Mana.PaidWith(FindManaUse(state, player, r => !r.Ability.Rule.ForSpells && r.Fits(r.Ability.Rule.Cards, card)));
             used._extraGeneric = -(ability.CostsLess?.Evaluate(used.Context) ?? 0);
             if (ability.CostsLessForTarget != null) used.AddTargetReduction(target => ability.CostsLessForTarget(target, used.Context));
             foreach (var rule in state.FindRules(RuleType.AbilitiesCostLess, player).Where(r => r.Fits(r.Ability.Rule.Cards, card) && (!r.Ability.Rule.OnlyEquip || ability.IsEquip) && r.Ability.Rule.OnlyAbilities?.Invoke(ability) != false))
@@ -85,7 +85,7 @@ namespace Commander.Core.Engine
                 if (rule.Ability.Rule.IfTarget is CardFilter target)
                 {
                     var (ruleContext, amount) = (new EffectContext(state, rule.Source, rule.ControllerId), rule.Ability.Rule.Amount);
-                    used.AddTargetReduction(c => target.Matches(c, ruleContext) ? amount.Evaluate(ruleContext) : 0);
+                    used.AddTargetReduction(c => c.Zone == ZoneType.Battlefield && target.Matches(c, ruleContext) ? amount.Evaluate(ruleContext) : 0);
                     continue;
                 }
                 if (rule.Ability.Rule.IsFree)
@@ -105,6 +105,10 @@ namespace Commander.Core.Engine
             return used;
         }
 
+        /// <summary>As what the player may spend their mana. What allows the most counts.</summary>
+        private static ManaUse FindManaUse(GameState state, PlayerState player, Func<ActiveStatic, bool> fits, ManaUse least = ManaUse.AsItIs) =>
+            state.FindRules(RuleType.SpendsManaAsAnyColor, player).Where(fits).Select(r => r.Ability.Rule.Spends).Append(least).Max();
+
         /// <summary>The cost and all that has to be paid with it.</summary>
         private static IEnumerable<Cost> WithAlso(Cost cost)
         {
@@ -116,7 +120,8 @@ namespace Commander.Core.Engine
             new Announcement(state, player, source, null)
             {
                 Costs = WithAlso(cost).ToList(),
-                Mana = cost.Mana ?? ManaCost.Parse("{0}"),
+                // Rules about spells or abilities do not count for what is paid while something resolves.
+                Mana = (cost.Mana ?? ManaCost.Parse("{0}")).PaidWith(FindManaUse(state, player, r => !r.Ability.Rule.ForSpells && !r.Ability.Rule.ForAbilities)),
                 IsOnlyPayment = true,
                 TapsForMana = tapsForMana
             };
@@ -413,7 +418,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>The kinds in the order in which players are asked about them.</summary>
-        public static readonly CostKind[] CostKinds = { CostKind.Sacrifice, CostKind.Discard, CostKind.Exile, CostKind.ExileFromGraveyard, CostKind.Tap, CostKind.ReturnToHand, CostKind.ExilePermanent, CostKind.Untap, CostKind.Blight, CostKind.Reveal };
+        public static readonly CostKind[] CostKinds = { CostKind.Sacrifice, CostKind.Discard, CostKind.Exile, CostKind.ExileFromGraveyard, CostKind.Tap, CostKind.ReturnToHand, CostKind.ExilePermanent, CostKind.Untap, CostKind.Blight, CostKind.Reveal, CostKind.FromExile };
 
         /// <summary>What could still be picked for one part of a cost.</summary>
         public IEnumerable<CardInstance> GetCostOptions(Cost cost, CostKind kind)
@@ -433,6 +438,7 @@ namespace Commander.Core.Engine
                 case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && cost.Untap.Matches(c, Context));
                 case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature);
                 case CostKind.Reveal: return Player.Hand.Concat(cost.IsBeheld ? Player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != Card && IsFree(c) && cost.Reveal.Matches(c, Context));
+                case CostKind.FromExile: return State.LivingPlayers.SelectMany(p => p.Exile).Where(c => IsFree(c) && cost.FromExile.Matches(c, Context));
                 default: return Player.Battlefield.Where(c => IsFree(c) && cost.Return.Matches(c, Context));
             }
         }
@@ -488,6 +494,7 @@ namespace Commander.Core.Engine
                 case CostKind.ExilePermanent: return "There is nothing you could exile.";
                 case CostKind.Blight: return "You have no creature for the counters.";
                 case CostKind.Reveal: return "You do not have the card to reveal.";
+                case CostKind.FromExile: return "There is no such card in exile.";
                 default: return "There is nothing you could return to your hand.";
             }
         }
@@ -621,15 +628,17 @@ namespace Commander.Core.Engine
                 if (change.Applies?.Invoke(new EffectContext(State, s.Source, s.ControllerId), Player, Card) == false) return false;
                 return change.Spells.MatchesSpell(Card, FaceIndex, new EffectContext(State, s.Source, change.Spells.Side == Side.Any ? Player.PlayerId : s.ControllerId));
             }).ToList();
-            foreach (var found in changes.Where(s => s.Ability.CostChange.IfTarget != null))
+            foreach (var found in changes.Where(s => s.Ability.CostChange.IsForTargets))
             {
                 var (change, context) = (found.Ability.CostChange, new EffectContext(State, found.Source, found.ControllerId));
-                AddTargetReduction(c => change.IfTarget.Matches(c, context) ? (change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0) : 0);
+                // "A creature" is one on the battlefield, and not a creature card in a graveyard (109.2).
+                AddTargetReduction((GameTarget t) => (change.IfTargetsYou && t.PlayerId == found.ControllerId) ||
+                    (t.CardId is int id && State.GetCard(id).Zone == ZoneType.Battlefield && change.IfTarget?.Matches(State.GetCard(id), context) == true) ? (change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0) : 0);
             }
             if (Face.Behavior.CostsLessForTarget != null) AddTargetReduction(c => Face.Behavior.CostsLessForTarget(c, Context));
             if (Face.Behavior.CostsLessForStackTarget != null) AddTargetReduction((StackItem i) => Face.Behavior.CostsLessForStackTarget(i, Context));
             foreach (var change in changes.Select(s => s.Ability.CostChange).Where(c => c.IsForEachTarget)) AddReductionForEachTarget((change.Less?.Generic ?? 0) - (change.More?.Generic ?? 0));
-            var always = changes.Where(s => s.Ability.CostChange.IfTarget == null && !s.Ability.CostChange.IsForEachTarget).Select(s =>
+            var always = changes.Where(s => !s.Ability.CostChange.IsForTargets && !s.Ability.CostChange.IsForEachTarget).Select(s =>
             {
                 var (change, context) = (s.Ability.CostChange, new EffectContext(State, s.Source, s.ControllerId));
                 return (Change: change, Times: change.TimesFor?.Invoke(context, Card) ?? change.TimesForCaster?.Invoke(Player) ?? change.Times?.Evaluate(context) ?? 1);

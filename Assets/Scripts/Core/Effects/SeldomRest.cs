@@ -166,17 +166,6 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Death in Heaven.</summary>
-        public static IEnumerable<ChoiceRequest> ReturnFaceDown(EffectContext c, string type)
-        {
-            foreach (var card in CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile && o.Face.IsCreature).ToList())
-            {
-                foreach (var request in c.Game.PutFaceDown(card.InstanceId, c.ControllerId, false)) yield return request;
-                // They are only what this says, and cannot be turned face up like manifested cards.
-                card.IsManifested = false;
-                if (card.Zone == ZoneType.Battlefield) c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = new[] { "Artifact", type } }, Duration.Permanent, c.ControllerId));
-            }
-        }
-
         public static IEnumerable<ChoiceRequest> EnterOrTake(EffectContext c, string type)
         {
             foreach (var card in CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile).ToList())

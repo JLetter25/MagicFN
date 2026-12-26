@@ -119,21 +119,9 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- Face down as something known
 
-        public static void MakeStranger(EffectContext c, CardInstance card, IReadOnlyList<string> types)
-        {
-            // Only as long as it stays face down. Nothing lets its controller turn it up for its mana cost.
-            card.IsManifested = false;
-            c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = types, ReplacesTypes = true }, Duration.Permanent, c.ControllerId) { IsOver = () => !card.IsFaceDown });
-        }
-
-        public static IEnumerable<ChoiceRequest> EnterAsStrangers(EffectContext c, IReadOnlyList<CardInstance> cards, IReadOnlyList<string> types, bool isTapped)
-        {
-            foreach (var card in cards)
-            {
-                foreach (var request in c.Game.PutFaceDown(card.InstanceId, c.ControllerId, false, isTapped)) yield return request;
-                if (card.Zone == ZoneType.Battlefield && card.IsFaceDown) MakeStranger(c, card, types);
-            }
-        }
+        /// <summary>They are not manifested, so nothing lets their controller turn them up for their mana cost.</summary>
+        public static IEnumerable<ChoiceRequest> EnterAsStrangers(EffectContext c, IReadOnlyList<CardInstance> cards, int faceIndex, bool isTapped) =>
+            cards.SelectMany(card => c.Game.PutFaceDownAs(card.InstanceId, c.ControllerId, faceIndex, isTapped));
 
         // ---------------------------------------------------------------- From a library or graveyard
 
@@ -401,7 +389,7 @@ namespace Commander.Core.Effects
                 }
                 if (sum == 0) break;
             }
-            foreach (var player in players) if (paid.TryGetValue(player.PlayerId, out var count)) c.Game.CreateTokens(player.PlayerId, token, count, false);
+            foreach (var player in players) if (paid.TryGetValue(player.PlayerId, out var count)) foreach (var request in c.CreateTokens(player.PlayerId, token, count)) yield return request;
         }
 
         // ---------------------------------------------------------------- Secrets and dice

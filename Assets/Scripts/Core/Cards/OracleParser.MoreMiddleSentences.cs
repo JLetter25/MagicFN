@@ -460,10 +460,10 @@ namespace Commander.Core.Cards
                 });
             }),
             new Rule("copy (?:it|~)", (p, m) => !m.Value.EndsWith("~", StringComparison.Ordinal) && p._scope.It?.Text != CardSet.Source.Text && p._scope.It?.Text != CardSet.TriggerCard.Text ? null : new CopyOnStack(c => c.State.Stack.FirstOrDefault(o => o.Kind == StackItemKind.Spell && o.SourceCardId == c.Source.InstanceId))),
-            new Rule("you may cast (?<what>an? [^.]+? card exiled with ~)(?<any>,? and you may spend mana as though it were mana of any color to cast that spell)?", (p, m) =>
+            new Rule("you may cast (?<what>an? [^.]+? card exiled with ~)(?<any>,? and you may spend mana as though it were mana of any (?:color|type) to cast that spell)?", (p, m) =>
             {
                 var filter = p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "^an? | exiled with ~$", ""));
-                return filter == null ? null : new CastNow(new CardSet("the exiled cards", c => FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile && filter.Matches(o, c)))) { IsFree = false, SpendsAnyMana = m.Groups["any"].Success };
+                return filter == null ? null : new CastNow(new CardSet("the exiled cards", c => FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile && filter.Matches(o, c)))) { IsFree = false, Spends = FindManaUse(m.Groups["any"].Value) };
             }),
             new Rule("you may have its controller create (?<token>an? [^.]+? token) that's tapped and attacking", (p, m) =>
             {
@@ -651,7 +651,7 @@ namespace Commander.Core.Cards
             {
                 var before = p.ParseEffect(m.Groups["before"].Value);
                 return before == null ? null : new Sequence(before, new AllowPlaying(new CardSet("the exiled cards", c => c.MovedCards.Where(o => o.To == ZoneType.Exile).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Exile).Distinct()),
-                    Duration.Permanent) { SpendsAnyMana = m.Groups["any"].Success });
+                    Duration.Permanent) { Spends = FindManaUse(m.Groups["any"].Value) });
             }),
             new Rule(@"(?<cards>Target artifact) becomes an artifact creature\. If it isn't a (?<type>Vehicle), it has base power and toughness (?<p>\d+)/(?<t>\d+)\.", (p, m) => p.On(m, cards => new Act(c =>
             {
@@ -774,7 +774,7 @@ namespace Commander.Core.Cards
                 if (token == null) return null;
                 p._scope.Targets.Add(new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true });
                 p._scope.Targets.Add(new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true });
-                return new Act(c => MiddleScripts.Transfuse(c, token));
+                return new Script(c => MiddleScripts.Transfuse(c, token));
             }),
             new Rule(@"Each player exiles the top card of their library\. Until your next end step, each player may play the card they exiled this way\.", (p, m) => new Act(MiddleScripts.StreetFood)),
             new Rule(@"Flip (?<n>[a-z]+) coins\. Take an extra turn after this one for each coin that comes up heads\.", (p, m) => new FlipCoins(WordIn(m, "n"), new Act(c => c.Game.AddExtraTurn(c.ControllerId)), new Act(_ => { }))),

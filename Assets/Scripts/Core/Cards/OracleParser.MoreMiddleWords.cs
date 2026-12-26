@@ -45,6 +45,14 @@ namespace Commander.Core.Cards
             return null;
         }
 
+        /// <summary>What a text says about the mana that can be spent.</summary>
+        private static ManaUse FindManaUse(string text)
+        {
+            bool Says(string words) => text.IndexOf(words, StringComparison.OrdinalIgnoreCase) >= 0;
+            return Says("mana of any type") ? ManaUse.AnyType : Says("colorless mana as though it were mana of any color") ? ManaUse.ColorlessAsAnyColor
+                : Says("mana as though it were mana of any color") ? ManaUse.AnyColor : ManaUse.AsItIs;
+        }
+
         private static int WordIn(Match m, string group) => ParseWord(m.Groups[group].Value.ToLowerInvariant());
 
         // ---------------------------------------------------------------- The same in other words
@@ -60,7 +68,7 @@ namespace Commander.Core.Cards
             (@"\b(their hand|that player's hand), then they draw that many cards\b", "$1. They draw that many cards"),
             (@"\bcreate a token that's a copy of ~ tapped and attacking that player, except ", "create a tapped token that's a copy of ~ attacking that player, except "),
             (@"\bfor each other opponent, create a tapped token that's a copy of ([^.,]+) attacking that player\b", "for each other opponent, create a tapped token that's a copy of $1 attacking that player"),
-            (@"^You can spend mana of any type to cast ", "You may spend mana as though it were mana of any color to cast "),
+            (@"^You can spend mana of any type to cast ", "You may spend mana as though it were mana of any type to cast "),
             (@"\bput a \+1/\+1 counter on it for each lore counter removed this way\b", "put a +1/+1 counter on ~ for each lore counter removed this way"),
             (@"\bcreate a number of (\d+/\d+ [^.""]+? tokens) equal to ([^.""]+)\. They have ""([^""]+)\.""", "create a number of $1 with \"$3\" equal to $2."),
             (@"^(During your turn, |As long as [^,.]+, )?(~(?: [^.]+?)?) is legendary, gets? (\+\d+/\+\d+), and has ([a-z, ]+)\.$", "$1$2 gets $3 and has $4 and is legendary."),
@@ -83,10 +91,9 @@ namespace Commander.Core.Cards
             (@"^All ([A-Z][a-z]+) creatures have poisonous 1\.$", "All $1 creatures have \"Whenever this creature deals combat damage to a player, that player gets a poison counter.\""),
             (@"\bfor each opponent you attacked\.", "for each opponent you attacked this turn."),
             (@"\breturn to the battlefield (target [^.]*?card) in your graveyard( with mana value [^.]+)?\.", "return $1$2 from your graveyard to the battlefield."),
-            (@"\ban? ([a-z]+ card) that shares a creature type with the sacrificed creature and has mana value equal to 1 plus that creature's mana value\b", "a $1 with mana value equal to 1 plus the sacrificed creature's mana value that shares a creature type with the sacrificed creature"),
             (@"\bbase power and base toughness\b", "base power and toughness"),
             (@"\bwith ([a-z]+) and all creature types\. It's still a land\b", "with $1 and changeling. It's still a land"),
-            (@"\bmana of any type can be spent to cast (?:that spell|those spells|spells this way)\b", "you may spend mana as though it were mana of any color to cast that spell"),
+            (@"\bmana of any type can be spent to cast (?:that spell|those spells|spells this way)\b", "you may spend mana as though it were mana of any type to cast that spell"),
             (@"^Creatures you control have ""([^""]+?) to gain a Class level\.""$", "Creatures you control have \"$1 to gain a Class level\""),
             (@"\bto your hand, then choose an opponent\. ", "to your hand. Choose an opponent. "),
             (@"\bbecomes a (\d+/\d+ [^.]+? creature) and gains (flying|trample|haste)\b", "becomes a $1 with $2"),
@@ -135,6 +142,7 @@ namespace Commander.Core.Cards
         {
             foreach (var (from, to) in MoreMiddleRewords) line = from.Replace(line, to);
             foreach (var (from, to) in LateMiddleRewords) line = from.Replace(line, to);
+            foreach (var (from, to) in OwnRewords) line = from.Replace(line, to);
             return line;
         }
 
@@ -171,7 +179,7 @@ namespace Commander.Core.Cards
             {
                 if (!p._choosesPlayer) return false;
                 var isHand = m.Groups["where"].Value == "hand";
-                var count = new Amount("cards of the chosen player", c => c.State.Players.Where(o => o.PlayerId == c.Source.ChosenPlayerId).Sum(o => isHand ? o.Hand.Count : o.Graveyard.Count));
+                var count = new Amount("cards of the chosen player", c => c.State.Players.Where(o => c.Remember(c.Source).ChosenPlayerIds.Contains(o.PlayerId)).Sum(o => isHand ? o.Hand.Count : o.Graveyard.Count));
                 p._behavior.Power = count;
                 if (m.Groups["what"].Value.StartsWith("power and", StringComparison.OrdinalIgnoreCase)) p._behavior.Toughness = count;
                 return true;
@@ -209,7 +217,7 @@ namespace Commander.Core.Cards
             }),
         };
 
-        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line)) is bool isDone && isDone;
+        private bool TryMoreMiddleLine(string line) => (ReadFrom(MoreMiddleLines, line) ?? ReadFrom(LateMiddleLines, line) ?? ReadFrom(OwnLines, line)) is bool isDone && isDone;
 
         // ---------------------------------------------------------------- Rules
 
@@ -586,7 +594,7 @@ namespace Commander.Core.Cards
         private static readonly Reading<List<TriggerCondition>>[] MoreMiddleEvents =
         {
             new Reading<List<TriggerCondition>>("you cast an? (?<what>.*?spell) that shares a creature type with ~", (p, m) => Demand(p.ParseEvent($"you cast a {m.Groups["what"].Value}"), (e, c) => e.Card?.SharesCreatureType(c.Source) == true)),
-            new Reading<List<TriggerCondition>>("the chosen player (?<does>.+)", (p, m) => !p._choosesPlayer ? null : Demand(p.ParseEvent($"a player {m.Groups["does"].Value}"), (e, c) => e.PlayerId != null && e.PlayerId == c.Source.ChosenPlayerId)),
+            new Reading<List<TriggerCondition>>("the chosen player (?<does>.+)", (p, m) => !p._choosesPlayer ? null : Demand(p.ParseEvent($"a player {m.Groups["does"].Value}"), (e, c) => e.PlayerId is int who && c.Remember(c.Source).ChosenPlayerIds.Contains(who))),
             new Reading<List<TriggerCondition>>("(?<who>~|a creature you control) evolves", (p, m) => Demand(p.ParseEvent($"one or more +1/+1 counters are put on {m.Groups["who"].Value}"), (e, c) => e.IsByEvolve)),
             new Reading<List<TriggerCondition>>("one or more creatures you control become the target of an activated ability", (p, m) => One(new TriggerCondition(TriggerType.BecomesTarget, TriggerSubject.Matching, CardFilter.YourCreatures)
             {

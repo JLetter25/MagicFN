@@ -192,7 +192,7 @@ namespace Commander.Core.Cards
                 var type = m.Groups["type"].Value.ToLowerInvariant();
                 return Once(m, null, false, new RuleChange(RuleType.PlayFromZone)
                 {
-                    Zone = ZoneType.Exile, OfAnyOwner = true, ForLands = true, ForSpells = true, SpendsAnyMana = true,
+                    Zone = ZoneType.Exile, OfAnyOwner = true, ForLands = true, ForSpells = true, Spends = ManaUse.AnyType,
                     Cards = new CardFilter($"cards you don't own with {type} counters") { Where = (card, c) => card.OwnerId != c.ControllerId && card.GetCounters(type) > 0 }
                 });
             }),
@@ -258,7 +258,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?<who>its controller|they) exiles? the top card of (?<whose>that [a-z]+)'s library face down(?<seen> after looking at them)?\. They may play that card for as long as it remains exiled\. Mana of any type can be spent to cast a spell this way\.", (p, m) =>
             {
                 var (who, whose) = (p.ParsePlayers(m.Groups["who"].Value), p.ParsePlayers("that player"));
-                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true, KnownTo = m.Groups["seen"].Success ? who : null }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, SpendsAnyMana = true });
+                return who == null || whose == null ? null : new Sequence(new ExileTop(whose, 1) { IsHidden = true, KnownTo = m.Groups["seen"].Success ? who : null }, new AllowPlaying(CardSet.Selected, Duration.Permanent) { Who = who, Spends = ManaUse.AnyType });
             }),
             new Rule(@"Search your library for (?<what>an? [^.]+?) and cast that card without paying its mana cost\. Then shuffle\.", (p, m) =>
             {

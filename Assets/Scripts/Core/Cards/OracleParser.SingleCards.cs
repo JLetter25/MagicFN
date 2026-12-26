@@ -29,6 +29,9 @@ namespace Commander.Core.Cards
             if (!TryLine(line)) throw new FormatException(line);
         }
 
+        /// <summary>For a script that is done before it asks anything.</summary>
+        private static IEnumerable<ChoiceRequest> NoQuestions => Enumerable.Empty<ChoiceRequest>();
+
         private Effect Run(Func<EffectContext, IEnumerable<ChoiceRequest>> script, params TargetSpec[] targets)
         {
             foreach (var target in targets) _scope.Targets.Add(target);
@@ -159,7 +162,7 @@ namespace Commander.Core.Cards
                 return new Act(SingleCards.RamThrough);
             },
             // Ugin, the Ineffable
-            ["Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature token. When that token leaves the battlefield, put the exiled card into your hand."] = p => new Act(c => SingleCards.UginTheIneffable(c, Tokens.Creature("Spirit", 2, 2, new string[0]))),
+            ["Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature token. When that token leaves the battlefield, put the exiled card into your hand."] = p => p.Run(c => SingleCards.UginTheIneffable(c, Tokens.Creature("Spirit", 2, 2, new string[0]))),
             // Ugin, Eye of the Storms
             ["Search your library for any number of colorless nonland cards, exile them, then shuffle. Until end of turn, you may cast those cards without paying their mana costs."] = p => p.Run(SingleCards.UginSearch),
             // Haven of the Spirit Dragon
@@ -220,7 +223,7 @@ namespace Commander.Core.Cards
             ["you may destroy up to three target noncreature permanents. For each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant creature token."] = p =>
             {
                 for (var i = 0; i < 3; i++) p._scope.Targets.Add(new TargetSpec("up to three target noncreature permanents", new CardFilter("noncreature permanent") { NoneOf = new[] { "Creature" } }) { IsOptional = true, IsDistinct = true });
-                return new Act(c => SingleCards.Terastodon(c, Tokens.Creature("Elephant", 3, 3, new[] { "G" })));
+                return p.Run(c => SingleCards.Terastodon(c, Tokens.Creature("Elephant", 3, 3, new[] { "G" })));
             },
             // Koma, Cosmos Serpent
             ["Tap target permanent. Its activated abilities can't be activated this turn."] = p =>
@@ -269,29 +272,29 @@ namespace Commander.Core.Cards
             // Renewed Solidarity
             ["for each token you control of the chosen type that entered this turn, create a token that's a copy of it."] = p => !p.ChoosesType ? null : new Script(SingleCards.RenewedSolidarity),
             // Smuggler's Share
-            ["draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter under their control this turn."] = p => new Act(SingleCards.SmugglersShare),
+            ["draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter under their control this turn."] = p => p.Run(SingleCards.SmugglersShare),
             // Cultivator Colossus
             ["you may put a land card from your hand onto the battlefield tapped. If you do, draw a card and repeat this process."] = p => p.Run(SingleCards.CultivatorColossus),
             // Replicating Ring
-            ["put a night counter on ~. Then if it has eight or more night counters on it, remove all of them and create eight colorless snow artifact tokens named Replicated Ring with \"{T}: Add one mana of any color.\""] = p => new Act(c =>
+            ["put a night counter on ~. Then if it has eight or more night counters on it, remove all of them and create eight colorless snow artifact tokens named Replicated Ring with \"{T}: Add one mana of any color.\""] = p => new Script(c =>
             {
-                if (!c.IsSourceStillThere) return;
+                if (!c.IsSourceStillThere) return NoQuestions;
                 c.Game.AddCounters(c.Source.InstanceId, "night", 1);
                 var count = c.Source.GetCounters("night");
-                if (count < 8) return;
+                if (count < 8) return NoQuestions;
                 c.Game.AddCounters(c.Source.InstanceId, "night", -count);
-                c.Game.CreateTokens(c.ControllerId, Tokens.Thing("Replicated Ring", "Token Snow Artifact", "{T}: Add one mana of any color."), 8, false);
+                return c.CreateTokens(c.ControllerId, Tokens.Thing("Replicated Ring", "Token Snow Artifact", "{T}: Add one mana of any color."), 8);
             }),
             // Allosaurus Shepherd
             ["Until end of turn, each Elf creature you control has base power and toughness 5/5 and becomes a Dinosaur in addition to its other creature types."] = p =>
                 new ChangeUntilEot(CardSet.All(p.Kind("Elf creatures you control")), _ => new Modification { SetPower = 5, SetToughness = 5, AddTypes = new[] { "Dinosaur" } }),
             // Blood Money
-            ["Destroy all creatures. For each nontoken creature destroyed this way, you create a tapped Treasure token."] = p => new Act(c =>
+            ["Destroy all creatures. For each nontoken creature destroyed this way, you create a tapped Treasure token."] = p => new Script(c =>
             {
                 var all = c.State.Battlefield.Where(o => o.IsCreature).ToList();
                 c.Game.Destroy(all.Select(o => o.InstanceId).ToList());
                 var count = all.Count(o => !o.IsToken && o.Zone != ZoneType.Battlefield);
-                if (count > 0) c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), count, true);
+                return c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), count, isTapped: true);
             }),
             // Ardenn, Intrepid Archaeologist. No Aura of the engine can be attached to a player this way, so only permanents are offered.
             ["create a tapped colorless land token named Everywhere that is every basic land type."] = p => new CreateToken(Tokens.Thing("Everywhere", "Token Land — Plains Island Swamp Mountain Forest", ""), 1) { IsTapped = true },
@@ -418,11 +421,11 @@ namespace Commander.Core.Cards
             ["Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top."] = p =>
                 p.Run(SingleCards.SchemingSymmetry, new TargetSpec("target player", null) { Players = Side.Any, IsDistinct = true }, new TargetSpec("another target player", null) { Players = Side.Any, IsDistinct = true }),
             // Ezuri's Predation
-            ["For each creature your opponents control, create a 4/4 green Phyrexian Beast creature token. Each of those tokens fights a different one of those creatures."] = p => new Act(c => SingleCards.EzurisPredation(c, Tokens.Creature("Phyrexian Beast", 4, 4, new[] { "G" }))),
+            ["For each creature your opponents control, create a 4/4 green Phyrexian Beast creature token. Each of those tokens fights a different one of those creatures."] = p => p.Run(c => SingleCards.EzurisPredation(c, Tokens.Creature("Phyrexian Beast", 4, 4, new[] { "G" }))),
             // Rise of the Witch-king
             ["Each player sacrifices a creature of their choice. If you sacrificed a creature this way, you may return another permanent card from your graveyard to the battlefield."] = p => p.Run(SingleCards.RiseOfTheWitchKing),
             // Battle Angels of Tyr
-            ["draw a card if that player has more cards in hand than each other player. Then you create a Treasure token if that player controls more lands than each other player. Then you gain 3 life if that player has more life than each other player."] = p => new Act(SingleCards.BattleAngels),
+            ["draw a card if that player has more cards in hand than each other player. Then you create a Treasure token if that player controls more lands than each other player. Then you gain 3 life if that player has more life than each other player."] = p => p.Run(SingleCards.BattleAngels),
             // Slaughter the Strong
             ["Each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control."] = p => p.Run(SingleCards.KeepPowerFour),
             // Seize the Spotlight
@@ -584,19 +587,19 @@ namespace Commander.Core.Cards
             ["At the beginning of each of your postcombat main phases, add {R} for each 1 life your opponents have lost this turn."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.PostcombatMain) { Player = Side.You },
                 new Act(c => c.Game.AddMana(c.ControllerId, Enumerable.Repeat(ManaType.R, c.State.History.Where(e => e.Type == TriggerType.LoseLife && e.PlayerId != c.ControllerId).Sum(e => e.Amount)).ToArray()))),
             // Skyclave Apparition
-            ["When ~ leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.LeavesBattlefield, TriggerSubject.Source), new Act(c =>
+            ["When ~ leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.LeavesBattlefield, TriggerSubject.Source), new Script(c =>
             {
-                foreach (var card in CardSet.ExiledWithSource.Find(c)) c.Game.CreateTokens(card.OwnerId, Tokens.Creature("Illusion", card.ManaValue, card.ManaValue, new[] { "U" }), 1, false);
+                return CardSet.ExiledWithSource.Find(c).ToList().SelectMany(card => c.CreateTokens(card.OwnerId, Tokens.Creature("Illusion", card.ManaValue, card.ManaValue, new[] { "U" }), 1));
             })),
             // The Skullspore Nexus
             ["Whenever one or more nontoken creatures you control die, create a green Fungus Dinosaur creature token with base power and toughness each equal to the total power of those creatures."] = (p, line) =>
             {
                 var own = new CardFilter("nontoken creatures you control", "Creature") { Side = Side.You, IsToken = false };
-                p.When(line, new TriggerCondition(TriggerType.Dies, TriggerSubject.Matching, own) { IsOncePerMoment = true }, new Act(c =>
+                p.When(line, new TriggerCondition(TriggerType.Dies, TriggerSubject.Matching, own) { IsOncePerMoment = true }, new Script(c =>
                 {
                     var those = c.Trigger.Moment == null ? new List<TriggerEvent> { c.Trigger } : c.State.History.Where(e => e.Type == TriggerType.Dies && Equals(e.Moment, c.Trigger.Moment)).ToList();
                     var total = Math.Max(0, those.Where(e => e.Snapshot != null && e.Snapshot.ControllerId == c.ControllerId && own.MatchesSnapshot(e.Snapshot, c)).Sum(e => e.Snapshot.Power));
-                    c.Game.CreateTokens(c.ControllerId, Tokens.Creature("Fungus Dinosaur", total, total, new[] { "G" }), 1, false);
+                    return c.CreateTokens(c.ControllerId, Tokens.Creature("Fungus Dinosaur", total, total, new[] { "G" }), 1);
                 }));
             },
             // Astral Cornucopia
@@ -669,14 +672,14 @@ namespace Commander.Core.Cards
                 p.When(line, new TriggerCondition(TriggerType.MainPhase) { Player = Side.You }, new Script(SingleCards.CarpetOfFlowers), new Condition("you haven't added mana with it this turn", c => !c.Source.WasUsedThisTurn(nameof(SingleCards.CarpetOfFlowers))));
             },
             // Dark Depths
-            ["When ~ has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.StateHolds, TriggerSubject.Source) { Fits = (_, c) => c.Source.GetCounters("ice") == 0 }, new Act(c =>
+            ["When ~ has no ice counters on it, sacrifice it. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible."] = (p, line) => p.When(line, new TriggerCondition(TriggerType.StateHolds, TriggerSubject.Source) { Fits = (_, c) => c.Source.GetCounters("ice") == 0 }, new Script(c =>
             {
-                if (!c.IsSourceStillThere || c.Source.ControllerId != c.ControllerId) return;
+                if (!c.IsSourceStillThere || c.Source.ControllerId != c.ControllerId) return NoQuestions;
                 c.Game.Sacrifice(new[] { c.Source.InstanceId });
-                if (c.Source.Zone == ZoneType.Battlefield) return;
+                if (c.Source.Zone == ZoneType.Battlefield) return NoQuestions;
                 var token = Tokens.Creature("Avatar", 20, 20, new[] { "B" }, "Flying, indestructible", new[] { "Legendary" });
                 token.Name = "Marit Lage";
-                c.Game.CreateTokens(c.ControllerId, token, 1, false);
+                return c.CreateTokens(c.ControllerId, token, 1);
             })),
             // Primordial Hydra
             ["~ has trample as long as it has ten or more +1/+1 counters on it."] = (p, line) => p.Read("As long as ~ has ten or more +1/+1 counters on it, it has trample."),

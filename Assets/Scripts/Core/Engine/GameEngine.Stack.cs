@@ -20,6 +20,10 @@ namespace Commander.Core.Engine
         private void Trigger(TriggerEvent happened)
         {
             Record(happened);
+            foreach (var (when, does) in happened.Card?.Face.Behavior.AsHappens ?? NothingToDo)
+            {
+                if (when == happened.Type && happened.Card.Zone == ZoneType.Battlefield && !happened.Card.Effective.HasLostAbilities) State.AsItHappened.Enqueue((happened.Card, happened.Card.ZoneChangeCount, does));
+            }
             FireDelayedTriggers(happened);
             var sources = State.Battlefield.Concat(State.Emblems).ToList();
             sources.AddRange(State.LivingPlayers.SelectMany(p => p.Graveyard).Where(c => c != happened.Card && c.Face.Behavior.Triggers.Any(t => t.Zone == ZoneType.Graveyard)));
@@ -39,6 +43,19 @@ namespace Commander.Core.Engine
                 }
             }
         }
+
+        private static readonly List<(TriggerType When, Effect Does)> NothingToDo = new List<(TriggerType When, Effect Does)>();
+
+        /// <summary>For "As this Aura is turned face up, you may attach it to a creature." It comes before everything else, and nobody can respond.</summary>
+        private void DoAsItHappened()
+        {
+            var (card, moves, does) = State.AsItHappened.Dequeue();
+            if (card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == moves) StartProcess(State.GetPlayer(card.ControllerId), does.Run(ContextOf(card, card.ControllerId)));
+        }
+
+        /// <summary>For what a card does by itself, without the stack.</summary>
+        private EffectContext ContextOf(CardInstance card, int controllerId) =>
+            new EffectContext(this, new StackItem(State.NextId++, StackItemKind.Ability, controllerId, card) { SourceSnapshot = new CardSnapshot(card) }, Array.Empty<GameTarget>());
 
         private void AddTrigger(TriggeredAbility ability, CardInstance source, TriggerEvent happened)
         {

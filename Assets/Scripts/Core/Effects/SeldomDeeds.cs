@@ -40,12 +40,14 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>Tokens for each opponent, which have to attack that opponent this turn.</summary>
-        public static void SendTokens(EffectContext c, CardDefinition token, int count)
+        public static IEnumerable<ChoiceRequest> SendTokens(EffectContext c, CardDefinition token, int count)
         {
             var all = new List<CardInstance>();
             foreach (var opponent in PlayerSet.Opponents.Find(c))
             {
-                var tokens = c.Game.CreateTokens(c.ControllerId, token, count, false).Select(c.State.GetCard).ToList();
+                var made = new List<int>();
+                foreach (var request in c.CreateTokens(c.ControllerId, token, count, created: made)) yield return request;
+                var tokens = made.Select(c.State.GetCard).ToList();
                 c.Game.AddContinuousEffect(new ContinuousEffect(tokens, new Modification { Keywords = new[] { Keyword.MustAttackPlayer + opponent.PlayerId } }, Duration.EndOfTurn, c.ControllerId));
                 all.AddRange(tokens);
             }

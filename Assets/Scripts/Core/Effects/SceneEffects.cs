@@ -323,7 +323,7 @@ namespace Commander.Core.Effects
             if (left.Count == 0) yield break;
             var third = WhichPlayer(c, left, "who creates two Treasure tokens?");
             yield return third;
-            c.Game.CreateTokens(third.Value, Tokens.FindArtifact("Treasure"), 2, false);
+            foreach (var request in c.CreateTokens(third.Value, Tokens.FindArtifact("Treasure"), 2)) yield return request;
         }
 
         /// <summary>For Master of Ceremonies.</summary>
@@ -345,9 +345,9 @@ namespace Commander.Core.Effects
             {
                 foreach (var id in new[] { c.ControllerId, playerId })
                 {
-                    if (choice == 0) c.Game.CreateTokens(id, Tokens.FindArtifact("Treasure"), 1, false);
-                    else if (choice == 1) c.Game.CreateTokens(id, Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" }), 1, false);
-                    else c.Game.DrawCards(id, 1);
+                    var token = choice == 0 ? Tokens.FindArtifact("Treasure") : choice == 1 ? Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" }) : null;
+                    if (token == null) c.Game.DrawCards(id, 1);
+                    else foreach (var request in c.CreateTokens(id, token, 1)) yield return request;
                 }
             }
         }
@@ -456,7 +456,7 @@ namespace Commander.Core.Effects
                 if (!ask.IsYes) (damage, treasures) = (treasures, damage);
             }
             c.Game.DealDamage(c.Source.InstanceId, c.State.Battlefield.Where(o => o.IsCreature).Select(o => GameTarget.Card(o.InstanceId)).ToList(), damage);
-            c.Game.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), treasures, false);
+            foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), treasures)) yield return request;
         }
 
         /// <summary>For Pippin: protection from the card type of the controller's choice.</summary>

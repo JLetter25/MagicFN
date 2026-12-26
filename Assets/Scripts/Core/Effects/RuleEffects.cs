@@ -109,7 +109,7 @@ namespace Commander.Core.Effects
         public bool IsForLaterTurns { get; set; }
 
         // Sentences after the permission can add these.
-        public bool SpendsAnyMana { get; set; }
+        public ManaUse Spends { get; set; }
         public bool ExilesAfterwards { get; set; }
         public bool IsFree { get; set; }
 
@@ -143,7 +143,7 @@ namespace Commander.Core.Effects
                     context.Game.AllowPlaying(new PlayPermission
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, Duration = _duration,
-                        SpendsAnyMana = SpendsAnyMana, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
+                        Spends = Spends, ExilesAfterwards = ExilesAfterwards, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
                         PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });
@@ -184,7 +184,7 @@ namespace Commander.Core.Effects
         /// <summary>For "by discarding a card rather than paying its mana cost".</summary>
         internal Cost Extra { get; set; }
         public bool ExilesAfterwards { get; set; }
-        internal bool SpendsAnyMana { get; set; }
+        internal ManaUse Spends { get; set; }
 
         /// <summary>For "you may play it", which can also be a land.</summary>
         internal bool IncludesLands { get; set; }
@@ -210,7 +210,7 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, SpendsAnyMana = SpendsAnyMana, Extra = Extra
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, Spends = Spends, Extra = Extra
                 };
                 foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {

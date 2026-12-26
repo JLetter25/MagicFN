@@ -97,7 +97,7 @@ namespace Commander.Core.Cards
             var match = OrSuspended.Match(text);
             if (!match.Success) return null;
             var side = match.Groups["your"].Success ? Side.You : Side.Any;
-            _scope.Targets.Add(new TargetSpec(text, new CardFilter("permanent") { Side = side }) { AlsoSuspended = new CardFilter("suspended card") { Side = side } });
+            _scope.Targets.Add(new TargetSpec(text, new CardFilter("permanent") { Side = side }) { AlsoInExile = new CardFilter("suspended card") { Side = side, Where = (card, _) => card.IsSuspended } });
             return _scope.Mention(CardSet.Target(_scope.Targets.Count - 1));
         }
 

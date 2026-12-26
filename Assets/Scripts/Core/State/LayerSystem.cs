@@ -231,7 +231,7 @@ namespace Commander.Core.State
                 case Layer.SetStats: return change.SetPower != null || change.SetToughness != null;
                 case Layer.ChangeStats: return change.Power != null || change.Toughness != null;
                 case Layer.SwitchStats: return change.SwitchesStats;
-                default: return change.Goads || change.Keywords.Any(Keyword.IsRestriction);
+                default: return change.Goads || change.LifeForMana > 0 || change.Keywords.Any(Keyword.IsRestriction);
             }
         }
 
@@ -276,6 +276,7 @@ namespace Commander.Core.State
                     break;
                 default:
                     foreach (var keyword in change.Keywords.Where(Keyword.IsRestriction)) looks.AddKeyword(keyword);
+                    if (change.LifeForMana > 0) looks.ChargeLifeForMana(change.LifeForMana);
                     if (change.Goads && (context?.ControllerId ?? effect.Lasting?.ControllerId) is int goader) looks.AddKeyword(Keyword.GoadedBy + goader);
                     break;
             }

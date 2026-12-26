@@ -646,7 +646,7 @@ namespace Commander.Core.Cards
                 case "that permanent's owner": return _scope.That == null ? null : PlayerSet.OwnerOf(_scope.That);
                 case "the attacking player":
                 case "that attacking player": return new PlayerSet("the attacking player", c => new[] { c.State.GetPlayer(c.State.ActivePlayerId) });
-                case "the chosen player": return _choosesPlayer ? new PlayerSet("the chosen player", c => c.State.LivingPlayers.Where(p => p.PlayerId == c.Source.ChosenPlayerId)) : null;
+                case "the chosen player": return _choosesPlayer ? new PlayerSet("the chosen player", c => c.State.LivingPlayers.Where(p => c.Remember(c.Source).ChosenPlayerIds.Contains(p.PlayerId))) : null;
                 case "each other opponent" when _scope.ThatPlayer is PlayerSet but && _scope.Targets.Count == 0: return new PlayerSet(text, c => PlayerSet.Opponents.Find(c).Except(but.Find(c)));
                 default: return ParsePlayersWho(text) ?? ParseBroadPlayers(text) ?? (_isSeldom ? ParseLinePlayers(text) : null);
             }

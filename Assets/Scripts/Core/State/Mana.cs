@@ -238,6 +238,21 @@ namespace Commander.Core.State
         internal bool Accepts(ManaUnit unit) => (OnlyColor == null || unit.Type == OnlyColor) && (unit.Restriction == null || unit.Restriction.Allows(Purpose));
     }
 
+    /// <summary>What mana may pay for besides itself, as cards say it. Each of them allows all that the ones before it do.</summary>
+    public enum ManaUse
+    {
+        AsItIs,
+
+        /// <summary>"You may spend colorless mana as though it were mana of any color."</summary>
+        ColorlessAsAnyColor,
+
+        /// <summary>"You may spend mana as though it were mana of any color."</summary>
+        AnyColor,
+
+        /// <summary>"Mana of any type can be spent." Colorless is a type and not a color, so only this pays for {C} as well.</summary>
+        AnyType
+    }
+
     /// <summary>A mana cost such as "{X}{2}{G}{W/U}{B/P}{S}".</summary>
     /// <remarks>A cost with a symbol the engine does not know is not supported and can never be paid.</remarks>
     public sealed class ManaCost
@@ -290,14 +305,16 @@ namespace Commander.Core.State
 
         public static string Format(IEnumerable<ManaType> mana) => string.Concat(mana.Select(m => "{" + m + "}"));
 
-        /// <summary>For "you may spend mana as though it were mana of any color".</summary>
-        internal ManaCost WithAnyColors()
+        /// <summary>The same cost, with more kinds of mana that can pay for its symbols.</summary>
+        internal ManaCost PaidWith(ManaUse use)
         {
+            if (use == ManaUse.AsItIs) return this;
             var cost = new ManaCost(Text);
-            foreach (var symbol in cost._symbols.Where(s => s.Types.Any(t => t != ManaType.C)))
+            // Only "mana of any type" can also pay for {C}. Snow stays snow.
+            foreach (var symbol in cost._symbols.Where(s => s.Types.Any(t => t != ManaType.C) || (use == ManaUse.AnyType && !s.IsSnow)))
             {
-                symbol.Types.Clear();
-                symbol.Types.AddRange((ManaType[])Enum.GetValues(typeof(ManaType)));
+                var more = use == ManaUse.ColorlessAsAnyColor ? new[] { ManaType.C } : (ManaType[])Enum.GetValues(typeof(ManaType));
+                symbol.Types.AddRange(more.Except(symbol.Types).ToList());
             }
             return cost;
         }
@@ -538,6 +555,14 @@ namespace Commander.Core.State
         {
             var copy = (ManaOption)MemberwiseClone();
             copy.OnceFor = limit;
+            return copy;
+        }
+
+        /// <summary>The same for more life.</summary>
+        internal ManaOption ForMoreLife(int life)
+        {
+            var copy = (ManaOption)MemberwiseClone();
+            copy.LifeCost += life;
             return copy;
         }
 

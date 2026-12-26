@@ -145,7 +145,7 @@ namespace Commander.Core.Cards
                 if (n < 1 || token == null) return null;
                 p._scope.Mention(CardSet.Selected);
                 p._scope.Those = CardSet.Selected;
-                return new Act(c => SeldomDeed.SendTokens(c, token(c), n));
+                return new Script(c => SeldomDeed.SendTokens(c, token(c), n));
             }),
             new Rule(@"you may reveal (?:it|that card) and (?<then>.+)", (p, m) =>
             {

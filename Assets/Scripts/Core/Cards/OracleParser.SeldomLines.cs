@@ -338,19 +338,14 @@ namespace Commander.Core.Cards
                 }
             }))),
             new Rule(@"(?<first>.+? milled this way|.+?) onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) =>
-                Regex.Match(m.Groups["first"].Value, @"^(?<mill>.+\. )?Put all (?<what>[a-z]+) cards milled this way$", Options) is Match put && put.Success && p.ParseEffect(put.Groups["mill"].Value.Trim()) is Effect mill && p.ParsePileCards(put.Groups["what"].Value + " card") is CardFilter filter
-                    ? new Sequence(mill, new Script(c => SeldomLine.EnterAsStrangers(c, c.MovedCards.Where(o => o.From == ZoneType.Library && o.To == ZoneType.Graveyard).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).Distinct().ToList(), StrangerTypes(m.Groups["look"].Value), false))) : null),
+                Regex.Match(m.Groups["first"].Value, @"^(?<mill>.+\. )?Put all (?<what>[a-z]+) cards milled this way$", Options) is Match put && put.Success && p.ParseEffect(put.Groups["mill"].Value.Trim()) is Effect mill && p.ParsePileCards(put.Groups["what"].Value + " card") is CardFilter filter && FaceDown.FindFace(m.Groups["look"].Value) is int face
+                    ? new Sequence(mill, new Script(c => SeldomLine.EnterAsStrangers(c, c.MovedCards.Where(o => o.From == ZoneType.Library && o.To == ZoneType.Graveyard).Select(o => c.State.GetCard(o.Card.CardId)).Where(o => o.Zone == ZoneType.Graveyard && filter.Matches(o, c)).Distinct().ToList(), face, false))) : null),
             new Rule(@"return it to the battlefield under your control face down(?<tapped> and tapped)?\. It's a (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creature)\.", (p, m) =>
-                p._scope.It is CardSet it ? new Script(c => SeldomLine.EnterAsStrangers(c, it.Find(c).ToList(), StrangerTypes(m.Groups["look"].Value), m.Groups["tapped"].Success)) : null),
+                p._scope.It is CardSet it && FaceDown.FindFace(m.Groups["look"].Value) is int face ? new Script(c => SeldomLine.EnterAsStrangers(c, it.Find(c).ToList(), face, m.Groups["tapped"].Success)) : null),
             new Rule(@"turn any number of target tapped nontoken creatures face down\. They're (?<look>2/2 [A-Z][a-z]+ creatures)\.", (p, m) =>
-                p.ParseCards("any number of target tapped nontoken creatures") is CardSet cards ? new Act(c =>
+                FaceDown.FindFace(m.Groups["look"].Value) is int face && p.ParseCards("any number of target tapped nontoken creatures") is CardSet cards ? new Act(c =>
                 {
-                    foreach (var card in cards.Find(c).ToList())
-                    {
-                        var wasDown = card.IsFaceDown;
-                        c.Game.TurnFaceDown(card.InstanceId);
-                        if (!wasDown && card.IsFaceDown) SeldomLine.MakeStranger(c, card, StrangerTypes(m.Groups["look"].Value));
-                    }
+                    foreach (var card in cards.Find(c).ToList()) c.Game.TurnFaceDown(card.InstanceId, face);
                 }) : null),
             new Rule(@"reveal cards from the top of your library until you reveal (?<n>X|#) (?<what>[a-z]+) cards(?:, where X is (?<x>[^.]+))?\. Put any number of those \k<what> cards onto the battlefield, then put the rest of the revealed cards on the bottom of your library in a random order\.", (p, m) =>
             {
@@ -374,11 +369,11 @@ namespace Commander.Core.Cards
                 var it = p._scope.It;
                 if (token == null || it == null) return null;
                 var isPower = m.Groups["stat"].Value.Equals("power", StringComparison.OrdinalIgnoreCase);
-                return new Script(c => MiddleScripts.IfDone(c, first, new Act(x =>
+                return new Script(c => MiddleScripts.IfDone(c, first, new Script(x =>
                 {
                     var one = it.Recall(x).FirstOrDefault() ?? x.Source;
                     var count = isPower ? x.Remember(one).Power : x.Remember(one).Toughness;
-                    if (count > 0) x.Game.CreateTokens(x.ControllerId, token(x), count, false);
+                    return x.CreateTokens(x.ControllerId, token(x), count);
                 })));
             }),
             new Rule(@"Return target creature card from an opponent's graveyard to the battlefield under their control with a (?<type>[a-z]+) counter on it\. For as long as that creature has a \k<type> counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control\.", (p, m) =>
@@ -560,13 +555,11 @@ namespace Commander.Core.Cards
             new Rule(@"that player exiles the top card of their library\. Until end of turn, that creature's controller may play that card and they may spend mana as though it were mana of any color to cast that spell\.", (p, m) =>
             {
                 var (who, creature) = (p._scope.ThatPlayer, p._scope.That ?? p._scope.It);
-                return who == null || creature == null ? null : new Sequence(new ExileTop(who, 1), new AllowPlaying(CardSet.Selected, Duration.EndOfTurn) { Who = PlayerSet.ControllerOf(creature), SpendsAnyMana = true });
+                return who == null || creature == null ? null : new Sequence(new ExileTop(who, 1), new AllowPlaying(CardSet.Selected, Duration.EndOfTurn) { Who = PlayerSet.ControllerOf(creature), Spends = ManaUse.AnyColor });
             }),
             new Rule(@"sacrifice ~ unless you pay \{(?<n>\d+)\}\. This cost is reduced by \{(?<less>\d+)\} for each (?<each>[^.]+)\.", (p, m) =>
                 p.ParseCount(m.Groups["each"].Value) is Amount each ? new Script(c => SeldomLine.PayUpkeep(c, Math.Max(0, int.Parse(m.Groups["n"].Value) - int.Parse(m.Groups["less"].Value) * each.Evaluate(c)))) : null)
         };
-
-        private static string[] StrangerTypes(string look) => Regex.Matches(look, "[A-Za-z]+").Cast<Match>().Select(w => w.Value.EndsWith("creatures", StringComparison.Ordinal) ? "Creature" : Wording.Capitalize(w.Value)).ToArray();
 
         private static ManaRestriction ParseLineRestriction(string text)
         {

@@ -661,15 +661,15 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Profane Transfusion.</summary>
-        public static void Transfuse(EffectContext c, Func<EffectContext, CardDefinition> token)
+        public static IEnumerable<ChoiceRequest> Transfuse(EffectContext c, Func<EffectContext, CardDefinition> token)
         {
             var players = c.Targets.Where(t => t.PlayerId != null).Select(t => c.State.GetPlayer(t.PlayerId.Value)).ToList();
-            if (players.Count < 2) return;
+            if (players.Count < 2) yield break;
             var difference = players[0].Life - players[1].Life;
             c.Game.ChangeLife(players[0].PlayerId, -difference);
             c.Game.ChangeLife(players[1].PlayerId, difference);
             c.LastAmount = Math.Abs(players[0].Life - players[1].Life);
-            c.Game.CreateTokens(c.ControllerId, token(c), 1, false);
+            foreach (var request in c.CreateTokens(c.ControllerId, token(c), 1)) yield return request;
         }
 
         /// <summary>For Rocco, Street Chef: each player may play the card of their own library.</summary>
@@ -702,7 +702,8 @@ namespace Commander.Core.Effects
             var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: does {player.Name} get an attacking {definition.Name} token?", c.Source.InstanceId, "Create it", "No token");
             yield return ask;
             if (!ask.IsYes) yield break;
-            var created = c.Game.CreateTokens(player.PlayerId, definition, 1, true);
+            var created = new List<int>();
+            foreach (var request in c.CreateTokens(player.PlayerId, definition, 1, isTapped: true, created)) yield return request;
             if (c.State.Combat == null || c.State.ActivePlayerId != player.PlayerId) yield break;
             foreach (var id in created)
             {

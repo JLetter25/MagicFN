@@ -72,11 +72,14 @@ namespace Commander.Core.Cards
         {
             new StaticRule(@"(?<what>[^""]*?spells) (?<who>you|your opponents) cast that target (?<target>[^"".]+?) cost \{(?<n>\d+)\} (?<how>less|more) to cast", (p, m) =>
             {
-                var (spells, wanted) = (p.ParseNoun(m.Groups["what"].Value), p.ParseTargetOfCost(m.Groups["target"].Value));
-                if (spells == null || !spells.IsSpell || wanted == null) return null;
+                var you = Regex.Match(m.Groups["target"].Value, "^you(?: or (?<more>.+))?$", Options);
+                var isOnlyYou = you.Success && !you.Groups["more"].Success;
+                var spells = p.ParseNoun(m.Groups["what"].Value);
+                var wanted = isOnlyYou ? null : p.ParseTargetOfCost(you.Success ? you.Groups["more"].Value : m.Groups["target"].Value);
+                if (spells == null || !spells.IsSpell || (wanted == null && !isOnlyYou)) return null;
                 var (cost, isLess) = (ManaCost.Parse($"{{{m.Groups["n"].Value}}}"), m.Groups["how"].Value.Equals("less", StringComparison.OrdinalIgnoreCase));
                 var caster = m.Groups["who"].Value.Equals("you", StringComparison.OrdinalIgnoreCase) ? Side.You : Side.Opponent;
-                return new[] { new StaticAbility(m.Value) { CostChange = new CostChange(spells.Filter, caster, isLess ? cost : null, isLess ? null : cost) { IfTarget = wanted } } };
+                return new[] { new StaticAbility(m.Value) { CostChange = new CostChange(spells.Filter, caster, isLess ? cost : null, isLess ? null : cost) { IfTarget = wanted, IfTargetsYou = you.Success } } };
             }),
             new StaticRule(@"(?:(?<equip>equip) |(?<of>activated )?)abilities (?:(?<who>you|your opponents) activate|of (?<cards>[^"".]+?)) that target (?<target>[^"".]+?) cost \{(?<n>\d+)\} (?<how>less|more) to activate", (p, m) =>
             {

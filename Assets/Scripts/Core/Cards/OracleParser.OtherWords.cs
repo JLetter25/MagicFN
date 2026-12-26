@@ -327,7 +327,7 @@ namespace Commander.Core.Cards
             match = UntilNextTurn.Match(text);
             if (match.Success && ParseUntilWhenever(Regex.Replace(match.Groups["rest"].Value, "^when(?:ever)? ", "", Options), text) is SetUpTrigger later)
             {
-                (later.IsOnlyThisTurn, later.IsUntilYourNextTurn) = (false, true);
+                later.Lasts = Duration.UntilYourNextTurn;
                 return later;
             }
             match = CastsLater.Match(text);

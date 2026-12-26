@@ -121,7 +121,7 @@ namespace Commander.Core.Cards
                 if (!parts.Success) return false;
                 _scope = new Scope();
                 var effect = ParseEffect(parts.Groups["text"].Value);
-                if (effect == null || _scope.UsesX) return false;
+                if (effect == null || (_scope.UsesX && _scope.X == null)) return false;
                 modes.Add(new Mode(option, effect, _scope.Targets.ToArray()) { Worth = parts.Groups["worth"].Value.Length / "{P}".Length });
             }
             var worth = ParseWord(match.Groups["n"].Value.ToLowerInvariant());

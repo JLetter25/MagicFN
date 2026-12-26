@@ -23,7 +23,7 @@ namespace Commander.Core.State
         public bool IsAnyTime { get; set; }
 
         /// <summary>For "you may spend mana as though it were mana of any color to cast it".</summary>
-        public bool SpendsAnyMana { get; set; }
+        public ManaUse Spends { get; set; }
 
         /// <summary>For "If that spell would be put into a graveyard, exile it instead."</summary>
         public bool ExilesAfterwards { get; set; }

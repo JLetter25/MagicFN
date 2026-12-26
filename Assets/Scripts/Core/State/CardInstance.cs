@@ -172,7 +172,7 @@ namespace Commander.Core.State
             _state.PlayPermissions.Any(p => p.PlayerId == playerId && p.CardId == InstanceId && p.ZoneChanges == ZoneChangeCount);
 
         /// <summary>Whether it is a face-down spell or permanent (708), which only its controller may look at.</summary>
-        public bool IsFaceDown => CurrentFaceIndex == SpecialFace.FaceDown || CurrentFaceIndex == SpecialFace.FaceDownWithWard || CurrentFaceIndex == SpecialFace.FaceDownForest;
+        public bool IsFaceDown => SpecialFace.IsDown(CurrentFaceIndex);
 
         /// <summary>Whether it was cast for its bestow cost and is still an Aura.</summary>
         internal bool IsBestowed => CurrentFaceIndex == SpecialFace.Alternate && CopiedFace == null && GetFace(0).Behavior.Alternate?.Name == AlternateFace.Bestow;
@@ -554,8 +554,19 @@ namespace Commander.Core.State
         }
 
         /// <summary>For "as this enters, choose a player".</summary>
-        public int? ChosenPlayerId { get => _chosenPlayerId; internal set => Change(ref _chosenPlayerId, value); }
-        private int? _chosenPlayerId;
+        public int? ChosenPlayerId => ChosenPlayerIds.Count > 0 ? ChosenPlayerIds[0] : (int?)null;
+
+        /// <summary>The same for "choose two players".</summary>
+        internal IReadOnlyList<int> ChosenPlayerIds { get => _chosenPlayerIds; set => Change(ref _chosenPlayerIds, value); }
+        private IReadOnlyList<int> _chosenPlayerIds = Array.Empty<int>();
+
+        /// <summary>For "choose two abilities from among first strike, vigilance, and lifelink".</summary>
+        internal IReadOnlyList<string> ChosenKeywords { get => _chosenKeywords; set => Change(ref _chosenKeywords, value); }
+        private IReadOnlyList<string> _chosenKeywords = Array.Empty<string>();
+
+        /// <summary>For "choose a creature card name and a creature type": the name. The type is <see cref="ChosenType"/>.</summary>
+        internal string ChosenName { get => _chosenName; set => Change(ref _chosenName, value); }
+        private string _chosenName;
 
         // Soulbond. Both creatures know each other, so a pair ends when one of them leaves or finds another.
         private int? _pairedWithId;
@@ -629,7 +640,9 @@ namespace Commander.Core.State
             CopiedFace = null;
             _textBox = null;
             ChosenType = null;
-            ChosenPlayerId = null;
+            ChosenPlayerIds = Array.Empty<int>();
+            ChosenKeywords = Array.Empty<string>();
+            ChosenName = null;
             NotedNumber = 0;
             NotedCard = null;
             _pairedWithId = null;

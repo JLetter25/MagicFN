@@ -189,7 +189,7 @@ namespace Commander.Core.Effects
         {
             foreach (var card in cards.Find(c).ToList())
             {
-                c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, SpendsAnyMana = true, Duration = Duration.EndOfTurn });
+                c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, Spends = ManaUse.AnyColor, Duration = Duration.EndOfTurn });
                 var changes = card.ZoneChangeCount;
                 var when = new TriggerCondition(TriggerType.CastSpell) { Player = Side.You, Fits = (happened, _) => happened.Card == card && card.ZoneChangeCount == changes + 1 };
                 foreach (var _ in new SetUpTrigger("When you cast a spell this way, its owner loses life equal to its mana value.", when, new Act(x => x.Game.ChangeLife(card.OwnerId, -x.Remember(card).ManaValue))) { IsOnlyThisTurn = true }.Run(c)) { }
@@ -464,7 +464,9 @@ namespace Commander.Core.Effects
             c.Game.MoveCard(dead.InstanceId, ZoneType.Exile);
             if (dead.Zone != ZoneType.Exile) yield break;
             var changes = dead.ZoneChangeCount;
-            var bats = c.Game.CreateTokens(c.ControllerId, token, 1, false).Select(c.State.GetCard).ToList();
+            var created = new List<int>();
+            foreach (var request in c.CreateTokens(c.ControllerId, token, 1, created: created)) yield return request;
+            var bats = created.Select(c.State.GetCard).ToList();
             const string text = "When this token deals combat damage to a player, sacrifice it and return the exiled card to the battlefield tapped.";
             var back = new Script(Return);
             var ability = new CardBehavior();
@@ -525,9 +527,8 @@ namespace Commander.Core.Effects
             yield return ask;
             if (ask.Value == 0) foreach (var request in c.Game.PutOntoBattlefield(c.Source.InstanceId, c.ControllerId, false)) yield return request;
             if (ask.Value != 1) yield break;
-            foreach (var request in c.Game.PutFaceDown(c.Source.InstanceId, c.ControllerId, false)) yield return request;
-            // It was not manifested, so only its megamorph cost turns it up.
-            c.Source.IsManifested = false;
+            // It is not manifested, so only its megamorph cost turns it up.
+            foreach (var request in c.Game.PutFaceDownAs(c.Source.InstanceId, c.ControllerId, SpecialFace.FaceDown)) yield return request;
         }
 
         /// <summary>For Shirei, Shizo's Caretaker.</summary>

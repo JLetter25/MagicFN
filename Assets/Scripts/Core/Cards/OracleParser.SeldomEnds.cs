@@ -424,7 +424,7 @@ namespace Commander.Core.Cards
         /// "Whenever you cast a spell this turn, put a +1/+1 counter on target creature you control." The event may have commas of its own,
         /// so every one of them could be where it ends. Targets are chosen each time that it triggers.
         /// </summary>
-        private Effect ParseWheneverThisTurn(string text, string original)
+        private Effect ParseWheneverThisTurn(string text, string original, Duration lasts = Duration.EndOfTurn)
         {
             var isUntil = original.StartsWith("Until", StringComparison.OrdinalIgnoreCase);
             for (var comma = text.IndexOf(", ", StringComparison.Ordinal); comma > 0; comma = text.IndexOf(", ", comma + 1, StringComparison.Ordinal))
@@ -438,7 +438,7 @@ namespace Commander.Core.Cards
                 var effect = events == null || events.Count != 1 ? null : ParseEffect(Wording.Capitalize(text.Substring(comma + 2)));
                 var (isUsable, targets) = (effect != null && !(_scope.UsesX && _scope.X == null), _scope.Targets.ToArray());
                 _scope = outer;
-                if (isUsable) return new SetUpTrigger(original, events[0], effect) { IsRepeated = true, IsOnlyThisTurn = true, KeepsNewEvent = true, Targets = targets };
+                if (isUsable) return new SetUpTrigger(original, events[0], effect) { IsRepeated = true, Lasts = lasts, KeepsNewEvent = true, Targets = targets };
             }
             return null;
         }

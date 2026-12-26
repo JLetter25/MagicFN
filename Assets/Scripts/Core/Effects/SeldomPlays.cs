@@ -266,13 +266,15 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Oversimplify.</summary>
-        public static void CreateGrown(EffectContext c, CardDefinition token)
+        public static IEnumerable<ChoiceRequest> CreateGrown(EffectContext c, CardDefinition token)
         {
             var exiled = c.MovedCards.Where(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile && m.Card.Looks.HasType("Creature")).Select(m => m.Card).ToList();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
                 var power = Math.Max(0, exiled.Where(o => o.ControllerId == player.PlayerId).Sum(o => o.Power));
-                foreach (var id in c.Game.CreateTokens(player.PlayerId, token, 1, false).ToList()) if (power > 0) c.Game.AddCounters(id, CounterType.PlusOnePlusOne, power);
+                var created = new List<int>();
+                foreach (var request in c.CreateTokens(player.PlayerId, token, 1, created: created)) yield return request;
+                foreach (var id in created) if (power > 0) c.Game.AddCounters(id, CounterType.PlusOnePlusOne, power);
             }
         }
 

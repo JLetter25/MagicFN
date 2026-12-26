@@ -150,7 +150,7 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Create a Monster Role token attached to it."</summary>
-    internal sealed class CreateRole : SimpleEffect
+    internal sealed class CreateRole : Effect
     {
         private readonly CardDefinition _role;
         private readonly CardSet _host;
@@ -161,11 +161,13 @@ namespace Commander.Core.Effects
             _host = host;
         }
 
-        protected override void Apply(EffectContext context)
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             foreach (var host in _host.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList())
             {
-                foreach (var id in context.Game.CreateTokens(context.ControllerId, _role, 1, false)) context.Game.Attach(id, host.InstanceId);
+                var created = new List<int>();
+                foreach (var request in context.CreateTokens(context.ControllerId, _role, 1, created: created)) yield return request;
+                foreach (var id in created) context.Game.Attach(id, host.InstanceId);
             }
         }
     }

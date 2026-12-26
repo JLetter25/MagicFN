@@ -14,7 +14,7 @@ namespace Commander.Core.Effects
         {
             var n = count.Evaluate(c);
             List<CardInstance> FindJaces() => c.Controller.Battlefield.Where(o => o.IsToken && o.IsPlaneswalker && o.Effective.HasType("Jace")).ToList();
-            if (FindJaces().Count == 0) c.Game.CreateTokens(c.ControllerId, Tokens.Jace, 1, false);
+            if (FindJaces().Count == 0) foreach (var request in c.CreateTokens(c.ControllerId, Tokens.Jace, 1)) yield return request;
             var options = FindJaces();
             if (options.Count == 0) yield break;
             var jace = options[0];

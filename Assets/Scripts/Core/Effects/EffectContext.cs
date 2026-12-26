@@ -32,6 +32,7 @@ namespace Commander.Core.Effects
             Looks = card.Effective;
             Face = card.FaceToCopy;
             ChosenType = card.ChosenType;
+            ChosenPlayerIds = card.ChosenPlayerIds;
             NotedNumber = card.NotedNumber;
             NotedCard = card.NotedCard;
             Attacks = card.AttackTarget;
@@ -70,6 +71,7 @@ namespace Commander.Core.Effects
         /// <summary>What a copy of it looks like.</summary>
         internal CardCharacteristics Face { get; }
         internal string ChosenType { get; }
+        internal IReadOnlyList<int> ChosenPlayerIds { get; }
 
         /// <summary>For ninjutsu: whom it was attacking, or None.</summary>
         internal GameTarget Attacks { get; }
@@ -182,6 +184,10 @@ namespace Commander.Core.Effects
         /// <summary>Null outside a resolution.</summary>
         public IGameEffects Game { get; }
 
+        /// <summary>Creates tokens of one kind. The player may be asked whether other ones take their place.</summary>
+        internal IEnumerable<ChoiceRequest> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped = false, List<int> created = null) =>
+            Game.CreateTokens(playerId, new[] { new TokenKind(token, count, isTapped) }, created ?? new List<int>());
+
         /// <summary>The card that the spell or ability comes from.</summary>
         public CardInstance Source { get; }
         public int ControllerId { get; }
@@ -228,6 +234,12 @@ namespace Commander.Core.Effects
 
         /// <summary>For "choose an opponent": who that is.</summary>
         internal int? ChosenPlayerId { get; set; }
+
+        /// <summary>For what is chosen as a permanent enters: what has to be written down on it once it is there.</summary>
+        internal List<Action<CardInstance>> OnEntering { get; } = new List<Action<CardInstance>>();
+
+        /// <summary>For the same: what enters together with it, and so is not there yet.</summary>
+        internal IReadOnlyList<CardInstance> EntersWith { get; set; } = Array.Empty<CardInstance>();
 
         /// <summary>X while the spell or ability is still being cast or used.</summary>
         internal int AnnouncedX { get; set; }

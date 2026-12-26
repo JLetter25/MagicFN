@@ -468,14 +468,14 @@ namespace Commander.Core.Engine
                 WriteLog($"{player.Name} chooses {chosenType} for {face.Name}.");
             }
 
-            int? chosenPlayerId = null;
+            var chosenPlayerIds = Array.Empty<int>();
             if (hasOwnRules && face.Behavior.ChoosesPlayer is Side among)
             {
                 var ask = new ChoiceRequest(ChoiceType.Target, controllerId, $"{face.Name}: choose {(among == Side.Opponent ? "an opponent" : "a player")}.",
                     State.LivingPlayers.Where(p => among != Side.Opponent || p.PlayerId != controllerId).OrderBy(p => p.PlayerId == controllerId ? 1 : 0).Select(p => CreateTargetOption(GameTarget.Player(p.PlayerId))), card.InstanceId);
                 yield return ask;
-                chosenPlayerId = ask.Answer.Target.PlayerId;
-                WriteLog($"{player.Name} chooses {State.GetPlayer(chosenPlayerId.Value).Name} for {face.Name}.");
+                chosenPlayerIds = new[] { ask.Answer.Target.PlayerId.Value };
+                WriteLog($"{player.Name} chooses {State.GetPlayer(chosenPlayerIds[0]).Name} for {face.Name}.");
             }
 
             var notedNumber = 0;
@@ -539,8 +539,10 @@ namespace Commander.Core.Engine
             }
 
             var rule = hasOwnRules ? face.Behavior.Enters : null;
-            var enterContext = spell == null ? new EffectContext(State, card, controllerId) : new EffectContext(this, spell, spell.LegalTargets);
+            var enterContext = spell != null ? new EffectContext(this, spell, spell.LegalTargets) : rule?.First != null || rule?.MayTapFor != null ? ContextOf(card, controllerId) : new EffectContext(State, card, controllerId);
             enterContext.ChosenType = chosenType;
+            if (entered != null) enterContext.EntersWith = entered;
+            foreach (var request in rule?.First?.Run(enterContext) ?? Enumerable.Empty<ChoiceRequest>()) yield return request;
             isTapped |= spell?.ManaGifts.Any(g => g.EntersTapped) == true;
             var isTappedAnyway = isTapped;
             if (!isTapped && rule?.IsTapped == true && rule.UntappedIf?.IsMet(enterContext) != true)
@@ -570,6 +572,16 @@ namespace Commander.Core.Engine
                         WriteLog($"{player.Name} reveals {State.GetCard(ask.CardId.Value).Name}.");
                         isTapped = false;
                     }
+                }
+            }
+            if (rule?.MayTapFor != null)
+            {
+                var ask = ChoiceRequest.YesOrNo(controllerId, $"{face.Name}: let it enter tapped?", card.InstanceId, $"Let it enter tapped: {rule.MayTapForText}", isTapped ? "Enter without that" : "Let it enter untapped");
+                yield return ask;
+                if (ask.IsYes)
+                {
+                    isTapped = true;
+                    foreach (var request in rule.MayTapFor.Run(enterContext)) yield return request;
                 }
             }
             var counters = rule?.CounterCount?.Evaluate(enterContext) ?? 0;
@@ -602,7 +614,8 @@ namespace Commander.Core.Engine
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
             if (!card.IsToken) ((IGameEffects)this).AsItEnters?.Invoke(card);
             card.ChosenType = chosenType;
-            card.ChosenPlayerId = chosenPlayerId;
+            card.ChosenPlayerIds = chosenPlayerIds;
+            foreach (var writeDown in enterContext.OnEntering) writeDown(card);
             (card.NotedNumber, card.NotedCard) = (notedNumber, notedCard);
             if (copiesOnlyThisTurn) State.TemporaryCopies.Add((card, card.ZoneChangeCount, null));
             if (whenCopied is var (then, copiedId))
@@ -773,87 +786,6 @@ namespace Commander.Core.Engine
             var player = State.GetPlayer(card.ControllerId);
             if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
             Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
-        }
-
-        private IReadOnlyList<CardInstance> CreateTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
-        {
-            if (player.HasLost || count <= 0) return Array.Empty<CardInstance>();
-            // First other tokens join in or take the place of these, and then the numbers go up, which is the best order for the player.
-            var replacements = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
-            var kinds = new List<(CardDefinition Token, int Count)> { (definition, count) };
-            foreach (var each in replacements.Where(r => r.OneOfEach != null))
-            {
-                kinds = kinds.SelectMany(k => each.OneOfEach.Contains(k.Token.Name) ? each.OneOfEach.Select(name => (Tokens.FindArtifact(name), k.Count)) : new[] { k }).ToList();
-            }
-            foreach (var instead in replacements.Where(r => r.InsteadToken != null)) kinds = kinds.Select(k => (instead.OnlyTokenName == null ? k.Token.TypeLine.Contains("Creature") : k.Token.Name == instead.OnlyTokenName) ? (instead.InsteadToken, k.Count) : k).ToList();
-            foreach (var more in replacements.Where(r => r.ExtraToken != null && (r.OnlyWithTokensOf == null || definition.TypeLine.Contains(r.OnlyWithTokensOf))).ToList()) kinds.Add((more.ExtraToken, more.IsExtraForEach ? count : 1));
-            return kinds.GroupBy(k => k.Token.Name).SelectMany(g => CreateSameTokens(player, g.First().Token, g.Sum(k => k.Count), isTapped)).ToList();
-        }
-
-        private IReadOnlyList<CardInstance> CreateSameTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
-        {
-            count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count, token: definition);
-            LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
-
-            // The only thing about a definition that is ever filled in later. It says nothing about the rules.
-            if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
-
-            var tokens = new List<CardInstance>();
-            for (var i = 0; i < count; i++)
-            {
-                var token = CreateCard(player.PlayerId, definition, ZoneType.Battlefield, isToken: true);
-                token.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
-                Raise(new TokenCreated(token.InstanceId, player.PlayerId));
-                AddCountersForEntering(token, tokens);
-                tokens.Add(token);
-            }
-            if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");
-            foreach (var token in tokens) AnnounceEntering(token, tokens);
-            foreach (var token in tokens) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = tokens });
-            return tokens;
-        }
-
-        private IEnumerable<ChoiceRequest> CreateTokenCopies(PlayerState player, IReadOnlyList<CardSnapshot> originals, int each, bool isTapped, CopyChanges changes, List<int> created)
-        {
-            if (player.HasLost) yield break;
-            var entered = new List<CardInstance>();
-            var others = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
-            var instead = others.LastOrDefault(r => r.InsteadToken != null)?.InsteadToken;
-            var joining = new List<(CardDefinition Token, int Count)>();
-            foreach (var original in originals)
-            {
-                var typeLine = original.Face.With(changes).TypeLine;
-                foreach (var name in others.Where(r => r.OneOfEach?.Contains(original.Name) == true).SelectMany(r => r.OneOfEach).Where(n => n != original.Name).Distinct()) joining.Add((Tokens.FindArtifact(name), each));
-                foreach (var more in others.Where(r => r.ExtraToken != null && (r.OnlyWithTokensOf == null || typeLine.Contains(r.OnlyWithTokensOf)))) joining.Add((more.ExtraToken, more.IsExtraForEach ? each : 1));
-                if (instead != null && typeLine.Contains("Creature"))
-                {
-                    joining.Add((instead, each));
-                    continue;
-                }
-
-                // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
-                var definition = State.GetCard(original.CardId).Definition;
-                var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, each, token: definition);
-                LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
-                var face = original.Face.With(changes);
-                var faceIndex = Enumerable.Range(0, Math.Max(1, definition.CardFaces.Length)).Where(i => CardCharacteristics.Of(definition, i) == face)
-                    .Select(i => (int?)i).FirstOrDefault();
-
-                if (count > 0) WriteLog($"{player.Name} creates {count} token{(count == 1 ? "" : "s")} copying {original.Name}.");
-                for (var i = 0; i < count; i++)
-                {
-                    var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
-                    State.AddCard(token);
-                    foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered)) yield return request;
-                    // An Aura with nothing to enchant is not created at all.
-                    if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
-                }
-            }
-            // All of them enter at the same moment, for "whenever one or more tokens enter".
-            created.AddRange(entered.Select(c => c.InstanceId));
-            foreach (var token in entered) AnnounceEntering(token, entered);
-            foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = entered });
-            foreach (var kind in joining.GroupBy(j => j.Token.Name)) created.AddRange(CreateSameTokens(player, kind.First().Token, kind.Sum(j => j.Count), isTapped).Select(c => c.InstanceId));
         }
 
         /// <summary>

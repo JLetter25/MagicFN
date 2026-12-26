@@ -486,10 +486,11 @@ namespace Commander.Core.Engine
                 {
                     var cards = a.GetCostOptions(cost, kind.Kind).ToList();
                     if (cards.Count == 0) yield break;
-                    var options = cards.Select(c => new ChoiceOption($"{kind.Verb} {c.Name}", c.InstanceId)).ToList();
+                    var isBuried = kind.Kind == CostKind.FromExile;
+                    var options = cards.Select(c => new ChoiceOption(isBuried ? $"Put {c.Name} into its owner's graveyard" : $"{kind.Verb} {c.Name}", c.InstanceId)).ToList();
                     if (canCancel) options.Add(CreateCancel());
                     var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId,
-                        $"{a.Card.Name}: choose what to {kind.Verb.ToLowerInvariant()} as a cost.", options, a.Card.InstanceId);
+                        $"{a.Card.Name}: choose {(isBuried ? "an exiled card to put into its owner's graveyard" : "what to " + kind.Verb.ToLowerInvariant())} as a cost.", options, a.Card.InstanceId);
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break;
                     a.CostCards.Add((kind.Kind, ask.CardId.Value));
@@ -693,6 +694,12 @@ namespace Commander.Core.Engine
             {
                 WriteLog($"{a.Player.Name} exiles {string.Join(", ", exiled.Select(c => c.Name))}.");
                 MoveTogether(exiled, ZoneType.Exile);
+            }
+            var buried = CardsFor(CostKind.FromExile);
+            if (buried.Count > 0)
+            {
+                WriteLog($"{a.Player.Name} puts {string.Join(", ", buried.Select(c => c.Name))} from exile into {(buried.Count == 1 ? "its owner's graveyard" : "their owners' graveyards")}.");
+                MoveTogether(buried, ZoneType.Graveyard);
             }
             foreach (var card in CardsFor(CostKind.Reveal)) WriteLog($"{a.Player.Name} {(card.Zone == ZoneType.Hand ? "reveals" : "beholds")} {card.Name}.");
             var returned = CardsFor(CostKind.ReturnToHand);

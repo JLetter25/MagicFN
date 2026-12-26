@@ -96,8 +96,7 @@ namespace Commander.Core.Cards
         private CardSet ParseSeldomCards(string text)
         {
             var match = GiverByName.Match(text);
-            if (!match.Success) return null;
-            return ParseGiver(match.Groups["name"].Value);
+            return match.Success ? ParseGiver(match.Groups["name"].Value) : null;
         }
 
         private static CardSet ParseGiver(string name) => new CardSet(name, c => FindGiver(name, c) is CardInstance giver ? new[] { giver } : Array.Empty<CardInstance>());

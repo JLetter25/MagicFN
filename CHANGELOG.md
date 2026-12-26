@@ -20,6 +20,12 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Mechanics that single cards need,** for cards among the 3,501st to 7,000th most played, each with tests from its official text and rulings:
+  - Tokens that you may turn into other tokens: Jinnie Fay, Esix, Moonlit Meditation, Mirrormind Crown, Draconic Visitor. All tokens of one instruction are created together.
+  - Daybreak Coronet, Unable to Scream, Abstruse Appropriation, Monastery Siege, Pyre of Heroes, Shelob, Sorceress's Schemes, Season of Loss, Season of the Bold, Magus
+    Sisters, Terra, Magical Adept, Cybership and Gilgamesh work completely.
+  - "Mana of any type" pays for colorless symbols, and "mana of any color" does not. Chromatic Orrery and its like also count for abilities and other payments.
+  - What a spell costs more or less for its targets only counts players and what is on the battlefield (Killian).
 - **155 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,927, and of the first
   10,500 it is 10,304. Among them are Slicer, Urabrask, Lolth, Kaya, Kellan, Gollum, Feather, Superior Spider-Man, Mr. House, Knowledge Pool, Possibility Storm, Telepathy,
   Master Warcraft, Thaumatic Compass, Rogue Class, The Kami War, and more planeswalkers. Each one has a test from its official text and rulings.

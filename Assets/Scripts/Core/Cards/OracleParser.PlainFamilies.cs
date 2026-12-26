@@ -108,7 +108,7 @@ namespace Commander.Core.Cards
             new Rule(@"You may cast (?<what>target [^.]*?cards?(?: with [^.]*?)? from (?:your|that player's|a|an opponent's) graveyard), and mana of any type can be spent to cast that spell\.(?<exile> If that (?:spell|card) would be put into (?:your|a) graveyard(?: this turn)?, exile it instead\.)?(?<rest>.*)", (p, m) =>
             {
                 var cards = p.ParseCards(m.Groups["what"].Value);
-                return cards == null ? null : p.Then(m, new CastNow(cards) { IsFree = false, SpendsAnyMana = true, ExilesAfterwards = m.Groups["exile"].Success });
+                return cards == null ? null : p.Then(m, new CastNow(cards) { IsFree = false, Spends = ManaUse.AnyType, ExilesAfterwards = m.Groups["exile"].Success });
             })
         };
 

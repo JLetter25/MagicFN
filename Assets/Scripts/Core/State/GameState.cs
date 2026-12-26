@@ -112,17 +112,24 @@ namespace Commander.Core.State
         public IEnumerable<PlayerState> LivingPlayers => Players.Where(p => !p.HasLost);
         public IEnumerable<CardInstance> Battlefield => Players.SelectMany(p => p.Battlefield);
 
-        /// <summary>The name that an Aura gives to the creature it is attached to, or null. Asked very often, so it makes no lists.</summary>
+        /// <summary>The name that an Aura, an Equipment or an earlier effect gives to a permanent, or null. Asked very often, so it makes no lists.</summary>
         internal string FindNewName(CardInstance card)
         {
+            var (found, when) = ((string)null, -1);
             foreach (var player in Players)
             {
                 foreach (var aura in player.Battlefield)
                 {
-                    if (aura.AttachedToId == card.InstanceId && aura.Face.Behavior.NewNameOfHost is string name) return name;
+                    if (aura.AttachedToId != card.InstanceId || aura.Timestamp <= when) continue;
+                    var behavior = aura.Face.Behavior;
+                    if ((behavior.NewNameOfHost ?? (behavior.NamesHostAsChosen ? aura.ChosenName : null)) is string name) (found, when) = (name, aura.Timestamp);
                 }
             }
-            return null;
+            foreach (var effect in MutableContinuousEffects)
+            {
+                if (effect.Change.Name != null && effect.Timestamp > when && effect.Affects(card)) (found, when) = (effect.Change.Name, effect.Timestamp);
+            }
+            return found;
         }
 
         // The rest is the engine's place in the rules between two decisions.
@@ -132,6 +139,9 @@ namespace Commander.Core.State
         internal int NextPriorityPlayerId { get; set; }
         internal bool CleanupNeedsPriority { get; set; }
         internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
+
+        /// <summary>What has to be done because something has just happened to a permanent. See <see cref="Cards.CardBehavior.AsHappens"/>.</summary>
+        internal Queue<(CardInstance Card, int ZoneChanges, Effects.Effect Does)> AsItHappened { get; } = new Queue<(CardInstance, int, Effects.Effect)>();
 
         /// <summary>Cards with miracle that have just been drawn. Their owner decides at once whether to reveal them.</summary>
         internal List<(CardInstance Card, int ZoneChangeCount, Cards.TriggeredAbility Miracle)> Miracles { get; } = new List<(CardInstance, int, Cards.TriggeredAbility)>();

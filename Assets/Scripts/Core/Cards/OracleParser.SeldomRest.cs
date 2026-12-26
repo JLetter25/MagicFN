@@ -28,7 +28,6 @@ namespace Commander.Core.Cards
             (@"^As long as another player controls enchanted creature, it can't attack or block\. Otherwise, ~ has umbra armor\.$",
                 "As long as an opponent controls enchanted creature, enchanted creature can't attack or block.\nAs long as you control enchanted creature, ~ has umbra armor."),
             (@"\bIf at least one ([A-Z][a-z]+) card is milled this way, ", "If a $1 card was milled this way, "),
-            (@"\bfrom among cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells\.", "from among cards exiled with ~, and mana of any type can be spent to cast them."),
             (@"\bfor each ([A-Z][a-z]+), ([A-Z][a-z]+), and/or ([A-Z][a-z]+) you control\b", "for each permanent that's one of $1/$2/$3 you control"),
             (@"^At the beginning of your end step, (.+)\. Do this only (once) each turn\.$", "At the beginning of your end step, $1."),
             (@"\bshuffles? him into (?:their|his) library\b", "shuffles ~ into their library"),
@@ -159,8 +158,8 @@ namespace Commander.Core.Cards
                 p.ParsePileCards(m.Groups["what"].Value + " card") is CardFilter filter ? new Script(c => SeldomRest.ExileFromEachGraveyard(c, filter)) : null),
             new Rule(@"you may cast up to (?<n>[a-z]+) spells from among face-up cards your opponents own from exile without paying their mana costs", (p, m) =>
                 ParseWord(m.Groups["n"].Value.ToLowerInvariant()) is int n && n > 0 ? new Script(c => SeldomRest.CastTheirExiled(c, n)) : null),
-            new Rule(@"(?:until end of turn, )?you may cast spells from among cards exiled with ~, and mana of any type can be spent to cast them(?: until end of turn)?", (p, m) =>
-                new AllowPlaying(CardSet.ExiledWithSource, Duration.EndOfTurn) { OnlySpells = true, SpendsAnyMana = true }),
+            new Rule(@"(?:until end of turn, )?you may cast spells from among cards exiled with ~, and (?:mana of any type can be spent to cast them|you may spend mana as though it were mana of any (?:color|type) to cast (?:those spells|that spell))(?: until end of turn)?", (p, m) =>
+                new AllowPlaying(CardSet.ExiledWithSource, Duration.EndOfTurn) { OnlySpells = true, Spends = FindManaUse(m.Value) }),
             new Rule(@"return ~ and the exiled card to their owner's hand", (p, m) =>
                 new Act(c => c.Game.MoveCards(CardSet.Source.Find(c).Concat(CardSet.ExiledWithSource.Find(c)).Select(o => o.InstanceId).ToList(), ZoneType.Hand))),
             new Rule(@"search your library for a card named (?<name>.+?) or an? (?<what>[A-Za-z ]+? card), reveal it, put it into your hand, then shuffle", (p, m) =>
@@ -220,8 +219,8 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"For each player, search that player's library for a nonland card and exile it, then that player shuffles\. You may cast those cards without paying their mana costs\.", (p, m) =>
                 new Sequence(new Script(SeldomRest.SearchEveryLibrary), new CastNow(CardSet.Selected) { IsAnyNumber = true })),
-            new Rule(@"Put all creature cards exiled with ~ onto the battlefield face down under your control\. They're 2/2 (?<type>[A-Z][a-z]+) artifact creatures\.", (p, m) =>
-                ParseType(m.Groups["type"].Value) is string type ? new Script(c => SeldomRest.ReturnFaceDown(c, type)) : null),
+            new Rule(@"Put all creature cards exiled with ~ onto the battlefield face down under your control\. They're (?<look>2/2 [A-Z][a-z]+ (?:artifact )?creatures)\.", (p, m) => FaceDown.FindFace(m.Groups["look"].Value) is int face
+                ? new Script(c => SeldomLine.EnterAsStrangers(c, CardSet.ExiledWithSource.Find(c).Where(o => o.Zone == ZoneType.Exile && o.Face.IsCreature).ToList(), face, false)) : null),
             new Rule(@"You may put the exiled card onto the battlefield if it's an? (?<what>[a-z]+) card\. If you don't put it onto the battlefield, put it into its owner's hand\.", (p, m) =>
                 ParseType(m.Groups["what"].Value) is string type ? new Script(c => SeldomRest.EnterOrTake(c, type)) : null)
         };
@@ -403,16 +402,16 @@ namespace Commander.Core.Cards
                 var cards = p.ParsePermanents(m.Groups["who"].Value + " creatures");
                 return cards == null ? null : Only(m, new RuleChange(RuleType.AttackTax) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), OnlyToPlayers = !m.Groups["walkers"].Success, Cards = cards });
             }),
-            new StaticRule(@"(?:during your turn, )?you may cast cards exiled with ~ and you may cast them as though they had flash\. (?:Mana of any type can be spent to cast those spells|you may spend mana as though it were mana of any color to cast that spell)", (p, m) => new[]
+            new StaticRule(@"(?:during your turn, )?you may cast cards exiled with ~ and you may cast them as though they had flash\. (?:Mana of any type can be spent to cast those spells|you may spend mana as though it were mana of any (?:color|type) to cast that spell)", (p, m) => new[]
             {
                 new StaticAbility(m.Value)
                 {
                     Condition = m.Value.StartsWith("during", StringComparison.OrdinalIgnoreCase) ? Condition.YourTurn : null,
-                    Rule = new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Exile, OfAnyOwner = true, OnlyExiledWithIt = true, ForSpells = true, IsAnyTime = true, SpendsAnyMana = true }
+                    Rule = new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Exile, OfAnyOwner = true, OnlyExiledWithIt = true, ForSpells = true, IsAnyTime = true, Spends = FindManaUse(m.Value) }
                 }
             }),
-            new StaticRule(@"you may play lands and cast spells from among cards exiled with ~\. (?:Mana of any type can be spent to cast those spells|If you cast a spell this way, you may spend mana as though it were mana of any color to cast it)", (p, m) =>
-                Only(m, new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Exile, OfAnyOwner = true, OnlyExiledWithIt = true, ForSpells = true, ForLands = true, SpendsAnyMana = true })),
+            new StaticRule(@"you may play lands and cast spells from among cards exiled with ~\. (?:Mana of any type can be spent to cast those spells|(?:If you cast a spell this way, )?you may spend mana as though it were mana of any (?:color|type) to cast (?:it|that spell))", (p, m) =>
+                Only(m, new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Exile, OfAnyOwner = true, OnlyExiledWithIt = true, ForSpells = true, ForLands = true, Spends = FindManaUse(m.Value) })),
             new StaticRule(@"once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost", (p, m) => new[]
             {
                 new StaticAbility(m.Value) { Condition = Condition.YourTurn, Rule = new RuleChange(RuleType.PlayFromZone) { Player = Side.You, Zone = ZoneType.Hand, ForSpells = true, PaysLifeInstead = true, IsOncePerTurn = true } }

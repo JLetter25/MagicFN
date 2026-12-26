@@ -197,6 +197,12 @@ namespace Commander.Core.State
             }
         }
 
+        /// <summary>For "Mana abilities of this land cost an additional 1 life to activate."</summary>
+        internal void ChargeLifeForMana(int life)
+        {
+            for (var i = 0; i < _manaOptions.Count; i++) _manaOptions[i] = _manaOptions[i].ForMoreLife(life);
+        }
+
         internal bool HasStatic(StaticAbility ability) => _statics.Contains(ability);
 
         /// <summary>When it got this ability from an effect, or 0 for its own.</summary>

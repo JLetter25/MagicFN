@@ -6,7 +6,7 @@ using Commander.Core.State;
 namespace Commander.Core.Cards
 {
     /// <summary>What a player has to pick cards for.</summary>
-    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal, Unattach }
+    public enum CostKind { Sacrifice, Discard, Exile, ExileFromGraveyard, Tap, ReturnToHand, ExilePermanent, Untap, Blight, Reveal, Unattach, FromExile }
 
     /// <summary>
     /// What a player pays to activate an ability, as an additional or alternative cost, or to answer "unless you
@@ -91,6 +91,10 @@ namespace Commander.Core.Cards
 
         /// <summary>The {Q} symbol.</summary>
         public bool UntapsSource { get; internal set; }
+
+        /// <summary>For "put a creature card exiled with ~ into its owner's graveyard": how many, and which cards in exile.</summary>
+        internal int FromExileCount { get; set; }
+        internal CardFilter FromExile { get; set; }
 
         /// <summary>For "return ~ to its owner's hand".</summary>
         public bool ReturnsSource { get; internal set; }
@@ -197,6 +201,7 @@ namespace Commander.Core.Cards
                 case CostKind.Untap: return UntapCount;
                 case CostKind.Blight: return Blight > 0 || (IsBlightX && x > 0) ? 1 : 0;
                 case CostKind.Reveal: return RevealCount;
+                case CostKind.FromExile: return FromExileCount;
                 default: return ReturnCount;
             }
         }
@@ -232,6 +237,7 @@ namespace Commander.Core.Cards
                 if (PutsSourceOnBottom) parts.Add("put this on the bottom of its owner's library");
                 if (Evidence > 0) parts.Add($"collect evidence {Evidence}");
                 if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X counters" : Wording.Count(TakesCounterCount, (TakesCounterType + " counter").TrimStart()))} from {TakesCountersFrom.Text}");
+                if (FromExileCount > 0) parts.Add($"put {FromExileCount} {FromExile.Text} into the owner's graveyard");
                 if (ReturnsSource) parts.Add("return this to its owner's hand");
                 if (TapPower > 0) parts.Add($"tap creatures with total power {TapPower} or more");
                 if (ReturnCount > 0) parts.Add($"return {ReturnCount} {Return.Text}");

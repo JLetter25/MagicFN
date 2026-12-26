@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
+using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
 
@@ -241,27 +242,31 @@ namespace Commander.Core.Effects
             _who = who;
         }
 
-        /// <summary>For the second kind of token in "create a Food token and a Treasure token".</summary>
+        /// <summary>For more tokens after something else that has created some, which stay among "those tokens".</summary>
         internal bool IsInAddition { get; set; }
 
         public bool IsTapped { get; internal set; }
 
+        /// <summary>The other kinds in "create a Food token and a Treasure token". They are created at the same moment.</summary>
+        internal IReadOnlyList<CreateToken> With { get; set; } = Array.Empty<CreateToken>();
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var token = _token(context);
-            var counts = new List<(int PlayerId, int Count)>();
+            var parts = new[] { this }.Concat(With).ToList();
+            var tokens = parts.Select(p => p._token(context)).ToList();
+            var wanted = new List<(int PlayerId, List<TokenKind> Kinds)>();
             foreach (var player in _who.Find(context))
             {
                 context.CurrentPlayerId = player.PlayerId;
-                counts.Add((player.PlayerId, Math.Max(0, _count.Evaluate(context))));
+                wanted.Add((player.PlayerId, parts.Select((p, i) => new TokenKind(tokens[i], Math.Max(0, p._count.Evaluate(context)), p.IsTapped)).ToList()));
             }
             // Not before that, because "a number of tokens equal to that card's mana value" is about what was selected so far.
             var before = IsInAddition ? context.Selected.Count : 0;
             if (!IsInAddition) context.Selected.Clear();
-            foreach (var (playerId, count) in counts)
+            foreach (var (playerId, kinds) in wanted)
             {
                 context.CurrentPlayerId = playerId;
-                context.Selected.AddRange(context.Game.CreateTokens(playerId, token, count, IsTapped));
+                foreach (var request in context.Game.CreateTokens(playerId, kinds, context.Selected)) yield return request;
             }
             var created = context.Selected.Skip(before).Select(context.State.GetCard).ToList();
             foreach (var card in created) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
@@ -322,6 +327,7 @@ namespace Commander.Core.Effects
             {
                 foreach (var request in context.Game.CreateTokenCopies(player.PlayerId, originals, count, IsTapped, _changes, context.Selected)) yield return request;
             }
+            foreach (var card in context.Selected.Select(context.State.GetCard)) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
         }
     }
 

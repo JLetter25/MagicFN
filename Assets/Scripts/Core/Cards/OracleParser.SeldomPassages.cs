@@ -294,7 +294,7 @@ namespace Commander.Core.Cards
             new Rule(@"Each player creates an? (?<token>.+? creature token) and puts a number of \+1/\+1 counters on it equal to the total power of creatures they controlled that were exiled this way\.", (p, m) =>
             {
                 var token = p.ParseTokenDefinition(m.Groups["token"].Value);
-                return token == null ? null : new Act(c => SeldomPlays.CreateGrown(c, token(null)));
+                return token == null ? null : new Script(c => SeldomPlays.CreateGrown(c, token(null)));
             }),
             new Rule(@"Each player draws cards equal to the amount of damage dealt to ~ this turn by sources they controlled\.", (p, m) => new Script(c => SeldomPlays.DrawForHurting(c))),
             new Rule(@"Each player may exile their hand and draw a number of cards equal to the amount of \{E\} paid this way\. If seven or more \{E\} was paid this way, you may play cards you own exiled this way until the end of your next turn\.", (p, m) => new Script(SeldomPlays.WheelOfPotential)),

@@ -111,18 +111,30 @@ namespace Commander.Core.Engine
         /// <summary>Manifests or cloaks a card: it enters face down, whatever kind of card it is.</summary>
         IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked, bool isTapped = false);
 
-        /// <summary>Puts a card onto the battlefield face down as a Forest land without other types or abilities.</summary>
-        IEnumerable<ChoiceRequest> PutFaceDownAsForest(int cardId, int controllerId);
+        /// <summary>Puts a card onto the battlefield face down as what the effect says that it is, such as a Forest land or a 2/2 Cyberman artifact creature.</summary>
+        /// <param name="cardId">The card.</param>
+        /// <param name="controllerId">Who controls it then.</param>
+        /// <param name="faceIndex">One of <see cref="SpecialFace"/>.</param>
+        /// <param name="isTapped">Whether it enters tapped.</param>
+        IEnumerable<ChoiceRequest> PutFaceDownAs(int cardId, int controllerId, int faceIndex, bool isTapped = false);
 
         /// <summary>Nothing happens to a permanent that is face up already. Instants and sorceries stay face down.</summary>
         void TurnFaceUp(int cardId, int x = 0, bool withCounter = false);
-        void TurnFaceDown(int cardId);
+        void TurnFaceDown(int cardId, int faceIndex = SpecialFace.FaceDown);
 
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);
         void Sacrifice(IReadOnlyList<int> cardIds);
         void CounterSpell(int cardId);
         void CounterStackItem(int stackItemId);
+
+        /// <summary>Creates tokens in a moment when nobody can be asked anything. Effects use the other one, because some cards let the player choose other tokens.</summary>
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
+
+        /// <summary>Creates tokens of one or more kinds at the same moment.</summary>
+        /// <param name="playerId">Who gets them.</param>
+        /// <param name="kinds">What to create.</param>
+        /// <param name="created">Gets the new tokens, which may be others than those.</param>
+        IEnumerable<ChoiceRequest> CreateTokens(int playerId, IReadOnlyList<TokenKind> kinds, List<int> created);
 
         /// <summary>Creates tokens that are copies of permanents. They enter together, but may have to ask something.</summary>
         /// <param name="playerId">Who gets them.</param>

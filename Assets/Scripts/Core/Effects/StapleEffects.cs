@@ -160,7 +160,7 @@ namespace Commander.Core.Effects
             c.Game.MoveCards(found.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             foreach (var card in found.Where(o => o.Zone == ZoneType.Exile))
             {
-                c.Game.AllowPlaying(new PlayPermission { PlayerId = agent.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, SpendsAnyMana = true, Duration = Duration.Permanent });
+                c.Game.AllowPlaying(new PlayPermission { PlayerId = agent.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, Spends = ManaUse.AnyColor, Duration = Duration.Permanent });
                 c.Game.Write($"{agent.Name} takes {card.Name} from the search and may play it.");
             }
             found.Clear();

@@ -825,7 +825,7 @@ namespace Commander.Core.Engine
             {
                 if (cost.TapsSource) SetTapped(a.Card, true);
                 if (cost.UntapsSource) SetTapped(a.Card, false);
-                if (cost.ExertsSource) a.Card.SkipsNextUntap = true;
+                if (cost.ExertsSource) ((IGameEffects)this).Exert(a.Card.InstanceId, a.Player.PlayerId);
                 if (cost.UnattachesSource) ((IGameEffects)this).Unattach(a.Card.InstanceId);
                 if (cost.IsLoyalty) PutCounters(a.Card, CounterType.Loyalty, (cost.IsLoyaltyX ? -a.X : cost.Loyalty.Value) + ActionRules.FindMoreLoyalty(State, a.Player), a.Player.PlayerId);
                 if (cost.RemovesCounterType != null) ChangeCounters(a.Card, cost.RemovesCounterType, cost.RemovesCounterX ? -a.X : -cost.RemovesCounterCount);

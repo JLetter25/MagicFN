@@ -210,8 +210,14 @@ namespace Commander.Core.State
         /// <summary>For unearth and similar: "if it would leave the battlefield, exile it instead".</summary>
         internal bool IsExiledWhenLeaving { get; set; }
 
-        /// <summary>For exert and "doesn't untap during its controller's next untap step".</summary>
+        /// <summary>For "doesn't untap during its controller's next untap step".</summary>
         internal bool SkipsNextUntap { get; set; }
+
+        /// <summary>The players who exerted it. It does not untap during the next untap step of each of them, whoever controls it (701.43a).</summary>
+        internal HashSet<int> ExertedBy { get; } = new HashSet<int>();
+
+        /// <summary>Whether something that happened earlier keeps it from untapping in this untap step.</summary>
+        internal bool IsHeldInUntapStep(int activePlayerId) => SkipsNextUntap || ExertedBy.Contains(activePlayerId);
 
         /// <summary>What it is attacking, or None.</summary>
         internal GameTarget AttackTarget => _state.Combat?.Attackers.FirstOrDefault(a => a.CardId == InstanceId)?.Target ?? GameTarget.None;
@@ -687,6 +693,7 @@ namespace Commander.Core.State
             ArtifactMana = 0;
             Convokers = Array.Empty<(CardInstance, int)>();
             SkipsNextUntap = false;
+            ExertedBy.Clear();
             IsNewThisTurn = false;
             PreparedCopyId = null;
             IsSaddled = false;

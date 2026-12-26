@@ -191,6 +191,9 @@ namespace Commander.Core.Engine
                 case DeclareBlockers block:
                     ExecuteDeclareBlockers(player, block);
                     break;
+                case AssignDamage assign when assign.Parts.Count == 0:
+                    StartProcess(player, DivideDamage(player, assign.CreatureId));
+                    break;
                 case AssignDamage assign:
                     if (State.Combat.Attackers.FirstOrDefault(a => a.CardId == assign.CreatureId) is AttackingCreature attacking) attacking.Assignment = assign.Parts;
                     else State.Combat.BlockerAssignments[assign.CreatureId] = assign.Parts;

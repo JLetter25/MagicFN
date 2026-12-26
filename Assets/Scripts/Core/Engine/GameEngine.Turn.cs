@@ -311,7 +311,7 @@ namespace Commander.Core.Engine
                     CheckDayAndNight();
                     foreach (var card in active.Battlefield.Where(c => active.StayTapped.Any(fits => fits(c)))) card.SkipsNextUntap = true;
                     active.StayTapped.Clear();
-                    var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap).ToList();
+                    var choosable = active.Battlefield.Where(c => c.IsTapped && c.HasKeyword(Keyword.MayStayTapped) && !c.HasKeyword(Keyword.DoesNotUntap) && !c.IsHeldInUntapStep(active.PlayerId)).ToList();
                     var limited = FindUntapLimits(active);
                     choosable.RemoveAll(c => limited.Any(l => l.Cards.Contains(c)));
                     if (choosable.Count > 0 || limited.Count > 0) StartProcess(active, AskWhetherToUntap(active, choosable).Concat(ChooseWhatUntaps(active, limited)));
@@ -319,9 +319,10 @@ namespace Commander.Core.Engine
                     {
                         card.IsNewThisTurn = card.SummoningSickness;
                         card.SummoningSickness = false;
-                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.SkipsNextUntap && !choosable.Contains(card) && !limited.Any(l => l.Cards.Contains(card))) SetTapped(card, false);
+                        if (!card.HasKeyword(Keyword.DoesNotUntap) && !card.IsHeldInUntapStep(active.PlayerId) && !choosable.Contains(card) && !limited.Any(l => l.Cards.Contains(card))) SetTapped(card, false);
                         card.SkipsNextUntap = false;
                     }
+                    foreach (var card in State.Battlefield) card.ExertedBy.Remove(active.PlayerId);
                     foreach (var rule in State.FindRules(RuleType.UntapsInOtherTurns).Where(r => r.ControllerId != active.PlayerId))
                     {
                         foreach (var card in State.Battlefield.Where(c => c.IsTapped && rule.Fits(rule.Ability.Rule.Cards, c)).ToList()) SetTapped(card, false);
@@ -428,7 +429,7 @@ namespace Commander.Core.Engine
 
         /// <summary>For "players can't untap more than one land": the tapped cards that such a limit is about, when there are too many of them.</summary>
         private List<(ActiveStatic Rule, List<CardInstance> Cards)> FindUntapLimits(PlayerState player) => State.FindRules(RuleType.UntapLimit, player)
-            .Select(r => (Rule: r, Cards: player.Battlefield.Where(c => c.IsTapped && !c.HasKeyword(Keyword.DoesNotUntap) && !c.SkipsNextUntap && r.Fits(r.Ability.Rule.Cards, c)).ToList()))
+            .Select(r => (Rule: r, Cards: player.Battlefield.Where(c => c.IsTapped && !c.HasKeyword(Keyword.DoesNotUntap) && !c.IsHeldInUntapStep(player.PlayerId) && r.Fits(r.Ability.Rule.Cards, c)).ToList()))
             .Where(l => l.Cards.Count > l.Rule.Ability.Rule.Number).ToList();
 
         private IEnumerable<ChoiceRequest> ChooseWhatUntaps(PlayerState player, List<(ActiveStatic Rule, List<CardInstance> Cards)> limits)

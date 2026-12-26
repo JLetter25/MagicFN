@@ -58,6 +58,14 @@ namespace Commander.Core.Engine
             if (State.TryGetCard(cardId, out var card) && card.Zone == ZoneType.Battlefield) card.SkipsNextUntap = true;
         }
 
+        void IGameEffects.Exert(int cardId, int playerId)
+        {
+            if (!State.TryGetCard(cardId, out var card) || card.Zone != ZoneType.Battlefield) return;
+            card.ExertedBy.Add(playerId);
+            WriteLog($"{State.GetPlayer(playerId).Name} exerts {card.Name}, so it stays tapped in the next untap step.");
+            Trigger(new TriggerEvent(TriggerType.Exerts) { Card = card, PlayerId = playerId });
+        }
+
         void IGameEffects.SkipNextUntap(int playerId, Func<CardInstance, bool> which) => State.GetPlayer(playerId).StayTapped.Add(which);
 
         void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).NoMaximumHandSizeSince = State.NextId++;

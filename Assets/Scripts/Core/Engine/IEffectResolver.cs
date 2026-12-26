@@ -192,6 +192,9 @@ namespace Commander.Core.Engine
         /// <summary>The permanent stays tapped in its controller's next untap step.</summary>
         void SkipNextUntap(int cardId);
 
+        /// <summary>The permanent does not untap in the next untap step of the player who exerts it (701.43).</summary>
+        void Exert(int cardId, int playerId);
+
         /// <summary>For "creatures target player controls don't untap during that player's next untap step", whichever they are by then.</summary>
         void SkipNextUntap(int playerId, Func<CardInstance, bool> which);
 

@@ -29,6 +29,7 @@ namespace Commander.Core.Cards
             (@"\bsearch your graveyard, hand, and library for\b", "search your graveyard, hand, and/or library for"),
             (@"(?<=\btokens that are copies of [^.,]+), except they have """, ", except it has \""),
             (@"\bthe chosen creature\b(?= from combat| gains| gets| deals| can't)", "that creature"),
+            (@"\bthe creature that attacked\b(?= gains| gets)", "that creature"),
             (@"\breveal (?:it|them) and put a (\w+) counter on ~\.", "reveal it. If you do, put a $1 counter on ~."),
             (@"\bMove all \+1/\+1 counters from\b", "Move all +1/+1 counters from"),
             (@"\bthe number of card in your graveyard\b", "the number of cards in your graveyard"),

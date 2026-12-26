@@ -311,6 +311,38 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"Exert ~": it does not untap during the next untap step of the player who does it (701.43a).</summary>
+    internal sealed class Exert : SimpleEffect
+    {
+        private readonly CardSet _cards;
+        public Exert(CardSet cards) => _cards = cards;
+
+        protected override void Apply(EffectContext context)
+        {
+            foreach (var card in _cards.Find(context).ToList()) context.Game.Exert(card.InstanceId, context.ControllerId);
+        }
+    }
+
+    /// <summary>
+    /// "As this creature attacks, you may tap up to one untapped creature you control that you didn't choose to attack with ... When you do, ..."
+    /// (702.154a). It is reported for "whenever this creature enlists a creature".
+    /// </summary>
+    internal sealed class Enlist : Effect
+    {
+        private readonly Effect _tapping;
+        public Enlist(Effect tapping) => _tapping = tapping;
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var untapped = context.State.GetPlayer(context.ControllerId).Battlefield.Where(c => c.IsCreature && !c.IsTapped).ToList();
+            foreach (var request in _tapping.Run(context)) yield return request;
+            foreach (var card in untapped.Where(c => c.IsTapped))
+            {
+                context.Game.Report(new TriggerEvent(TriggerType.Enlists) { Card = context.Source, PlayerId = context.ControllerId, Source = card, Amount = context.State.CombatsThisTurn });
+            }
+        }
+    }
+
     /// <summary>"You have no maximum hand size for the rest of the game."</summary>
     internal sealed class RemoveMaximumHandSize : SimpleEffect
     {

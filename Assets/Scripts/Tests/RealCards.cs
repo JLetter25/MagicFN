@@ -600,6 +600,10 @@ namespace Commander.Tests
             Card("Aquitect's Will", "{U}", "Kindred Sorcery — Merfolk",
                 "Put a flood counter on target land. That land is an Island in addition to its other types for as long as it has a flood counter on it. If you " +
                 "control a Merfolk, draw a card."),
+            Card("Aradesh, the Founder", "{2}{W}", "Legendary Creature — Human Soldier",
+                "Enlist (As this creature attacks, you may tap a nonattacking creature you control without summoning sickness. When you do, add its power " +
+                "to this creature's until end of turn.)\nWhenever a creature you control attacks, if it enlisted a creature this combat, the creature that " +
+                "attacked gains double strike until end of turn. If that creature's power is 4 or greater, draw a card.", "1", "4"),
             Card("Aragorn, Hornburg Hero", "{1}{R}{G}{W}", "Legendary Creature — Human Soldier",
                 "Attacking creatures you control have first strike and renown 1. (When a creature with renown 1 deals combat damage to a player, if it isn't " +
                 "renowned, put a +1/+1 counter on it and it becomes renowned.)\nWhenever a renowned creature you control deals combat damage to a player, double " +
@@ -1185,6 +1189,9 @@ namespace Commander.Tests
                 "your graveyard for its flashback cost. Then exile it.)"),
             Card("Battlefield Improvisation", "{1}{W}", "Instant",
                 "Target creature gets +2/+2 until end of turn. If that creature is attacking, you may attach any number of Equipment you control to it."),
+            Card("Battlefield Scavenger", "{1}{R}", "Creature — Jackal Rogue",
+                "You may exert this creature as it attacks. (It won't untap during your next untap step.)\nWhenever you exert a creature, you may discard " +
+                "a card. If you do, draw a card.", "2", "2"),
             Card("Battlemage's Bracers", "{2}{R}", "Artifact — Equipment",
                 "Equipped creature has haste.\nWhenever an ability of equipped creature is activated, if it isn't a mana ability, you may pay {1}. If you do, " +
                 "copy that ability. You may choose new targets for the copy.\nEquip {2}"),
@@ -2433,6 +2440,9 @@ namespace Commander.Tests
             Card("Coalition Relic", "{3}", "Artifact",
                 "{T}: Add one mana of any color.\n{T}: Put a charge counter on this artifact.\nAt the beginning of your first main phase, remove all charge " +
                 "counters from this artifact. Add one mana of any color for each charge counter removed this way."),
+            Card("Coalition Skyknight", "{3}{W}", "Creature — Human Knight",
+                "Flying\nEnlist (As this creature attacks, you may tap a nonattacking creature you control without summoning sickness. When you do, add " +
+                "its power to this creature's until end of turn.)", "2", "2"),
             Card("Coalition Victory", "{3}{W}{U}{B}{R}{G}", "Sorcery",
                 "You win the game if you control a land of each basic land type and a creature of each color."),
             Card("Coalstoke Gearhulk", "{1}{B}{B}{R}{R}", "Artifact Creature — Construct",
@@ -5773,6 +5783,10 @@ namespace Commander.Tests
             Card("Guardian Sunmare", "{3}{W}{W}", "Creature — Horse Mount",
                 "Ward {2}\nWhenever this creature attacks while saddled, search your library for a nonland permanent card with mana value 3 or less, put it onto " +
                 "the battlefield, then shuffle.\nSaddle 4", "5", "5"),
+            Card("Guardian of New Benalia", "{1}{W}", "Creature — Human Soldier",
+                "Enlist (As this creature attacks, you may tap a nonattacking creature you control without summoning sickness. When you do, add its power " +
+                "to this creature's until end of turn.)\nWhenever this creature enlists a creature, scry 2.\nDiscard a card: This creature gains " +
+                "indestructible until end of turn. Tap it.", "2", "2"),
             Card("Gudul Lurker", "{U}", "Creature — Salamander",
                 "This creature can't be blocked.\nMegamorph {U} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its " +
                 "megamorph cost and put a +1/+1 counter on it.)", "1", "1"),
@@ -6205,6 +6219,9 @@ namespace Commander.Tests
             Card("Hooded Blightfang", "{2}{B}", "Creature — Snake",
                 "Deathtouch\nWhenever a creature you control with deathtouch attacks, each opponent loses 1 life and you gain 1 life.\nWhenever a creature you " +
                 "control with deathtouch deals damage to a planeswalker, destroy that planeswalker.", "1", "4"),
+            Card("Hooded Brawler", "{2}{G}", "Creature — Snake Warrior",
+                "You may exert this creature as it attacks. When you do, it gets +2/+2 until end of turn. (An exerted creature won't untap during your " +
+                "next untap step.)", "3", "2"),
             Card("Hooded Hydra", "{X}{G}{G}", "Creature — Snake Hydra",
                 "This creature enters with X +1/+1 counters on it.\nWhen this creature dies, create a 1/1 green Snake creature token for each +1/+1 counter on " +
                 "it.\nMorph {3}{G}{G}\nAs this creature is turned face up, put five +1/+1 counters on it.", "0", "0"),
@@ -6326,6 +6343,10 @@ namespace Commander.Tests
                 "monstrous, create X X/X green Hydra creature tokens.", "7", "7"),
             Card("Hydra Omnivore", "{4}{G}{G}", "Creature — Hydra",
                 "Whenever this creature deals combat damage to an opponent, it deals that much damage to each other opponent.", "8", "8"),
+            Card("Hydra Trainer", "{1}{G}", "Creature — Human Warrior",
+                "You may exert this creature as it attacks. When you do, target creature gets +X/+X until end of turn, where X is the number of counters " +
+                "on permanents you control. (An exerted creature won't untap during your next untap step.)\n{2}{G}: Adapt 2. (If this creature has no " +
+                "+1/+1 counters on it, put two +1/+1 counters on it.)", "1", "1"),
             Card("Hydra's Growth", "{2}{G}", "Enchantment — Aura",
                 "Enchant creature\nWhen this Aura enters, put a +1/+1 counter on enchanted creature.\nAt the beginning of your upkeep, double the number of " +
                 "+1/+1 counters on enchanted creature."),
@@ -9461,12 +9482,18 @@ namespace Commander.Tests
             Card("Requiem Monolith", "{2}{B}", "Artifact",
                 "{T}: Until end of turn, target creature gains \"Whenever this creature is dealt damage, you draw that many cards and lose that much life.\" That " +
                 "creature's controller may have this artifact deal 1 damage to it. Activate only as a sorcery."),
+            Card("Resolute Survivors", "{1}{R}{W}", "Creature — Human Warrior",
+                "You may exert this creature as it attacks. (It won't untap during your next untap step.)\nWhenever you exert a creature, this creature " +
+                "deals 1 damage to each opponent and you gain 1 life.", "3", "3"),
             Card("Reverse Engineer", "{3}{U}{U}", "Sorcery",
                 "Improvise (Your artifacts can help cast this spell. Each artifact you tap after you're done activating mana abilities pays for {1}.)\nDraw " +
                 "three cards."),
             Card("Reyhan, Last of the Abzan", "{1}{B}{G}", "Legendary Creature — Human Warrior",
                 "Reyhan enters with three +1/+1 counters on it.\nWhenever a creature you control dies or is put into the command zone, if it had one or more +1/+1 " +
                 "counters on it, you may put that many +1/+1 counters on target creature.\nPartner (You can have two commanders if both have partner.)", "0", "0"),
+            Card("Rhonas's Stalwart", "{1}{G}", "Creature — Human Warrior",
+                "You may exert this creature as it attacks. When you do, it gets +1/+1 until end of turn and can't be blocked by creatures with power 2 or " +
+                "less this turn. (An exerted creature won't untap during your next untap step.)", "2", "2"),
             Card("Ricochet Trap", "{3}{R}", "Instant — Trap",
                 "If an opponent cast a blue spell this turn, you may pay {R} rather than pay this spell's mana cost.\nChange the target of target spell with a " +
                 "single target."),
@@ -9646,6 +9673,10 @@ namespace Commander.Tests
             Card("The Rollercrusher Ride", "{X}{2}{R}", "Legendary Enchantment",
                 "Delirium — If a source you control would deal noncombat damage to a permanent or player while there are four or more card types among cards in " +
                 "your graveyard, it deals double that damage instead.\nWhen The Rollercrusher Ride enters, it deals X damage to each of up to X target creatures."),
+            Card("Themberchaud", "{4}{R}{R}{R}", "Legendary Creature — Dragon",
+                "Trample\nWhen Themberchaud enters, he deals X damage to each other creature without flying and each player, where X is the number of " +
+                "Mountains you control.\nYou may exert Themberchaud as he attacks. When you do, he gains flying until end of turn. (An exerted creature " +
+                "won't untap during your next untap step.)", "5", "5"),
             Card("Thopter Foundry", "{W/B}{U}", "Artifact",
                 "{1}, Sacrifice a nontoken artifact: Create a 1/1 blue Thopter artifact creature token with flying. You gain 1 life."),
             Card("Thought Reflection", "{4}{U}{U}{U}", "Enchantment",
@@ -9719,6 +9750,9 @@ namespace Commander.Tests
             Card("Vizier of Many Faces", "{2}{U}{U}", "Creature — Shapeshifter Cleric",
                 "You may have this creature enter as a copy of any creature on the battlefield, except if this creature was embalmed, the token has no mana cost, " +
                 "it's white, and it's a Zombie in addition to its other types.\nEmbalm {3}{U}{U}", "0", "0"),
+            Card("Vizier of the True", "{3}{W}", "Creature — Human Cleric",
+                "You may exert this creature as it attacks. (It won't untap during your next untap step.)\nWhenever you exert a creature, tap target " +
+                "creature an opponent controls.", "3", "2"),
             Card("Voyager Staff", "{1}", "Artifact",
                 "{2}, Sacrifice this artifact: Exile target creature. Return the exiled card to the battlefield under its owner's control at the beginning of " +
                 "the next end step."),
@@ -15691,7 +15725,7 @@ namespace Commander.Tests
                 "equipped, it gains first strike and vigilance until end of turn instead.\nEquip abilities you activate cost {1} less to activate.", "2", "4"),
             Card("Óin the Brave", "{1}{R}", "Legendary Creature — Dwarf Warrior",
                 "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you " +
-                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3")
+                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3"),
         }.ToDictionary(c => c.Name);
 
         public static IEnumerable<string> Names => ByName.Keys;

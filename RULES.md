@@ -32,13 +32,13 @@ These situations can come up with cards that count as Full, and the engine then 
 - Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
 - **Order of replacement effects** (616.1): the affected player is only asked about draws. For damage the engine tries every order and takes the one that is best
   for whoever is dealt it. For counters and tokens it adds before it multiplies, which is almost always the better order.
-- **Exert and enlist** (701.43, 702.154): you are asked when the attack trigger resolves (Glorybringer, Combat Celebrant), and not while you declare the attackers.
 - **Mana of exhaust abilities** (605.1a, 702.177): such an ability that makes mana uses the stack, so it cannot be used while you pay a cost.
 - **Copies of double-faced cards** (707.8a): a token that is a copy with an exception, such as "except it's 1/1", cannot transform.
 - **Copies of Rooms** (709.5b): a copy of a Room with both doors unlocked, and a card that enters as a copy of a Room, has the text of the doors that are
   unlocked on the original. It should have none until its controller unlocks them.
 - **The legend rule** (704.5j) is asked after all other state-based actions of the same check, not together with them.
-- **Trample over a single blocker** (702.19b): the blocker always gets just lethal damage. You cannot give it more.
+- **Creatures with trample that share a blocker** (510.1e): the damage of one is divided after that of the other, in the order in which they were declared as
+  attackers, and not all at once.
 - **Scry and surveil** (701.22, 701.25): you choose the order of the cards that stay on top, but not of those that go to the bottom.
 - **Searches by several players** (701.23i) happen one after another.
 - **Hideaway** (702.75): you see the card when you hide it. After that the table does not show it to you again.
@@ -154,7 +154,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 509.1c | "Must be blocked", "blocks if able" | Tested | `CardInteractionTests.EverybodyWhoCanHasToBlockACreatureWithLure`, `CardInteractionTests.LureWithMenaceNeedsTwoBlockers`, `CardInteractionTests.OneBlockerIsEnoughForACreatureThatMustBeBlocked` |
 | 509.1h | A blocked creature stays blocked | Tested | `CombatTests.AnAttackerStaysBlockedWhenItsBlockerIsGone` |
 | 509.3 | Block triggers | Tested | `TriggerTests.BlockingTriggers`, `BlockSeveralTests.WheneverThisBlocksHappensOnceButPerCreatureForACreature` |
-| 510.1 | Damage is divided freely among several blockers | Tested | `CombatTests.DamageIsSplitAmongSeveralBlockers`, `CombatKeywordTests.TheAttackingPlayerDividesDamageAmongSeveralBlockers`, `CombatKeywordTests.TheSuggestedDivisionIsAlwaysLegal` |
+| 510.1 | Damage is divided freely among several blockers | Tested | `CombatTests.DamageIsSplitAmongSeveralBlockers`, `CombatKeywordTests.TheAttackingPlayerDividesDamageAmongSeveralBlockers`, `CombatKeywordTests.TheSuggestedDivisionIsAlwaysLegal`, `CombatChoiceTests.WithoutTrampleTheBlockersCanGetAnyPart` |
 | 510.1d | The defending player divides the damage of a creature that blocks several | Tested | `BlockSeveralTests.TheDefendingPlayerDividesTheDamageOfTheBlocker`, `BlockSeveralTests.AnAttackerWithSeveralBlockersIsDividedBeforeTheBlocker` |
 | 510.1c | A blocked creature that may deal its damage as though it was not blocked: all to what it attacks, or the usual division | Tested | `SharedWordsTests.IndomitableMightLetsABlockedCreatureHitThePlayer`, `SharedWordsTests.DamageThatGoesThroughIsNotSplitWithTheBlocker`, `SharedWordsTests.SiegeBehemothHelpsOnlyWhileItAttacks` |
 | 510.2 | Combat damage is dealt at the same time | Tested | `RulesCombatTests.CombatDamageIsDealtAtTheSameTime` |
@@ -264,7 +264,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.63, 701.70 | Endure and recruit | Tested | `TailFamilyTests.EndureIsCountersOrASpirit`, `TailFamilyTests.RecruitGivesASoldierOnlyForANonlandCard` |
 | 701.65, 701.66 | Airbend and earthbend | Tested, but no ability triggers on them yet | `RulesMechanicTests.AnAirbentCardCanBeCastForTwo`, `RulesMechanicTests.AnEarthbentLandComesBackWhenItDies` |
 | 701.37 | Monstrosity | Tested | `MechanicFamilyTests.ACreatureBecomesMonstrousOnlyOnce`, `MechanicFamilyTests.MonstrosityXCreatesXTokensOfThatSize` |
-| 701.43 | Exert, which is no triggered ability | Tested, see "Known differences" | `SeldomSentencesTests.ExertIsNoTriggeredAbilityThatKohCouldHave` |
+| 701.43 | Exert, an optional cost to attack (508.1g) and no triggered ability | Tested | `CombatChoiceTests.ExertIsDecidedWhileAttackersAreDeclared`, `CombatChoiceTests.ACreatureThatWasBorrowedAndExertedUntapsForItsOwner`, `CombatChoiceTests.ACreatureCanBeExertedInEachCombatOfATurn`, `SeldomSentencesTests.ExertIsNoTriggeredAbilityThatKohCouldHave` |
 | 701.40, 701.58, 701.62 | Manifest, cloak and manifest dread | Tested, cloak only through the same code | `FaceDownTests.AManifestedCreatureCanBeTurnedUpForItsManaCostAndALandCannot`, `FaceDownTests.ManifestDreadPutsOneCardDownAndTheOtherIntoTheGraveyard` |
 | 701.71 | Empower Jace | Tested | `LateFamilyTests.EmpowerMakesAJaceAndThenStrengthensIt`, `SeldomSentencesTests.JaceRealitySculptorEmpowersAndEmptiesLibraries` |
 | 701.67 | Waterbend | Tested | `RareRulesTests.HelpersOfWaterbendingPayOnlyForThat` |
@@ -287,7 +287,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.112 | Renown | Tested | `MiddleWordsTests.AragornGivesRenownOnlyWhileTheyAttack` |
 | 702 | Keywords with a cost that a card gives to other spells and cards | Tested | `MiddleWordsTests.HatcherySliverCopiesOtherSlivers`, `MiddleWordsTests.AshlingGivesEvokeAndCopiesWhatWasSacrificed`, `MiddleWordsTests.TannukGivesArtifactsAndRedCreaturesWarp`, `MiddleWordsTests.DreamDevourerForetellsForLess`, `MiddleWordsTests.SatoruGivesNinjutsuAndLooksOnce` |
 | 702.77 | Reinforce | Tested | `ThirdSharedWordsTests.ReinforceXPutsXCountersFromTheHand` |
-| 702.19 | Trample | Tested, see "Known differences" | `CombatKeywordTests.TrampleSendsOnlyTheExcessThrough`, `CombatKeywordTests.TrampleGoesOnToTheAttackedPlaneswalker`, `RulesCombatTests.TrampleAndDeathtouchNeedOnlyOneDamagePerBlocker`, `RulesCombatTests.TrampleCountsDamageThatTheBlockerAlreadyHas`, `RulesCombatTests.TrampleIgnoresThatTheBlockerIsProtectedOrIndestructible`, `RulesCombatTests.ATramplerWhoseBlockerIsGoneDealsAllItsDamage`, `BlockSeveralTests.TrampleCountsWhatOthersDealToTheSameBlocker`, `BlockSeveralTests.TheDivisionOfOneAttackerCountsForTheNext` |
+| 702.19 | Trample | Tested | `CombatKeywordTests.TrampleSendsOnlyTheExcessThrough`, `CombatKeywordTests.TrampleGoesOnToTheAttackedPlaneswalker`, `RulesCombatTests.TrampleAndDeathtouchNeedOnlyOneDamagePerBlocker`, `RulesCombatTests.TrampleCountsDamageThatTheBlockerAlreadyHas`, `RulesCombatTests.TrampleIgnoresThatTheBlockerIsProtectedOrIndestructible`, `RulesCombatTests.ATramplerWhoseBlockerIsGoneDealsAllItsDamage`, `BlockSeveralTests.TrampleCountsWhatOthersDealToTheSameBlocker`, `BlockSeveralTests.TheDivisionOfOneAttackerCountsForTheNext`, `CombatChoiceTests.WithTrampleTheOnlyBlockerCanGetMoreThanItNeeds`, `CombatChoiceTests.WhatGoesOnToThePlayerLeavesEnoughForEveryBlocker`, `CombatChoiceTests.TheTableAsksAboutPlainTrampleOnlyWhenYouStopEverywhere` |
 | 702.19c, 702.19e | Trample over planeswalkers | Tested | `SeldomSentencesTests.ThrastaDealsWhatThePlaneswalkerDoesNotNeedToItsController`, `SeldomSentencesTests.ThrastaCountsWhatOthersDealToThePlaneswalker`, `SeldomSentencesTests.ThrastaTramplesOverABlockerAndThePlaneswalker`, `SeldomSentencesTests.ThrastaHitsThePlayerWhenThePlaneswalkerIsGone`, `SeldomSentencesTests.ThrastaCountsTheLoyaltyOfAPlaneswalkerThatIsACreature` |
 | 702.20 | Vigilance | Tested | `RulesCombatTests.VigilanceLostAfterAttackingDoesNotTap` |
 | 702.21 | Ward | Tested | `CombatKeywordTests.WardCountersUnlessItsCostIsPaid`, `CombatKeywordTests.WardCanCostLifeAndIgnoresItsOwnController`, `RulesSpellTests.EachInstanceOfWardTriggers` |
@@ -301,7 +301,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.40, 702.85 | Storm and cascade | Tested | `SpellCopyTests.StormCountsTheSpellsBeforeIt`, `SpellCopyTests.CascadeCastsACheaperCardAndBottomsTheRest`, `WordingFamilyTests.MaelstromNexusGivesCascadeToTheFirstSpell`, `RemainingWordsTests.ZhulodokCascadesTwiceForLargeColorlessSpells` |
 | 702.69 | Gravestorm | Tested | `SeldomSentencesTests.OminousHarvestHasGravestorm` |
 | 702.113 | Awaken | Tested | `SeldomSentencesTests.PartTheWaterveilAlsoWakesALand` |
-| 702.154 | Enlist, asked when the trigger resolves | Tested | `SeldomSentencesTests.EnlistAddsThePowerOfTheTappedCreature` |
+| 702.154 | Enlist, an optional cost to attack | Tested | `CombatChoiceTests.OnlyACreatureThatCouldAttackButDoesNotCanBeEnlisted`, `CombatChoiceTests.OneCreatureCannotBeEnlistedTwice`, `CombatChoiceTests.EnlistCountsThePowerThatTheCreatureLastHad` |
 | 702.61 | Split second | Tested | `WordingFamilyTests.SamutGivesSplitSecond`, `MoreMiddleWordsTests.ShadowGivesSplitSecondForArtifactMana` |
 | 702.26 | Phasing out | Tested | `RealEffectTests.TeferisProtectionPhasesOutUntilTheNextTurn`, `RealEffectTests.PhasingOutDoesNotTriggerAnything`, `MoreMiddleWordsTests.KaitoHidesInHisFirstTurn` |
 | 702.26k | What is phased out leaves with its owner | Tested | `MoreMiddleWordsTests.OutOfTimeOfAPlayerWhoLeavesGivesBackOnlyTheOthers` |

@@ -452,6 +452,9 @@ namespace Commander.Core.Engine
                 // Another card is worth as much as the same one again.
                 case ChoiceType.LibraryInstead: return options[options.Count - 1];
 
+                // The usual division is good enough, and "Cancel" leads back to it.
+                case ChoiceType.CombatDamage: return options.First(o => o.IsCancel);
+
                 case ChoiceType.Division:
                     // Just enough damage for this one, and the rest goes to the others.
                     var harmed = choice.CardId is int shareId && state.TryGetCard(shareId, out var sharing) && !IsMine(sharing) && sharing.IsCreature ? sharing : null;

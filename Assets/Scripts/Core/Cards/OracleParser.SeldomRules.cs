@@ -22,7 +22,6 @@ namespace Commander.Core.Cards
             (@"^Bloodthirst X$", "~ enters with X +1/+1 counters on it, where X is the total amount of damage dealt to your opponents this turn."),
             (@"^Bloodthirst (\d+)$", "If an opponent was dealt damage this turn, ~ enters with $1 +1/+1 counters on it."),
             (@"^Gravestorm$", "When you cast ~, copy it for each permanent put into a graveyard from the battlefield this turn. You may choose new targets for the copies."),
-            (@"^Enlist$", "Whenever ~ attacks, you may tap an untapped nonattacking creature you control without summoning sickness. When you do, ~ gets +X/+0 until end of turn, where X is the tapped creature's power."),
             (@"^(~ can't be blocked) if (an? .+ this turn)\.$", "$1 as long as $2."),
             (@"^You have no maximum hand size and don't lose the game for having 0 or less life\.$", "You have no maximum hand size. You don't lose the game for having 0 or less life."),
             (@"^You can't lose the game\.$", "You can't lose the game and your opponents can't win the game."),
@@ -51,6 +50,13 @@ namespace Commander.Core.Cards
             foreach (var (from, to) in SeldomLines)
             {
                 if (from.IsMatch(line)) return from.Replace(line, to).Split('\n').All(TryLine);
+            }
+            if (string.Equals(line, "Enlist", StringComparison.OrdinalIgnoreCase))
+            {
+                _scope.Mention(CardSet.Source);
+                var tapping = ParseEffect("you may tap an untapped nonattacking creature you control without summoning sickness. When you do, ~ gets +X/+0 until end of turn, where X is the tapped creature's power.");
+                if (tapping != null) _behavior.Statics.Add(new StaticAbility(line) { AsItAttacks = new Enlist(tapping) });
+                return tapping != null;
             }
             var match = NotesSomething.Match(line);
             if (match.Success)

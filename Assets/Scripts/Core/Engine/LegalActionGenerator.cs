@@ -282,7 +282,15 @@ namespace Commander.Core.Engine
             }
             var victims = attacking?.BlockerIds ?? state.Combat.FindBlockedBy(creature).Select(a => a.CardId);
             candidates.AddRange(victims.Select(id => new AssignDamage(playerId, creature, new DamageAssignment(GameTarget.Card(id), damage))));
+            candidates.Add(new AssignDamage(playerId, creature));
         }
+
+        /// <summary>
+        /// Whether the damage that is divided now is that of a creature with trample and one blocker. Nearly always the blocker gets enough to
+        /// die and the player the rest, so nobody has to be asked who does not want to.
+        /// </summary>
+        public static bool IsPlainTrample(GameState state) => state.AssigningCardId is int id && state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack &&
+            attack.BlockerIds.Count == 1 && !ActionRules.DamagesAsUnblocked(state, attack) && !ActionRules.TramplesOverPlaneswalker(state, attack);
 
         private static void AddPriorityActions(GameState state, int playerId, List<GameAction> candidates)
         {

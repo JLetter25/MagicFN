@@ -39,9 +39,12 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Whole lines
 
         private static readonly Regex ChooseOneOf = new Regex(@"^As ~ enters, choose (?<a>[A-Z]\w+) or (?<b>[A-Z]\w+)\.\n• (?<first>[A-Z]\w+) — (?<do>[^\n]+)\n• (?<second>[A-Z]\w+) — (?<then>[^\n]+)$", RegexOptions.CultureInvariant);
-        private static readonly Regex Exert = new Regex(@"^(?:If ~ hasn't been exerted this turn, )?you may exert (?:~|it) as it attacks\. When you do, (?<then>.+)$", Options);
+        private static readonly Regex Exert = new Regex(@"^(?<first>If ~ hasn't been exerted this turn, )?you may exert (?:~|it) as (?:~|it|he|she|they) attacks?\.(?: When you do, (?<then>.+))?$", Options);
         private static readonly Regex EscapesWith = new Regex(@"^~ escapes with (?<n>#) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it\.$".Replace("#", Number), Options);
         private static readonly Regex OwnStat = new Regex(@"^~'s (?<stat>power|toughness) is equal to (?<what>[^.]+)\.$", Options);
+
+        private static bool HasExerted(GameState state, CardInstance card) =>
+            state.History.Any(e => e.Type == TriggerType.Exerts && e.Card == card && e.Snapshot.ZoneChangeCount == card.ZoneChangeCount);
 
         private bool TryPopularLines(string line)
         {
@@ -66,12 +69,18 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 _scope.Mention(CardSet.Source);
-                var text = match.Groups["then"].Value;
-                var effect = ParseEffect(text);
-                if (effect == null || _scope.UsesX) return false;
-                AddTrigger(line, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new OptionalMay("Exert ~, so that it doesn't untap during your next untap step?",
-                    new Sequence(new SkipUntap(CardSet.Source), new WhenYouDo(Capitalize(text.Substring(0, 1)) + text.Substring(1), new Mode(text, effect, _scope.Targets.ToArray())))) { IsOncePerTurn = true });
-                _behavior.Triggers.Last().IsExert = true;
+                Effect exert = new Exert(CardSet.Source);
+                if (match.Groups["then"].Success)
+                {
+                    var then = ParseWhenYouDo(match.Groups["then"].Value);
+                    if (then == null || _scope.UsesX) return false;
+                    exert = new Sequence(exert, then);
+                }
+                _behavior.Statics.Add(new StaticAbility(line)
+                {
+                    AsItAttacks = new OptionalMay("Exert ~, so that it doesn't untap during your next untap step?", exert),
+                    Condition = match.Groups["first"].Success ? new Condition("it hasn't been exerted this turn", c => !HasExerted(c.State, c.Source)) : null
+                });
                 return true;
             }
             match = Regex.Match(line, "^Boast — (?<rest>.+)$", RegexOptions.CultureInvariant);

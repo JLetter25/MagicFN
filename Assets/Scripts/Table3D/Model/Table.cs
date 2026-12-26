@@ -82,6 +82,12 @@ namespace Commander.Table3D
         /// <summary>Something you should know that is not a part of the game, or null. It is only said once.</summary>
         public virtual string TakeNotice() => null;
 
+        /// <summary>What everybody did in numbers, in this turn, the one before and the whole game.</summary>
+        public abstract TableStats GetStats();
+
+        /// <summary>The cards that the question for you is about, apart from its answers. Some may lie open on the table.</summary>
+        protected internal abstract IReadOnlyList<ShownCard> GetShownCards();
+
         // ---------------------------------------------------------------- Time
 
         /// <summary>Lets time pass.</summary>

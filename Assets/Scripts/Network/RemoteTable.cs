@@ -88,6 +88,8 @@ namespace Commander.Network
         public override TableCard GetTopOfStack() => _news.TopOfStack;
         public override IReadOnlyList<TableCard> GetCards(TableCard pile) => pile.CardIds.Where(_news.InPiles.ContainsKey).Select(id => _news.InPiles[id]).ToList();
         public override TableCard GetCard(TableAction action) => _news.AnswerCards.TryGetValue(action, out var card) ? card : null;
+        public override TableStats GetStats() => _news.Stats;
+        protected internal override IReadOnlyList<ShownCard> GetShownCards() => CanAct ? _news.ShownCards : (IReadOnlyList<ShownCard>)Array.Empty<ShownCard>();
         protected internal override IEnumerable<TableArrow> GameArrows => _news.Arrows;
 
         public override IReadOnlyList<SoundType> TakeSounds()

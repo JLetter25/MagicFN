@@ -268,6 +268,7 @@ namespace Commander.Tests
                     if (remote == null) remote = new RemoteTable(news, _ => { });
                     else remote.Receive(news);
                     Assert.That((remote.Explanation, remote.WaitingFor, remote.Prompt), Is.EqualTo((guest.Explanation, guest.WaitingFor, guest.Prompt)));
+                    Assert.That(remote.GetShownCards().Select(s => s.Card.Name + s.Note + s.IsAsked), Is.EqualTo(guest.GetShownCards().Select(s => s.Card.Name + s.Note + s.IsAsked)));
                     var here = remote.GetView().Seats.SelectMany(s => s.Battlefield).OrderBy(c => c.CardIds[0]).ToList();
                     var there = guest.GetView().Seats.SelectMany(s => s.Battlefield).OrderBy(c => c.CardIds[0]).ToList();
                     Assert.That(here.Select(c => string.Join("/", c.Reasons) + c.StatsTrend), Is.EqualTo(there.Select(c => string.Join("/", c.Reasons) + c.StatsTrend)));

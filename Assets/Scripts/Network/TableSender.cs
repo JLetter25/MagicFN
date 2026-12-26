@@ -54,6 +54,7 @@ namespace Commander.Network
             WriteSituation();
             WriteOffers();
             WriteCombat();
+            WriteStats(_game.GetStats());
             return _writer.ToMessage();
         }
 
@@ -102,6 +103,14 @@ namespace Commander.Network
             WriteOptionalCard(seat.Library);
             WriteOptionalCard(seat.Graveyard);
             WriteOptionalCard(seat.Exile);
+        }
+
+        private void WriteStats(TableStats stats)
+        {
+            foreach (var part in new[] { stats.Turn, stats.LastTurn, stats.Game })
+            {
+                for (var i = 0; i < part.Count; i++) _writer.WriteList(part[(_seat + i) % part.Count].Numbers, _writer.Write);
+            }
         }
 
         private void WriteOptionalCard(TableCard card)
@@ -218,6 +227,12 @@ namespace Commander.Network
             });
             // Only questions can be about cards that are not on the table, such as those in the guest's library.
             foreach (var answer in answers) WriteOptionalCard(_game.GetCard(answer));
+            _writer.WriteList(_game.GetShownCards(), shown =>
+            {
+                WriteCard(shown.Card);
+                _writer.Write(shown.Note);
+                _writer.Write(shown.IsAsked);
+            });
             _writer.WriteList(_game.GetPlayProblems(), WriteReason);
         }
 

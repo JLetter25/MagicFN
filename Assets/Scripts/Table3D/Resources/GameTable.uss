@@ -849,3 +849,20 @@
     border-radius: 14px;
     font-size: 23px;
 }
+
+/* What was done in the turn that is over, below the name of the next player. */
+.turn-summary {
+    position: absolute;
+    left: -30px;
+    right: -30px;
+    top: 100%;
+    margin: 0;
+    padding: 8px 24px 10px 24px;
+    border-radius: 14px;
+    background-color: rgba(8, 10, 20, 0.94);
+    font-size: 17px;
+    -unity-font-definition: resource("Fonts/Barlow-SemiBold");
+    -unity-text-align: upper-center;
+    white-space: normal;
+    color: var(--text);
+}

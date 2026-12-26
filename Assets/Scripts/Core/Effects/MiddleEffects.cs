@@ -258,7 +258,8 @@ namespace Commander.Core.Effects
                 pile.RemoveAll(o => o.Zone != ZoneType.Exile);
             }
             string Name(List<CardInstance> pile) => pile.Count == 0 ? "no cards" : string.Join(", ", pile.Select(o => o.Name));
-            var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which pile do you turn face up?", piles.Select((pile, i) => new ChoiceOption(Name(pile), value: i)), c.Source.InstanceId);
+            var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which pile do you turn face up?", piles.Select((pile, i) => new ChoiceOption(Name(pile), value: i)), c.Source.InstanceId)
+                .Showing(piles.SelectMany(p => p), o => piles[0].Contains(o) ? "first pile" : "second pile");
             yield return ask;
             var (open, hidden) = (piles[ask.Value], piles[1 - ask.Value]);
             var opponents = PlayerSet.Opponents.Find(c);
@@ -278,7 +279,7 @@ namespace Commander.Core.Effects
             var ask = new ChoiceRequest(ChoiceType.Mode, chooser, $"{c.Source.Name}: which pile goes to the hand of {c.Controller.Name}? The other goes to the graveyard.", new[]
             {
                 new ChoiceOption("Face up: " + shown, value: 0), new ChoiceOption($"Face down: {Wording.Count(hidden.Count, "card")}", value: 1)
-            }, c.Source.InstanceId).OrSomebodyElse();
+            }, c.Source.InstanceId).Showing(open, _ => "face up").OrSomebodyElse();
             yield return ask;
             c.Game.MoveCards((ask.Value == 0 ? open : hidden).Select(o => o.InstanceId).ToList(), ZoneType.Hand);
             c.Game.MoveCards((ask.Value == 0 ? hidden : open).Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
@@ -826,7 +827,7 @@ namespace Commander.Core.Effects
             {
                 var options = top.Where(o => !chosen.Contains(o) && o.Effective.HasType(type)).ToList();
                 if (options.Count == 0) continue;
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: Take a {type.ToLowerInvariant()} card.", options, "Take {0}", "Take none");
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: Take a {type.ToLowerInvariant()} card.", options, "Take {0}", "Take none").Showing(top, o => chosen.Contains(o) ? "taken" : null);
                 yield return ask;
                 if (ask.CardId is int id) chosen.Add(c.State.GetCard(id));
             }

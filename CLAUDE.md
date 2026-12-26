@@ -60,6 +60,10 @@ Bots take the free places, and are there to test against. They only have to play
 - **Animations explain the game and never decide it.** `TableMotion` compares two layouts and gets what happened between them as
   `TableEvent`s, which name no card that the viewer may not know. The game waits while cards move. The settings can turn it off.
 - **The side panel tells what everybody did** since your last turn (`TableStory`). The full log is behind L.
+- **Cards you look at are shown and not only named.** An effect that lets a player look at cards passes them to its question with `ChoiceRequest.Showing`, with a note for what was decided about each.
+  `TableQuestion.Shown` has those that the viewer may see. `ShownCardTests` checks it. A new effect of this kind needs it too.
+- **Stats do not stop the game.** `TableStats` counts from the events of the engine. One line under the turn banner and in the side panel sums up a turn, S opens `StatsPanel`, and the end screen has the
+  whole game. That it does not stop is Claude's reading of the friend's wish for "a stats screen at the end of turn" (2026-12-26). Javon has not confirmed it.
 - **Cards you can play glow**, and one click plays them. Lands are tapped for mana automatically.
 - **The board is seen straight from above.** Your own cards are large enough to read, opponents are small at the top, and
   the card you point at is shown large at the side. B is the full board, 1 to 4 one player, and F a free view with zoom.
@@ -141,6 +145,9 @@ Javon wants a simple, modern look now. Art and details made for this game come l
 | Free-for-all or Two-Headed Giant | Free-for-all is the game now. Two-Headed Giant: later, a large change of the rules |
 | Own settings: volume, sound effects, music, and each kind of sound (creature, damage to creatures, damage to players, board wipe, instant, sorcery) | Done in the settings |
 | Display: resolution and frame rate limit | Done in the settings |
+| Choosing the monitor (2026-12-26) | Done in the settings, only shown when there is more than one |
+| Scry shows the card, and not only its name (2026-12-26) | Done, for everything that looks at hidden cards |
+| Stats at the end of a turn: cards drawn, damage dealt and taken, creatures cast, tokens made (2026-12-26) | Done, without stopping the game |
 | Chat settings | Later, with a chat |
 
 ### Step 3B, checked on 2026-12-25
@@ -220,7 +227,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 96 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 98 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -305,7 +312,10 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 96 is a new automatic payment: `ManaPlanner` finds the best way to pay out of all there are, and leaves as much as possible for the other cards in the hand. `ManaPlannerTests` compares it
   on random boards with a plain search through all ways, and has the official texts of about 60 cards. What a spell or an ability costs is certain before its mana is made (601.2f), and other cards change what
   mana abilities cost. On the screen only the words on the buttons of mana abilities are new, and guests are sent nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
-- The battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-magicfn`. `Protocol.Version` is 12, so the next version cannot play with 0.16.0. Not compiled in Unity yet.
+- Pull request 98 adds the monitor choice, pictures of the cards that a question is about, and stats, from a list of Javon's friend. `Protocol.Version` is 12, because guests are sent the shown
+  cards and the numbers, so it cannot play with 0.15.0 and 0.16.0. Looked at with the skill `run-magicfn`, with the new styles put in by hand, and the monitor choice with two simulated screens in Wine. Not
+  compiled in Unity yet, and not tried on real monitors.
+- Pull request 97, the battlefield that is easier to read (`BattlefieldTests`) was looked at with the skill `run-magicfn`. It shares `Protocol.Version` 12 with pull request 98. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -348,8 +358,8 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Core` | The rules engine. No Unity code. `State` is the game state, `Engine` the turns, stack, combat, legal actions, automatic mana (`Mana*.cs`), `BasicBot` and `PracticeDecks`, `Effects` what cards do, and `Cards` the parser that turns rules text into abilities (`OracleParser.*.cs`). |
 | `Services` | Archidekt and Scryfall downloads, with disk caches. No Unity code. |
 | `Client` | The two test screens, `DeckImportTestUI` and `RulesTestHarnessUI`, and what they share with the menu: `DeckView`, `CardPreview` and `CardArt`, which shows the art of a card. Screens build their interface in code. |
-| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
-| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, the lobby, where decks and players are chosen, with `MatchPanel` for the rules of the match. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
+| `Table3D/Model` | What the table shows, where cards lie, and what you can do. `Table` is what the screen uses, and `TableGame` the flow of a game on this computer: what waits for you, what goes by itself and when bots act. `CombatPicks` is who attacks and blocks whom while you choose, `TableArrow` what the arrows show, `TableEvent` what happened as far as you may know it, `TableStory` tells it, `TableEnd` how the game ended for you, `PlayerStats` the numbers of a turn and a game, and `TableMotion` moves the cards by it. `GameSetup` is who plays which deck. `MatchSettings` and `LocalSettings` are the settings, `SoundCues` decides what is heard and `SoundMaker` works out the sounds. No Unity code. |
+| `Table3D` | `GameTable`, which draws that model with the card prefab, `MainMenu`, the first screen, and `MatchMenu`, the lobby, where decks and players are chosen, with `MatchPanel` for the rules of the match. `PlayMat` is what the cards lie on, `GameTable.Views.cs` the views and hotkeys, and `GameTable.Combat.cs` the choice of attacks and blocks, with `ArrowLayer`. `GameTable.Story.cs` shows the animations and what happened, and `GameTable.Help.cs` has the help and the keys for the buttons. `StatsPanel` is the window with the numbers. `GameTable.Look.cs` shows the commanders, the flash when somebody is hurt, and `EndPanel`, the end of a game. `GameTable.Question.cs` shows every question for you, as `TableQuestion` sorts it, and the cards of a pile that you look through. `Backdrop` is the background. `GameTable.Online.cs` and `OnlinePanel` are for playing with friends. |
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |

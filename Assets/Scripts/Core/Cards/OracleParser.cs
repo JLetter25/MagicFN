@@ -180,6 +180,9 @@ namespace Commander.Core.Cards
             public CopyOnStack Copied;
             public TakeSpell Taken;
 
+            /// <summary>What prevents damage, until a sentence has said what else happens because of that.</summary>
+            public ChangeDamage Shield;
+
             /// <summary>The two permanents of "exchange control of two target creatures", for "if you control neither creature".</summary>
             public CardSet Exchanged;
 

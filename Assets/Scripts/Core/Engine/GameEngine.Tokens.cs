@@ -13,16 +13,8 @@ namespace Commander.Core.Engine
     {
         IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped)
         {
-            var player = State.GetPlayer(playerId);
-            if (player.HasLost || count <= 0) return Array.Empty<int>();
-            var (created, wanted) = (new List<int>(), new TokenKind(token, count, isTapped));
-            if (FindTokenOffers(player).Count > 0 || FindOpenMirrors(new List<CardInstance>()).Count > 0)
-            {
-                State.AsItHappened.Enqueue((playerId, () => ((IGameEffects)this).CreateTokens(new[] { (playerId, wanted) }, new List<int>())));
-                return created;
-            }
-            var kinds = MultiplyTokens(player, ReplaceTokens(new[] { wanted }, FindTokenEffects(player)).Kinds);
-            foreach (var request in MakeTokens(kinds.Select(k => (player, k)).ToList(), created, 0)) request.Answer = request.Options[0];
+            var (created, effects) = (new List<int>(), (IGameEffects)this);
+            effects.DoAtOnce(playerId, effects.CreateTokens(new[] { (playerId, new TokenKind(token, count, isTapped)) }, created));
             return created;
         }
 

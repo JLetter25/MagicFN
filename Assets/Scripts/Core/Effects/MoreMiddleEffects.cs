@@ -184,6 +184,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.Value == 1) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(card.ControllerId), damage);
                 else c.Game.Destroy(new[] { card.InstanceId });
+                if (c.State.IsMoveOpen) yield return null;
             }
         }
 
@@ -492,6 +493,7 @@ namespace Commander.Core.Effects
             var target = c.Targets[0];
             var who = target.PlayerId ?? c.Remember(c.State.GetCard(target.CardId.Value)).ControllerId;
             c.Game.DealDamage(c.Source.InstanceId, target, damage);
+            if (c.State.IsMoveOpen) yield return null;
             if (c.State.GetPlayer(who).HasLost) yield break;
             var payment = new Outcome();
             foreach (var request in c.Game.Pay(who, cost, $"pay {cost.Mana} to copy it?", c.Source, payment)) yield return request;

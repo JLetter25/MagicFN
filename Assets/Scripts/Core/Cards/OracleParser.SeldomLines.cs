@@ -257,7 +257,7 @@ namespace Commander.Core.Cards
                 c.LastAmount = lazy.Count;
             }) : null),
             new Rule(@"~ deals damage to (?:the|that) player equal to the number of creatures tapped this way", (p, m) =>
-                p._scope.ThatPlayer is PlayerSet who ? new Act(c => { if (c.LastAmount > 0) foreach (var player in who.Find(c).ToList()) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(player.PlayerId), c.LastAmount); }) : null),
+                p._scope.ThatPlayer is PlayerSet who ? new DealDamage(new Amount("the number of creatures tapped this way", c => c.LastAmount), null, who) : null),
             new Rule(@"tap each creature dealt damage this way", (p, m) => new Act(c =>
             {
                 foreach (var card in SeldomPlays.FindHurt(c).Where(o => o.IsCreature).ToList()) c.Game.SetTapped(card.InstanceId, true);

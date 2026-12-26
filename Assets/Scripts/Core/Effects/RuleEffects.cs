@@ -32,61 +32,6 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>"Prevent all combat damage that would be dealt to and dealt by that creature this turn."</summary>
-    internal sealed class PreventDamage : SimpleEffect
-    {
-        private readonly CardSet _cards;
-
-        public PreventDamage(CardSet cards)
-        {
-            _cards = cards;
-        }
-
-        public bool OnlyCombat { get; set; }
-        public Duration Duration { get; set; } = Duration.EndOfTurn;
-
-        /// <summary>Damage that the cards would deal.</summary>
-        public bool DealtBy { get; set; }
-
-        /// <summary>Damage that would be dealt to them.</summary>
-        public bool DealtTo { get; set; }
-
-        protected override void Apply(EffectContext context)
-        {
-            var those = _cards.Find(context).ToDictionary(c => c.InstanceId, c => c.ZoneChangeCount);
-            if (those.Count == 0) return;
-            var filter = new CardFilter(_cards.Text) { Where = (card, _) => those.TryGetValue(card.InstanceId, out var n) && n == card.ZoneChangeCount };
-            void Add(RuleChange rule) => context.Game.AddRule(context.Source, context.ControllerId, new StaticAbility("Prevent damage") { Rule = rule }, Duration);
-            if (DealtBy) Add(new RuleChange(RuleType.Damage) { Prevents = true, OnlyCombat = OnlyCombat, Cards = filter });
-            if (DealtTo) Add(new RuleChange(RuleType.Damage) { Prevents = true, OnlyCombat = OnlyCombat, HarmedCards = filter });
-        }
-    }
-
-    /// <summary>"Prevent the next 3 damage that would be dealt to any target this turn."</summary>
-    internal sealed class ShieldFromDamage : SimpleEffect
-    {
-        private readonly Amount _amount;
-        private readonly Func<EffectContext, IEnumerable<GameTarget>> _who;
-
-        public ShieldFromDamage(Amount amount, Func<EffectContext, IEnumerable<GameTarget>> who)
-        {
-            _amount = amount;
-            _who = who;
-        }
-
-        protected override void Apply(EffectContext context)
-        {
-            var amount = _amount.Evaluate(context);
-            if (amount <= 0) return;
-            foreach (var target in _who(context).ToList())
-            {
-                var rule = new RuleChange(RuleType.Damage) { Prevents = true, Shield = new DamageShield { Left = amount } };
-                rule.ProtectOnly(context.State, target);
-                context.Game.AddRule(context.Source, context.ControllerId, new StaticAbility($"Prevent the next {amount} damage") { Rule = rule }, Duration.EndOfTurn);
-            }
-        }
-    }
-
     /// <summary>"You may play that card this turn."</summary>
     internal sealed class AllowPlaying : SimpleEffect
     {

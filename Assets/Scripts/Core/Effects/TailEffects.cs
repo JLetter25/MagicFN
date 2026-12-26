@@ -128,7 +128,7 @@ namespace Commander.Core.Effects
                 amounts.Add((player.PlayerId, amount.Evaluate(c)));
             }
             c.CurrentPlayerId = before;
-            foreach (var (playerId, damage) in amounts.Where(a => a.Amount > 0)) c.Game.DealDamage(from.InstanceId, GameTarget.Player(playerId), damage);
+            c.Game.DealDamage(from.InstanceId, amounts.Select(a => (GameTarget.Player(a.PlayerId), a.Amount)).ToList());
         }
     }
 }

@@ -99,7 +99,7 @@ namespace Commander.Core.Engine
             var yield = changes.Apply(mana);
             var open = MakeMana(player, receiver, card, yield, option.AddedTypes, option.TapsSource ? "taps" : "uses");
             Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
-            DealDamage(card, GameTarget.Player(player.PlayerId), option.DamageToController, isCombatDamage: false);
+            DealDamage(new[] { new DamagePart(card, GameTarget.Player(player.PlayerId), option.DamageToController) }, isCombatDamage: false);
             if (option.LifeGain > 0) ChangeLife(player, option.LifeGain);
             if (option.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
             Trigger(new TriggerEvent(TriggerType.ManaAbilityResolves) { Card = card, PlayerId = player.PlayerId, Amount = yield.Own.Count });
@@ -150,7 +150,7 @@ namespace Commander.Core.Engine
                 player.ManaPool.Add(unit);
                 Raise(new ManaAdded(player.PlayerId, one.Source.InstanceId, new[] { unit.Type }), $"{one.Source.Name} adds {{{unit.Type}}}.");
             }
-            foreach (var (source, amount) in changes.Damage) DealDamage(source, GameTarget.Player(player.PlayerId), amount, isCombatDamage: false);
+            foreach (var (source, amount) in changes.Damage) DealDamage(new[] { new DamagePart(source, GameTarget.Player(player.PlayerId), amount) }, isCombatDamage: false);
         }
 
         private static ChoiceRequest AskForMana(PlayerState player, CardInstance card, IEnumerable<ManaType> types) => new ChoiceRequest(ChoiceType.Color, player.PlayerId,

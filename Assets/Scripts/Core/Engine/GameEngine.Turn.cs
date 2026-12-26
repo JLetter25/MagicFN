@@ -546,6 +546,8 @@ namespace Commander.Core.Engine
                 case ChoiceType.LibraryInstead:
                 case ChoiceType.InsteadOfGraveyard:
                 case ChoiceType.InsteadOfDestruction:
+                case ChoiceType.InsteadOfDamage:
+                case ChoiceType.ShieldedDamage:
                 case ChoiceType.CommanderRedirect:
                     _heldQuestion.Answer(option);
                     _heldQuestion = null;

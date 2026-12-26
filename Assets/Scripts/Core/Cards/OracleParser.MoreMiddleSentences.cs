@@ -242,7 +242,7 @@ namespace Commander.Core.Cards
                 return filter == null || (to == null && player == null) ? null : p.With(m, n => new Act(c =>
                 {
                     var targets = to != null ? to.Find(c).Select(o => GameTarget.Card(o.InstanceId)).ToList() : player.Find(c).Select(o => GameTarget.Player(o.PlayerId)).ToList();
-                    foreach (var card in filter.FindIn(ZoneType.Battlefield, c).ToList()) c.Game.DealDamage(card.InstanceId, targets, n.Evaluate(c));
+                    c.Game.DealDamage(filter.FindIn(ZoneType.Battlefield, c).SelectMany(card => targets.Select(target => (card.InstanceId, target, n.Evaluate(c)))).ToList());
                 }));
             }),
             // What a card becomes
@@ -587,11 +587,11 @@ namespace Commander.Core.Cards
             new Rule("(?<who>target creature you control) deals X damage to (?<to>any other target) and X damage to itself, where X is its power\\.", (p, m) =>
             {
                 var hurts = p.ParseSentence($"{m.Groups["who"].Value} deals damage equal to its power to {m.Groups["to"].Value}");
-                return hurts == null ? null : new Sequence(hurts, new Act(c =>
+                return hurts == null ? null : new Act(c =>
                 {
                     var card = CardSet.Target(0).Find(c).FirstOrDefault();
-                    if (card != null) c.Game.DealDamage(card.InstanceId, GameTarget.Card(card.InstanceId), card.Power);
-                }));
+                    if (card != null) c.Game.DealDamage(card.InstanceId, new[] { c.Targets[1], GameTarget.Card(card.InstanceId) }.Where(t => !t.IsNone).ToList(), card.Power);
+                });
             }),
             new Rule("destroy (?<what>target [^.]+?) unless its controller has ~ deal damage to them equal to (?:his|her|its|their) power\\.", (p, m) => p.On(m, cards => new Script(c => MiddleScripts.DestroyUnlessHurt(c, cards)))),
             // An amount that later sentences use again.

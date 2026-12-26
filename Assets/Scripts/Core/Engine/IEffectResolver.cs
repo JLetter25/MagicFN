@@ -25,6 +25,13 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> Resolve(StackItem item, IGameEffects game);
     }
 
+    /// <summary>How much damage was really dealt. Known when nobody has to decide anything about it any more, see <see cref="GameState.IsMoveOpen"/>.</summary>
+    public sealed class DealtDamage
+    {
+        /// <summary>To everybody together, after everything that adds to damage or prevents it.</summary>
+        public int Total { get; internal set; }
+    }
+
     /// <summary>
     /// The changes an effect can make. State-based actions are checked after the whole effect is done, and
     /// abilities that trigger wait until then as well.
@@ -42,16 +49,16 @@ namespace Commander.Core.Engine
 
         GameState State { get; }
 
-        /// <returns>How much was really dealt, after everything that adds to damage or prevents it.</returns>
-        int DealDamage(int sourceCardId, GameTarget target, int amount);
+        DealtDamage DealDamage(int sourceCardId, GameTarget target, int amount);
 
         /// <summary>Deals this much to each of them at the same time.</summary>
-        /// <returns>How much was really dealt to all of them together.</returns>
-        int DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
+        DealtDamage DealDamage(int sourceCardId, IReadOnlyList<GameTarget> targets, int amount);
 
         /// <summary>Deals a different amount to each of them at the same time.</summary>
-        /// <returns>How much was really dealt to all of them together.</returns>
-        int DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
+        DealtDamage DealDamage(int sourceCardId, IReadOnlyList<(GameTarget Target, int Amount)> hits);
+
+        /// <summary>Several sources deal damage at the same time.</summary>
+        DealtDamage DealDamage(IReadOnlyList<(int SourceCardId, GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
         /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
@@ -161,7 +168,13 @@ namespace Commander.Core.Engine
         /// <summary>For what a permanent does by itself as something happens to it: it is done before anything else, and nobody can respond to it.</summary>
         void DoAsItHappens(CardInstance card, Effect does);
 
-        /// <summary>Does it now, between two parts of an effect.</summary>
+        /// <summary>
+        /// Does something in the middle of something else, where nobody can be asked anything, such as what happens for prevented damage. From the
+        /// first question on it waits, and goes on before anything else.
+        /// </summary>
+        void DoAtOnce(int playerId, IEnumerable<ChoiceRequest> what);
+
+        /// <summary>Does what still waits, between two parts of an effect.</summary>
         IEnumerable<ChoiceRequest> DoWhatHappened();
 
         void Destroy(IReadOnlyList<int> cardIds, bool canRegenerate = true);

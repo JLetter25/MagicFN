@@ -373,6 +373,10 @@ namespace Commander.Core.Effects
         /// <summary>How much an earlier effect did, for example the cards it discarded.</summary>
         public int LastAmount { get; set; }
 
+        /// <summary>Damage that was prevented, while what else happens then is done. "That source" is what would have dealt it.</summary>
+        internal DamagePart Prevented { get; set; }
+        internal int PreventedAmount { get; set; }
+
         /// <summary>Whether the controller won the last clash.</summary>
         internal bool HasWonClash { get; set; }
 

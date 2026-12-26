@@ -214,7 +214,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 88 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 90 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -276,6 +276,13 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 88 lets the player whom something happens to choose between several effects that change it (616.1, `ReplacementOrderTests`). Cards that move and permanents that are destroyed are
   a `HeldEvent` until everything about them is decided (`GameEngine.Moves.cs`, `GameEngine.Replacements.cs`). Effects override `Do` instead of `Run`, see "Good to know". The questions are new kinds
   that are sent as text, so `Protocol.Version` stays 11. They were looked at with the skill `run-magicfn`. Not compiled in Unity yet.
+- Pull request 89 decides what becomes of damage before any of it is dealt (`GameEngine.Damage.cs`): the order of effects that change it (616.1), which damage a shield
+  stops (615.7), and damage that is dealt to something else (614.9). `OracleParser.DamageForNow.cs` reads such effects from their parts, `DamageShield` is one that is used up, and
+  `DamageRedirectionTests`, `DamageShieldTests` and `DamageMomentTests` follow the official rulings. `ChoiceType` has three new kinds, which are sent as text, so `Protocol.Version` stays 11.
+- Pull request 90 makes 73 more cards Full, so all but one of the 10,500 most played are (`MoreMiddleWordsTests.Tenth.cs` to `.Eighteenth.cs`). With them came mana that other cards add or change
+  (`ExtraManaTests`), cards that went somewhere else than into the graveyard (`MovedElsewhereTests`), other tokens instead of those you create (`TokenKind`), and cards that look for others outside the
+  game. Reading a deck takes about a sixth of the time, because .NET keeps the patterns of the text reader now (`OracleParser.KeptPatterns`). Guests are asked nothing of a new kind, so `Protocol.Version`
+  stays 11. The new questions were looked at with the skill `run-magicfn`. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -323,7 +330,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 5,200 cards and `RealTwoFacedCards.cs` that of about 220 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 5,900 cards and `RealTwoFacedCards.cs` that of about 250 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -346,8 +353,10 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Effects draw cards only through `Draws.Take`,** which asks what happens instead (dredge, Notion Thief, "draws two cards instead"). `IGameEffects.DrawCards` just draws. Who puts counters or taps something is
   the player who is told to (`GameEngine.DoAs`), or else whoever controls the spell, the ability or the source of the damage.
 - **Cards that move may have to wait** for a decision, such as a commander on its way to a hand, or two effects that replace the graveyard. An effect overrides `Do`, and `Effect.Run` lets
-  all of it happen before the next effect. Inside one effect, write `if (c.State.IsMoveOpen) yield return null;` before you look at cards that it has just moved, destroyed or discarded. `HOLD=1 dotnet test`
+  all of it happen before the next effect. Inside one effect, write `if (c.State.IsMoveOpen) yield return null;` before you look at what it has just moved, destroyed, discarded or damaged. `HOLD=1 dotnet test`
   lets every move wait and shows where that is missing.
+- **Effects create tokens through `EffectContext.CreateTokens`,** which asks what is created instead (Jinnie Fay, Moonlit Meditation). Where nobody can be asked, such as in the middle of damage that is
+  prevented, `IGameEffects.DoAtOnce` starts an effect, and from its first question on it waits until there is time for it.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
 - "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On

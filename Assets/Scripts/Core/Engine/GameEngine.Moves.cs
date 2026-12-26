@@ -68,11 +68,12 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>The next thing that somebody has to decide, in turn order (101.4), or null.</summary>
-        private HeldQuestion FindQuestion(HeldEvent what) => what is CardMove move ? FindQuestion(move) : FindQuestion((Destruction)what);
+        private HeldQuestion FindQuestion(HeldEvent what) => what is CardMove move ? FindQuestion(move) : what is HeldDamage damage ? FindQuestion(damage) : FindQuestion((Destruction)what);
 
         private void Finish(HeldEvent what)
         {
             if (what is CardMove move) Finish(move);
+            else if (what is HeldDamage damage) Finish(damage);
             else Finish((Destruction)what);
         }
 

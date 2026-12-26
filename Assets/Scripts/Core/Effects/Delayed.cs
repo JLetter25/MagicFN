@@ -30,6 +30,7 @@ namespace Commander.Core.Effects
             foreach (var id in _zoneChanges.Keys) Snapshots[id] = context.Remember(context.State.GetCard(id)) ?? new CardSnapshot(context.State.GetCard(id));
             foreach (var target in context.Targets.Where(t => t.CardId != null)) Spent[target.CardId.Value] = context.CountManaSpent(context.State.GetCard(target.CardId.Value));
             LastAmount = context.LastAmount;
+            (Prevented, PreventedAmount) = (context.Prevented, context.PreventedAmount);
             Exiled = context.CountExiled();
             Moved = context.MovedCards.ToList();
             DieResults = context.DieResults;
@@ -47,6 +48,8 @@ namespace Commander.Core.Effects
         private Dictionary<int, CardSnapshot> Snapshots { get; } = new Dictionary<int, CardSnapshot>();
         private Dictionary<int, int> Spent { get; } = new Dictionary<int, int>();
         private int LastAmount { get; }
+        private DamagePart Prevented { get; }
+        private int PreventedAmount { get; }
         private int Exiled { get; }
         private List<(CardSnapshot Card, ZoneType From, ZoneType To)> Moved { get; }
         private IReadOnlyList<int> DieResults { get; }
@@ -85,6 +88,7 @@ namespace Commander.Core.Effects
             if (!HasOwnTargets) now.TargetsThen = _then.TargetsThen ?? _then.Targets;
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
             now.LastAmount = LastAmount;
+            (now.Prevented, now.PreventedAmount) = (Prevented, PreventedAmount);
             now.ChosenNumber = ChosenNumber;
             foreach (var named in Named) now.RememberAs(named.Key, named.Value);
             if (HasOwnTargets) now.MovedEarlier = Moved;

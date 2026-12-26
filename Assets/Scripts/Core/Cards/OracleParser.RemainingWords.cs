@@ -217,12 +217,12 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"Choose artifact or enchantment\. Destroy all permanents of the chosen type\.(?<rest>.*)", (p, m) =>
                 p.Then(m, new ModalChoice(PlayerSet.You, ("Destroy all artifacts", new DestroyPermanent(CardSet.All(new CardFilter("artifacts", "Artifact")))), ("Destroy all enchantments", new DestroyPermanent(CardSet.All(new CardFilter("enchantments", "Enchantment"))))))),
-            // A choice, and not a target. The sentences after it say "it".
+            // A choice, and not a target. The sentences after it say "it" or "the chosen permanent".
             new Rule(@"Choose (?:an?|(?<other>another)) (?<what>[^.]*?you control)\. (?<then>.+)", (p, m) =>
             {
                 var filter = p.ParsePermanents((m.Groups["other"].Success ? "another " : "") + m.Groups["what"].Value);
                 if (filter == null) return null;
-                p._scope.Mention(CardSet.Selected);
+                p._scope.Chosen = p._scope.Mention(CardSet.Selected);
                 var then = p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new ChooseCards(PlayerSet.You, filter, ZoneType.Battlefield, 1), new Conditional(new Condition("something was chosen", c => c.Selected.Count > 0), then));
             }),

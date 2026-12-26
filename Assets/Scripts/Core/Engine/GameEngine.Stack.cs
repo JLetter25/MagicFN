@@ -54,6 +54,25 @@ namespace Commander.Core.Engine
             State.AsItHappened.Enqueue((card.ControllerId, () => card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == moves ? does.Run(ContextOf(card, card.ControllerId)) : Enumerable.Empty<ChoiceRequest>()));
         }
 
+        void IGameEffects.DoAtOnce(int playerId, IEnumerable<ChoiceRequest> what)
+        {
+            // It can depend on what already waits.
+            if (State.AsItHappened.Count > 0)
+            {
+                State.AsItHappened.Enqueue((playerId, () => what));
+                return;
+            }
+            var doing = what.GetEnumerator();
+            if (doing.MoveNext()) State.AsItHappened.Enqueue((playerId, () => GoOn(doing)));
+        }
+
+        /// <summary>The rest of something that has stopped at a question.</summary>
+        private static IEnumerable<ChoiceRequest> GoOn(IEnumerator<ChoiceRequest> doing)
+        {
+            do yield return doing.Current;
+            while (doing.MoveNext());
+        }
+
         /// <summary>For "As this Aura is turned face up, you may attach it to a creature." It comes before everything else, and nobody can respond.</summary>
         IEnumerable<ChoiceRequest> IGameEffects.DoWhatHappened()
         {

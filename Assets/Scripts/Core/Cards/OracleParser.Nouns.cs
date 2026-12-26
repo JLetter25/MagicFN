@@ -673,6 +673,8 @@ namespace Commander.Core.Cards
                 case "that permanent's controller":
                 case "that spell's controller":
                 case "that land's controller": return _scope.That == null ? null : PlayerSet.ControllerOf(_scope.That);
+                case "that source's controller" when _scope.Shield != null:
+                case "the source's controller" when _scope.Shield != null: return PlayerSet.ControllerOfPreventedSource;
                 case "its owner": return _scope.It == null ? null : PlayerSet.OwnerOf(_scope.It);
                 case "target player": return AddPlayerTarget(TargetSpec.Player);
                 case "target opponent": return AddPlayerTarget(TargetSpec.Opponent);

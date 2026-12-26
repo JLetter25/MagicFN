@@ -745,9 +745,7 @@ namespace Commander.Core.Effects
         {
             if (!IsPossible(context)) return;
             var (first, second) = (_first.Find(context).First(), _second.Find(context).First());
-            var (firstPower, secondPower) = (first.Power, second.Power);
-            context.Game.DealDamage(first.InstanceId, GameTarget.Card(second.InstanceId), firstPower);
-            context.Game.DealDamage(second.InstanceId, GameTarget.Card(first.InstanceId), secondPower);
+            context.Game.DealDamage(new[] { (first.InstanceId, GameTarget.Card(second.InstanceId), first.Power), (second.InstanceId, GameTarget.Card(first.InstanceId), second.Power) });
             var moment = new object();
             foreach (var card in new[] { first, second }.Distinct()) context.Game.Report(new TriggerEvent(TriggerType.Fights) { Card = card, PlayerId = card.ControllerId, Moment = moment });
         }

@@ -330,7 +330,7 @@ namespace Commander.Core.Cards
             {
                 return new Act(c =>
                 {
-                    foreach (var (card, power) in c.State.Battlefield.Where(o => o.IsCreature).Select(o => (o, o.Power)).ToList()) if (power > 0) c.Game.DealDamage(card.InstanceId, GameTarget.Card(card.InstanceId), power);
+                    c.Game.DealDamage(c.State.Battlefield.Where(o => o.IsCreature).Select(o => (o.InstanceId, GameTarget.Card(o.InstanceId), o.Power)).ToList());
                 });
             }
             match = BecomesCopy.Match(text);

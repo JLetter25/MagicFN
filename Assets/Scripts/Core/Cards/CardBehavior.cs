@@ -396,8 +396,8 @@ namespace Commander.Core.Cards
         /// <summary>For "This spell costs {U} less to cast if ...".</summary>
         internal (ManaCost Less, Condition If)? ColoredCostsLess { get; set; }
 
-        /// <summary>For "If X is 5 or more, this spell can't be countered and the damage can't be prevented."</summary>
-        internal int? IsSureFromX { get; set; }
+        /// <summary>For "If X is 5 or more, this spell can't be countered and the damage can't be prevented." Null without such a line.</summary>
+        internal Condition IsSureIf { get; set; }
 
         /// <summary>For "X can't be greater than ...". Null for no limit.</summary>
         internal Func<State.GameState, int> GreatestX { get; set; }
@@ -490,7 +490,7 @@ namespace Commander.Core.Cards
                 CountsSnowMana = CountsSnowMana, IsCastFromExile = IsCastFromExile,
                 CastOnlyIf = CastOnlyIf,
                 ColoredCostsLess = ColoredCostsLess,
-                IsSureFromX = IsSureFromX, GreatestX = GreatestX,
+                IsSureIf = IsSureIf, GreatestX = GreatestX,
                 ElsewhereIs = ElsewhereIs
             };
             result.CastingOptions.AddRange(CastingOptions);

@@ -122,6 +122,58 @@ namespace Commander.Tests
             Assert.That(game.Explanation, Does.StartWith("You look through your library").And.Not.Contain("Exile:"));
         }
 
+        [Test]
+        public void TheSourceOfDamageIsClickedOnTheTableAndIsNoTarget()
+        {
+            var test = new TestGame(2).Main(1);
+            var (bomb, bear) = (test.Put(1, MockDecks.Creature("Bomb", "{R}", "Goblin", 1, 1, "When this creature dies, it deals 4 damage to each opponent.")), test.Put(1, Bear));
+            test.Resolve(1, RulesText.Instant("Destroy target permanent."), "G", On(bomb));
+            var bolt = test.Cast(1, TestCards.LightningBolt, "R", GameTarget.Player(0));
+            test.Pass();
+            test.Cast(0, Real("Pay No Heed"), "W");
+            test.PassAround();
+            Assert.That((test.State.PendingChoice.Type, test.State.PendingChoice.PlayerId), Is.EqualTo((ChoiceType.DamageSource, 0)));
+            var game = new TableGame(test.Engine);
+            var question = game.GetQuestion();
+            Assert.That(question.Look, Is.EqualTo(QuestionLook.OnTable));
+            Assert.That(question.Cards.Select(a => a.CardId), Is.EqualTo(new int?[] { bolt.InstanceId, bear.InstanceId }), "The spell of an opponent comes first.");
+            Assert.That(question.Others.Select(a => a.Text), Is.EqualTo(new[] { "Choose Bomb, which is gone but has an ability that is still to come" }));
+            Assert.That((game.Prompt, game.Explanation), Is.EqualTo(("Pay No Heed: Prevent all damage a source of your choice would deal this turn. Choose the source of the damage.",
+                "Only damage from the card that you choose is changed. It is not a target, so hexproof does not matter.")));
+        }
+
+        [Test]
+        public void WhichDamageIsPreventedIsAnAnswerInWords()
+        {
+            var test = new TestGame(2).Main(1);
+            test.Resolve(1, Real("Mending Hands"), "W", GameTarget.Player(0));
+            var attackers = new[] { ("One", 3), ("Two", 4) }.Select(a => test.Put(1, MockDecks.Creature(a.Item1, "{G}", "Beast", a.Item2, 9))).ToList();
+            test.Attack(attackers.Select(a => (a, GameTarget.Player(0))).ToArray());
+            test.PassAround();
+            if (test.State.Decision == DecisionType.DeclareBlockers) test.Submit(new DeclareBlockers(0));
+            test.PassAround();
+            var game = new TableGame(test.Engine);
+            var question = game.GetQuestion();
+            Assert.That((question.Look, question.Others.Count), Is.EqualTo((QuestionLook.Answers, 3)));
+            Assert.That(question.Others.Select(a => a.Text), Is.EqualTo(new[] { "3 from One", "4 from Two", "Divide it" }));
+            Assert.That(game.Prompt, Is.EqualTo("Mending Hands: 4 of this damage is prevented. Which damage?"));
+        }
+
+        [Test]
+        public void ABotProtectsItselfFromWhatIsAboutToHurtIt()
+        {
+            var test = new TestGame(2).Main();
+            var circle = test.Put(1, Real("Circle of Protection: Red"));
+            test.Put(1, MockDecks.Creature("Own Dragon", "{R}", "Dragon", 9, 9));
+            var bolt = test.Cast(0, TestCards.LightningBolt, "R", GameTarget.Player(1));
+            test.Pass();
+            test.GiveMana(1, "C");
+            test.Use(1, circle, "red source");
+            test.PassAround();
+            var answer = (ResolveChoice)new BasicBot(1).Choose(test.State);
+            Assert.That(test.State.PendingChoice.Options[answer.OptionIndex].CardId, Is.EqualTo((int?)bolt.InstanceId));
+        }
+
         // ---------------------------------------------------------------- What happened
 
         private static List<string> Tell(TestGame test, int from)

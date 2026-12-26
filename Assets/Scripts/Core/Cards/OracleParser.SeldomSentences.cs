@@ -215,9 +215,7 @@ namespace Commander.Core.Cards
                 return aimed == null ? null : new Act(c =>
                 {
                     if (!(aimed.Find(c).FirstOrDefault() is CardInstance card)) return;
-                    var others = c.State.GetPlayer(card.ControllerId).Battlefield.Where(o => o.IsCreature && o != card).Select(o => GameTarget.Card(o.InstanceId)).ToList();
-                    c.Game.DealDamage(c.Source.InstanceId, GameTarget.Card(card.InstanceId), x.Evaluate(c));
-                    c.Game.DealDamage(c.Source.InstanceId, others, n.Evaluate(c));
+                    c.Game.DealDamage(c.Source.InstanceId, c.State.GetPlayer(card.ControllerId).Battlefield.Where(o => o.IsCreature).Select(o => (GameTarget.Card(o.InstanceId), (o == card ? x : n).Evaluate(c))).ToList());
                 });
             }),
             new Rule(@"~ deals X damage to target player or planeswalker and each creature that player or that planeswalker's controller controls", (p, m) =>

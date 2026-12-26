@@ -308,7 +308,7 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var amount = _amount.Evaluate(context);
-            foreach (var (id, controllerId) in _cards.Find(context).Select(c => (c.InstanceId, c.ControllerId)).ToList()) context.Game.DealDamage(id, GameTarget.Player(controllerId), amount);
+            context.Game.DealDamage(_cards.Find(context).Select(c => (c.InstanceId, GameTarget.Player(c.ControllerId), amount)).ToList());
         }
     }
 

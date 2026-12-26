@@ -35,7 +35,7 @@ namespace Commander.Core.Cards
         private static readonly Regex GivesCreatureAbility = new Regex(@"^(?<cards>creature cards in your graveyard) gain ""You may cast ~ from your graveyard"" until end of turn$", Options);
         private static readonly Regex PutsInAnyOrder = new Regex("^put (?<n>[a-z]+) counters? of any kind on it$", Options);
 
-        private static readonly Regex HurtsWhatWasHurt = new Regex(@"^~ deals (?<n>\d+) damage to that permanent or player$", Options);
+        private static readonly Regex HurtsWhatWasHurt = new Regex(@"^(?:~|it) deals (?<n>\d+) damage to that permanent or player$", Options);
         private static readonly Regex BecomesOtherType = new Regex("^it's an? (?<type>[A-Z][a-z]+) in addition to its other types and has no abilities$", Options);
         private static readonly Regex DestroysThatWalker = new Regex("^destroy that planeswalker$", Options);
         private static readonly Regex TapsAllOf = new Regex("^tap all lands that player controls$", Options);
@@ -163,7 +163,13 @@ namespace Commander.Core.Cards
             match = HurtsWhatWasHurt.Match(text);
             if (match.Success)
             {
-                return !_scope.HurtInEvent ? null : new Act(c =>
+                if (!_scope.HurtInEvent)
+                {
+                    // It is the target of the sentence before.
+                    var index = _scope.Targets.FindIndex(t => t.Players == Side.Any && t.Cards != null);
+                    return index < 0 || _scope.Targets.Count > 1 ? null : new DealDamage(int.Parse(match.Groups["n"].Value), index);
+                }
+                return new Act(c =>
                 {
                     var target = c.Trigger?.Type == TriggerType.IsDealtDamage ? GameTarget.Card(c.Trigger.Card.InstanceId) : c.Trigger?.PlayerId is int id ? GameTarget.Player(id) : GameTarget.None;
                     if (!target.IsNone) c.Game.DealDamage(c.Source.InstanceId, target, int.Parse(match.Groups["n"].Value));
@@ -594,7 +600,7 @@ namespace Commander.Core.Cards
                 var those = Fixed(cards.Find(c), "that creature");
                 c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility("If damage would be dealt to that creature this turn, prevent that damage and put that many +1/+1 counters on it.")
                 {
-                    Rule = new RuleChange(RuleType.Damage) { Player = Side.Any, OtherCards = those, Prevents = true, ActsOnAllDamage = true, WhenPrevented = (game, _, __, target, n) => { if (target.CardId is int id) game.AddCounters(id, CounterType.PlusOnePlusOne, n); } }
+                    Rule = new RuleChange(RuleType.Damage) { Player = Side.Any, OtherCards = those, Prevents = true, ActsOnAllDamage = true, Worth = 1, WhenPrevented = (game, _, __, target, n) => { if (target.CardId is int id) game.AddCounters(id, CounterType.PlusOnePlusOne, n); } }
                 }, Duration.EndOfTurn);
             }))),
             new Rule(@"You may exchange control of ~ and that spell\. If you do, you may choose new targets for the spell\.", (p, m) => new Script(MiddleScripts.TradeWithSpell)),

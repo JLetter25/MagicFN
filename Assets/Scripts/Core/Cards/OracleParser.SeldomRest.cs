@@ -432,7 +432,7 @@ namespace Commander.Core.Cards
             new StaticRule(@"if ~ would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library", (p, m) =>
                 Only(m, new RuleChange(RuleType.Damage)
                 {
-                    Player = Side.Any, Cards = new CardFilter("this") { Where = (card, c) => card == c.Source }, HarmedCards = CardFilter.Creature, OnlyToPermanents = true, OnlyCombat = true, Prevents = true,
+                    Player = Side.Any, Cards = new CardFilter("this") { Where = (card, c) => card == c.Source }, HarmedCards = CardFilter.Creature, OnlyToPermanents = true, OnlyCombat = true, Prevents = true, IsForEachSource = true,
                     WhenPrevented = (game, c, _, target, __) =>
                     {
                         if (!(target.CardId is int id)) return;

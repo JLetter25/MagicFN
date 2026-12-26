@@ -62,7 +62,7 @@ namespace Commander.Core.Cards
         private static readonly Regex TurnedByTurn = new Regex(@"^(?<who>Equipped creature|Enchanted creature|~) (?<one>has [a-z ]+?) during your turn\. Otherwise, (?:it|~) (?<two>has [a-z ]+)\.$", Options);
         private static readonly Regex TwoLooks = new Regex(@"^(?<who>Equipped creature|Enchanted creature) (?<one>gets [^,]+, has [a-z ]+), and (?<two>is an? [a-z]+ [A-Z][a-z]+)\.$", Options);
         private static readonly Regex BeholdsToEnter = new Regex(@"^As ~ enters, you may behold an? (?<type>[A-Z][a-z]+)\. If you don't, ~ enters tapped\.$", Options);
-        private static readonly Regex UncounterableIf = new Regex(@"^If X is (?<n>\d+) or more, ~ can't be countered and the damage can't be prevented\.$", Options);
+        private static readonly Regex UncounterableIf = new Regex(@"^If (?<if>[^,.]+), ~ can't be countered and the damage can't be prevented\.$", Options);
         private static readonly Regex GivenElsewhere = new Regex(
             @"^(?:Each )?(?<what>[A-Za-z ,]+? cards?) in (?<where>your hand|your graveyard|each player's hand) (?:has|have) (?<ability>(?:[a-z]*cycling|unearth|dredge|miracle) [^.]+)\.$", Options);
         private static readonly Regex GivenCasualty = new Regex(@"^(?:Each )?(?<what>[A-Za-z ,]*?spells?) you cast (?:has|have) casualty (?<n>\d+)\.$", Options);
@@ -135,11 +135,7 @@ namespace Commander.Core.Cards
                 return true;
             }
             match = UncounterableIf.Match(line);
-            if (match.Success && _isSpell && _hasX)
-            {
-                _behavior.IsSureFromX = int.Parse(match.Groups["n"].Value);
-                return true;
-            }
+            if (match.Success && _isSpell) return (_behavior.IsSureIf = ParseCondition(match.Groups["if"].Value)) != null;
             return TryGivenLine(line);
         }
 

@@ -461,7 +461,9 @@ namespace Commander.Core.Effects
                 if (!ask.IsYes) break;
             }
             foreach (var card in target.Find(c).ToList()) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Card(card.InstanceId), 3);
+            if (c.State.IsMoveOpen) yield return null;
             if (wins >= 2) c.Game.DealDamage(c.Source.InstanceId, PlayerSet.Opponents.Find(c).Select(o => GameTarget.Player(o.PlayerId)).ToList(), 6);
+            if (c.State.IsMoveOpen) yield return null;
             if (wins < 3) yield break;
             foreach (var request in Draws.Take(c, c.ControllerId, 9)) yield return request;
             foreach (var land in c.Controller.Battlefield.Where(o => o.Effective.HasType("Land") && o.IsTapped).ToList()) c.Game.SetTapped(land.InstanceId, false);
@@ -657,7 +659,7 @@ namespace Commander.Core.Effects
             var before = chosen.Select(o => (o.ControllerId, o.Power)).ToList();
             c.Game.MoveCards(chosen.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             if (!alsoHurts.IsMet(c)) yield break;
-            foreach (var (player, power) in before.Where(o => o.Power > 0)) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Player(player), power);
+            c.Game.DealDamage(c.Source.InstanceId, before.Select(o => (GameTarget.Player(o.ControllerId), o.Power)).ToList());
         }
 
         /// <summary>For Gilraen: a creature that comes back at once, or at the end of the turn with counters on it.</summary>

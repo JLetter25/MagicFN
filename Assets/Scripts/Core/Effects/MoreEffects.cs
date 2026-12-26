@@ -83,13 +83,7 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var before = context.DecidingPlayerId;
-            foreach (var player in _who.Find(context))
-            {
-                context.DecidingPlayerId = player.PlayerId;
-                foreach (var request in _effect.Run(context)) yield return request;
-            }
-            context.DecidingPlayerId = before;
+            foreach (var request in RunFor(_who.Find(context), _effect, context)) yield return request;
         }
     }
 
@@ -161,24 +155,16 @@ namespace Commander.Core.Effects
         {
             var you = context.Controller;
             context.Selected.Clear();
-            if (!Searching.IsPossible(context, you))
-            {
-                context.Game.Shuffle(you.PlayerId);
-                yield break;
-            }
-            context.Game.ReportSearch(you.PlayerId);
-            var found = new List<int>();
+            var cards = new List<CardInstance>();
             foreach (var filter in _filters)
             {
-                var options = Searching.FindCards(context, you, you).Where(c => !found.Contains(c.InstanceId) && filter.Matches(c, context)).ToList();
-                if (options.Count == 0) continue;
-                var ask = ChoiceRequest.ForCards(Searching.FindChooser(context, you, you), $"{context.Source.Name}: find {filter.Text}.", options, "Take {0}", "Find nothing");
-                yield return ask;
-                if (ask.CardId is int id) found.Add(id);
+                var before = cards.ToList();
+                var one = new List<CardInstance>();
+                foreach (var request in Searching.Choose(context, you, you, _ => filter.Text, c => filter.Matches(c, context) && !before.Contains(c), 1, one)) yield return request;
+                cards.AddRange(one);
             }
-            var cards = found.Select(context.State.GetCard).ToList();
-            Searching.GiveAway(context, you, you, cards);
-            if (cards.Count == 0) found.Clear();
+            Searching.Finish(context, you, you, cards);
+            var found = cards.Select(c => c.InstanceId).ToList();
             if (_to == ZoneType.Battlefield)
             {
                 foreach (var request in context.Game.PutOntoBattlefieldTogether(found, _ => you.PlayerId, _isTapped)) yield return request;
@@ -275,6 +261,7 @@ namespace Commander.Core.Effects
         private readonly bool _isTapped;
 
         public PlayerSet Who { get; set; } = PlayerSet.You;
+        internal override bool IsForGroup => Who.IsDeciding;
 
         public SearchForAmount(CardFilter filter, Amount count, ZoneType to, bool isTapped)
         {
@@ -284,8 +271,11 @@ namespace Commander.Core.Effects
             _isTapped = isTapped;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context) =>
-            new SearchLibrary(_filter, Enumerable.Repeat(_to, Math.Min(100, Math.Max(0, _count.Evaluate(context)))).ToArray()) { IsTapped = _isTapped, Who = Who }.Run(context);
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var counts = Who.Find(context).ToDictionary(p => p, p => Math.Min(100, Math.Max(0, context.EvaluateFor(p, _count))));
+            return new SearchLibrary(_filter, Enumerable.Repeat(_to, counts.Values.DefaultIfEmpty(0).Max()).ToArray()) { IsTapped = _isTapped, Who = Who, Most = player => counts[player] }.Run(context);
+        }
     }
 
     /// <summary>"Each player loses half their life, rounded up": an amount that is different for every player.</summary>
@@ -302,13 +292,14 @@ namespace Commander.Core.Effects
             _create = create;
         }
 
+        internal override bool IsForGroup => _who.IsDeciding;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            // Everybody's number is counted before anything changes.
-            foreach (var (player, count) in _who.Find(context).Select(p => (p, _count(p, context))).ToList())
-            {
-                foreach (var request in _create(new PlayerSet(player.Name, _ => new[] { player }), count).Run(context)) yield return request;
-            }
+            // Everybody's number is counted before anything changes, and then all of them do it at the same time (101.4).
+            var counts = _who.Find(context).Select(p => (Player: p, Count: _count(p, context))).ToList();
+            var players = new PlayerSet(string.Join(" and ", counts.Select(c => c.Player.Name)), _ => counts.Select(c => c.Player));
+            return _create(players, new Amount("their number", c => counts.Where(n => n.Player.PlayerId == c.CurrentPlayerId).Sum(n => n.Count))).Run(context);
         }
     }
 
@@ -350,17 +341,17 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var before = context.DecidingPlayerId;
+            var answers = new List<(PlayerState Player, bool IsYes)>();
             foreach (var player in _who.Find(context))
             {
                 var question = About == null ? _question : _question.Replace("{0}", string.Join(" and ", About.Find(context).Select(c => c.Name)));
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId, Answers.Yes, Answers.No);
                 yield return ask;
-                // "That player" in what follows is whoever answered.
-                context.DecidingPlayerId = player.PlayerId;
-                foreach (var request in (ask.IsYes ? _yes : _no).Run(context)) yield return request;
+                answers.Add((player, ask.IsYes));
             }
-            context.DecidingPlayerId = before;
+            // "That player" in what follows is whoever answered.
+            foreach (var request in RunFor(answers.Where(a => a.IsYes).Select(a => a.Player).ToList(), _yes, context)) yield return request;
+            foreach (var request in RunFor(answers.Where(a => !a.IsYes).Select(a => a.Player).ToList(), _no, context)) yield return request;
         }
     }
 
@@ -593,9 +584,7 @@ namespace Commander.Core.Effects
                 taken = context.State.GetCard(other.CardId.Value);
                 context.Game.MoveCard(taken.InstanceId, ZoneType.Hand);
             }
-            var rest = cards.Where(c => c != taken).Select(c => c.InstanceId).ToList();
-            context.State.Random.Shuffle(rest);
-            context.Game.MoveCards(rest, ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(context, cards.Where(c => c != taken));
         }
     }
 
@@ -634,8 +623,8 @@ namespace Commander.Core.Effects
                     context.Game.MoveCard(found.InstanceId, _to);
                 }
             }
-            if (_rest == ZoneType.Library) context.State.Random.Shuffle(rest);
-            context.Game.MoveCards(rest, _rest, toLibraryBottom: _rest == ZoneType.Library);
+            if (_rest == ZoneType.Library) CardOrders.PutOnBottomAtRandom(context, rest.Select(context.State.GetCard));
+            else context.Game.MoveCards(rest, _rest);
         }
     }
 }

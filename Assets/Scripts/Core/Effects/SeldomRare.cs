@@ -91,11 +91,10 @@ namespace Commander.Core.Effects
         {
             foreach (var room in rooms.Find(c).Where(r => r.IsRoom).ToList())
             {
-                bool IsOpen(int half) => room.CurrentFaceIndex == half || room.CurrentFaceIndex == SpecialFace.RoomWithBothDoors;
                 var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which door do you lock or unlock?",
-                    Enumerable.Range(0, 2).OrderBy(i => IsOpen(i) ? 1 : 0).Select(i => new ChoiceOption((IsOpen(i) ? "Lock " : "Unlock ") + room.GetFace(i).Name, room.InstanceId, i)), room.InstanceId);
+                    Enumerable.Range(0, 2).OrderBy(i => room.IsUnlocked(i) ? 1 : 0).Select(i => new ChoiceOption((room.IsUnlocked(i) ? "Lock " : "Unlock ") + room.Doors[i].Name, room.InstanceId, i)), room.InstanceId);
                 yield return ask;
-                if (IsOpen(ask.Value)) c.Game.LockDoor(room.InstanceId, ask.Value);
+                if (room.IsUnlocked(ask.Value)) c.Game.LockDoor(room.InstanceId, ask.Value);
                 else c.Game.UnlockDoor(room.InstanceId, ask.Value);
             }
         }
@@ -150,12 +149,14 @@ namespace Commander.Core.Effects
         {
             var votes = c.Trigger?.Votes ?? Array.Empty<(int PlayerId, int Choice)>();
             var mine = votes.Where(v => v.PlayerId == c.ControllerId).Select(v => v.Choice).ToList();
+            var willing = new List<PlayerState>();
             foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => !p.HasLost && (p.PlayerId == c.ControllerId || votes.Any(v => v.PlayerId == p.PlayerId && mine.Contains(v.Choice)))).ToList())
             {
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: scry {count}?", c.Source.InstanceId, $"Scry {count}", "Don't scry");
                 yield return ask;
-                if (ask.IsYes) foreach (var request in new Scry(count) { Who = new PlayerSet(player.Name, _ => new[] { player }) }.Run(c)) yield return request;
+                if (ask.IsYes) willing.Add(player);
             }
+            foreach (var request in new Scry(count) { Who = new PlayerSet("the players who want to", _ => willing) }.Run(c)) yield return request;
         }
 
         /// <summary>Tokens that were returned count as well, although they are gone at once. A commander that goes to the command zone instead does not.</summary>

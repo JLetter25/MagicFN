@@ -435,7 +435,7 @@ namespace Commander.Core.Engine
         {
             if (State.MutableStack.Remove(item) && item.Kind == StackItemKind.Spell && State.GetCard(item.SourceCardId) is CardInstance card && card.Zone == ZoneType.Stack)
             {
-                item.LastLooks = (card.CurrentFaceIndex, card.CopiedFace, card.ChosenType);
+                item.LastLooks = (card.CurrentFaceIndex, card.ChosenType);
             }
             State.Touch();
         }

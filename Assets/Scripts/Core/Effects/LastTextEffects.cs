@@ -61,7 +61,7 @@ namespace Commander.Core.Effects
             {
                 if (taken.Count > 0) c.Game.Write($"{string.Join(" and ", taken.Select(o => o.Name))} {(taken.Count > 1 ? "are" : "is")} revealed.");
                 c.Game.MoveCards(Ids(taken), ZoneType.Hand);
-                SingleCards.PutOnBottomAtRandom(c, seen.Except(taken));
+                CardOrders.PutOnBottomAtRandom(c, seen.Except(taken));
             }
         }
 

@@ -29,6 +29,7 @@ namespace Commander.Core.Cards
             (@"\bsearch your graveyard, hand, and library for\b", "search your graveyard, hand, and/or library for"),
             (@"(?<=\btokens that are copies of [^.,]+), except they have """, ", except it has \""),
             (@"\bthe chosen creature\b(?= from combat| gains| gets| deals| can't)", "that creature"),
+            (@"\bthe creature that attacked\b(?= gains| gets)", "that creature"),
             (@"\breveal (?:it|them) and put a (\w+) counter on ~\.", "reveal it. If you do, put a $1 counter on ~."),
             (@"\bMove all \+1/\+1 counters from\b", "Move all +1/+1 counters from"),
             (@"\bthe number of card in your graveyard\b", "the number of cards in your graveyard"),
@@ -232,7 +233,7 @@ namespace Commander.Core.Cards
             if (named.Success)
             {
                 var name = named.Groups["name"].Value.Replace("~", _name);
-                return card => card.Name == name;
+                return card => card.IsNamed(name);
             }
             if (Regex.IsMatch(text, "^have an Adventure$", Options)) return card => card.Definition.Layout == "adventure";
             var type = Regex.Replace(Regex.Replace(text, "^are ", "", Options), " cards?$", "", Options);
@@ -255,14 +256,14 @@ namespace Commander.Core.Cards
             {
                 var filter = ParsePermanents(Regex.Replace(match.Groups["other"].Value, "^an? ", "", Options));
                 if (filter == null) return false;
-                conditions.Add((card, c) => !filter.FindIn(ZoneType.Battlefield, c).Any(o => o.Name == card.Name));
+                conditions.Add((card, c) => !filter.FindIn(ZoneType.Battlefield, c).Any(card.HasNameOf));
             }
             else
             {
                 var isSame = match.Groups["same"].Success;
                 var that = FindMeant(match.Groups[isSame ? "same" : "not"].Value) ?? _scope.That;
                 if (that == null) return false;
-                if (isSame) conditions.Add((card, c) => that.Recall(c).Any(o => c.Remember(o).Name == card.Name));
+                if (isSame) conditions.Add((card, c) => that.Recall(c).Any(o => card.HasNameOf(c.Remember(o).Names)));
                 else conditions.Add((card, c) => !that.Find(c).Contains(card));
             }
             text = match.Groups["noun"].Value;

@@ -190,6 +190,6 @@ namespace Commander.Core.Cards
         private static readonly StaticRule NameStaticRule = new StaticRule("Activated abilities of sources with the chosen name can't be activated(?<mana> unless they're mana abilities)?", (p, m) =>
             !p._choosesName ? null : Only(m, new RuleChange(RuleType.CannotActivate) { Cards = HasChosenName, AllowsMana = m.Groups["mana"].Success }));
 
-        private static CardFilter HasChosenName => new CardFilter("sources with the chosen name") { Where = (card, c) => card.Name == c.ChosenType };
+        private static CardFilter HasChosenName => new CardFilter("sources with the chosen name") { Where = (card, c) => card.IsNamed(c.ChosenType) };
     }
 }

@@ -162,9 +162,13 @@ namespace Commander.Core.Cards
             /// <summary>What "destroyed this way" and "it can't be regenerated" are about.</summary>
             public DestroyPermanent Destroyed;
 
+            /// <summary>What the last token is a copy of. "That creature" is still this one, and only "that token" or "it" is the copy.</summary>
+            public CardSet Original;
+
             public CardSet Mention(CardSet cards)
             {
                 Those = null;
+                Original = null;
                 ControllerOnStack = null;
                 return It = That = cards;
             }

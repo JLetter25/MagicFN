@@ -8,7 +8,7 @@ using Commander.Core.State;
 
 namespace Commander.Core.Engine
 {
-    // Creating tokens, and everything that cards put in their place or add to them.
+    // Creating tokens (111 and 701.7), and everything that cards put in their place or add to them.
     public sealed partial class GameEngine
     {
         IReadOnlyList<int> IGameEffects.CreateTokens(int playerId, CardDefinition token, int count, bool isTapped)
@@ -16,61 +16,76 @@ namespace Commander.Core.Engine
             var player = State.GetPlayer(playerId);
             if (player.HasLost || count <= 0) return Array.Empty<int>();
             var entered = new List<CardInstance>();
-            foreach (var kind in Merge(ExchangeTokens(player, AddTokens(player, new List<TokenKind> { new TokenKind(token, count, isTapped) }))))
+            foreach (var kind in CountTokens(player, ExchangeTokens(player, AddTokens(player, new List<TokenKind> { new TokenKind(token, count, isTapped) }))))
             {
                 if (FindOpenMirrors(entered).Count == 0) MakeTokens(player, kind, entered);
                 // Nobody can be asked here, so whatever such a copy could choose is the first that is possible.
                 else foreach (var request in MakeOneByOne(player, kind, entered)) request.Answer = request.Options[0];
             }
-            AnnounceTokens(player, entered);
+            AnnounceTokens(entered);
             return entered.Select(c => c.InstanceId).ToList();
         }
 
-        IEnumerable<ChoiceRequest> IGameEffects.CreateTokens(int playerId, IReadOnlyList<TokenKind> kinds, List<int> created)
+        IEnumerable<ChoiceRequest> IGameEffects.CreateTokens(IReadOnlyList<(int PlayerId, TokenKind Kind)> tokens, List<int> created, int counters)
         {
-            var player = State.GetPlayer(playerId);
-            var wanted = kinds.Where(k => k.Count > 0).ToList();
-            if (player.HasLost || wanted.Count == 0) yield break;
-            // First other tokens join in. Then the player decides what they become, and at last the numbers go up. That is the best order for the player.
-            wanted = AddTokens(player, wanted);
-            foreach (var request in LetPlayerExchange(player, wanted, r => r.MayBecome != null)) yield return request;
-            wanted = ExchangeTokens(player, wanted);
-            foreach (var request in LetPlayerExchange(player, wanted, r => r.MayCopy != null)) yield return request;
-
-            var entered = new List<CardInstance>();
-            foreach (var kind in Merge(wanted))
+            // Everybody decides first (101.4).
+            var ready = new List<(PlayerState Player, IReadOnlyList<TokenKind> Kinds)>();
+            foreach (var own in tokens.Where(t => t.Kind.Count > 0).GroupBy(t => t.PlayerId))
             {
-                if (kind.Original == null && FindOpenMirrors(entered).Count == 0) MakeTokens(player, kind, entered);
-                else foreach (var request in MakeOneByOne(player, kind, entered)) yield return request;
+                var player = State.GetPlayer(own.Key);
+                if (player.HasLost) continue;
+                // First other tokens join in. Then the player decides what they become, and at last the numbers go up. The player may choose in
+                // which order all of this counts (616.1), and this one gives the most.
+                var kinds = AddTokens(player, own.Select(t => t.Kind).ToList());
+                foreach (var request in LetPlayerExchange(player, kinds, r => r.MayBecome != null)) yield return request;
+                kinds = ExchangeTokens(player, kinds);
+                foreach (var request in LetPlayerExchange(player, kinds, r => r.MayCopy != null)) yield return request;
+                ready.Add((player, CountTokens(player, kinds)));
             }
+
             // All of them enter at the same moment, for "whenever one or more tokens enter".
+            var entered = new List<CardInstance>();
+            foreach (var (player, kinds) in ready)
+            {
+                foreach (var kind in kinds)
+                {
+                    if (kind.Original == null && FindOpenMirrors(entered).Count == 0) MakeTokens(player, kind, entered, counters);
+                    else foreach (var request in MakeOneByOne(player, kind, entered, counters)) yield return request;
+                }
+            }
             created.AddRange(entered.Select(c => c.InstanceId));
-            AnnounceTokens(player, entered);
+            AnnounceTokens(entered);
         }
 
         IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
-            ((IGameEffects)this).CreateTokens(playerId, originals.Select(o => new TokenKind(o, count, isTapped, changes)).ToList(), created);
+            ((IGameEffects)this).CreateTokenCopies(new[] { State.GetPlayer(playerId) }, originals, count, isTapped, changes, created);
+
+        IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(IReadOnlyList<PlayerState> players, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
+            ((IGameEffects)this).CreateTokens(players.SelectMany(p => originals.Select(o => (p.PlayerId, new TokenKind(o, count, isTapped, changes)))).ToList(), created);
 
         /// <summary>"Those tokens plus an additional Food token are created instead" and "instead create one of each".</summary>
         private List<TokenKind> AddTokens(PlayerState player, List<TokenKind> kinds)
         {
             var replacements = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
-            foreach (var each in replacements.Where(r => r.OneOfEach != null))
+            void Join(ReplacementEffect more)
             {
-                kinds = kinds.SelectMany(k => each.OneOfEach.Contains(k.Name) ? each.OneOfEach.Select(name => name == k.Name ? k : k.As(Tokens.FindArtifact(name))) : new[] { k }).ToList();
-            }
-            foreach (var more in replacements.Where(r => r.ExtraToken != null))
-            {
-                var with = kinds.Where(k => more.OnlyWithTokensOf == null || k.TypeLine.Contains(more.OnlyWithTokensOf)).ToList();
+                var with = kinds.Where(k => more.OnlyWithTokensOf == null || k.Face.TypeLine.Contains(more.OnlyWithTokensOf)).ToList();
                 if (with.Count > 0) kinds.Add(new TokenKind(more.ExtraToken, more.IsExtraForEach ? with.Sum(k => k.Count) : 1, with[0].IsTapped));
             }
+
+            foreach (var more in replacements.Where(r => r.ExtraToken != null && !r.IsExtraForEach)) Join(more);
+            foreach (var each in replacements.Where(r => r.OneOfEach != null))
+            {
+                kinds = kinds.SelectMany(k => each.OneOfEach.Contains(k.Face.Name) ? each.OneOfEach.Select(name => name == k.Face.Name ? k : k.As(Tokens.FindArtifact(name))) : new[] { k }).ToList();
+            }
+            foreach (var more in replacements.Where(r => r.ExtraToken != null && r.IsExtraForEach)) Join(more);
             return kinds;
         }
 
         /// <summary>"That many 4/4 Angel tokens are created instead." Each of these counts only once, also for what another one has put there.</summary>
         private List<TokenKind> ExchangeTokens(PlayerState player, List<TokenKind> kinds)
         {
-            bool IsAbout(ReplacementEffect instead, TokenKind kind) => instead.OnlyTokenName != null ? kind.Name == instead.OnlyTokenName : kind.TypeLine.Contains(instead.OnlyWithTokensOf ?? "Creature");
+            bool IsAbout(ReplacementEffect instead, TokenKind kind) => instead.OnlyTokenName != null ? kind.Face.Name == instead.OnlyTokenName : kind.Face.TypeLine.Contains(instead.OnlyWithTokensOf ?? "Creature");
             var left = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).Where(r => r.InsteadToken != null).ToList();
             while (left.FirstOrDefault(r => kinds.Any(k => IsAbout(r, k))) is ReplacementEffect next)
             {
@@ -122,30 +137,19 @@ namespace Commander.Core.Engine
         /// <summary>For "the first time you would create one or more tokens each turn".</summary>
         private bool HasCreatedTokens(PlayerState player) => State.History.Any(e => e.Type == TriggerType.TokenCreated && e.PlayerId == player.PlayerId);
 
-        /// <summary>The same tokens are counted together, so that "plus an additional Treasure token" adds only one.</summary>
-        private static IEnumerable<TokenKind> Merge(IReadOnlyList<TokenKind> kinds)
+        /// <summary>How many of each are created in the end. "Plus an additional Treasure token" counts once for all Treasures.</summary>
+        private IReadOnlyList<TokenKind> CountTokens(PlayerState player, IReadOnlyList<TokenKind> kinds)
         {
-            foreach (var same in kinds.Where(k => k.Original == null).GroupBy(k => (k.Name, k.TypeLine, k.Token.OracleText, k.Token.Power, k.Token.Toughness, k.IsTapped))) yield return new TokenKind(same.First().Token, same.Sum(k => k.Count), same.Key.IsTapped);
-            foreach (var copy in kinds.Where(k => k.Original != null)) yield return copy;
-        }
-
-        private void MakeTokens(PlayerState player, TokenKind kind, List<CardInstance> entered)
-        {
-            var definition = kind.Token;
-            var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, kind.Count, token: definition);
-            LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
-
-            AddPicture(definition);
-
-            for (var i = 0; i < count; i++)
+            var result = new List<TokenKind>();
+            foreach (var kind in kinds)
             {
-                var token = CreateCard(player.PlayerId, definition, ZoneType.Battlefield, isToken: true);
-                token.IsTapped = (kind.IsTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
-                Raise(new TokenCreated(token.InstanceId, player.PlayerId));
-                GiveOnEntering(token, FindPrintedCounters(token).Concat(FindCountersForEntering(token, entered)), entered);
-                entered.Add(token);
+                var same = result.FindIndex(kind.IsSameAs);
+                if (same < 0) result.Add(kind);
+                else result[same] = result[same].WithCount(result[same].Count + kind.Count);
             }
-            if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");
+            result = result.Select(k => k.WithCount(ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, k.Count, token: k.Face))).ToList();
+            LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + result.Sum(k => k.Count), _guard.Limits.Permanents, DescribeSituation);
+            return result;
         }
 
         /// <summary>For cards that no deck has. The picture is all of a definition that is ever filled in later, and says nothing about the rules.</summary>
@@ -154,32 +158,51 @@ namespace Commander.Core.Engine
             if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
         }
 
-        /// <summary>For copies, and for whatever else may have to ask something as it enters.</summary>
-        private IEnumerable<ChoiceRequest> MakeOneByOne(PlayerState player, TokenKind kind, List<CardInstance> entered)
+        /// <param name="player">Who creates them.</param>
+        /// <param name="kind">What they are.</param>
+        /// <param name="entered">What entered at the same moment. The new tokens are added to it.</param>
+        /// <param name="counters">How many +1/+1 counters they enter with. That counts for tokens that something else adds, too.</param>
+        private void MakeTokens(PlayerState player, TokenKind kind, List<CardInstance> entered, int counters = 0)
         {
-            // A plain copy is a token of the same card, so that one of a double-faced card can still transform.
-            var (original, definition) = (kind.Original, kind.Original == null ? kind.Token : State.GetCard(kind.Original.CardId).Definition);
-            var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, kind.Count, token: definition);
-            LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
-            var face = original?.Face.With(kind.Changes) ?? CardCharacteristics.Of(definition, 0);
-            var faceIndex = Enumerable.Range(0, Math.Max(1, definition.CardFaces.Length)).Where(i => CardCharacteristics.Of(definition, i) == face).Select(i => (int?)i).FirstOrDefault();
-
-            if (original == null) AddPicture(definition);
-            if (count > 0) WriteLog(original == null ? $"{player.Name} creates {Wording.Count(count, definition.Name + " token")}." : $"{player.Name} creates {Wording.Count(count, "token")} copying {original.Name}.");
-            for (var i = 0; i < count; i++)
+            AddPicture(kind.Token);
+            for (var i = 0; i < kind.Count; i++)
             {
-                var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
+                var token = CreateCard(player.PlayerId, kind.Token, ZoneType.Battlefield, isToken: true);
+                token.IsTapped = (kind.IsTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
+                Raise(new TokenCreated(token.InstanceId, player.PlayerId));
+                var gets = FindPrintedCounters(token).Concat(FindCountersForEntering(token, entered));
+                GiveOnEntering(token, counters > 0 ? gets.Append((CounterType.PlusOnePlusOne, counters)) : gets, entered);
+                entered.Add(token);
+            }
+            if (kind.Count > 0) WriteLog($"{player.Name} creates {Wording.Count(kind.Count, kind.Token.Name + " token")}.");
+        }
+
+        /// <summary>For copies, and for whatever else may have to ask something as it enters.</summary>
+        private IEnumerable<ChoiceRequest> MakeOneByOne(PlayerState player, TokenKind kind, List<CardInstance> entered, int counters = 0)
+        {
+            var original = kind.Original;
+            var definition = original == null ? kind.Token : State.GetCard(original.CardId).Definition;
+            // A copy of a double-faced card has both faces, each with the exceptions, and the same one is up (707.8a). If the card was
+            // something else when it was copied, the token is that whichever face is up.
+            var isSomethingElse = original?.IsSomethingElse == true;
+            var faceIndex = !isSomethingElse ? kind.Face.Index : original.FaceIndex < SpecialFace.First ? original.FaceIndex : 0;
+            if (original == null) AddPicture(definition);
+            if (kind.Count > 0) WriteLog($"{player.Name} creates {kind}.");
+            for (var i = 0; i < kind.Count; i++)
+            {
+                var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true) { IsCopyOfMerged = original?.IsMerged == true };
+                if (original != null && !isSomethingElse) token.OwnFaces = kind.Face.Faces;
                 State.AddCard(token);
-                foreach (var request in EnterBattlefield(token, player.PlayerId, kind.IsTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered, changes: kind.Changes)) yield return request;
+                foreach (var request in EnterBattlefield(token, player.PlayerId, kind.IsTapped, faceIndex, copiedFace: isSomethingElse ? kind.Face : null, entered: entered, changes: kind.Changes, plusOneCounters: counters)) yield return request;
                 // An Aura with nothing to enchant is not created at all.
                 if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
             }
         }
 
-        private void AnnounceTokens(PlayerState player, List<CardInstance> entered)
+        private void AnnounceTokens(List<CardInstance> entered)
         {
             foreach (var token in entered) AnnounceEntering(token, entered);
-            foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = entered });
+            foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = token.ControllerId, Moment = entered });
         }
     }
 }

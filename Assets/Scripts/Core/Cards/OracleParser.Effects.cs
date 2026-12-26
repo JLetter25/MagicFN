@@ -186,7 +186,8 @@ namespace Commander.Core.Cards
                 TakesAll = takesAll,
                 Destination = m.Groups["to"].Value.Contains("hand") ? ZoneType.Hand : ZoneType.Battlefield,
                 IsTapped = m.Groups["to"].Value.EndsWith("tapped", StringComparison.Ordinal),
-                Rest = m.Groups["rest1"].Value.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library
+                Rest = m.Groups["rest1"].Value.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library,
+                IsRandom = m.Groups["rest1"].Value.Contains("random")
             });
         }
 
@@ -448,6 +449,7 @@ namespace Commander.Core.Cards
                 {
                     var first = ParseClause(text.Substring(0, split.Index));
                     var second = first == null ? null : ParseClause(text.Substring(split.Index + split.Length));
+                    if (first is CreateToken one && second is CreateToken more && !split.Value.Contains("then")) return one.And(more);
                     return second == null ? null : new Sequence(first, second);
                 });
                 if (both != null) return both;
@@ -492,13 +494,14 @@ namespace Commander.Core.Cards
             _scope.CanAsk = true;
             var effect = ParseSimpleParts(text);
             _scope.CanAsk = false;
-            return AfterChoices(effect);
+            return AfterChoices(effect, text);
         }
 
         /// <summary>What was asked for by "a creature you control" is chosen first.</summary>
-        private Effect AfterChoices(Effect effect)
+        private Effect AfterChoices(Effect effect, string text)
         {
             if (effect == null || _scope.Before.Count == 0) return effect;
+            foreach (var choice in _scope.Before.OfType<ChooseCards>()) choice.Sentence ??= text;
             var steps = _scope.Before.Concat(new[] { effect }).ToArray();
             _scope.Before.Clear();
             return new Sequence(steps);
@@ -698,6 +701,7 @@ namespace Commander.Core.Cards
             Effect Attacking(Effect made) => isAttacking ? new Sequence(made, new JoinAttack(CardSet.Selected) { Whom = whom }) : made;
             _scope.ThoseTokens = n => Attacking(new CreateTokenCopy(cards, n, who, changes) { IsTapped = match.Groups["tapped"].Success || isAttacking });
             _scope.Mention(CardSet.Selected);
+            if (cards.Text != CardSet.Selected.Text) _scope.Original = cards;
             return _scope.ThoseTokens(count);
         }
 
@@ -713,7 +717,7 @@ namespace Commander.Core.Cards
             }
 
             // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
-            foreach (Match split in Regex.Matches(text, ",? (?<how>or|and) (?=an? |one |two |three |four |X |that many |\\d)", Options))
+            foreach (Match split in Regex.Matches(text, "(?:,? (?<how>or|and) |, )(?=an? |one |two |three |four |X |that many |\\d)", Options))
             {
                 if (text.Take(split.Index).Count(c => c == '"') % 2 != 0) continue;
                 var both = Try(() =>
@@ -721,14 +725,10 @@ namespace Commander.Core.Cards
                     var (left, right) = (text.Substring(0, split.Index), text.Substring(split.Index + split.Length));
                     var first = ParseToken(left);
                     var second = first == null ? null : ParseToken(right);
-                    if (!(second is CreateToken)) return null;
+                    if (!(second is CreateToken more)) return null;
                     if (split.Groups["how"].Value == "or") return new ModalChoice(PlayerSet.You, ("Create " + left, first), ("Create " + right, second));
-                    if (first is CreateToken one)
-                    {
-                        one.With = one.With.Append((CreateToken)second).Concat(((CreateToken)second).With).ToList();
-                        return one;
-                    }
-                    ((CreateToken)second).IsInAddition = true;
+                    if (first is CreateToken one) return one.And(more);
+                    more.IsInAddition = true;
                     return new Sequence(first, second);
                 });
                 if (both != null) return both;

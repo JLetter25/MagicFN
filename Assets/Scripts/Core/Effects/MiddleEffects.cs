@@ -89,25 +89,30 @@ namespace Commander.Core.Effects
         /// <summary>For Killing Wave: everybody decides how many creatures to pay for, and then all others are sacrificed together.</summary>
         public static IEnumerable<ChoiceRequest> KillingWave(EffectContext c)
         {
-            var (kept, price) = (new HashSet<int>(), Math.Max(0, c.X));
+            var (kept, bills, price) = (new HashSet<int>(), new List<(PlayerState Player, int Life)>(), Math.Max(0, c.X));
             var creatures = c.State.Battlefield.Where(o => o.IsCreature).ToList();
             foreach (var player in PlayerSet.Everyone.Find(c).ToList())
             {
-                var paid = 0;
-                foreach (var card in creatures.Where(o => o.ControllerId == player.PlayerId))
+                var spared = new List<CardInstance>();
+                var theirs = creatures.Where(o => o.ControllerId == player.PlayerId).ToList();
+                foreach (var card in theirs)
                 {
-                    if (price > 0 && (player.Life < paid + price || !c.Game.CouldPay(player.PlayerId, new Cost { Life = price }, c.Source))) continue;
+                    if (price > 0 && (player.Life < price * (spared.Count + 1) || !c.Game.CouldPay(player.PlayerId, new Cost { Life = price }, c.Source))) continue;
                     if (price > 0)
                     {
                         var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: pay {price} life to keep {card.Name}?", card.InstanceId, $"Pay {price} life", "Sacrifice it");
                         yield return ask;
                         if (!ask.IsYes) continue;
                     }
-                    paid += price;
-                    kept.Add(card.InstanceId);
+                    spared.Add(card);
                 }
-                if (paid > 0) c.Game.ChangeLife(player.PlayerId, -paid);
+                kept.UnionWith(spared.Select(o => o.InstanceId));
+                if (price == 0 || theirs.Count == 0) continue;
+                bills.Add((player, price * spared.Count));
+                c.Game.Write(spared.Count == 0 ? $"{player.Name} will not pay for any creature." : $"{player.Name} will pay {price * spared.Count} life for {string.Join(", ", spared.Select(o => o.Name))}.");
             }
+            // Only when everybody has decided do they pay and sacrifice, all at the same time.
+            foreach (var (player, life) in bills.Where(b => b.Life > 0)) c.Game.ChangeLife(player.PlayerId, -life);
             c.Game.Sacrifice(creatures.Where(o => !kept.Contains(o.InstanceId)).Select(o => o.InstanceId).ToList());
         }
 
@@ -122,11 +127,8 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes) chosen.Add((player, count));
             }
-            foreach (var (player, count) in chosen)
-            {
-                foreach (var request in c.Game.DiscardByEffect(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList())) yield return request;
-                foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;
-            }
+            foreach (var (player, _) in chosen) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList())) yield return request;
+            foreach (var (player, count) in chosen) foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;
         }
 
         /// <summary>The greatest mana value of a commander that a player owns on the battlefield or in the command zone.</summary>
@@ -199,12 +201,9 @@ namespace Commander.Core.Effects
         /// <summary>"Exile all cards from that player's hand. They draw that many cards."</summary>
         public static IEnumerable<ChoiceRequest> ExileHandAndDraw(EffectContext c, PlayerSet who)
         {
-            foreach (var player in who.Find(c).ToList())
-            {
-                var hand = player.Hand.Select(o => o.InstanceId).ToList();
-                c.Game.MoveCards(hand, ZoneType.Exile);
-                foreach (var request in Draws.Take(c, player.PlayerId, hand.Count)) yield return request;
-            }
+            var hands = who.Find(c).Select(p => (Player: p, Cards: p.Hand.Select(o => o.InstanceId).ToList())).ToList();
+            c.Game.MoveCards(hands.SelectMany(h => h.Cards).ToList(), ZoneType.Exile);
+            foreach (var (player, cards) in hands) foreach (var request in Draws.Take(c, player.PlayerId, cards.Count)) yield return request;
         }
 
         /// <summary>For Memory Jar: the hands wait face down until the end of the turn.</summary>
@@ -491,71 +490,43 @@ namespace Commander.Core.Effects
         /// <summary>"Search for up to three cards. Put two of them onto the battlefield tapped and the other into your hand."</summary>
         public static IEnumerable<ChoiceRequest> SearchAndDivide(EffectContext c, CardFilter filter, int count, int toBattlefield)
         {
-            if (Searching.IsPossible(c, c.Controller))
-            {
-                var found = new List<CardInstance>();
-                while (found.Count < count)
-                {
-                    var options = c.Controller.Library.Where(o => !found.Contains(o) && filter.Matches(o, c)).OrderBy(o => o.Name).ToList();
-                    if (options.Count == 0) break;
-                    var where = found.Count < toBattlefield ? "goes onto the battlefield tapped" : "goes to your hand";
-                    var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: search for {filter.Text}. This one {where}.", options, "Take {0}", "No more");
-                    yield return ask;
-                    if (ask.CardId == null) break;
-                    found.Add(c.State.GetCard(ask.CardId.Value));
-                }
-                c.Game.ReportSearch(c.ControllerId);
-                if (found.Count > 0) c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", found.Select(o => o.Name))}.");
-                foreach (var request in c.Game.PutOntoBattlefieldTogether(found.Take(toBattlefield).Select(o => o.InstanceId).ToList(), _ => c.ControllerId, true)) yield return request;
-                c.Game.MoveCards(found.Skip(toBattlefield).Select(o => o.InstanceId).ToList(), ZoneType.Hand);
-            }
+            var (you, found) = (c.Controller, new List<CardInstance>());
+            foreach (var request in Searching.Choose(c, you, you, _ => $"{Wording.One(filter.Text)} to put onto the battlefield tapped", o => filter.Matches(o, c), toBattlefield, found)) yield return request;
+            if (found.Count == toBattlefield) foreach (var request in Searching.Choose(c, you, you, _ => $"{Wording.One(filter.Text)} to put into your hand", o => filter.Matches(o, c), count, found)) yield return request;
+            Searching.Finish(c, you, you, found);
+            if (found.Count > 0) c.Game.Write($"{you.Name} reveals {string.Join(", ", found.Select(o => o.Name))}.");
+            foreach (var request in c.Game.PutOntoBattlefieldTogether(found.Take(toBattlefield).Select(o => o.InstanceId).ToList(), _ => c.ControllerId, true)) yield return request;
+            c.Game.MoveCards(found.Skip(toBattlefield).Select(o => o.InstanceId).ToList(), ZoneType.Hand);
             c.Game.Shuffle(c.ControllerId);
         }
 
         /// <summary>"Search your library for up to two cards with different names."</summary>
         public static IEnumerable<ChoiceRequest> SearchDifferent(EffectContext c, CardFilter filter, int count, ZoneType to, bool isTapped)
         {
-            if (Searching.IsPossible(c, c.Controller))
-            {
-                var found = new List<CardInstance>();
-                while (found.Count < count)
-                {
-                    var options = c.Controller.Library.Where(o => filter.Matches(o, c) && found.All(f => f.Name != o.Name)).OrderBy(o => o.Name).ToList();
-                    if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: search for {filter.Text} ({found.Count} so far).", options, "Take {0}", "No more");
-                    yield return ask;
-                    if (ask.CardId == null) break;
-                    found.Add(c.State.GetCard(ask.CardId.Value));
-                }
-                c.Game.ReportSearch(c.ControllerId);
-                var ids = found.Select(o => o.InstanceId).ToList();
-                if (to == ZoneType.Battlefield) foreach (var request in c.Game.PutOntoBattlefieldTogether(ids, _ => c.ControllerId, isTapped)) yield return request;
-                else c.Game.MoveCards(ids, to);
-            }
+            var found = new List<CardInstance>();
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, Wording.One(filter.Text), o => filter.Matches(o, c), count, found, hasDifferentNames: true)) yield return request;
+            var ids = found.Select(o => o.InstanceId).ToList();
+            if (to == ZoneType.Battlefield) foreach (var request in c.Game.PutOntoBattlefieldTogether(ids, _ => c.ControllerId, isTapped)) yield return request;
+            else c.Game.MoveCards(ids, to);
             c.Game.Shuffle(c.ControllerId);
         }
 
         /// <summary>"Search your library for a card. If it's an artifact card, you may put it onto the battlefield. Otherwise, put that card into your hand."</summary>
         public static IEnumerable<ChoiceRequest> FindAny(EffectContext c, CardFilter mayEnter)
         {
-            if (Searching.IsPossible(c, c.Controller))
+            var found = new List<CardInstance>();
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, "a card", _ => true, 1, found, mustFind: true)) yield return request;
+            foreach (var card in found)
             {
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which card do you search for?", c.Controller.Library.OrderBy(o => o.Name).ToList(), "Take {0}", "None");
-                yield return ask;
-                c.Game.ReportSearch(c.ControllerId);
-                if (ask.CardId is int id)
+                var enters = false;
+                if (mayEnter.Matches(card, c))
                 {
-                    var card = c.State.GetCard(id);
-                    var enters = false;
-                    if (mayEnter.Matches(card, c))
-                    {
-                        var where = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: put {card.Name} onto the battlefield?", id, "Onto the battlefield", "Into your hand");
-                        yield return where;
-                        enters = where.IsYes;
-                    }
-                    if (enters) foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, false)) yield return request;
-                    else c.Game.MoveCard(id, ZoneType.Hand);
+                    var where = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: put {card.Name} onto the battlefield?", card.InstanceId, "Onto the battlefield", "Into your hand");
+                    yield return where;
+                    enters = where.IsYes;
                 }
+                if (enters) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
+                else c.Game.MoveCard(card.InstanceId, ZoneType.Hand);
             }
             c.Game.Shuffle(c.ControllerId);
         }
@@ -604,21 +575,16 @@ namespace Commander.Core.Effects
             foreach (var request in new Sacrifice(PlayerSet.You, 1, artifact).Run(c)) yield return request;
             var lost = c.State.Moves.Skip(before).Where(o => o.From == ZoneType.Battlefield).Select(o => o.Card).FirstOrDefault();
             if (lost == null) yield break;
-            if (Searching.IsPossible(c, c.Controller))
+            var found = new List<CardInstance>();
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, $"an artifact card. You pay for what it costs more than {lost.ManaValue}", o => o.Effective.HasType("Artifact"), 1, found)) yield return request;
+            foreach (var card in found)
             {
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: search for an artifact card. You pay for what it costs more than {lost.ManaValue}.", c.Controller.Library.Where(o => o.Effective.HasType("Artifact")).OrderBy(o => o.Name).ToList(), "Take {0}", "None");
-                yield return ask;
-                c.Game.ReportSearch(c.ControllerId);
-                if (ask.CardId is int id)
-                {
-                    var card = c.State.GetCard(id);
-                    var price = card.ManaValue - lost.ManaValue;
-                    var payment = new Outcome { IsSuccess = price <= 0 };
-                    var cost = Cost.OfMana($"{{{Math.Max(0, price)}}}");
-                    if (price > 0 && c.Game.CouldPay(c.ControllerId, cost, c.Source)) foreach (var request in c.Game.Pay(c.ControllerId, cost, $"Pay {{{price}}} to put {card.Name} onto the battlefield?", c.Source, payment)) yield return request;
-                    if (payment.IsSuccess) foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, false)) yield return request;
-                    else c.Game.MoveCard(id, ZoneType.Graveyard);
-                }
+                var price = card.ManaValue - lost.ManaValue;
+                var payment = new Outcome { IsSuccess = price <= 0 };
+                var cost = Cost.OfMana($"{{{Math.Max(0, price)}}}");
+                if (price > 0 && c.Game.CouldPay(c.ControllerId, cost, c.Source)) foreach (var request in c.Game.Pay(c.ControllerId, cost, $"Pay {{{price}}} to put {card.Name} onto the battlefield?", c.Source, payment)) yield return request;
+                if (payment.IsSuccess) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
+                else c.Game.MoveCard(card.InstanceId, ZoneType.Graveyard);
             }
             c.Game.Shuffle(c.ControllerId);
         }
@@ -825,13 +791,7 @@ namespace Commander.Core.Effects
             }
             if (found.Count + rest.Count > 0) c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", found.Concat(rest).Select(id => c.State.GetCard(id).Name))}.");
             c.Game.MoveCards(found, ZoneType.Battlefield);
-            PutOnBottomAtRandom(c, rest);
-        }
-
-        private static void PutOnBottomAtRandom(EffectContext c, List<int> cards)
-        {
-            c.State.Random.Shuffle(cards);
-            c.Game.MoveCards(cards, ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(c, rest.Select(c.State.GetCard));
         }
 
         /// <summary>Disorienting Choice: every controller may exile what was chosen, and what stays brings you a land.</summary>
@@ -876,7 +836,7 @@ namespace Commander.Core.Effects
                 toBattlefield = ask.IsYes;
             }
             c.Game.MoveCards(ids, toBattlefield ? ZoneType.Battlefield : ZoneType.Hand);
-            PutOnBottomAtRandom(c, top.Where(o => !chosen.Contains(o)).Select(o => o.InstanceId).ToList());
+            CardOrders.PutOnBottomAtRandom(c, top.Where(o => !chosen.Contains(o)));
         }
 
         /// <summary>For prowl: a creature that shares a type with this card dealt combat damage to a player this turn.</summary>

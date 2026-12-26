@@ -62,15 +62,7 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var count = Math.Max(0, _count.Evaluate(context));
-            foreach (var player in Who.Find(context).ToList())
-            {
-                var created = new List<int>();
-                foreach (var request in context.CreateTokens(player.PlayerId, Tokens.Incubator, 1, created: created)) yield return request;
-                foreach (var id in created)
-                {
-                    if (count > 0) context.Game.AddCounters(id, CounterType.PlusOnePlusOne, count);
-                }
-            }
+            foreach (var request in context.CreateTokens(Tokens.Incubator, Who.Find(context).Select(player => (player.PlayerId, 1)), counters: count)) yield return request;
         }
     }
 

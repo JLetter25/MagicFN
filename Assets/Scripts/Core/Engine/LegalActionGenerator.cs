@@ -283,7 +283,25 @@ namespace Commander.Core.Engine
             }
             var victims = attacking?.BlockerIds ?? state.Combat.FindBlockedBy(creature).Select(a => a.CardId);
             candidates.AddRange(victims.Select(id => new AssignDamage(playerId, creature, new DamageAssignment(GameTarget.Card(id), damage))));
+            candidates.Add(new AssignDamage(playerId, creature));
         }
+
+        /// <summary>
+        /// Whether the damage that is divided now is that of a creature with trample and one blocker. Nearly always the blocker gets enough to
+        /// die and the player the rest, so nobody has to be asked who does not want to.
+        /// </summary>
+        public static bool IsPlainTrample(GameState state) => state.AssigningCardId is int id && state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack &&
+            attack.BlockerIds.Count == 1 && !ActionRules.DamagesAsUnblocked(state, attack) && !ActionRules.TramplesOverPlaneswalker(state, attack);
+
+        /// <summary>Whether what the blockers do not need, of the damage that is divided now, goes on to whom the creature attacks.</summary>
+        public static bool CanTrample(GameState state) => state.AssigningCardId is int id && state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack &&
+            state.GetCard(id).HasKeyword(Keyword.Trample) && ActionRules.CanDamageTarget(state, attack);
+
+        /// <summary>
+        /// Whether the question that is open now is how cards lie on the bottom of a library that is still large. Hardly anybody ever gets there,
+        /// so nobody has to be asked who does not want to. The last answer leaves the order to the game.
+        /// </summary>
+        public static bool IsPlainOrder(GameState state) => Effects.CardOrders.HardlyMatters(state);
 
         private static void AddPriorityActions(GameState state, int playerId, List<GameAction> candidates)
         {

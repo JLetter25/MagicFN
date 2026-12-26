@@ -251,7 +251,7 @@ namespace Commander.Core.Cards
                 // "Volo's Journal" of Volo, Itinerant Scholar.
                 name = name == "~" ? _name : name.StartsWith("~", StringComparison.Ordinal) ? _nameInTokens + name.Substring(1) : name;
                 if (name.Length == 0) return false;
-                conditions.Add((card, _) => !card.IsFaceDown && card.Name == name);
+                conditions.Add((card, _) => card.IsNamed(name));
             }
             else if (match.Groups["keyword"].Success || match.Groups["without"].Success)
             {
@@ -515,6 +515,7 @@ namespace Commander.Core.Cards
             if (BuriedCard.IsMatch(lower)) return (lower.StartsWith("it ", StringComparison.Ordinal) ? _scope.It : _scope.It = _scope.That) is CardSet buried ? InGraveyard(buried) : null;
             if (Regex.IsMatch(lower, "^the chosen (?:cards?|creatures?|permanents?)$")) return _scope.Chosen == null ? null : _scope.Mention(_scope.Chosen);
             if ((lower == "that land" || lower == "that enchantment") && FindEventCard(lower.Substring(5)) is CardSet ofEvent) return _scope.It = ofEvent;
+            if (_scope.Original != null && Regex.IsMatch(lower, "^that (?:creature|permanent|card|land|artifact|enchantment|planeswalker)$")) return _scope.It = _scope.Original;
             if (Regex.IsMatch(lower, @"^(?:that (?:creature|permanent|card|land|artifact|enchantment|token|planeswalker|spell)|those (?:creatures|permanents|cards|lands|tokens))$")) return _scope.It = (lower.StartsWith("those", StringComparison.Ordinal) ? _scope.Those : null) ?? _scope.That;
             if (Regex.IsMatch(lower, @"^(?:equipped creature|enchanted (?:creature|permanent|land|artifact))$")) return _scope.Mention(CardSet.Attached);
 
@@ -855,7 +856,7 @@ namespace Commander.Core.Cards
             {
                 var cards = ParseNoun(named.Groups["noun"].Value + named.Groups["more"].Value);
                 if (cards == null || cards.IsSpell || (cards.IsCard && !cards.HasZone)) return null;
-                return new Amount(text, c => cards.Filter.FindIn(cards.Zone, c).Where(card => !card.IsFaceDown).Select(card => card.Name).Distinct().Count());
+                return new Amount(text, c => CardNames.CountDifferent(cards.Filter.FindIn(cards.Zone, c)));
             }
             var counters = Regex.Match(text, @"^(?<type>[+-]1/[+-]1|[a-z]+) counters? on (?<what>~|it)$", Options);
             if (counters.Success)

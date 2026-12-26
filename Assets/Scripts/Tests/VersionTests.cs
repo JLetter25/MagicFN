@@ -35,7 +35,7 @@ namespace Commander.Tests
         }
 
         /// <summary>Unity runs tests in the project folder, and dotnet test in a folder below it.</summary>
-        private static string FindProjectFolder()
+        internal static string FindProjectFolder()
         {
             var folder = new DirectoryInfo(Directory.GetCurrentDirectory());
             while (folder != null && !File.Exists(Path.Combine(folder.FullName, "ProjectSettings", "ProjectVersion.txt"))) folder = folder.Parent;

@@ -213,9 +213,6 @@ namespace Commander.Core.Cards
 
         /// <summary>For "whenever this creature evolves": the keyword's own ability.</summary>
         internal bool IsEvolve { get; set; }
-
-        /// <summary>For "You may exert this as it attacks", which is no triggered ability (701.43d). Without it, "when you do" never happens.</summary>
-        internal bool IsExert { get; set; }
     }
 
     public enum TriggerType
@@ -327,6 +324,12 @@ namespace Commander.Core.Cards
         Explores,
         Fights,
         Transforms,
+
+        /// <summary>A permanent was exerted. The player is who did it.</summary>
+        Exerts,
+
+        /// <summary>A creature was tapped for enlist. The card is the attacker, the source the tapped creature, and the amount which combat of the turn it is.</summary>
+        Enlists,
 
         /// <summary>A creature spell became a part of the creature.</summary>
         Mutates,
@@ -872,6 +875,9 @@ namespace Commander.Core.Cards
         internal Amount SetsHandSize { get; set; }
         public int ExtraLandPlays { get; internal set; }
         public RuleChange Rule { get; internal set; }
+
+        /// <summary>A cost that you may pay "as this creature attacks" (508.1g), such as exert, with the "when you do" that belongs to it.</summary>
+        internal Effect AsItAttacks { get; set; }
 
         /// <summary>For land plays and the maximum hand size: "each player" and not only "you".</summary>
         public bool IsForEveryone { get; internal set; }

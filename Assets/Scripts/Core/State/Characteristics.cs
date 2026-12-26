@@ -244,7 +244,7 @@ namespace Commander.Core.State
             if (onceEach) _onceEach.UnionWith(added);
             if (alsoTriggered)
             {
-                var triggered = other._triggers.Where(t => !t.IsExert).ToList();
+                var triggered = other._triggers.ToList();
                 NoteOrigin(triggered, from);
                 _triggers.AddRange(triggered);
                 _grants.AddRange(triggered.Select(_ => timestamp));

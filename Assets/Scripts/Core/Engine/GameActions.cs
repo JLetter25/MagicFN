@@ -222,7 +222,7 @@ namespace Commander.Core.Engine
 
     /// <summary>
     /// Divides an attacker's combat damage among several blockers and, with trample, what it attacks. Or a blocker's among several
-    /// attackers.
+    /// attackers. Without any parts the game asks for one after the other how much it gets.
     /// </summary>
     public sealed class AssignDamage : GameAction
     {
@@ -235,7 +235,7 @@ namespace Commander.Core.Engine
         public int CreatureId { get; }
         public IReadOnlyList<DamageAssignment> Parts { get; }
 
-        public override string Describe(GameState state) => $"{state.GetCard(CreatureId).Name} deals " +
+        public override string Describe(GameState state) => Parts.Count == 0 ? "Divide It Yourself" : $"{state.GetCard(CreatureId).Name} deals " +
             string.Join(", ", Parts.Select(p => $"{p.Amount} to {DeclareAttackers.NameOf(state, p.Target)}"));
     }
 

@@ -752,12 +752,15 @@ namespace Commander.Core.Engine
             if (mana.Length > 0) Raise(new ManaAdded(playerId, null, mana));
         }
 
-        void IGameEffects.AddCounters(int cardId, string counterType, int amount)
+        void IGameEffects.AddCounters(int cardId, string counterType, int amount, int? byPlayerId)
         {
             var card = State.GetCard(cardId);
             if ((card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Exile) || card.HasLeftGame) return;
-            if (amount > 0 && card.Zone == ZoneType.Battlefield) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
-            ChangeCounters(card, counterType, amount);
+            DoAs(byPlayerId ?? ActingPlayerId, () =>
+            {
+                if (amount > 0 && card.Zone == ZoneType.Battlefield) amount = ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, counterType);
+                ChangeCounters(card, counterType, amount);
+            });
         }
 
         void IGameEffects.TakeFromStack(int cardId, ZoneType destination)
@@ -788,10 +791,12 @@ namespace Commander.Core.Engine
         void IGameEffects.MoveCard(int cardId, ZoneType destination, bool toLibraryBottom) =>
             ((IGameEffects)this).MoveCards(new[] { cardId }, destination, toLibraryBottom);
 
-        void IGameEffects.MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom)
+        void IGameEffects.PutIntoLibraries(IReadOnlyList<int> onTop, IReadOnlyList<int> onBottom) => MoveOrAsk(FindCards(onTop.Concat(onBottom).ToList()), ZoneType.Library, false, under: FindCards(onBottom));
+
+        void IGameEffects.MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom, bool isInOrder)
         {
             if (destination == ZoneType.Stack) throw new ArgumentException("Cards get onto the stack by being cast.", nameof(destination));
-            MoveOrAsk(FindCards(cardIds).Where(c => destination != ZoneType.Exile || c.CanBeExiled).ToList(), destination, toLibraryBottom);
+            MoveOrAsk(FindCards(cardIds).Where(c => destination != ZoneType.Exile || c.CanBeExiled).ToList(), destination, toLibraryBottom, isInOrder);
             // Whatever an ability of a permanent exiles is "exiled with" it (607.2a).
             if (destination == ZoneType.Exile && State.Resolving?.Kind == StackItemKind.Ability && State.Stack.Contains(State.Resolving)) ((IGameEffects)this).LinkExiledCards(State.Resolving, cardIds, false);
         }
@@ -985,26 +990,30 @@ namespace Commander.Core.Engine
         void IGameEffects.Flip(int cardId)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || card.CopiedFace != null || card.CurrentFaceIndex != 0 || card.Definition.Layout != "flip") return;
+            if (card.Zone != ZoneType.Battlefield || card.IsFlipped) return;
             var before = card.Name;
-            card.CurrentFaceIndex = 1;
-            WriteLog($"{before} is flipped and is {card.Name} now.");
+            // A copy of a flip card is flipped as well, and stays that whatever it becomes later (710.4).
+            card.IsFlipped = true;
+            if (card.MergedCards.Count > 0) ChangeParts(card, (face, _) => Flip(face, true));
+            if (card.Name != before) WriteLog($"{before} is flipped and is {card.Name} now.");
         }
 
-        /// <summary>Both kinds of double-faced cards can transform (rule 712.3), but not into an instant or a sorcery (rule 701.27e).</summary>
+        /// <summary>
+        /// Both kinds of double-faced cards can transform (712.3), but not into an instant or a sorcery (701.27e). One that is a copy of
+        /// something else turns over like any other, and goes on being that copy (701.27c). So does a token that copies such a card (707.8a).
+        /// </summary>
         private static bool CanTurnOver(CardInstance card)
         {
-            if (card.CurrentFaceIndex > 1) return false;
-            // A double-faced card that is a copy turns over like any other, and goes on being that copy (701.27c).
-            if (card.CopiedFace != null) return !card.IsToken && card.MergedCards.Count == 0 && card.Definition.Layout == "transform";
-            return card.Definition.Layout == "transform" || (card.Definition.Layout == "modal_dfc" && card.GetFace(1 - card.CurrentFaceIndex).IsPermanent);
+            if (card.MergedCards.Count > 0) return !card.IsFaceDown && (HasPartToTurnOver(card, 0) || HasPartToTurnOver(card, 1));
+            return card.CurrentFaceIndex <= 1 && card.IsDoubleFaced && card.GetFace(1 - card.CurrentFaceIndex).IsPermanent;
         }
 
         private void TurnOver(CardInstance card)
         {
             if (!CanTurnOver(card)) return;
             var before = card.Name;
-            card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
+            if (card.MergedCards.Count > 0) TurnPartsOver(card);
+            if (card.IsDoubleFaced) card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             card.TimesTurnedOver++;
             card.Timestamp = State.NextId++;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");

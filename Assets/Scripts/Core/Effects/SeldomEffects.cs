@@ -52,36 +52,42 @@ namespace Commander.Core.Effects
             foreach (var request in then.Run(c)) yield return request;
         }
 
-        /// <summary>Asks players whether they do something or let it happen. If none of them does, something else happens.</summary>
-        /// <param name="isAny">Whether nobody else is asked once a player does it.</param>
+        /// <summary>
+        /// Asks players in turn order whether they do something or let it happen, also when somebody else already does. Then all of them do it at
+        /// the same time. If none of them does, something else happens.
+        /// </summary>
+        /// <param name="isAny">For "if a player does": what follows happens once, and not for each of them.</param>
+        /// <param name="isOnce">Whether it can only be done once, so that nobody else is asked after that.</param>
         /// <param name="yes">What happens, or null if it is a cost.</param>
-        public static IEnumerable<ChoiceRequest> LetThem(EffectContext c, PlayerSet who, bool isAny, string question, Effect yes, Cost cost, Effect then, Effect otherwise)
+        public static IEnumerable<ChoiceRequest> LetThem(EffectContext c, PlayerSet who, bool isAny, bool isOnce, string question, Effect yes, Cost cost, Effect then, Effect otherwise)
         {
             var before = c.DecidingPlayerId;
-            var hasAny = false;
-            foreach (var player in who.Find(c))
+            var (doing, payments, players) = (new List<PlayerState>(), new List<Outcome>(), who.Find(c));
+            foreach (var player in players)
             {
                 c.DecidingPlayerId = player.PlayerId;
-                bool does;
                 if (cost != null)
                 {
-                    var payment = new Outcome();
+                    var payment = new Outcome { IsHeld = true };
                     foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), question, c.Source, payment)) yield return request;
-                    does = payment.IsSuccess;
+                    if (!payment.IsSuccess) continue;
+                    payments.Add(payment);
                 }
                 else
                 {
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: {question}", c.Source.InstanceId);
                     yield return ask;
-                    does = ask.IsYes;
-                    if (does) foreach (var request in yes.Run(c)) yield return request;
+                    if (players.Count > 1) c.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {c.Source.Name}.");
+                    if (!ask.IsYes) continue;
                 }
-                hasAny |= does;
-                if (does && then != null) foreach (var request in then.Run(c)) yield return request;
-                if (does && isAny) break;
+                doing.Add(player);
+                if (isOnce) break;
             }
+            c.Game.PayTogether(payments);
+            if (yes != null) foreach (var request in Effect.RunFor(doing, yes, c)) yield return request;
+            if (then != null) foreach (var request in Effect.RunFor(isAny ? doing.Take(1).ToList() : doing, then, c)) yield return request;
             c.DecidingPlayerId = before;
-            if (hasAny || otherwise == null) yield break;
+            if (doing.Count > 0 || otherwise == null) yield break;
             foreach (var request in otherwise.Run(c)) yield return request;
         }
 
@@ -168,9 +174,9 @@ namespace Commander.Core.Effects
             var steps = new Effect[]
             {
                 new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Life), (o, n) => new LoseLife(o, n)),
-                new DiscardCards(PlayerSet.Everyone, null) { CountFor = (_, o) => Third(o.Hand.Count) },
-                new Sacrifice(PlayerSet.Everyone, 0, CardFilter.Creature) { CountFor = (_, o) => Third(o.Battlefield.Count(card => card.IsCreature)) },
-                new Sacrifice(PlayerSet.Everyone, 0, new CardFilter("land", "Land")) { CountFor = (_, o) => Third(o.Battlefield.Count(card => card.Effective.HasType("Land"))) }
+                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Hand.Count), (o, n) => new DiscardCards(o, n)),
+                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Battlefield.Count(card => card.IsCreature)), (o, n) => new Sacrifice(o, n, CardFilter.Creature)),
+                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Battlefield.Count(card => card.Effective.HasType("Land"))), (o, n) => new Sacrifice(o, n, new CardFilter("land", "Land")))
             };
             foreach (var step in steps) foreach (var request in step.Run(c)) yield return request;
         }
@@ -225,6 +231,7 @@ namespace Commander.Core.Effects
         /// <summary>"They may discard up to X cards. Then they draw a card for each card discarded this way."</summary>
         public static IEnumerable<ChoiceRequest> DiscardToDraw(EffectContext c, PlayerSet who, Amount most)
         {
+            var choices = new List<(int PlayerId, List<int> Cards)>();
             foreach (var player in who.Find(c))
             {
                 var (chosen, limit) = (new List<int>(), most.Evaluate(c));
@@ -235,10 +242,10 @@ namespace Commander.Core.Effects
                     if (ask.CardId == null) break;
                     chosen.Add(ask.CardId.Value);
                 }
-                if (chosen.Count == 0) continue;
-                foreach (var request in c.Game.DiscardByEffect(player.PlayerId, chosen)) yield return request;
-                foreach (var request in Draws.Take(c, player.PlayerId, chosen.Count)) yield return request;
+                if (chosen.Count > 0) choices.Add((player.PlayerId, chosen));
             }
+            foreach (var (playerId, cards) in choices) foreach (var request in c.Game.DiscardByEffect(playerId, cards)) yield return request;
+            foreach (var (playerId, cards) in choices) foreach (var request in Draws.Take(c, playerId, cards.Count)) yield return request;
         }
 
         // ---------------------------------------------------------------- Clash

@@ -119,7 +119,7 @@ namespace Commander.Core.Cards
             ["each player exiles cards from the top of their library until they exile a nonland card. An opponent chooses a nonland card exiled this way. You may cast up to two spells from among the other cards exiled this way without paying their mana costs."] = p => p.Run(SingleCards.PlarggAndNassari),
             // Loot, Exuberant Explorer
             ["Look at the top six cards of your library. You may reveal a creature card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield. Put the rest on the bottom in a random order."] = p =>
-                new TakeFromTop(6, Such("creature card with mana value no greater than your number of lands", (o, c) => o.ManaValue <= c.Controller.Battlefield.Count(l => l.Effective.HasType("Land")), "Creature"), 1) { Destination = ZoneType.Battlefield, IsOptional = true },
+                new TakeFromTop(6, Such("creature card with mana value no greater than your number of lands", (o, c) => o.ManaValue <= c.Controller.Battlefield.Count(l => l.Effective.HasType("Land")), "Creature"), 1) { Destination = ZoneType.Battlefield, IsOptional = true, IsRandom = true },
             // Breach the Multiverse
             ["Each player mills ten cards. For each player, choose a creature or planeswalker card in that player's graveyard. Put those cards onto the battlefield under your control. Then each creature you control becomes a Phyrexian in addition to its other types."]
                 = p => p.Run(SingleCards.BreachTheMultiverse),
@@ -127,9 +127,14 @@ namespace Commander.Core.Cards
             ["Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first."] = p => p.Run(SingleCards.TaintedPact),
             // Demonic Consultation
             ["Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way."] = p => p.Run(SingleCards.DemonicConsultation),
-            // Tempt with Discovery, Tempt with Bunnies and Tempt with Vengeance
+            // Tempt with Discovery, Tempt with Reflections, Tempt with Bunnies and Tempt with Vengeance
             ["Search your library for a land card and put it onto the battlefield. Each opponent may search their library for a land card and put it onto the battlefield. For each opponent who searches a library this way, search your library for a land card and put it onto the battlefield. Then each player who searched a library this way shuffles."]
                 = p => p.Run(SingleCards.TemptWithDiscovery),
+            ["Choose target creature you control. Create a token that's a copy of that creature. Each opponent may create a token that's a copy of that creature. For each opponent who does, create a token that's a copy of that creature."] = p =>
+            {
+                var original = p.Aim("target creature you control");
+                return p.Run(c => SingleCards.Tempt(c, $"create a token that's a copy of {original.Find(c).FirstOrDefault()?.Name}?", new CreateTokenCopy(original, 1, PlayerSet.Deciding)));
+            },
             ["Draw a card and create a 1/1 white Rabbit creature token. Then each opponent may draw a card and create a 1/1 white Rabbit creature token. For each opponent who does, you draw a card and you create a 1/1 white Rabbit creature token."]
                 = p => p.Run(c => SingleCards.Tempt(c, "draw a card and create a 1/1 Rabbit?", new Sequence(new DrawCards(PlayerSet.Deciding, 1), new CreateToken(Tokens.Creature("Rabbit", 1, 1, new[] { "W" }), 1, PlayerSet.Deciding)))),
             ["Create X 1/1 red Elemental creature tokens with haste. Each opponent may create X 1/1 red Elemental creature tokens with haste. For each opponent who does, create X 1/1 red Elemental creature tokens with haste."] = p =>
@@ -268,7 +273,7 @@ namespace Commander.Core.Cards
             ["put a chorus counter on it. Draw a card, then discard a card. If there are four or more chorus counters on ~, you may cast the discarded card without paying its mana cost."] = p => p.Run(SingleCards.Malcolm),
             // Fomori Vault
             ["Look at the top X cards of your library, where X is the number of artifacts you control. Put one of those cards into your hand and the rest on the bottom of your library in a random order."] = p =>
-                new TakeFromTop(Amount.CountOf(new CardFilter("artifacts you control", "Artifact") { Side = Side.You }), new CardFilter("card"), 1),
+                new TakeFromTop(Amount.CountOf(new CardFilter("artifacts you control", "Artifact") { Side = Side.You }), new CardFilter("card"), 1) { IsRandom = true },
             // Renewed Solidarity
             ["for each token you control of the chosen type that entered this turn, create a token that's a copy of it."] = p => !p.ChoosesType ? null : new Script(SingleCards.RenewedSolidarity),
             // Smuggler's Share
@@ -330,7 +335,7 @@ namespace Commander.Core.Cards
             },
             // Gishath, Sun's Avatar
             ["reveal that many cards from the top of your library. Put any number of Dinosaur creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order."] = p =>
-                new TakeFromTop(Amount.FromTrigger, new CardFilter("Dinosaur creature card") { AllOf = new[] { "Dinosaur", "Creature" } }, int.MaxValue) { Destination = ZoneType.Battlefield, IsOptional = true },
+                new TakeFromTop(Amount.FromTrigger, new CardFilter("Dinosaur creature card") { AllOf = new[] { "Dinosaur", "Creature" } }, int.MaxValue) { Destination = ZoneType.Battlefield, IsOptional = true, IsRandom = true },
             // Winds of Change
             ["Each player shuffles the cards from their hand into their library, then draws that many cards."] = p => new Script(c => Draws.ShuffleHandsAndDraw(c, PlayerSet.Everyone)),
             // Whelming Wave

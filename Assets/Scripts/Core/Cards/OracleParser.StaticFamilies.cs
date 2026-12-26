@@ -426,7 +426,7 @@ namespace Commander.Core.Cards
             var match = WithChosenName.Match(text);
             if (match.Success && _choosesName)
             {
-                conditions.Add((card, c) => card.Name == c.ChosenType);
+                conditions.Add((card, c) => card.IsNamed(c.ChosenType));
                 text = match.Groups["rest"].Value;
                 return true;
             }

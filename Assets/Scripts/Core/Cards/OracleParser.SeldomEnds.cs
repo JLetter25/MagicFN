@@ -285,7 +285,7 @@ namespace Commander.Core.Cards
             if (SameNameHits.IsMatch(text))
             {
                 _scope.Mention(CardSet.TriggerCard);
-                return One(new TriggerCondition(TriggerType.DealsCombatDamage) { OnlyToPlayers = true, Fits = (e, c) => e.Card != null && e.Card.IsCreature && e.Card.Name == c.Source.Name });
+                return One(new TriggerCondition(TriggerType.DealsCombatDamage) { OnlyToPlayers = true, Fits = (e, c) => e.Card != null && e.Card.IsCreature && e.Card.HasNameOf(c.Source) });
             }
             match = GoneOrBroken.Match(text);
             if (match.Success && ParsePermanents(match.Groups["what"].Value) is CardFilter gone)
@@ -330,7 +330,7 @@ namespace Commander.Core.Cards
         {
             new StaticRule(@"(?:your )?opponents can't cast spells with the same name as (?:a card|cards) exiled with ~", (p, m) => Only(m, new RuleChange(RuleType.CannotCast)
             {
-                Player = Side.Opponent, Cards = new CardFilter("spells with that name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Name == card.Name) }
+                Player = Side.Opponent, Cards = new CardFilter("spells with that name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.HasNameOf(card)) }
             }))
         };
 

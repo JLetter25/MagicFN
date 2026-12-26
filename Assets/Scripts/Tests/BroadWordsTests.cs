@@ -153,7 +153,7 @@ namespace Commander.Tests
             game.PutOnTop(0, Rock);
             game.PutOnTop(0, TestGame.Bear);
             game.Cast(0, TestGame.Bear, "GG");
-            game.ResolveStack("Reveal", "Cast Bear", "Cast Bear", "Don't", "Don't");
+            game.ResolveStack("Reveal", "Cast Bear", "Cast Bear", "Rock", "Don't", "Don't");
             Assert.That(game.Named(0, "Bear").Count, Is.EqualTo(3));
             Assert.That(game.Player(0).Library.Skip(game.Player(0).Library.Count - 2).Any(c => c.Name == "Rock"), Is.True, "the rest is at the bottom");
         }
@@ -502,7 +502,8 @@ namespace Commander.Tests
             var old = game.Put(0, Bolt, ZoneType.Graveyard);
             var rock = game.PutOnTop(0, Rock);
             game.Cast(0, Real("Doomsday"), "BBB");
-            game.ResolveStack("Bolt", "Rock", "Forest", "Forest", "Forest");
+            // Only Forests are left after the first two, so there is nothing more to choose.
+            game.ResolveStack("Bolt", "Rock");
             Assert.That(game.Player(0).Library.Select(c => c.Name), Is.EqualTo(new[] { "Bolt", "Rock", "Forest", "Forest", "Forest" }));
             Assert.That((game.Player(0).Life, old.Zone, rock.Zone), Is.EqualTo((20, ZoneType.Library, ZoneType.Library)));
         }

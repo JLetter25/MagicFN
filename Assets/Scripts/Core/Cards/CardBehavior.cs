@@ -484,7 +484,14 @@ namespace Commander.Core.Cards
                 TurnUp = TurnUp,
                 CountersWhenTurnedUp = CountersWhenTurnedUp,
                 HasSuspend = HasSuspend,
-                HasVanishing = HasVanishing || more.HasVanishing
+                HasVanishing = HasVanishing || more.HasVanishing,
+                Alternate = Alternate,
+                Companion = Companion,
+                CountsSnowMana = CountsSnowMana, IsCastFromExile = IsCastFromExile,
+                CastOnlyIf = CastOnlyIf,
+                ColoredCostsLess = ColoredCostsLess,
+                IsSureFromX = IsSureFromX, GreatestX = GreatestX,
+                ElsewhereIs = ElsewhereIs
             };
             result.CastingOptions.AddRange(CastingOptions);
             result.Include(this);

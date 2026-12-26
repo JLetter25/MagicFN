@@ -30,6 +30,9 @@ namespace Commander.Core.Effects
         /// <summary>For "from their graveyard": everybody chooses among cards of their own.</summary>
         internal bool IsFromOwn { get; set; }
 
+        /// <summary>What the card says about the chosen cards, so that whoever chooses knows what for.</summary>
+        internal string Sentence { get; set; }
+
         public ChooseCards(PlayerSet who, CardFilter filter, ZoneType zone, Amount count)
         {
             _who = who;
@@ -56,12 +59,15 @@ namespace Commander.Core.Effects
             context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
-                for (var i = _count.Evaluate(context); i > 0; i--)
+                var count = _count.Evaluate(context);
+                for (var i = 1; i <= count; i++)
                 {
                     var options = FindFor(player, context, among).Where(c => !context.Selected.Contains(c.InstanceId))
                         .OrderBy(c => c.ControllerId == player.PlayerId ? 0 : 1).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose {Wording.One(_filter.Text)}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
+                    var number = count == 1 ? "" : count == int.MaxValue ? $" ({i - 1} so far)" : $" ({i} of {(IsUpTo ? "up to " : "")}{count})";
+                    var what = Sentence == null ? "choose" : Wording.Capitalize(Sentence.Replace("~", context.Source.Name).TrimEnd('.')) + ". Choose";
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: {what} {Wording.One(_filter.Text)}{number}.", options, "Choose {0}", IsUpTo ? "Nothing more" : null);
                     yield return ask;
                     if (ask.CardId == null) break;
                     context.Selected.Add(ask.CardId.Value);
@@ -246,32 +252,48 @@ namespace Commander.Core.Effects
             _who = who;
         }
 
-        /// <summary>For more tokens after something else that has created some, which stay among "those tokens".</summary>
+        /// <summary>For the second kind of token in "create a Food token and a Treasure token". All of them enter at the same moment.</summary>
+        internal CreateToken Also { get; private set; }
+
+        internal CreateToken And(CreateToken other)
+        {
+            var last = this;
+            while (last.Also != null) last = last.Also;
+            last.Also = other;
+            return this;
+        }
+
+        /// <summary>For tokens that count as "those cards" together with what was selected before.</summary>
         internal bool IsInAddition { get; set; }
 
         public bool IsTapped { get; internal set; }
 
-        /// <summary>The other kinds in "create a Food token and a Treasure token". They are created at the same moment.</summary>
-        internal IReadOnlyList<CreateToken> With { get; set; } = Array.Empty<CreateToken>();
+        /// <summary>Also for "you create a token for each opponent who ...": all of them are created together.</summary>
+        internal override bool IsForGroup => true;
+
+        /// <summary>Who creates what. "That player" in it is each of the players who decided.</summary>
+        private IEnumerable<(int PlayerId, TokenKind Kind)> FindTokens(EffectContext context)
+        {
+            var (one, all) = (context.DecidingPlayerId, context.DecidingPlayers);
+            foreach (var deciding in all?.Select(id => (int?)id) ?? new[] { one })
+            {
+                (context.DecidingPlayerId, context.DecidingPlayers) = (deciding, null);
+                for (var part = this; part != null; part = part.Also)
+                {
+                    var token = part._token(context);
+                    foreach (var player in part._who.Find(context)) yield return (player.PlayerId, new TokenKind(token, Math.Max(0, context.EvaluateFor(player, part._count)), part.IsTapped));
+                }
+            }
+            (context.DecidingPlayerId, context.DecidingPlayers) = (one, all);
+        }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var parts = new[] { this }.Concat(With).ToList();
-            var tokens = parts.Select(p => p._token(context)).ToList();
-            var wanted = new List<(int PlayerId, List<TokenKind> Kinds)>();
-            foreach (var player in _who.Find(context))
-            {
-                context.CurrentPlayerId = player.PlayerId;
-                wanted.Add((player.PlayerId, parts.Select((p, i) => new TokenKind(tokens[i], Math.Max(0, p._count.Evaluate(context)), p.IsTapped)).ToList()));
-            }
+            var tokens = FindTokens(context).ToList();
             // Not before that, because "a number of tokens equal to that card's mana value" is about what was selected so far.
             var before = IsInAddition ? context.Selected.Count : 0;
             if (!IsInAddition) context.Selected.Clear();
-            foreach (var (playerId, kinds) in wanted)
-            {
-                context.CurrentPlayerId = playerId;
-                foreach (var request in context.Game.CreateTokens(playerId, kinds, context.Selected)) yield return request;
-            }
+            foreach (var request in context.Game.CreateTokens(tokens, context.Selected)) yield return request;
             var created = context.Selected.Skip(before).Select(context.State.GetCard).ToList();
             foreach (var card in created) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
             foreach (var card in created.Where(o => o.Face.Behavior.Enters?.Devours > 0))
@@ -320,17 +342,15 @@ namespace Commander.Core.Effects
         }
 
         public bool IsTapped { get; internal set; }
+        internal override bool IsForGroup => _who.IsDeciding;
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             // Looked up first, because the card to copy may itself be one of the selected ones.
             var originals = _cards.Recall(context).Select(context.Remember).ToList();
-            var count = _count.Evaluate(context);
+            var (players, count) = (_who.Find(context), _count.Evaluate(context));
             context.Selected.Clear();
-            foreach (var player in _who.Find(context))
-            {
-                foreach (var request in context.Game.CreateTokenCopies(player.PlayerId, originals, count, IsTapped, _changes, context.Selected)) yield return request;
-            }
+            foreach (var request in context.Game.CreateTokenCopies(players, originals, count, IsTapped, _changes, context.Selected)) yield return request;
             foreach (var card in context.Selected.Select(context.State.GetCard)) card.CreatedBy = (context.Source.InstanceId, context.Remember(context.Source).ZoneChangeCount);
             if (_changes?.Abilities.IsAboutExiledCard != true) yield break;
             // All tokens of this one time mean the card that was exiled for them, and no other one. A copy of such a token means none (607.1d).
@@ -566,9 +586,6 @@ namespace Commander.Core.Effects
             _filter = filter;
         }
 
-        /// <summary>For "each player sacrifices half the creatures they control": a number that is different for every player.</summary>
-        internal Func<EffectContext, PlayerState, int> CountFor { get; set; }
-
         /// <summary>Only the controller of a permanent can sacrifice it.</summary>
         private IEnumerable<CardInstance> FindCertain(EffectContext context) =>
             _cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && c.CanBeSacrificed);
@@ -581,6 +598,8 @@ namespace Commander.Core.Effects
                 _who.Find(context).Any(p => p.Battlefield.Count(c => c.CanBeSacrificed && _filter.Matches(c, context)) >= count);
         }
 
+        internal override bool IsForGroup => _who?.IsDeciding == true;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var chosen = new List<int>();
@@ -590,11 +609,11 @@ namespace Commander.Core.Effects
             }
             else
             {
-                var many = _count.Evaluate(context);
+                var players = _who.Find(context).Select(p => (Player: p, Count: context.EvaluateFor(p, _count))).ToList();
                 context.AmountByPlayer.Clear();
-                foreach (var player in _who.Find(context).ToList())
+                foreach (var (player, count) in players)
                 {
-                    var count = CountFor?.Invoke(context, player) ?? many;
+                    var before = chosen.Count;
                     context.AmountByPlayer[player.PlayerId] = 0;
                     for (var i = 0; i < count; i++)
                     {
@@ -611,6 +630,8 @@ namespace Commander.Core.Effects
                         chosen.Add(ask.CardId.Value);
                         context.AmountByPlayer[player.PlayerId]++;
                     }
+                    // Who chooses after that knows it (101.4).
+                    if (players.Count > 1 && chosen.Count > before) context.Game.Write($"{player.Name} chooses {string.Join(" and ", chosen.Skip(before).Select(id => context.State.GetCard(id).Name))}.");
                 }
             }
             context.LastAmount = chosen.Count;

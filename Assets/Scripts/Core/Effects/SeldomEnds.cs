@@ -44,7 +44,7 @@ namespace Commander.Core.Effects
         /// <summary>For Hand of Vecna: one of the two kinds of creatures, chosen as this happens.</summary>
         public static IEnumerable<ChoiceRequest> PumpOne(EffectContext c, string name, Amount amount)
         {
-            var options = c.State.Battlefield.Where(o => o.IsCreature && (o.InstanceId == c.Source.AttachedToId || (o.ControllerId == c.ControllerId && o.Name == name))).ToList();
+            var options = c.State.Battlefield.Where(o => o.IsCreature && (o.InstanceId == c.Source.AttachedToId || (o.ControllerId == c.ControllerId && o.IsNamed(name)))).ToList();
             if (options.Count == 0) yield break;
             var chosen = options[0];
             if (options.Count > 1)

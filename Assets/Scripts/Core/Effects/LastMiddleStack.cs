@@ -91,7 +91,7 @@ namespace Commander.Core.Effects
             {
                 var exiled = SingleCards.ExileUntil(c, player, o => until.Matches(o, c));
                 if (exiled.LastOrDefault() is CardInstance last && until.Matches(last, c)) found[player.PlayerId] = last;
-                SingleCards.PutOnBottomAtRandom(c, exiled.Where(o => !found.ContainsValue(o)));
+                CardOrders.PutOnBottomAtRandom(c, exiled.Where(o => !found.ContainsValue(o)));
             }
             foreach (var (playerId, card) in found.Select(f => (f.Key, f.Value)).ToList())
             {

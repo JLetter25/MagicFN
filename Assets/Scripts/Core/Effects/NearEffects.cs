@@ -39,13 +39,9 @@ namespace Commander.Core.Effects
         /// <param name="who">All of them choose before anything happens.</param>
         /// <param name="filter">What is sacrificed, or null for cards from the hand.</param>
         /// <param name="isUp">Whether it is rounded up.</param>
-        public static Effect LoseHalf(PlayerSet who, CardFilter filter, bool isUp)
-        {
-            int Half(int all) => (all + (isUp ? 1 : 0)) / 2;
-            return filter == null
-                ? (Effect)new DiscardCards(who, null) { CountFor = (_, player) => Half(player.Hand.Count) }
-                : new Sacrifice(who, 0, filter) { CountFor = (c, player) => Half(player.Battlefield.Count(o => filter.Matches(o, c))) };
-        }
+        public static Effect LoseHalf(PlayerSet who, CardFilter filter, bool isUp) => new ForEachOwnAmount(who,
+            (player, c) => ((filter == null ? player.Hand.Count : player.Battlefield.Count(o => filter.Matches(o, c))) + (isUp ? 1 : 0)) / 2,
+            (players, half) => filter == null ? (Effect)new DiscardCards(players, half) : new Sacrifice(players, half, filter));
 
         /// <summary>Both life totals are looked at before either changes (701.12c).</summary>
         public static void TradeLife(EffectContext c, PlayerState one, PlayerState two)

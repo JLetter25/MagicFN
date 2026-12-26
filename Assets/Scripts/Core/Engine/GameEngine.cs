@@ -188,6 +188,9 @@ namespace Commander.Core.Engine
                 case DeclareBlockers block:
                     ExecuteDeclareBlockers(player, block);
                     break;
+                case AssignDamage assign when assign.Parts.Count == 0:
+                    StartProcess(player, DivideDamage(player, assign.CreatureId));
+                    break;
                 case AssignDamage assign:
                     if (State.Combat.Attackers.FirstOrDefault(a => a.CardId == assign.CreatureId) is AttackingCreature attacking) attacking.Assignment = assign.Parts;
                     else State.Combat.BlockerAssignments[assign.CreatureId] = assign.Parts;
@@ -217,6 +220,7 @@ namespace Commander.Core.Engine
                 if (_restart != null) Restart();
                 else if (State.HeldMoves.Count > 0) AskAboutHeldMove();
                 else if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
+                else if (State.OpenOrders.Count > 0) AskAboutOrder();
                 else if (State.Miracles.Count > 0) AskAboutMiracle();
                 else if (_process != null) ContinueProcess();
                 else if (State.AsItHappened.Count > 0) StartProcess(State.GetPlayer(State.AsItHappened.Peek().Card.ControllerId), ((IGameEffects)this).DoWhatHappened());

@@ -34,12 +34,12 @@ namespace Commander.Core.Effects
         {
             foreach (var room in _rooms.Find(context).Where(r => r.IsRoom).ToList())
             {
-                if (room.CurrentFaceIndex == SpecialFace.RoomWithBothDoors) continue;
-                var half = 1 - room.CurrentFaceIndex;
-                if (room.CurrentFaceIndex == SpecialFace.RoomWithoutDoors)
+                if (room.UnlockedHalves == UnlockedHalves.Both) continue;
+                var half = room.IsUnlocked(0) ? 1 : 0;
+                if (room.UnlockedHalves == UnlockedHalves.None)
                 {
                     var ask = new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: which door do you unlock?",
-                        Enumerable.Range(0, 2).Select(i => new ChoiceOption("Unlock " + room.GetFace(i).Name, room.InstanceId, i)), room.InstanceId);
+                        Enumerable.Range(0, 2).Select(i => new ChoiceOption("Unlock " + room.Doors[i].Name, room.InstanceId, i)), room.InstanceId);
                     yield return ask;
                     half = ask.Value;
                 }

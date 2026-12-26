@@ -69,6 +69,34 @@ namespace Commander.Tests
             Assert.That(game.Player(0).Battlefield.Count(c => c.IsCreature), Is.EqualTo(1));
         }
 
+        [TestCase("Ox")]
+        [TestCase("Gemrazer")]
+        public void TheOwnerArrangesTheCardsOfAMergedCreature(string higher)
+        {
+            var game = Start();
+            var ox = game.Put(0, Ox);
+            Mutate(game, "Gemrazer", "CGG", ox);
+            game.ResolveStack("Gemrazer on top");
+            game.Cast(0, Real("Terminus"), "WWCCCC");
+            game.PassAround();
+            game.Say(higher);
+            var library = game.Player(0).Library;
+            Assert.That((library.Count(c => c.Name == "Ox" || c.Name == "Gemrazer"), library[library.Count - 2].Name), Is.EqualTo((2, higher)));
+        }
+
+        [Test]
+        public void TheTopCardOfAGraveyardCanBeEitherPartOfAMergedCreature()
+        {
+            var game = Start();
+            var ox = game.Put(0, Ox);
+            Mutate(game, "Gemrazer", "CGG", ox);
+            game.ResolveStack("Gemrazer on top");
+            game.Put(0, Real("Shallow Grave"), ZoneType.Hand);
+            game.Resolve(0, Kill, "B", TestGame.On(ox));
+            game.Say("Ox");
+            Assert.That(game.Player(0).Graveyard.Last(c => c.Name != "Kill").Name, Is.EqualTo("Ox"));
+        }
+
         [Test]
         public void TheReasonsNameAllCardsAndTheOneOnTopFirst()
         {

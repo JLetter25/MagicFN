@@ -355,7 +355,7 @@ namespace Commander.Core.Cards
             new Rule("mill half (?:your|their) library, rounded (?<how>up|down)", (p, m) =>
             {
                 var more = m.Groups["how"].Value.Equals("up", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-                return new Mill(p._who, 0) { CountFor = o => (o.Library.Count + more) / 2 };
+                return new ForEachOwnAmount(p._who, (o, _) => (o.Library.Count + more) / 2, (o, n) => new Mill(o, n));
             }),
             new Rule("lose life equal to the (?:amount of )?life (?:they|that player|you)(?:'ve)? lost this turn", (p, m) =>
                 p.Remembering(new ForEachOwnAmount(p._who, (o, c) => c.State.History.Where(e => e.Type == TriggerType.LoseLife && e.PlayerId == o.PlayerId).Sum(e => e.Amount), (o, n) => new LoseLife(o, n)))),
@@ -365,12 +365,7 @@ namespace Commander.Core.Cards
                 var who = p._who;
                 return new Act(c =>
                 {
-                    foreach (var player in who.Find(c))
-                    {
-                        var cards = player.Graveyard.Select(x => x.InstanceId).ToList();
-                        c.State.Random.Shuffle(cards);
-                        c.Game.MoveCards(cards, ZoneType.Library, toLibraryBottom: true);
-                    }
+                    foreach (var player in who.Find(c)) CardOrders.PutOnBottomAtRandom(c, player.Graveyard);
                 });
             }),
             new Rule("exile (?:your|their) graveyard", (p, m) =>
@@ -400,7 +395,7 @@ namespace Commander.Core.Cards
             new Rule("create (?<n>#) (?<what>[A-Z][a-z]+) tokens? and (?<m>#) (?<other>[A-Z][a-z]+) tokens?", (p, m) =>
             {
                 var (first, second) = (p.ParseToken(m.Groups["n"].Value + " " + m.Groups["what"].Value + " token"), p.ParseToken(m.Groups["m"].Value + " " + m.Groups["other"].Value + " token"));
-                return first == null || second == null ? null : new Sequence(first, second);
+                return first is CreateToken one && second is CreateToken more ? one.And(more) : null;
             }),
             new Rule("draw half X cards, rounded (?<how>up|down)", (p, m) =>
             {
@@ -832,7 +827,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var (n, filter) = (ParseWord(match.Groups["n"].Value.ToLowerInvariant()), ParsePermanents(match.Groups["what"].Value));
-                return n < 1 || filter == null ? null : new Condition(text, c => c.Controller.Battlefield.Where(o => !o.IsFaceDown && filter.Matches(o, c)).GroupBy(o => o.Name).Any(g => g.Count() >= n));
+                return n < 1 || filter == null ? null : new Condition(text, c => CardNames.Group(c.Controller.Battlefield.Where(o => filter.Matches(o, c))).Any(g => g.Count() >= n));
             }
             match = Regex.Match(text, "^you control (?<n>[a-z]+) or more creatures with different powers$", Options);
             if (match.Success)

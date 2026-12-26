@@ -14,7 +14,7 @@ namespace Commander.Core.Effects
         internal CardSnapshot(CardInstance card)
         {
             CardId = card.InstanceId;
-            Name = card.Name;
+            (Name, Names) = (card.Name, card.Names);
             ControllerId = card.ControllerId;
             OwnerId = card.OwnerId;
             Power = card.Power;
@@ -33,6 +33,9 @@ namespace Commander.Core.Effects
             ManaSpent = card.ManaSpent;
             Looks = card.Effective;
             Face = card.FaceToCopy;
+            IsSomethingElse = card.IsFaceDown || card.CopiedFace != null;
+            IsMerged = card.MergedCards.Count > 0;
+            FaceIndex = card.CurrentFaceIndex;
             ChosenType = card.ChosenType;
             ChosenPlayerIds = card.ChosenPlayerIds;
             NotedNumber = card.NotedNumber;
@@ -49,6 +52,9 @@ namespace Commander.Core.Effects
 
         public int CardId { get; }
         public string Name { get; }
+
+        /// <summary>The names that count for the rules. A face-down card had none.</summary>
+        internal IReadOnlyList<string> Names { get; }
         public int ControllerId { get; }
         public int OwnerId { get; }
         public int Power { get; }
@@ -83,6 +89,11 @@ namespace Commander.Core.Effects
 
         /// <summary>What a copy of it looks like.</summary>
         internal CardCharacteristics Face { get; }
+
+        /// <summary>Whether that is not one of its own faces, because it was a copy itself, merged or face down.</summary>
+        internal bool IsSomethingElse { get; }
+        internal bool IsMerged { get; }
+        internal int FaceIndex { get; }
         internal string ChosenType { get; }
         internal IReadOnlyList<int> ChosenPlayerIds { get; }
 
@@ -240,7 +251,15 @@ namespace Commander.Core.Effects
 
         /// <summary>Creates tokens of one kind. The player may be asked whether other ones take their place.</summary>
         internal IEnumerable<ChoiceRequest> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped = false, List<int> created = null) =>
-            Game.CreateTokens(playerId, new[] { new TokenKind(token, count, isTapped) }, created ?? new List<int>());
+            Game.CreateTokens(new[] { (playerId, new TokenKind(token, count, isTapped)) }, created ?? new List<int>());
+
+        /// <summary>The same for several players. All tokens enter at the same moment.</summary>
+        /// <param name="token">What everybody creates.</param>
+        /// <param name="counts">Who creates how many.</param>
+        /// <param name="created">Gets the new tokens, which may be others than those.</param>
+        /// <param name="counters">How many +1/+1 counters each of them enters with.</param>
+        internal IEnumerable<ChoiceRequest> CreateTokens(CardDefinition token, IEnumerable<(int PlayerId, int Count)> counts, List<int> created = null, int counters = 0) =>
+            Game.CreateTokens(counts.Select(p => (p.PlayerId, new TokenKind(token, p.Count))).ToList(), created ?? new List<int>(), counters);
 
         /// <summary>The card that the spell or ability comes from.</summary>
         public CardInstance Source { get; }
@@ -321,6 +340,20 @@ namespace Commander.Core.Effects
 
         /// <summary>The player who has just said yes to "each player may ...".</summary>
         internal int? DecidingPlayerId { get; set; }
+
+        /// <summary>All players who said yes, while they do it at the same time (101.4). Null when it is about one player.</summary>
+        internal IReadOnlyList<int> DecidingPlayers { get; set; }
+
+        /// <summary>A number for one of several players. "That player" and "they" in it are that player.</summary>
+        internal int EvaluateFor(PlayerState player, Amount amount)
+        {
+            var (one, all) = (DecidingPlayerId, DecidingPlayers);
+            CurrentPlayerId = player.PlayerId;
+            if (all != null) (DecidingPlayerId, DecidingPlayers) = (player.PlayerId, null);
+            var number = amount.Evaluate(this);
+            (DecidingPlayerId, DecidingPlayers) = (one, all);
+            return number;
+        }
 
         /// <summary>
         /// The creature type that "the chosen type" means: from an effect that has just asked for one, or else from

@@ -360,7 +360,7 @@ namespace Commander.Core.Cards
             }),
             new StaticRule(@"Whenever a land with the same name as the exiled card is tapped for mana, its controller adds one mana of any type that land produced", (p, m) => Only(m, new RuleChange(RuleType.ExtraMana)
             {
-                Player = Side.Any, AddsSameMana = true, Cards = new CardFilter("lands named like the exiled card", "Land") { Where = (card, c) => FindExiledWith(c).Any(o => o.Zone == ZoneType.Exile && o.Name == card.Name) }
+                Player = Side.Any, AddsSameMana = true, Cards = new CardFilter("lands named like the exiled card", "Land") { Where = (card, c) => FindExiledWith(c).Any(o => o.Zone == ZoneType.Exile && o.HasNameOf(card)) }
             })),
             new StaticRule(@"If you tap a basic land for mana, it produces (?<n>twice|three times) as much of that mana instead", (p, m) => Only(m,
                 new RuleChange(RuleType.ExtraMana) { Player = Side.You, Cards = new CardFilter("basic lands") { AllOf = new[] { "Basic", "Land" } }, Times = m.Groups["n"].Value.StartsWith("tw", StringComparison.OrdinalIgnoreCase) ? 2 : 3 })),

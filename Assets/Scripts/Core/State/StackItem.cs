@@ -70,7 +70,7 @@ namespace Commander.Core.State
         internal bool IsFromHandOf(int playerId) => IsCastBy(playerId) && CastFrom == ZoneType.Hand;
 
         /// <summary>For a spell that has left the stack: what it was there, because it can still be copied (707.10). Null while it is there.</summary>
-        internal (int FaceIndex, CardCharacteristics CopiedFace, string ChosenType)? LastLooks { get; set; }
+        internal (int FaceIndex, string ChosenType)? LastLooks { get; set; }
 
         /// <summary>The spell itself, or the card the ability came from.</summary>
         public int SourceCardId { get; }

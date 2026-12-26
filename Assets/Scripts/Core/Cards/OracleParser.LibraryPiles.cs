@@ -74,7 +74,7 @@ namespace Commander.Core.Cards
             Func<CardInstance, EffectContext, bool> fits;
             if (match.Groups["named"].Success)
             {
-                fits = (card, c) => card.Name == c.ChosenType;
+                fits = (card, c) => card.IsNamed(c.ChosenType);
             }
             else if (match.Groups["kind"].Success)
             {

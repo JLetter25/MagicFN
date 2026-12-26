@@ -97,12 +97,11 @@ namespace Commander.Core.Effects
             c.Game.Write($"{c.Controller.Name} names {name}.");
             if (!(who.Find(c).FirstOrDefault() is PlayerState player)) yield break;
 
-            // A split card has two names (709.4a). Whoever cannot search libraries still searches the other two zones.
-            bool HasName(CardInstance card) => card.Name == name || (card.Definition.Layout == "split" && card.Definition.HasName(name));
+            // Whoever cannot search libraries still searches the other two zones.
             var canSearch = Searching.IsPossible(c, c.Controller);
             var library = canSearch ? Searching.FindCards(c, c.Controller, player) : Enumerable.Empty<CardInstance>();
             var left = new (IEnumerable<CardInstance> Cards, string Name)[] { (player.Graveyard, "graveyard"), (player.Hand, "hand"), (library, "library") }
-                .SelectMany(zone => zone.Cards.Where(HasName).Select(o => (Card: o, Place: zone.Name))).ToList();
+                .SelectMany(zone => zone.Cards.Where(o => o.IsNamed(name)).Select(o => (Card: o, Place: zone.Name))).ToList();
             var found = new List<int>();
             while (left.Count > 0 && found.Count < most)
             {
@@ -126,7 +125,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> FindTwoAndKeepOne(EffectContext c, bool notThis)
         {
             var (you, found) = (c.Controller, new List<CardInstance>());
-            foreach (var request in SingleCards.Search(c, you, you, "exactly two cards with different names", o => !notThis || o.Name != c.Source.Name, 2, found, hasDifferentNames: true, isAllOrNothing: true)) yield return request;
+            foreach (var request in Searching.Run(c, you, you, "exactly two cards with different names", o => !notThis || !o.IsNamed(c.Source.Name), 2, found, hasDifferentNames: true, isAllOrNothing: true)) yield return request;
             if (found.Count > 0)
             {
                 c.Game.Write($"{you.Name} reveals {string.Join(", ", found.Select(o => o.Name))}.");

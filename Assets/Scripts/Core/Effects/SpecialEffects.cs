@@ -50,8 +50,8 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>
-    /// "Each opponent loses 3 life unless that player sacrifices a permanent or discards a card." Everybody decides in turn order, then what they
-    /// have chosen happens at the same time, and then it happens to all others.
+    /// "Each opponent loses 3 life unless that player sacrifices a permanent or discards a card." Each of them in turn order makes their
+    /// choices, and then all of it happens at the same time.
     /// </summary>
     internal sealed class EachUnless : Effect
     {
@@ -69,44 +69,34 @@ namespace Commander.Core.Effects
             _otherwise = otherwise;
         }
 
-        /// <summary>For "for each blight counter on it, each opponent ...": how often they decide before anything happens.</summary>
-        public Amount Times { get; internal set; } = 1;
+        /// <summary>For "for each blight counter on it, each opponent ...": how often each of them chooses. Nothing can be chosen twice.</summary>
+        internal Amount Times { get; set; } = 1;
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var before = context.DecidingPlayerId;
-            var refused = new List<int>();
-            var ids = _who.Find(context).Select(p => p.PlayerId).ToList();
-            var ways = _ways.Select(w => (w.Text, Cost: w.Cost.For(context))).ToList();
-            string DescribeRefusal(int playerId)
+            var (before, times, players) = (context.DecidingPlayerId, Times.Evaluate(context), _who.Find(context).ToList());
+            var (payments, refused) = (new List<Outcome>(), new List<(PlayerState Player, int Times)>());
+            foreach (var player in players)
             {
-                context.DecidingPlayerId = playerId;
-                return _otherwise.DescribeForDeciding(context) ?? (ways.Count == 2 ? "Neither" : "None of these");
-            }
-            if (_ways.All(w => w.Cost.Mana == null))
-            {
-                foreach (var request in context.Game.PayTogether(ids, ways, Times.Evaluate(context), DescribeRefusal, context.Source, refused)) yield return request;
-            }
-            else
-            {
-                // Mana is made while somebody pays, so they pay one after the other.
-                foreach (var id in ids)
+                context.DecidingPlayerId = player.PlayerId;
+                var ways = _ways.Select(w => (w.Text, w.Cost.For(context))).ToList();
+                var refusal = _otherwise.DescribeForDeciding(context) ?? (ways.Count == 2 ? "Neither" : "None of these");
+                var (chosen, often) = (new List<int>(), 0);
+                for (var i = 1; i <= times; i++)
                 {
-                    var payment = new Outcome();
-                    foreach (var (text, cost) in ways)
-                    {
-                        foreach (var request in context.Game.Pay(id, cost, text + "?", context.Source, payment)) yield return request;
-                        if (payment.IsSuccess) break;
-                    }
-                    if (!payment.IsSuccess) refused.Add(id);
+                    var payment = new Outcome { IsHeld = players.Count > 1 || times > 1, Chosen = chosen };
+                    foreach (var request in context.Game.Pay(player.PlayerId, ways, times > 1 ? $" ({i} of {times})" : "", refusal, context.Source, payment)) yield return request;
+                    if (payment.IsSuccess) payments.Add(payment);
+                    else often++;
                 }
-            }
-            foreach (var id in refused)
-            {
-                context.DecidingPlayerId = id;
-                foreach (var request in _otherwise.Run(context)) yield return request;
+                if (often > 0) refused.Add((player, often));
             }
             context.DecidingPlayerId = before;
+            context.Game.PayTogether(payments);
+            for (var i = 1; refused.Any(r => r.Times >= i); i++)
+            {
+                foreach (var request in RunFor(refused.Where(r => r.Times >= i).Select(r => r.Player).ToList(), _otherwise, context)) yield return request;
+            }
         }
     }
 
@@ -480,31 +470,17 @@ namespace Commander.Core.Effects
                 (canSearch ? new[] { "Library and graveyard", "Only graveyard" } : new[] { "Only graveyard" }).Select((t, i) => new ChoiceOption(t, value: canSearch ? i : 1)), context.Source.InstanceId);
             yield return where;
             var isInLibrary = where.Value == 0;
-            var options = (isInLibrary ? Searching.FindCards(context, player, player).Concat(player.Graveyard) : player.Graveyard).Where(c => _filter.Matches(c, context))
-                .GroupBy(c => (c.Name, c.Zone)).Select(g => g.First()).ToList();
-            CardInstance found = null;
-            if (options.Count > 0)
+            var found = new List<CardInstance>();
+            var (what, graveyard) = (Wording.One(_filter.Text), player.Graveyard.ToList());
+            if (isInLibrary) foreach (var request in Searching.Run(context, player, player, what, c => _filter.Matches(c, context), 1, found, others: graveyard)) yield return request;
+            else foreach (var request in Searching.ChooseFrom(context, player.PlayerId, _ => what, graveyard, c => _filter.Matches(c, context), 1, found)) yield return request;
+            foreach (var card in found)
             {
-                var ask = new ChoiceRequest(ChoiceType.Card, isInLibrary ? Searching.FindChooser(context, player, player) : player.PlayerId, $"{context.Source.Name}: search for {Wording.One(_filter.Text)}.",
-                    options.Select(c => new ChoiceOption($"Find {c.Name} ({c.Zone.ToString().ToLowerInvariant()})", c.InstanceId)).Concat(new[] { new ChoiceOption("Find nothing") }), context.Source.InstanceId);
-                yield return ask;
-                if (ask.CardId != null) found = context.State.GetCard(ask.CardId.Value);
+                context.Selected.Add(card.InstanceId);
+                if (_to != ZoneType.Battlefield) context.Game.MoveCard(card.InstanceId, _to);
+                else foreach (var request in context.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, false)) yield return request;
             }
-            if (found?.Zone == ZoneType.Library)
-            {
-                var taken = new List<CardInstance> { found };
-                Searching.GiveAway(context, player, player, taken);
-                found = taken.FirstOrDefault();
-            }
-            if (found != null)
-            {
-                context.Selected.Add(found.InstanceId);
-                if (_to != ZoneType.Battlefield) context.Game.MoveCard(found.InstanceId, _to);
-                else foreach (var request in context.Game.PutOntoBattlefield(found.InstanceId, player.PlayerId, false)) yield return request;
-            }
-            if (!isInLibrary) yield break;
-            context.Game.ReportSearch(player.PlayerId);
-            context.Game.Shuffle(player.PlayerId);
+            if (isInLibrary) context.Game.Shuffle(player.PlayerId);
         }
     }
 
@@ -554,9 +530,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: which card stays on top?", cards, "Keep {0} on top", "None of them");
             yield return ask;
-            var rest = cards.Where(c => c.InstanceId != ask.CardId).Select(c => c.InstanceId).ToList();
-            context.State.Random.Shuffle(rest);
-            context.Game.MoveCards(rest, ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(context, cards.Where(c => c.InstanceId != ask.CardId));
         }
     }
 

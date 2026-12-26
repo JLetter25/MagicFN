@@ -17,6 +17,28 @@ namespace Commander.Core.Cards
     {
         private static readonly Rule[] NewSetPassages =
         {
+            new Rule(@"(?<first>Each opponent discards (?<n>#) cards?)\. For each opponent who didn't discard \k<n> nonland cards? this way, you draw a card\.", (p, m) =>
+            {
+                var (first, n) = (p.ParseSentence(m.Groups["first"].Value), WordIn(m, "n"));
+                return first == null || n < 1 ? null : new Sequence(first, new DrawCards(PlayerSet.You, new Amount("the opponents who didn't discard that many nonland cards", c => PlayerSet.Opponents.Find(c)
+                    .Count(o => c.MovedCards.Count(x => x.Card.Cause == MoveCause.Discarded && x.Card.OwnerId == o.PlayerId && !x.Card.Looks.HasType("Land")) < n))));
+            }),
+            // It returns after that player has declared attackers, also when they declared none, and it can be blocked in any later combat.
+            new Rule(@"(?<exile>Exile ~)\. Return it to the battlefield under its owner's control tapped and attacking at the beginning of that player's next declare attackers step\. It can't be blocked that combat\.", (p, m) =>
+            {
+                var exile = p.ParseSentence(m.Groups["exile"].Value);
+                var back = exile == null ? null : p.ParseClause("return it to the battlefield tapped under its owner's control");
+                var unblockable = new ChangeUntilEot(CardSet.Selected, _ => new Modification { Keywords = new[] { Keyword.CannotBeBlocked } }) { Duration = Duration.Permanent };
+                return back == null ? null : new Sequence(exile, new SetUpTrigger("At the beginning of its owner's next declare attackers step, return it to the battlefield tapped and attacking. It can't be blocked that combat.",
+                    new TriggerCondition(TriggerType.AttackersWereDeclared) { Fits = (e, c) => e.PlayerId == c.Source.OwnerId }, new Sequence(back, new JoinAttack(CardSet.Selected), new WhileSo(unblockable, c =>
+                    {
+                        var combat = c.State.Combat;
+                        return () => combat != null && c.State.Combat == combat;
+                    }))));
+            }),
+            // Both are exiled together. A token is gone, and a commander may be in the command zone instead.
+            new Rule(@"Exile (?<cards>target [a-z ]+?) and the top card of your library\. For each of those cards, its owner may play it until the end of their next turn\.", (p, m) =>
+                p.On(m, cards => new Script(c => NewSetScripts.ExileWithTopCard(c, cards)))),
             new Rule(@"Remove all counters from (?<cards>[^.]+)\. (?<then>[^.]*\bcounters? removed this way\.)", (p, m) =>
             {
                 var cards = p.ParseCards(m.Groups["cards"].Value);

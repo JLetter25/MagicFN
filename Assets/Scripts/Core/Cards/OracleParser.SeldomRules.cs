@@ -46,7 +46,7 @@ namespace Commander.Core.Cards
         {
             if (TryGraveyardTrigger(line) || TryRestLine(line) || TryEndLine(line) || TryOwnLine(line)) return true;
             // An ability that triggers as the spell is cast, and is put onto the stack above it.
-            if (_isSpell && line.StartsWith("When you cast ~, ", StringComparison.OrdinalIgnoreCase)) return TryTrigger(line);
+            if (_isSpell && (line.StartsWith("When you cast ~, ", StringComparison.OrdinalIgnoreCase) || (_isLast && line.StartsWith("When you cast ~ while ", StringComparison.OrdinalIgnoreCase)))) return TryTrigger(line);
             foreach (var (from, to) in SeldomLines)
             {
                 if (from.IsMatch(line)) return from.Replace(line, to).Split('\n').All(TryLine);

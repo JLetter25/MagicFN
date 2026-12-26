@@ -20,7 +20,7 @@ namespace Commander.Core.Effects
         {
             var players = who.Find(c).ToList();
             foreach (var request in createTapped.Run(c)) yield return request;
-            if (c.State.Combat == null || c.State.ActivePlayerId != c.ControllerId) yield break;
+            if (!c.State.CanJoinAttack || c.State.ActivePlayerId != c.ControllerId) yield break;
             for (var i = 0; i < c.Selected.Count; i++) c.Game.PutIntoAttack(c.Selected[i], GameTarget.Player(players[i % players.Count].PlayerId));
         }
 

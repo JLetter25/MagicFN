@@ -303,7 +303,10 @@ namespace Commander.Core.Cards
         SharesDraws,
 
         /// <summary>"~ can't have more than seven dream counters on it": the rest is removed as a state-based action (704.5r).</summary>
-        CounterLimit
+        CounterLimit,
+
+        /// <summary>"If damage would be dealt to ~, instead that damage is dealt, but all other damage already dealt to it is healed" (701.69).</summary>
+        DamageHeals
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>

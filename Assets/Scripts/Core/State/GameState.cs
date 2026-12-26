@@ -66,6 +66,9 @@ namespace Commander.Core.State
         /// <summary>Null when nobody is attacking.</summary>
         public CombatState Combat { get; internal set; }
 
+        /// <summary>Whether something can be put onto the battlefield attacking now, also when no creature was declared as an attacker (508.4, 508.8).</summary>
+        internal bool CanJoinAttack => Combat != null || (Step == TurnStep.DeclareAttackers && HasTakenTurnBasedActions);
+
         public DecisionType Decision { get; internal set; }
 
         /// <summary>Who has to act now. Only meaningful while <see cref="Decision"/> is not None.</summary>

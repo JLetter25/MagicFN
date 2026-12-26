@@ -544,6 +544,12 @@ namespace Commander.Core.Engine
             _rescued.Clear();
             var sources = damage.Parts.Where(p => p.Amount > 0 && IsStillThere(p.Target)).GroupBy(p => p.Source).Select(own => (Card: own.Key, Then: own.First().LastKnown ?? new CardSnapshot(own.Key), own.First().Keywords,
                 Hits: own.GroupBy(p => p.Target).Select(same => (Target: same.Key, Amount: same.Sum(p => p.Amount))).ToList())).ToList();
+            // What is dealt together now stays, and only what was there before is healed.
+            var healing = State.FindRules(RuleType.DamageHeals).ToList();
+            foreach (var card in healing.Count == 0 ? Array.Empty<CardInstance>() : sources.SelectMany(s => s.Hits).Where(h => h.Target.CardId != null).Select(h => State.GetCard(h.Target.CardId.Value)).Distinct().ToArray())
+            {
+                if (card.DamageMarked > 0 && healing.Any(r => r.Fits(r.Ability.Rule.Cards, card))) (card.DamageMarked, card.HasDeathtouchDamage) = (0, false);
+            }
             foreach (var (card, then, keywords, hits) in sources)
             {
                 bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword)) || GivesDamageKeyword(card, keyword);

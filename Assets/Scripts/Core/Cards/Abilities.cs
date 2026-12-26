@@ -480,7 +480,13 @@ namespace Commander.Core.Cards
         WinsClash,
 
         /// <summary>A player has airbent, earthbent, firebent or waterbent. The event says which.</summary>
-        Bends
+        Bends,
+
+        /// <summary>A card was put into a library from somewhere else. The player is its owner.</summary>
+        PutIntoLibrary,
+
+        /// <summary>For "at the beginning of the declare attackers step": the active player has declared all attackers, or that there are none (508.2).</summary>
+        AttackersWereDeclared
     }
 
     /// <summary>Which card a trigger watches.</summary>

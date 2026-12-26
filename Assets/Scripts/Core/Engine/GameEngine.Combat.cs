@@ -30,7 +30,11 @@ namespace Commander.Core.Engine
         private List<AttackingCreature> BeginAttack(PlayerState player, DeclareAttackers action)
         {
             State.HasTakenTurnBasedActions = true;
-            if (action.Attacks.Count == 0) return new List<AttackingCreature>();
+            if (action.Attacks.Count == 0)
+            {
+                Trigger(new TriggerEvent(TriggerType.AttackersWereDeclared) { PlayerId = player.PlayerId });
+                return new List<AttackingCreature>();
+            }
 
             var attackers = action.Attacks.Select(a =>
                 new AttackingCreature(a.AttackerId, a.Target, ActionRules.GetDefendingPlayer(State, a.Target).Value, IsPlaneswalker(a.Target))).ToList();
@@ -129,6 +133,7 @@ namespace Commander.Core.Engine
                     Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, DoneTo = attack.Target.PlayerId, IsToPlaneswalker = attack.IsAtPlaneswalker, Moment = attackers
                 });
             }
+            Trigger(new TriggerEvent(TriggerType.AttackersWereDeclared) { PlayerId = player.PlayerId });
         }
 
         private void ExecuteDeclareBlockers(PlayerState player, DeclareBlockers action)

@@ -137,7 +137,7 @@ namespace Commander.Core.Effects
             var player = whom.Find(c).FirstOrDefault();
             if (!(CardSet.Target(0).Find(c).FirstOrDefault() is CardInstance card)) yield break;
             foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, true)) yield return request;
-            if (player != null && c.State.Combat != null && card.Zone == ZoneType.Battlefield && c.State.ActivePlayerId == c.ControllerId) c.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));
+            if (player != null && c.State.CanJoinAttack && card.Zone == ZoneType.Battlefield && c.State.ActivePlayerId == c.ControllerId) c.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));
         }
 
         /// <summary>For Godsend: later parts find the card as one exiled with this permanent.</summary>

@@ -237,6 +237,7 @@ namespace Commander.Core.Engine
             if (card.IsToken && destination == ZoneType.Battlefield) Raise(new TokenCreated(card.InstanceId, controllerId));
             else Raise(new CardMoved(card.InstanceId, card.OwnerId, from, destination));
             if (snapshot != null) Trigger(new TriggerEvent(TriggerType.LeavesGraveyard) { Card = card, Snapshot = snapshot, PlayerId = card.OwnerId, Moment = moment });
+            if (destination == ZoneType.Library && from != ZoneType.Library && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoLibrary) { Card = card, PlayerId = card.OwnerId, Moment = moment ?? State.Resolving, CameFrom = from });
             if (destination == ZoneType.Exile && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoExile) { Card = card, PlayerId = card.OwnerId, Moment = moment ?? State.Resolving, CameFrom = from });
             if (destination == ZoneType.Graveyard && !card.IsToken) Trigger(new TriggerEvent(TriggerType.PutIntoGraveyard) { Card = card, PlayerId = card.OwnerId, Moment = moment, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield || from == ZoneType.Merged });
             // All cards of a merged permanent go where it goes (731.3).

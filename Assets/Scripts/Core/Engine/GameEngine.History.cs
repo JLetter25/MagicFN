@@ -121,8 +121,9 @@ namespace Commander.Core.Engine
         void IGameEffects.PutIntoAttack(int cardId, GameTarget target)
         {
             var card = State.GetCard(cardId);
-            if (State.Combat == null || card.Zone != ZoneType.Battlefield || !card.IsCreature || card.ControllerId != State.ActivePlayerId) return;
-            if (State.Combat.Attackers.Any(a => a.CardId == cardId) || !(ActionRules.GetDefendingPlayer(State, target) is int defender)) return;
+            if (!State.CanJoinAttack || card.Zone != ZoneType.Battlefield || !card.IsCreature || card.ControllerId != State.ActivePlayerId) return;
+            if (State.Combat?.Attackers.Any(a => a.CardId == cardId) == true || !(ActionRules.GetDefendingPlayer(State, target) is int defender)) return;
+            if (State.Combat == null) State.Combat = new CombatState(System.Array.Empty<AttackingCreature>(), System.Array.Empty<int>());
             State.Combat.AddAttacker(new AttackingCreature(cardId, target, defender, IsPlaneswalker(target)), canStillBlock: State.Step <= TurnStep.DeclareAttackers);
             State.Touch();
         }

@@ -60,7 +60,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Modes that are chosen later
 
         private static readonly Regex PaidOften = new Regex(
-            @"^you may (?<cost>pay [^.\n]+?) up to (?<n>[a-z]+) times\. (?<when>When you pay this cost one or more times, choose up to that many —)(?<modes>\s*\n.+)$", Options | RegexOptions.Singleline);
+            @"^you may (?<cost>pay [^.\n]+?) up to (?<n>[a-z]+) times\. (?<when>When you (?:pay this cost one or more times|do), choose up to that many —)(?<modes>\s*\n.+)$", Options | RegexOptions.Singleline);
 
         /// <summary>"You may pay {G} up to three times. When you pay this cost one or more times, choose up to that many."</summary>
         private Effect ParsePaidOften(string text)

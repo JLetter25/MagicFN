@@ -71,6 +71,23 @@ namespace Commander.Core.Cards
             (@"^(~ doesn't untap during your untap step) unless you have an enduring story\.$", "As long as you don't have an enduring story, $1."),
             (@"\bDraw cards equal to (the greatest [a-z ]+)\. You lose life equal to the number of cards drawn this way\.", "Draw X cards, where X is $1. You lose 1 life for each card drawn this way."),
             (@"\b(Put a \+1/\+1 counter on ~\.) It becomes (an? [^.""]+?) in addition to its other types until end of turn\.", "$1 Until end of turn, ~ becomes $2 in addition to its other types."),
+            (@"\bWhenever a creature blocks (this creature|~), that creature ", "Whenever $1 becomes blocked by a creature, that creature "),
+            (@"^Each Equipment you control has living weapon\.$", "Equipment you control have \"When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it.\""),
+            (@"^(Whenever ~) attack or block, ", "$1 attacks or blocks, "),
+            (@"\bexcept (they're \d+/\d+) and (they aren't legendary)\b", "except $2 and $1"),
+            (@"\b((?:up to one )?(?:other )?target [a-z ]+?)'s owner puts it (?=into their library (?:second|third) from the top or on the bottom)", "choose $1. Its owner puts it "),
+            (@"\bYou mill a card for each ([a-z]+) vote, then (?=~ deals )", "You mill X cards, where X is the number of $1 votes. "),
+            (@"\bExile the top card of your library for each ([a-z]+) vote\. Until the end of your next turn, you may play the exiled cards\.", "Exile the top X cards of your library, where X is the number of $1 votes. Until the end of your next turn, you may play those cards."),
+            (@"\b(Put (?:a|two|three) time counters? on) that card\.", "$1 it."),
+            // "Her power" has become "it power" before.
+            (@"\bequal to it power\b", "equal to ~'s power"),
+            (@"\b(up to one target [a-z ]+?) that player controls (with mana value \d+ or (?:greater|less))(?=[.,])", "$1 $2 that player controls"),
+            (@"\bYou may play them without paying their mana costs for as long as they remain exiled\.", "You may play those cards for as long as they remain exiled without paying their mana costs."),
+            (@"\bput ~'s counters on that token\b", "put its counters on that token"),
+            (@"\battach ~ to the amassed Army\b", "attach ~ to that Army"),
+            (@", then choose a card exiled this way\.", ". Choose one of them."),
+            (@"\bIf you discard an? ([a-z]+) card this way, put it from your graveyard onto the battlefield( tapped)?\.", "If a $1 card is discarded this way, return it from your graveyard to the battlefield$2."),
+            (@"^(When you cast ~ while [^,]+, copy) ~\. You may choose a new target for the copy\.", "$1 it. You may choose new targets for the copy."),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         private static string RewordNewSets(string line)
@@ -116,6 +133,23 @@ namespace Commander.Core.Cards
                 var least = WordIn(m, "n");
                 return new Condition(m.Value, c => c.State.History.Where(e => e.Type == TriggerType.PlayerIsDealtDamage && e.IsCombatDamage).GroupBy(e => e.PlayerId).Any(g => g.Sum(e => e.Amount) >= least));
             }),
+            new Reading<Condition>("you've (?<one>scried|surveilled)(?: or (?<two>scried|surveilled))? this turn", (p, m) =>
+            {
+                var words = m.Value.ToLowerInvariant();
+                return new Condition(m.Value, c => c.State.History.Any(e => e.PlayerId == c.ControllerId && (e.Type == TriggerType.Scries && words.Contains("scried") || e.Type == TriggerType.Surveils && words.Contains("surveilled"))));
+            }),
+            // Also of a spell that was countered just now. What it cost to cast does not matter, only what was really spent.
+            new Reading<Condition>("the amount of mana spent to cast that spell was less than its mana value", (p, m) => (p._scope.That ?? p._scope.It) is CardSet spell && spell.Text != CardSet.TriggerCard.Text
+                ? new Condition(m.Value, c => spell.Recall(c).Any(o => c.CountManaSpent(o) < c.Remember(o).ManaValue)) : null),
+            // An attack on a planeswalker or a battle is not one on its controller.
+            new Reading<Condition>("a player attacked you during their last turn", (p, m) => new Condition(m.Value, c => c.State.Players.Any(o => o.PlayerId != c.ControllerId &&
+                c.State.PastTurns.LastOrDefault(t => t.PlayerId == o.PlayerId).Events?.Any(e => e.Type == TriggerType.Attacks && e.Card != null && e.Snapshot.Attacks.PlayerId == c.ControllerId) == true))),
+            new Reading<Condition>("(?:that creature|that permanent|it) (?<was>was|wasn't) dealt damage this turn", (p, m) =>
+            {
+                var isNot = m.Groups["was"].Value.Length > 3;
+                return (p._scope.That ?? p._scope.It) is CardSet cards ? new Condition(m.Value, c => cards.Recall(c).Any(o => c.State.History.Any(e => e.Type == TriggerType.IsDealtDamage && c.HappenedTo(o, e))) != isNot) : null;
+            }),
+            new Reading<Condition>("~ wasn't cast from your hand", (p, m) => p._isSpell ? p.ParseCondition("~ was cast from your hand")?.Not : null),
         };
 
         private static readonly Reading<Amount>[] NewSetAmounts =
@@ -129,6 +163,11 @@ namespace Commander.Core.Cards
             new Reading<Amount>("the number of different powers among (?<what>[^,.]+)", (p, m) =>
                 p.ParsePermanents(m.Groups["what"].Value) is not CardFilter what ? null : new Amount(m.Value, c => what.FindIn(ZoneType.Battlefield, c).Select(o => o.Power).Distinct().Count())),
             new Reading<Amount>("the number of counters? removed this way", (p, m) => Amount.ThatMany),
+            new Reading<Amount>("the number of players? who discarded a card this turn", (p, m) =>
+                new Amount(m.Value, c => c.State.History.Where(e => e.Type == TriggerType.Discards).Select(e => e.PlayerId).Distinct().Count())),
+            // Cards that have left the graveyard since then count as well.
+            new Reading<Amount>("the number of cards that were put into (?<who>target (?:player|opponent))'s graveyard from their library this turn", (p, m) => p.ParsePlayers(m.Groups["who"].Value) is PlayerSet who
+                ? new Amount(m.Value, c => who.Find(c).Sum(o => c.State.History.Count(e => e.Type == TriggerType.PutIntoGraveyard && e.CameFrom == ZoneType.Library && e.PlayerId == o.PlayerId))) : null),
         };
 
         // ---------------------------------------------------------------- What triggers an ability
@@ -150,6 +189,42 @@ namespace Commander.Core.Cards
             {
                 Player = Side.You, Fits = (_, c) => c.State.Combat?.Attackers.Select(a => c.State.GetCard(a.CardId)).Any(o => o.IsCommander && o.OwnerId == c.ControllerId) == true
             })),
+            new Reading<List<TriggerCondition>>("you cast ~ while (?<if>.+)", (p, m) =>
+            {
+                // It only has to be so as the ability triggers, unlike with "if" (603.4).
+                var found = p._isSpell ? p.ParseEvent("you cast ~") : null;
+                return found != null && p.ParseCondition(m.Groups["if"].Value) is Condition condition ? Demand(found, (_, c) => condition.IsMet(c)) : null;
+            }),
+            // One event, so a spell that is both sets it off once.
+            new Reading<List<TriggerCondition>>("you cast (?<one>an? [^,]+? spell) or a spell that targets an? (?<what>[^,]+)", (p, m) =>
+            {
+                var (kind, what) = (p.ParseSpells(m.Groups["one"].Value)?.Filter, p.ParsePermanents(m.Groups["what"].Value));
+                return kind == null || what == null ? null : Demand(p.ParseEvent("you cast a spell"), (e, c) => kind.Matches(e.Card, c) ||
+                    e.Item?.Targets.Any(t => t.CardId is int id && c.State.TryGetCard(id, out var card) && card.Zone == ZoneType.Battlefield && what.Matches(card, c)) == true);
+            }),
+            new Reading<List<TriggerCondition>>("one or more cards are put into a library from anywhere", (p, m) => One(new TriggerCondition(TriggerType.PutIntoLibrary) { IsOncePerMoment = true, IsOnceForAllPlayers = true })),
+            // No other creature is declared as an attacker of that player. Others may attack other players (506.6).
+            new Reading<List<TriggerCondition>>("(?<who>an? [^,]+?) attacks a player alone", (p, m) => Demand(p.ParseEvent(m.Groups["who"].Value + " attacks a player"),
+                (e, _) => e.DoneTo is int player && e.Moment is List<AttackingCreature> attackers && attackers.Count(a => a.Target.PlayerId == player) == 1)),
+            new Reading<List<TriggerCondition>>("one or more opponents are dealt noncombat damage", (p, m) =>
+                One(new TriggerCondition(TriggerType.PlayerIsDealtDamage) { Player = Side.Opponent, IsOncePerMoment = true, IsOnceForAllPlayers = true, Fits = (e, _) => !e.IsCombatDamage })),
+            // Everything is still where it was when the event is told, so creatures that die together are compared with each other.
+            new Reading<List<TriggerCondition>>("a creature an opponent controls with the greatest power among creatures that player controls dies", (p, m) =>
+            {
+                p._scope.Mention(CardSet.TriggerCard);
+                return One(new TriggerCondition(TriggerType.Dies, TriggerSubject.Matching, new CardFilter("creature an opponent controls", "Creature") { Side = Side.Opponent })
+                {
+                    Fits = (e, c) => !c.State.Battlefield.Any(o => o.IsCreature && o.ControllerId == e.Snapshot.ControllerId && o.Power > e.Snapshot.Power)
+                });
+            }),
+            new Reading<List<TriggerCondition>>("(?<who>an opponent|you|a player) activates? a loyalty ability", (p, m) =>
+            {
+                p._scope.ThatPlayer = PlayerSet.TriggerPlayer;
+                return One(new TriggerCondition(TriggerType.ActivatesAbility) { Player = ParseSide(m.Groups["who"].Value), Fits = (e, _) => IsLoyaltyAbility(e) });
+            }),
+            // That is the copy that a prepared creature lets its controller cast (723.3).
+            new Reading<List<TriggerCondition>>("you cast a prepared spell", (p, m) =>
+                Demand(p.ParseEvent("you cast a spell"), (e, _) => e.Card.OnlyFace == 1 && e.Card.Definition.Layout == "prepare")),
         };
 
         // ---------------------------------------------------------------- Costs
@@ -228,6 +303,9 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Func<CardInstance, EffectContext, bool>>[] NewSetQualifiers =
         {
+            // Zero is even.
+            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) with mana value of the chosen quality", (p, m) => (card, c) =>
+                c.Source.ChosenType is string half && card.ManaValue % 2 == (half == OddAndEven[0] ? 1 : 0)),
         };
     }
 }

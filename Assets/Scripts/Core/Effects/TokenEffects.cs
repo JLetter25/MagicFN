@@ -21,7 +21,7 @@ namespace Commander.Core.Effects
         {
             foreach (var card in _cards.Find(context))
             {
-                if (context.State.Combat == null || card.ControllerId != context.State.ActivePlayerId) yield break;
+                if (!context.State.CanJoinAttack || card.ControllerId != context.State.ActivePlayerId) yield break;
                 // Such as a Food that something else creates together with an attacking token.
                 if (!card.IsCreature) continue;
                 if (Whom != null)
@@ -41,7 +41,7 @@ namespace Commander.Core.Effects
         /// <summary>For "attacking that player or a planeswalker they control". It is only asked when they have one.</summary>
         internal static IEnumerable<ChoiceRequest> PlayerOrWalker(EffectContext context, CardInstance card, PlayerState player)
         {
-            if (context.State.Combat == null || !card.IsCreature || context.State.ActivePlayerId != context.ControllerId) yield break;
+            if (!context.State.CanJoinAttack || !card.IsCreature || context.State.ActivePlayerId != context.ControllerId) yield break;
             var target = GameTarget.Player(player.PlayerId);
             var walkers = player.Battlefield.Where(o => o.IsPlaneswalker).ToList();
             if (walkers.Count > 0)

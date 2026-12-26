@@ -478,6 +478,8 @@ namespace Commander.Core.Engine
                 case TurnStep.Draw: return TriggerType.DrawStep;
                 case TurnStep.PrecombatMain: return TriggerType.PrecombatMain;
                 case TurnStep.BeginningOfCombat: return TriggerType.BeginningOfCombat;
+                // Only when nobody can attack. Otherwise it is told after the declaration.
+                case TurnStep.DeclareAttackers: return TriggerType.AttackersWereDeclared;
                 case TurnStep.EndOfCombat: return TriggerType.EndOfCombat;
                 case TurnStep.PostcombatMain: return TriggerType.PostcombatMain;
                 case TurnStep.EndStep: return TriggerType.EndStep;

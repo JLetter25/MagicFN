@@ -37,6 +37,35 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"You may return one of them to the battlefield tapped under its owner's control with a flying counter on it": for cards that have left it together.</summary>
+    internal sealed class ReturnOne : Effect
+    {
+        private readonly CardSet _cards;
+        public ReturnOne(CardSet cards) => _cards = cards;
+
+        public bool IsTapped { get; set; }
+        public (string Type, int Count) Counters { get; set; }
+
+        private List<CardInstance> FindOptions(EffectContext context) => _cards.Find(context).Where(o => o.Zone == ZoneType.Graveyard).Distinct().ToList();
+
+        internal override bool IsPossible(EffectContext context) => FindOptions(context).Count > 0;
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        {
+            var options = FindOptions(context);
+            context.LastAmount = 0;
+            if (options.Count == 0) yield break;
+            var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: return one of them to the battlefield?", options, "Return {0}", "None");
+            yield return ask;
+            if (!(ask.CardId is int id)) yield break;
+            // It is done now, whether the card can enter or not.
+            context.LastAmount = 1;
+            var enter = EnterWith.Create(new MoveToZone(new CardSet("that card", c => new[] { c.State.GetCard(id) }), ZoneType.Battlefield) { IsTapped = IsTapped, SelectsCards = true }, Counters.Type, Counters.Count);
+            foreach (var request in enter.Run(context)) yield return request;
+            context.LastAmount = 1;
+        }
+    }
+
     /// <summary>What cards of the newest sets do when it takes more than a few lines. See OracleParser.NewSets.cs.</summary>
     internal static class NewSetScripts
     {
@@ -207,6 +236,22 @@ namespace Commander.Core.Effects
             c.Game.MoveCard(away.InstanceId, ZoneType.Library, toLibraryBottom: true);
             if (c.State.IsMoveOpen) yield return null;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(cards.Where(o => o != away).Select(o => o.InstanceId).ToList(), _ => c.ControllerId, isTapped)) yield return request;
+        }
+
+        // ---------------------------------------------------------------- Cards for their owners
+
+        /// <summary>"Exile target nonland permanent and the top card of your library. For each of those cards, its owner may play it until the end of their next turn."</summary>
+        public static IEnumerable<ChoiceRequest> ExileWithTopCard(EffectContext c, CardSet cards)
+        {
+            var exiled = cards.Find(c).Concat(c.Controller.Library.Take(1)).Distinct().ToList();
+            c.Game.MoveCards(exiled.Select(o => o.InstanceId).ToList(), ZoneType.Exile);
+            if (c.State.IsMoveOpen) yield return null;
+            foreach (var card in exiled.Where(o => o.Zone == ZoneType.Exile && !o.IsToken))
+            {
+                var owner = card.OwnerId;
+                var allow = new AllowPlaying(new CardSet("that card", _ => new[] { card }), Duration.UntilEndOfYourNextTurn) { Who = new PlayerSet("its owner", _ => new[] { c.State.GetPlayer(owner) }) };
+                foreach (var request in allow.Run(c)) yield return request;
+            }
         }
 
         // ---------------------------------------------------------------- Damage

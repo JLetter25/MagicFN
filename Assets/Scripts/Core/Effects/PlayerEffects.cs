@@ -174,6 +174,9 @@ namespace Commander.Core.Effects
         /// <summary>What deals the damage. Normally the card itself.</summary>
         public CardSet From { get; internal set; }
 
+        /// <summary>For "deals 4 damage to target creature and 2 damage to that creature's controller": the rest of it, which the same source deals at the same moment.</summary>
+        internal DealDamage Together { get; set; }
+
         internal override string DescribeForDeciding(EffectContext context) => _players?.Text == PlayerSet.Deciding.Text && _cards == null ? $"Take {Math.Max(0, _amount.Evaluate(context))} damage" : null;
 
         /// <summary>For "Excess damage is dealt to that creature's controller instead."</summary>
@@ -192,14 +195,15 @@ namespace Commander.Core.Effects
         {
             var source = From == null ? context.Source : From.Recall(context).FirstOrDefault();
             if (source == null) yield break;
-            var dealt = context.Game.DealDamage(source.InstanceId, FindHits(context, source));
+            var dealt = context.Game.DealDamage(source.InstanceId, Together == null ? FindHits(context, source) : FindHits(context, source).Concat(Together.FindHits(context, source)).ToList());
             if (context.State.IsMoveOpen) yield return null;
             // For "the damage dealt this way", which can be more or less than it was meant to be.
             context.LastAmount = dealt.Total;
         }
 
         /// <summary>How much a player would be dealt by it, if it does not have a target.</summary>
-        internal int CountForPlayer(EffectContext context, int playerId) => _targetIndex >= 0 || context.Source == null ? 0 : FindHits(context, context.Source).Where(h => h.Target.PlayerId == playerId).Sum(h => h.Amount);
+        internal int CountForPlayer(EffectContext context, int playerId) => (Together?.CountForPlayer(context, playerId) ?? 0) +
+            (_targetIndex >= 0 || context.Source == null ? 0 : FindHits(context, context.Source).Where(h => h.Target.PlayerId == playerId).Sum(h => h.Amount));
 
         private IReadOnlyList<(GameTarget Target, int Amount)> FindHits(EffectContext context, CardInstance source)
         {

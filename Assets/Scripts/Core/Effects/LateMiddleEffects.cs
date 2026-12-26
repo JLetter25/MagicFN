@@ -358,10 +358,10 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- Cards from elsewhere
 
-        public static IEnumerable<ChoiceRequest> SearchToExile(EffectContext c, CardFilter filter, int count)
+        public static IEnumerable<ChoiceRequest> SearchToExile(EffectContext c, CardFilter filter, int count, bool hasDifferentNames = true)
         {
             var found = new List<CardInstance>();
-            foreach (var request in Searching.Run(c, c.Controller, c.Controller, Wording.One(filter.Text), o => filter.Matches(o, c), count, found, true)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, Wording.One(filter.Text), o => filter.Matches(o, c), count, found, hasDifferentNames)) yield return request;
             var ids = found.Select(o => o.InstanceId).ToList();
             c.Selected.Clear();
             if (ids.Count > 0)

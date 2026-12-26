@@ -96,7 +96,7 @@ namespace Commander.Core.Cards
             {
                 // For what is no "you may ... If you do", such as casting a card.
                 var effect = p.ParseEffect(m.Groups["effect"].Value + ".");
-                var casts = (effect as Sequence)?.Steps.OfType<CastNow>().Any() ?? effect is CastNow;
+                var casts = (effect as Sequence)?.Steps.OfType<CastNow>().Any() ?? (effect is CastNow || effect is ReturnOne);
                 return casts ? p.DoOnce(new OnceEachTurn(effect)) : null;
             }),
             new Rule(@"You choose which creatures block this combat and how those creatures block\.", (p, m) => new Act(c =>

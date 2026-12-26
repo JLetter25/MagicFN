@@ -36,6 +36,16 @@ namespace Commander.Core.Cards
                 foreach (var ability in p._behavior.Activated.Skip(count)) ability.IsOncePerTurn = true;
                 return p._behavior.Activated.Count > count;
             }),
+            new Reading<object>(@"(?<who>Creatures[^.,]*?) can't attack you or block creatures you control\.", (p, m) =>
+                p.TryLine(m.Groups["who"].Value + " can't attack you.") && p.TryLine(m.Groups["who"].Value + " can't block creatures you control.")),
+            new Reading<object>(@"As ~ enters, choose odd or even\.", (p, m) =>
+            {
+                if (p._behavior.ChoosesTypeFrom != null) return null;
+                p._behavior.ChoosesTypeFrom = OddAndEven;
+                return true;
+            }),
+            new Reading<object>(@"(?<may>You may spend mana as though it were mana of any color to )(?<one>cast spells you don't own) or to (?<two>activate abilities of permanents you control but don't own)\.", (p, m) =>
+                p.TryLine(m.Groups["may"].Value + m.Groups["one"].Value + ".") && p.TryLine(m.Groups["may"].Value + m.Groups["two"].Value + ".")),
             // The first draw of a turn that is not the one of the player's own draw step.
             new Reading<object>(@"The first time you would draw a card each turn except the first card you draw during each of your draw steps, (?<does>[^.]+ instead)\.", (p, m) =>
             {
@@ -52,12 +62,37 @@ namespace Commander.Core.Cards
             }),
         };
 
+        private static readonly string[] OddAndEven = { "Odd", "Even" };
+
         // ---------------------------------------------------------------- What is always true
 
         private const string EntersThisWay = @"(?:\. If you (?:cast an? (?:(?<kind>[a-z]+) )?spell this way|do), (?:that [a-z ]+|it) enters with an? (?:additional )?(?<counter>[^ ]+) counter on it)?";
 
         private static readonly StaticRule[] NewSetStatics =
         {
+            new StaticRule("during combat, players can't cast spells or activate abilities that aren't mana abilities", (p, m) =>
+                new[] { new RuleChange(RuleType.CannotCast) { Player = Side.Any }, new RuleChange(RuleType.CannotActivate) { Player = Side.Any, AllowsMana = true } }
+                    .Select(rule => new StaticAbility(m.Value) { Rule = rule, Condition = new Condition("it is combat", c => c.State.Step.IsCombat()) }).ToArray()),
+            new StaticRule("if you gaining life causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time", (p, m) =>
+                Replace(m, new ReplacementEffect(ReplacementType.TriggersAgain) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Cause = TriggerType.GainLife })),
+            new StaticRule("(?<who>~|enchanted creature|equipped creature)'s base power is equal to (?<what>.+)", (p, m) =>
+            {
+                var (subject, cards) = p.ParseSubject(m.Groups["who"].Value);
+                var amount = subject == TriggerSubject.Anything ? null : p.ParseExpression(m.Groups["what"].Value);
+                return amount == null ? null : new[] { new StaticAbility(m.Value) { AppliesTo = subject, Cards = cards, Change = new Modification { SetPower = amount } } };
+            }),
+            // Nothing else can take the place of the mana cost then, but additional costs are possible (118.9a).
+            new StaticRule("the first spell each player casts during each of their turns may be cast without paying its mana cost", (p, m) =>
+            {
+                var given = new CardBehavior();
+                given.CastingOptions.Add(new CastingOption("Without paying its mana cost")
+                {
+                    IsWithoutMana = true, Condition = new Condition("it is the first spell of that player's own turn", c => c.State.ActivePlayerId == c.ControllerId && !c.State.History.Any(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId))
+                });
+                return Only(m, new RuleChange(RuleType.SpellsHaveAbilities) { Player = Side.Any, Cards = new CardFilter("spells"), Gives = card => given });
+            }),
+            new StaticRule("if damage would be dealt to ~, instead that damage is dealt, but all other damage already dealt to it is healed", (p, m) =>
+                Only(m, new RuleChange(RuleType.DamageHeals) { Cards = new CardFilter("it") { Where = (card, c) => card == c.Source } })),
             new StaticRule("if you would put one or more counters on (?<what>an? [^,.]+?), put twice that many of each of those kinds of counters on that (?:creature|permanent) instead", (p, m) =>
                 p.ParseRuleCards(m.Groups["what"].Value) is CardFilter cards ? Replace(m, new ReplacementEffect(ReplacementType.PlaceCounters) { Player = Side.You, Cards = cards, Times = 2, IsAboutWhoPuts = true }) : null),
             new StaticRule("(?:enchanted|equipped) (?:permanent|creature|artifact|land)'s activated abilities can't be activated(?<mana> unless they're mana abilities)?", (p, m) => Only(m, new RuleChange(RuleType.CannotActivate)

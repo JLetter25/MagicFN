@@ -55,6 +55,9 @@ namespace Commander.Core.Cards
             new Rule("exile ~, then return (?:it|~) to the battlefield under an opponent's control", (p, m) =>
                 p._isSpell ? null : new Sequence(new ChooseOpponent(PlayerSet.Opponents, false), new Script(c => NewSetScripts.GoTo(c, ChooseOpponent.Chosen)))),
 
+            new Rule("~ and (?<others>(?:up to one )?(?:other )?target [^.,]+?) can't be blocked this turn", (p, m) =>
+                p.ParseClause("~ can't be blocked this turn") is Effect own && p.ParseClause(m.Groups["others"].Value + " can't be blocked this turn") is Effect others ? new Sequence(own, others) : null),
+
             // ---------------------------------------------------------------- Later
 
             new Rule("when (?<cards>that creature|it) (?<what>dies|leaves the battlefield)(?<turn> this turn)?, (?<then>.+)", (p, m) => p.WatchWithTargets(m.Value, p.FindMeant(m.Groups["cards"].Value),
@@ -87,7 +90,32 @@ namespace Commander.Core.Cards
                 return index < 0 ? null : p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, index), m.Groups["twice"].Success ? 2 : 1);
             }),
 
+            // It is cast now, for its normal cost (608.2g).
+            new Rule("you may cast (?<what>an? [^.,]*?spell) from among (?:(?:the )?cards (?<own>you own )?(?<with>exiled with ~)|those cards|them)", (p, m) =>
+            {
+                p.MentionMilled();
+                var (isWith, isOwn, spells) = (m.Groups["with"].Success, m.Groups["own"].Success, p.ParseSpells(m.Groups["what"].Value));
+                var cards = isWith ? new CardSet("the exiled cards", c => FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile && (!isOwn || o.OwnerId == c.ControllerId))) : p._scope.Those ?? p.OtherCards() ?? p._scope.That;
+                return spells == null || cards == null ? null : new CastNow(cards, spells.Value.Filter) { IsFree = false };
+            }),
+
             // ---------------------------------------------------------------- Cards that go somewhere
+
+            new Rule("you may put an? (?<what>[^.,]+? card) from that player's graveyard onto the battlefield(?<tapped> tapped)? under your control", (p, m) =>
+            {
+                var (who, what) = (p._scope.ThatPlayer, p.ParsePileCards(m.Groups["what"].Value));
+                if (who == null || what == null) return null;
+                var filter = new CardFilter(what.Text + " in that player's graveyard") { Where = (card, c) => what.Matches(card, c) && who.Find(c).Any(o => o.PlayerId == card.OwnerId) };
+                return new Sequence(new ChooseCards(PlayerSet.You, filter, ZoneType.Graveyard, 1) { IsUpTo = true, Sentence = m.Value },
+                    new MoveToZone(CardSet.Selected, ZoneType.Battlefield) { UnderYourControl = true, IsTapped = m.Groups["tapped"].Success, SelectsCards = true });
+            }),
+            new Rule("(?<search>search your library for an? [^.,]+? card, put it onto the battlefield(?: tapped)?) with (?<n>#) (?<type>[^ ]+) counters? on it, then shuffle", (p, m) =>
+                p.ParseSentence(m.Groups["search"].Value + ", then shuffle") is Effect search && WordIn(m, "n") > 0 ? EnterWith.Create(search, m.Groups["type"].Value.ToLowerInvariant(), WordIn(m, "n")) : null),
+            new Rule("search your library for up to (?<n>#) (?<what>[^.,]+? cards), exile them, then shuffle", (p, m) => p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "s$", "")) is CardFilter what && WordIn(m, "n") > 0
+                ? new Script(c => LateMiddleScripts.SearchToExile(c, what, WordIn(m, "n"), false)) : null),
+            // What is asked already names the cards, so there is one question and not two.
+            new Rule("you may return one of them to the battlefield(?<tapped> tapped)? under its owner's control with (?<n>#) (?<type>[^ ]+) counters? on it", (p, m) => (p._scope.Those ?? p._scope.It) is CardSet cards && WordIn(m, "n") > 0
+                ? new ReturnOne(cards) { IsTapped = m.Groups["tapped"].Success, Counters = (m.Groups["type"].Value.ToLowerInvariant(), WordIn(m, "n")) } : null),
 
             new Rule("its owner puts it into their library (?<place>second|third) from the top or on the bottom", (p, m) =>
             {
@@ -163,6 +191,14 @@ namespace Commander.Core.Cards
 
             // ---------------------------------------------------------------- Damage
 
+            // All of it is dealt at the same moment. "That creature's controller" is who controls it then.
+            new Rule(@"(?<from>~|it) deals (?<one>#) damage to (?<a>[^.,]+?) and (?<two>#) damage to (?<b>[^.,]+)", (p, m) =>
+            {
+                if (!(p.ParseSentence($"{m.Groups["from"].Value} deals {m.Groups["one"].Value} damage to {m.Groups["a"].Value}") is DealDamage first)) return null;
+                if (!(p.ParseSentence($"{m.Groups["from"].Value} deals {m.Groups["two"].Value} damage to {m.Groups["b"].Value}") is DealDamage second)) return null;
+                first.Together = second;
+                return first;
+            }),
             new Rule("each (?<who>[^,.]+? you control) deals damage equal to its power to (?<to>that creature)", (p, m) =>
             {
                 var (from, to) = (p.ParsePermanents(m.Groups["who"].Value), p.ParseCards(m.Groups["to"].Value));

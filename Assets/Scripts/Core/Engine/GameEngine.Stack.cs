@@ -127,6 +127,7 @@ namespace Commander.Core.Engine
                     (cause == TriggerType.LeavesBattlefield && (happened.Type == TriggerType.Dies || (happened.Type == TriggerType.PutIntoGraveyard && happened.IsFromBattlefield)));
             if (!isIt || (cause == TriggerType.CastSpell && happened.PlayerId != source.ControllerId)) return false;
             if (cause == TriggerType.DealsCombatDamage && happened.PlayerId == null) return false;
+            if (cause == TriggerType.GainLife) return happened.PlayerId == source.ControllerId;
             if (happened.Card == null) return cause == TriggerType.Attacks || cause == TriggerType.DrawsCard;
             return replacement.CausedBy.MatchesSnapshot(happened.Snapshot, new EffectContext(State, source, source.ControllerId));
         }

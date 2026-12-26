@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Cards;
 using Commander.Core.Effects;
 using Commander.Core.Models;
@@ -672,8 +673,15 @@ namespace Commander.Core.Engine
 
         private bool CrewsWithToughness(CardInstance card) => State.FindRules(RuleType.CrewsWithToughness, Player).Any(r => r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.Keyword == null || Card.Effective.HasType("Vehicle")));
 
-        /// <summary>The creatures that can still be tapped for crew.</summary>
-        public IEnumerable<CardInstance> FindCrew() => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && GetCrewPower(c) > 0 && IsFree(c));
+        /// <summary>The creatures that can still be tapped for crew. Those without power only come along when there is enough power without them.</summary>
+        public IEnumerable<CardInstance> FindCrew(bool isEnough = false) => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && IsFree(c) && GetCrewPower(c) is var power && (isEnough ? power >= 0 : power > 0));
+
+        /// <summary>Whether it can make a difference that more creatures are tapped than the power needs, because an ability looks at who crewed or at what is tapped.</summary>
+        public bool MattersWhoElseTaps(IEnumerable<CardInstance> rest) => Player.Battlefield.Any(c =>
+            c.Effective.Statics.Any(s => LooksAtCrew.IsMatch(s.Text)) || c.Effective.Activated.Any(a => LooksAtCrew.IsMatch(a.Text)) ||
+            c.Effective.Triggers.Any(t => LooksAtCrew.IsMatch(t.Text) && (c == Card || t.When.Subject != TriggerSubject.Source || rest.Contains(c))));
+
+        private static readonly Regex LooksAtCrew = new Regex(@"\b(?:(?:crewed|saddled) (?:it|by)|crews a vehicle|saddles a mount|becomes? (?:un)?tapped|tapped creatures?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         /// <summary>The cards that can still be picked for a cost of any number of cards.</summary>
         public IEnumerable<CardInstance> FindToGather(Cost cost)

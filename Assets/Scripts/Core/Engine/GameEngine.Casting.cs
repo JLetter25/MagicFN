@@ -734,15 +734,22 @@ namespace Commander.Core.Engine
             }
             foreach (var cost in a.Costs.Where(c => c.TapPower > 0))
             {
-                for (var power = 0; power < cost.TapPower;)
+                for (var power = 0; ;)
                 {
-                    var crew = a.FindCrew().ToList();
+                    // More creatures than necessary may be tapped, too (702.122a). That is only asked about where something looks at it.
+                    var isEnough = power >= cost.TapPower;
+                    var crew = a.FindCrew(isEnough).ToList();
+                    if (isEnough && (crew.Count == 0 || !a.MattersWhoElseTaps(crew))) break;
                     if (crew.Count == 0) yield break;
                     var options = crew.Select(c => new ChoiceOption($"Tap {c.Name} ({a.GetCrewPower(c)} power)", c.InstanceId)).ToList();
+                    if (isEnough) options.Insert(0, new ChoiceOption("That is enough"));
                     if (canCancel) options.Add(CreateCancel());
-                    var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose {(a.Face == null ? "who crews it" : "creatures to tap")} ({cost.TapPower - power} more power needed).", options, a.Card.InstanceId);
+                    var isCrew = a.Face == null;
+                    var prompt = isEnough ? $"{(isCrew ? "who else crews it" : "more creatures to tap")} (there is enough power)" : $"{(isCrew ? "who crews it" : "creatures to tap")} ({cost.TapPower - power} more power needed)";
+                    var ask = new ChoiceRequest(ChoiceType.Card, a.Player.PlayerId, $"{a.Card.Name}: choose {prompt}.", options, a.Card.InstanceId);
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break;
+                    if (ask.CardId == null) break;
                     a.CostCards.Add((CostKind.Tap, ask.CardId.Value));
                     power += a.GetCrewPower(State.GetCard(ask.CardId.Value));
                 }

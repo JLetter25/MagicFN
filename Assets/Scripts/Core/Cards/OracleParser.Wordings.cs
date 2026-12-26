@@ -850,8 +850,16 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^it isn't a mana ability$", Options)) return new Condition(text, c => c.Trigger?.Type != TriggerType.ActivatesManaAbility);
             if (Regex.IsMatch(text, "^the amount of mana spent to cast (?:it|that spell) (?:is|was) greater than ~'s power$", Options)) return new Condition(text, c => (c.Trigger?.Item?.ManaSpent.Count ?? 0) > c.Remember(c.Source).Power);
             if (Regex.IsMatch(text, "^(?:it's|~ is|that creature is) attacking the player with the most life or tied for most life$", Options))
-                return new Condition(text, c => c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == c.Source.InstanceId)?.Target.PlayerId is int id && c.State.GetPlayer(id).Life >= c.State.LivingPlayers.Max(o => o.Life));
+                return new Condition(text, c => FindAttackedPlayer(c) is int id && c.State.GetPlayer(id).Life >= c.State.LivingPlayers.Max(o => o.Life));
             return null;
+        }
+
+        /// <summary>The player whom the creature attacks, or attacked last when it is gone (608.2h).</summary>
+        private static int? FindAttackedPlayer(EffectContext c)
+        {
+            var attacker = c.Trigger?.Card ?? c.Source;
+            var attack = c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == attacker.InstanceId);
+            return attack != null ? attack.Target.PlayerId : c.Trigger?.Type == TriggerType.Attacks && !c.Trigger.IsCardStillThere ? c.Trigger.DoneTo : null;
         }
 
         // ---------------------------------------------------------------- Events

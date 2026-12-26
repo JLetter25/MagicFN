@@ -392,6 +392,9 @@ namespace Commander.Tests
             Card("Alena, Kessig Trapper", "{4}{R}", "Legendary Creature — Human Scout",
                 "First strike\n{T}: Add an amount of {R} equal to the greatest power among creatures you control that entered this turn.\nPartner (You can have " +
                 "two commanders if both have partner.)", "4", "3"),
+            Card("Alesha, Who Laughs at Fate", "{1}{B}{R}", "Legendary Creature — Human Warrior",
+                "First strike\nWhenever Alesha attacks, put a +1/+1 counter on it.\nRaid — At the beginning of your end step, if you attacked this turn, return " +
+                "target creature card with mana value less than or equal to Alesha's power from your graveyard to the battlefield.", "2", "2"),
             Card("Alesha, Who Smiles at Death", "{2}{R}", "Legendary Creature — Human Warrior",
                 "First strike\nWhenever Alesha attacks, you may pay {W/B}{W/B}. If you do, return target creature card with power 2 or less from your graveyard to " +
                 "the battlefield tapped and attacking.", "3", "2"),
@@ -694,6 +697,10 @@ namespace Commander.Tests
             Card("Anthropological Mission", "{2}{U}", "Enchantment",
                 "Whenever you cast a noncreature spell, put a quest counter on this enchantment. Draw a card. Then discard a card unless this enchantment " +
                 "has three or more quest counters on it."),
+            Card("Anticausal Vestige", "{6}", "Creature — Eldrazi",
+                "When this creature leaves the battlefield, draw a card, then you may put a permanent card with mana value less than or equal to the number of " +
+                "lands you control from your hand onto the battlefield tapped.\nWarp {4} (You may cast this card from your hand for its warp cost. Exile this " +
+                "creature at the beginning of the next end step, then you may cast it from exile on a later turn.)", "7", "5"),
             Card("Anti-Venom, Horrifying Healer", "{W}{W}{W}{W}{W}", "Legendary Creature — Symbiote Hero",
                 "When Anti-Venom enters, if he was cast, return target creature card from your graveyard to the battlefield.\nIf damage would be dealt to " +
                 "Anti-Venom, prevent that damage and put that many +1/+1 counters on him.", "5", "5"),
@@ -1479,6 +1486,9 @@ namespace Commander.Tests
             Card("Batterskull", "{5}", "Artifact — Equipment",
                 "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets " +
                 "+4/+4 and has vigilance and lifelink.\n{3}: Return this Equipment to its owner's hand.\nEquip {5}"),
+            Card("Battle Cry Goblin", "{1}{R}", "Creature — Goblin",
+                "{1}{R}: Goblins you control get +1/+0 and gain haste until end of turn.\nPack tactics — Whenever this creature attacks, if you attacked with " +
+                "creatures with total power 6 or greater this combat, create a 1/1 red Goblin creature token that's tapped and attacking.", "2", "2"),
             Card("Battle Hymn", "{1}{R}", "Instant",
                 "Add {R} for each creature you control."),
             Card("Battle at the Helvault", "{4}{W}{W}", "Enchantment — Saga",
@@ -3246,6 +3256,9 @@ namespace Commander.Tests
             Card("Connecting the Dots", "{1}{R}", "Enchantment",
                 "Whenever a creature you control attacks, exile the top card of your library face down. (You can't look at it.)\n{1}{R}, Discard your " +
                 "hand, Sacrifice this enchantment: Put all cards exiled with this enchantment into their owners' hands."),
+            Card("Conqueror's Flail", "{2}", "Artifact — Equipment",
+                "Equipped creature gets +1/+1 for each color among permanents you control.\nAs long as this Equipment is attached to a creature, your opponents " +
+                "can't cast spells during your turn.\nEquip {2}"),
             Card("Consecrated Sphinx", "{4}{U}{U}", "Creature — Sphinx",
                 "Flying\nWhenever an opponent draws a card, you may draw two cards.", "4", "6"),
             Card("Consign to Memory", "{U}", "Instant",
@@ -4083,6 +4096,10 @@ namespace Commander.Tests
                 "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's " +
                 "graveyard. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is " +
                 "removed, they may play it without paying its mana cost. If it's a creature, it has haste.)"),
+            Card("Delayed Blast Fireball", "{1}{R}{R}", "Instant",
+                "Delayed Blast Fireball deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to " +
+                "each opponent and each creature they control instead.\nForetell {4}{R}{R} (During your turn, you may pay {2} and exile this card from your " +
+                "hand face down. Cast it on a later turn for its foretell cost.)"),
             Card("Delete", "{X}{R}{R}", "Sorcery",
                 "Delete deals X damage to each nonartifact creature and each player."),
             Card("Delighted Halfling", "{G}", "Creature — Halfling Citizen",
@@ -4214,6 +4231,8 @@ namespace Commander.Tests
             Card("Destiny Spinner", "{1}{G}", "Enchantment Creature — Human",
                 "Creature and enchantment spells you control can't be countered.\n{3}{G}: Target land you control becomes an X/X Elemental creature with " +
                 "trample and haste until end of turn, where X is the number of enchantments you control. It's still a land.", "2", "3"),
+            Card("Desynchronization", "{2}{U}{U}", "Instant",
+                "Return each nonland permanent that's not historic to its owner's hand. (Artifacts, legendaries, and Sagas are historic.)"),
             Card("Detection Tower", "", "Land",
                 "{T}: Add {C}.\n{1}, {T}: Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and " +
                 "abilities you control as though they didn't have hexproof."),
@@ -4921,6 +4940,9 @@ namespace Commander.Tests
             Card("Elder Deep-Fiend", "{8}", "Creature — Eldrazi Octopus",
                 "Flash\nEmerge {5}{U}{U} (You may cast this spell by sacrificing a creature and paying the emerge cost reduced by that creature's mana " +
                 "value.)\nWhen you cast this spell, tap up to four target permanents.", "5", "6"),
+            Card("Eldrazi Monument", "{5}", "Artifact",
+                "Creatures you control get +1/+1 and have flying and indestructible.\nAt the beginning of your upkeep, sacrifice a creature. If you can't, " +
+                "sacrifice this artifact."),
             Card("Eldritch Evolution", "{1}{G}{G}", "Sorcery",
                 "As an additional cost to cast this spell, sacrifice a creature.\nSearch your library for a creature card with mana value X or less, where X is 2 " +
                 "plus the sacrificed creature's mana value. Put that card onto the battlefield, then shuffle. Exile Eldritch Evolution."),
@@ -5751,6 +5773,8 @@ namespace Commander.Tests
             Card("Fell Stinger", "{2}{B}", "Creature — Zombie Scorpion",
                 "Deathtouch\nExploit (When this creature enters, you may sacrifice a creature.)\nWhen this creature exploits a creature, target player draws two " +
                 "cards and loses 2 life.", "3", "2"),
+            Card("Fell the Mighty", "{4}{W}", "Sorcery",
+                "Destroy all creatures with power greater than target creature's power."),
             Card("Fellwar Stone", "{2}", "Artifact",
                 "{T}: Add one mana of any color that a land an opponent controls could produce."),
             Card("Felothar the Steadfast", "{1}{W}{B}{G}", "Legendary Creature — Human Warrior",
@@ -5894,6 +5918,8 @@ namespace Commander.Tests
                 "card if none of those creatures attacked you.", "4", "3"),
             Card("Firemind Vessel", "{4}", "Artifact",
                 "This artifact enters tapped.\n{T}: Add two mana of different colors."),
+            Card("Firespitter Whelp", "{2}{R}", "Creature — Dragon",
+                "Flying\nWhenever you cast a noncreature or Dragon spell, this creature deals 1 damage to each opponent.", "2", "2"),
             Card("Firion, Wild Rose Warrior", "{2}{R}", "Legendary Creature — Human Rebel Warrior",
                 "Equipped creatures you control have haste.\nWhenever a nontoken Equipment you control enters, create a token that's a copy of it, except it has " +
                 "\"This Equipment's equip abilities cost {2} less to activate.\" Sacrifice that token at the beginning of the next upkeep.", "3", "3"),
@@ -7053,6 +7079,9 @@ namespace Commander.Tests
             Card("Great Unclean One", "{4}{B}", "Creature — Demon",
                 "Reverberating Summons — At the beginning of your end step, each opponent loses 2 life. Then for each opponent who has less life than you, create " +
                 "a 1/3 black Demon creature token named Plaguebearer of Nurgle.", "4", "5"),
+            Card("Greater Auramancy", "{1}{W}", "Enchantment",
+                "Other enchantments you control have shroud. (A permanent with shroud can't be the target of spells or abilities.)\nEnchanted creatures you " +
+                "control have shroud."),
             Card("Greater Gargadon", "{9}{R}", "Creature — Beast",
                 "Suspend 10—{R}\nSacrifice an artifact, creature, or land: Remove a time counter from this card. Activate only if this card is suspended.", "9", "7"),
             Card("Greater Good", "{2}{G}{G}", "Enchantment",
@@ -7311,6 +7340,9 @@ namespace Commander.Tests
                 "The next 2 damage that a source of your choice would deal to you and/or permanents you control this turn is dealt to any target instead."),
             Card("Harmonic Sliver", "{1}{G}{W}", "Creature — Sliver",
                 "All Slivers have \"When this permanent enters, destroy target artifact or enchantment.\"", "1", "1"),
+            Card("Harnesser of Storms", "{2}{R}", "Creature — Otter Wizard",
+                "Whenever you cast a noncreature or Otter spell, you may exile the top card of your library. Until end of turn, you may play that card. This " +
+                "ability triggers only once each turn.", "1", "4"),
             Card("Harsh Judgment", "{2}{W}{W}", "Enchantment",
                 "As this enchantment enters, choose a color.\nIf an instant or sorcery spell of the chosen color would deal damage to you, it deals that " +
                 "damage to its controller instead."),
@@ -7333,6 +7365,9 @@ namespace Commander.Tests
                 "Choose a creature type. Return up to two creature cards of that type from your graveyard to the battlefield. If this spell was foretold, " +
                 "return all creature cards of that type from your graveyard to the battlefield instead.\nForetell {5}{B}{B} (During your turn, you may pay {2} " +
                 "and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)"),
+            Card("Haven of the Spirit Dragon", "", "Land",
+                "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a Dragon creature spell.\n{2}, {T}, Sacrifice this land: Return " +
+                "target Dragon creature card or Ugin planeswalker card from your graveyard to your hand."),
             Card("Havengul Lich", "{3}{U}{B}", "Creature — Zombie Wizard",
                 "{1}: You may cast target creature card in a graveyard this turn. When you cast it this turn, this creature gains all activated abilities of that " +
                 "card until end of turn.", "4", "4"),
@@ -7926,6 +7961,9 @@ namespace Commander.Tests
             Card("Hydra's Growth", "{2}{G}", "Enchantment — Aura",
                 "Enchant creature\nWhen this Aura enters, put a +1/+1 counter on enchanted creature.\nAt the beginning of your upkeep, double the number of " +
                 "+1/+1 counters on enchanted creature."),
+            Card("Hydroid Krasis", "{X}{G}{U}", "Creature — Jellyfish Hydra Beast",
+                "When you cast this spell, you gain half X life and draw half X cards. Round down each time.\nFlying, trample\nThis creature enters with X " +
+                "+1/+1 counters on it.", "0", "0"),
             Card("Hyena Umbra", "{W}", "Enchantment — Aura",
                 "Enchant creature\nEnchanted creature gets +1/+1 and has first strike.\nUmbra armor (If enchanted creature would be destroyed, instead " +
                 "remove all damage from it and destroy this Aura.)"),
@@ -8907,6 +8945,9 @@ namespace Commander.Tests
             Card("Knight Exemplar", "{1}{W}{W}", "Creature — Human Knight",
                 "First strike (This creature deals combat damage before creatures without first strike.)\nOther Knight creatures you control get +1/+1 and have " +
                 "indestructible. (Damage and effects that say \"destroy\" don't destroy them.)", "2", "2"),
+            Card("Knight of the Ebon Legion", "{B}", "Creature — Vampire Knight",
+                "{2}{B}: This creature gets +3/+3 and gains deathtouch until end of turn.\nAt the beginning of your end step, if a player lost 4 or more life " +
+                "this turn, put a +1/+1 counter on this creature. (Damage causes loss of life.)", "1", "2"),
             Card("Knight of the Reliquary", "{1}{G}{W}", "Creature — Human Knight",
                 "This creature gets +1/+1 for each land card in your graveyard.\n{T}, Sacrifice a Forest or Plains: Search your library for a land card, put it " +
                 "onto the battlefield, then shuffle.", "2", "2"),
@@ -9656,6 +9697,8 @@ namespace Commander.Tests
             Card("Long Road Home", "{1}{W}", "Instant",
                 "Exile target creature. At the beginning of the next end step, return that card to the battlefield under its owner's control with a +1/+1 " +
                 "counter on it."),
+            Card("Long-Lost Lances", "{2}", "Artifact — Equipment",
+                "Equipped creature gets +2/+0.\nDuring your turn, creatures you control that are equipped have first strike and vigilance.\nEquip {2}"),
             Card("Long-Range Sensor", "{2}{R}", "Artifact",
                 "Whenever you attack a player, put a charge counter on this artifact.\n{1}, Remove two charge counters from this artifact: Discover 4. Activate " +
                 "only as a sorcery. (Exile cards from the top of your library until you exile a nonland card with mana value 4 or less. Cast it without paying " +
@@ -9670,6 +9713,10 @@ namespace Commander.Tests
                 "Whenever another nontoken creature you control enters, investigate.\n{T}, Sacrifice X Clues: Target opponent reveals the top X cards of their " +
                 "library. You may put a nonland permanent card with mana value X or less from among them onto the battlefield under your control. That player puts " +
                 "the rest on the bottom of their library in a random order.", "1", "2"),
+            Card("Loot, Exuberant Explorer", "{2}{G}", "Legendary Creature — Beast Noble",
+                "You may play an additional land on each of your turns.\n{4}{G}{G}, {T}: Look at the top six cards of your library. You may reveal a creature " +
+                "card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield. Put the rest on " +
+                "the bottom in a random order.", "1", "4"),
             Card("Loot, the Pathfinder", "{2}{G}{U}{R}", "Legendary Creature — Beast Noble",
                 "Double strike, vigilance, haste\nExhaust — {G}, {T}: Add three mana of any one color. (Activate each exhaust ability only once.)\nExhaust " +
                 "— {U}, {T}: Draw three cards.\nExhaust — {R}, {T}: Loot deals 3 damage to any target.", "2", "4"),
@@ -10839,6 +10886,9 @@ namespace Commander.Tests
             Card("Mulldrifter", "{4}{U}", "Creature — Elemental",
                 "Flying\nWhen this creature enters, draw two cards.\nEvoke {2}{U} (You may cast this spell for its evoke cost. If you do, it's sacrificed when " +
                 "it enters.)", "2", "2"),
+            Card("Multani, Yavimaya's Avatar", "{4}{G}{G}", "Legendary Creature — Elemental Avatar",
+                "Reach, trample\nMultani gets +1/+1 for each land you control and each land card in your graveyard.\n{1}{G}, Return two lands you control to " +
+                "their owner's hand: Return this card from your graveyard to your hand.", "0", "0"),
             Card("Multiclass Baldric", "{1}", "Artifact — Equipment",
                 "Equipped creature has lifelink if you control a Cleric, deathtouch if you control a Rogue, haste if you control a Warrior, and flying if " +
                 "you control a Wizard.\nAs long as you have a full party, prevent all damage that would be dealt to equipped creature.\nEquip {2}"),
@@ -11524,6 +11574,9 @@ namespace Commander.Tests
             Card("Oblivion Ring", "{2}{W}", "Enchantment",
                 "When this enchantment enters, exile another target nonland permanent.\nWhen this enchantment leaves the battlefield, return the exiled card to " +
                 "the battlefield under its owner's control."),
+            Card("Oblivion Stone", "{3}", "Artifact",
+                "{4}, {T}: Put a fate counter on target permanent.\n{5}, {T}, Sacrifice this artifact: Destroy each nonland permanent without a fate counter on " +
+                "it, then remove all fate counters from all permanents."),
             Card("Obscura Charm", "{W}{U}{B}", "Instant",
                 "Choose one —\n• Return target multicolored permanent card with mana value 3 or less from your graveyard to the battlefield tapped.\n• Counter " +
                 "target instant or sorcery spell.\n• Destroy target creature or planeswalker with mana value 3 or less."),
@@ -12204,6 +12257,9 @@ namespace Commander.Tests
                 "spells.\n−7: Create four 5/5 red Dragon creature tokens with flying.", loyalty: 3),
             Card("Saruli Caretaker", "{G}", "Creature — Dryad",
                 "Defender\n{T}, Tap an untapped creature you control: Add one mana of any color.", "0", "3"),
+            Card("Saryth, the Viper's Fang", "{2}{G}{G}", "Legendary Creature — Human Warlock",
+                "Other tapped creatures you control have deathtouch.\nOther untapped creatures you control have hexproof.\n{1}, {T}: Untap another target " +
+                "creature or land you control.", "3", "4"),
             Card("Satsuki, the Living Lore", "{G}{W}", "Legendary Creature — Human Druid",
                 "{T}: Put a lore counter on each Saga you control. Activate only as a sorcery.\nWhen Satsuki dies, choose up to one —\n• Return target Saga or " +
                 "enchantment creature you control to its owner's hand.\n• Return target Saga card from your graveyard to your hand.", "1", "3"),
@@ -12225,6 +12281,9 @@ namespace Commander.Tests
                 "Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top."),
             Card("Scholar of the Ages", "{5}{U}{U}", "Creature — Human Wizard",
                 "When this creature enters, return up to two target instant and/or sorcery cards from your graveyard to your hand.", "3", "3"),
+            Card("Scourge of Fleets", "{5}{U}{U}", "Creature — Kraken",
+                "When this creature enters, return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of " +
+                "Islands you control.", "6", "6"),
             Card("Screams from Within", "{1}{B}{B}", "Enchantment — Aura",
                 "Enchant creature\nEnchanted creature gets -1/-1.\nWhen enchanted creature dies, return this card from your graveyard to the battlefield."),
             Card("Scrubland", "", "Land — Plains Swamp",
@@ -12288,6 +12347,9 @@ namespace Commander.Tests
             Card("Shadowbane", "{1}{W}", "Instant",
                 "The next time a source of your choice would deal damage to you and/or creatures you control this turn, prevent that damage. If damage " +
                 "from a black source is prevented this way, you gain that much life."),
+            Card("Shalai, Voice of Plenty", "{3}{W}", "Legendary Creature — Angel",
+                "Flying\nYou, planeswalkers you control, and other creatures you control have hexproof.\n{4}{G}{G}: Put a +1/+1 counter on each creature you " +
+                "control.", "3", "4"),
             Card("Shang-Chi, Master of Kung Fu", "{1}{G}", "Legendary Creature — Human Warrior Hero",
                 "You may activate abilities of creatures you control as though those creatures had haste.\n{T}: Add two mana of any one color. Spend this mana " +
                 "only to activate abilities of creature sources.", "2", "2"),
@@ -12347,6 +12409,9 @@ namespace Commander.Tests
             Card("Silhana Ledgewalker", "{1}{G}", "Creature — Elf Rogue",
                 "Hexproof (This creature can't be the target of spells or abilities your opponents control.)\nThis creature can't be blocked except by " +
                 "creatures with flying.", "1", "1"),
+            Card("Silkguard", "{X}{G}", "Instant",
+                "Put a +1/+1 counter on each of up to X target creatures you control.\nAuras, Equipment, and modified creatures you control gain hexproof until " +
+                "end of turn. (Equipment, Auras you control, and counters are modifications.)"),
             Card("Simic Growth Chamber", "", "Land",
                 "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {G}{U}."),
             Card("Sin, Unending Cataclysm", "{5}{G}{U}", "Legendary Creature — Leviathan Avatar",
@@ -12483,6 +12548,10 @@ namespace Commander.Tests
             Card("Special Move", "{2}{R}", "Instant",
                 "Choose two —\n• Jump Kick — Destroy target artifact.\n• Dash Attack — Put two +1/+1 counters on target attacking or blocking creature you " +
                 "control.\n• Foot Toss — Target creature you control deals damage equal to its power to any other target. Then sacrifice it."),
+            Card("Spectral Deluge", "{4}{U}{U}", "Sorcery",
+                "Return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.\n" +
+                "Foretell {1}{U}{U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell " +
+                "cost.)"),
             Card("Spectral Denial", "{X}{U}", "Instant",
                 "This spell costs {1} less to cast for each creature you control with power 4 or greater.\nCounter target spell unless its controller pays {X}."),
             Card("Spectral Shift", "{1}{U}", "Instant",
@@ -12573,6 +12642,9 @@ namespace Commander.Tests
             Card("Stirring Hopesinger", "{2}{W}", "Creature — Bird Bard",
                 "Flying, lifelink\nRepartee — Whenever you cast an instant or sorcery spell that targets a creature, put a +1/+1 counter on each creature you " +
                 "control.", "1", "3"),
+            Card("Stitch Together", "{B}{B}", "Sorcery",
+                "Return target creature card from your graveyard to your hand.\nThreshold — Return that card from your graveyard to the battlefield instead if " +
+                "there are seven or more cards in your graveyard."),
             Card("Stoke the Flames", "{2}{R}{R}", "Instant",
                 "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's " +
                 "color.)\nStoke the Flames deals 4 damage to any target."),
@@ -12686,6 +12758,9 @@ namespace Commander.Tests
                 "lose 1 life.", "1", "1"),
             Card("Swarm Intelligence", "{6}{U}", "Enchantment",
                 "Whenever you cast an instant or sorcery spell, you may copy that spell. You may choose new targets for the copy."),
+            Card("Sword of the Squeak", "{2}", "Artifact — Equipment",
+                "Equipped creature gets +1/+1 for each creature you control with base power or toughness 1.\nWhenever a Hamster, Mouse, Rat, or Squirrel you " +
+                "control enters, you may attach this Equipment to that creature.\nEquip {2}"),
             Card("Swords to Plowshares", "{W}", "Instant",
                 "Exile target creature. Its controller gains life equal to its power."),
             Card("Sylvia Brightspear", "{2}{W}", "Legendary Creature — Human Knight",
@@ -12873,6 +12948,8 @@ namespace Commander.Tests
             Card("The Golden Throne", "{4}", "Legendary Artifact",
                 "Arcane Life-support — If you would lose the game, instead exile The Golden Throne and your life total becomes 1.\nA Thousand Souls Die Every Day " +
                 "— {T}, Sacrifice a creature: Add three mana in any combination of colors."),
+            Card("The Grey Havens", "", "Legendary Land",
+                "When The Grey Havens enters, scry 1.\n{T}: Add {C}.\n{T}: Add one mana of any color among legendary creature cards in your graveyard."),
             Card("The Grim Captain's Locker", "{3}{B}", "Legendary Artifact",
                 "{T}: Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)\n{T}: Until end of turn, each creature card in " +
                 "your graveyard gains \"Escape—{3}{B}, Exile four other cards from your graveyard.\" (You may cast a card with escape from your graveyard for " +
@@ -12945,6 +13022,10 @@ namespace Commander.Tests
             Card("Thran Portal", "", "Land — Gate",
                 "This land enters tapped unless you control two or fewer other lands.\nAs this land enters, choose a basic land type.\nThis land is the chosen " +
                 "type in addition to its other types.\nMana abilities of this land cost an additional 1 life to activate."),
+            Card("Thran Power Suit", "{2}", "Artifact — Equipment",
+                "Equipped creature gets +1/+1 for each Aura and Equipment attached to it and has ward {2}. (Whenever equipped creature becomes the target of a " +
+                "spell or ability an opponent controls, counter it unless that player pays {2}.)\nEquip {2} ({2}: Attach to target creature you control. Equip " +
+                "only as a sorcery.)"),
             Card("Thranduil's Company", "{2}{G}{U}", "Creature — Elf Soldier",
                 "As long as you control another Elf, you may play an additional land on each of your turns.\nLandfall — Whenever a land you control enters, put " +
                 "two +1/+1 counters on target creature you control. It gains vigilance until end of turn.", "3", "4"),
@@ -12961,6 +13042,8 @@ namespace Commander.Tests
                 "Cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it " +
                 "without paying its mana cost. Put the exiled cards on the bottom in a random order.)\nRetrace (You may cast this card from your graveyard by " +
                 "discarding a land card in addition to paying its other costs.)"),
+            Card("Throne of the God-Pharaoh", "{2}", "Legendary Artifact",
+                "At the beginning of your end step, each opponent loses life equal to the number of tapped creatures you control."),
             Card("Tiamat's Fanatics", "{4}{R}", "Creature — Dragon Warrior",
                 "Haste\nMyriad (Whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and " +
                 "attacking that player or a planeswalker they control. Exile the tokens at end of combat.)", "4", "3"),
@@ -13068,6 +13151,9 @@ namespace Commander.Tests
                 "Flying, menace, trample\nWhen Tri-Sentinel enters, for each opponent, Tri-Sentinel deals 3 damage to up to one target creature that player " +
                 "controls.\nUnearth {7} ({7}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next " +
                 "end step or if it would leave the battlefield. Unearth only as a sorcery.)", "7", "7"),
+            Card("Triskaidekaphile", "{1}{U}", "Creature — Human Wizard",
+                "You have no maximum hand size.\nAt the beginning of your upkeep, if you have exactly thirteen cards in your hand, you win the game.\n{3}{U}: " +
+                "Draw a card.", "1", "3"),
             Card("Triskelion", "{6}", "Artifact Creature — Construct",
                 "This creature enters with three +1/+1 counters on it.\nRemove a +1/+1 counter from this creature: It deals 1 damage to any target.", "1", "1"),
             Card("Tromokratis", "{5}{U}{U}", "Legendary Creature — Kraken",
@@ -13176,6 +13262,9 @@ namespace Commander.Tests
                 "any target. If this spell was kicked, instead it deals 10 damage to that permanent or player and the damage can't be prevented."),
             Card("Urza's Rebuff", "{1}{U}{U}", "Instant",
                 "Choose one —\n• Counter target spell.\n• Tap up to two target creatures."),
+            Card("Urza's Ruinous Blast", "{4}{W}", "Legendary Sorcery",
+                "(You may cast a legendary sorcery only if you control a legendary creature or planeswalker.)\nExile all nonland permanents that aren't " +
+                "legendary."),
             Card("Urza's Workshop", "", "Land — Urza's",
                 "{T}: Add {C}.\nMetalcraft — {T}: Add {C} for each Urza's land you control. Activate only if you control three or more artifacts."),
             Card("Uurg, Spawn of Turg", "{B}{B}{G}", "Legendary Creature — Frog Beast",
@@ -13295,6 +13384,10 @@ namespace Commander.Tests
                 "can't be blocked.\"", loyalty: 5),
             Card("Vryn Wingmare", "{2}{W}", "Creature — Pegasus",
                 "Flying\nNoncreature spells cost {1} more to cast.", "2", "1"),
+            Card("Wakka, Devoted Guardian", "{2}{G}{W}", "Legendary Creature — Human Warrior",
+                "Reach, trample\nWhenever Wakka deals combat damage to a player, destroy up to one target artifact that player controls and put a +1/+1 counter " +
+                "on Wakka.\nBlitzball Captain — At the beginning of your end step, if a counter was put on Wakka this turn, put a +1/+1 counter on each other " +
+                "creature you control.", "4", "4"),
             Card("Wall Crawl", "{3}{G}", "Enchantment",
                 "When this enchantment enters, create a 2/1 green Spider creature token with reach, then you gain 1 life for each Spider you control.\nSpiders " +
                 "you control get +1/+1 and can't be blocked by creatures with defender."),
@@ -13326,6 +13419,8 @@ namespace Commander.Tests
             Card("Watcher for Tomorrow", "{1}{U}", "Creature — Human Wizard",
                 "Hideaway 4 (When this creature enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a " +
                 "random order.)\nThis creature enters tapped.\nWhen this creature leaves the battlefield, put the exiled card into its owner's hand.", "2", "1"),
+            Card("Wave Goodbye", "{2}{U}{U}", "Sorcery",
+                "Return each creature without a +1/+1 counter on it to its owner's hand."),
             Card("Waves of Aggression", "{3}{R/W}{R/W}", "Sorcery",
                 "Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase.\n" +
                 "Retrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)"),
@@ -13464,6 +13559,9 @@ namespace Commander.Tests
                 "Destroy target creature that was dealt damage this turn.\nDraw a card."),
             Card("You Find the Villains' Lair", "{1}{U}{U}", "Instant",
                 "Choose one —\n• Foil Their Scheme — Counter target spell.\n• Learn Their Secrets — Draw two cards, then discard two cards."),
+            Card("Y'shtola, Night's Blessed", "{1}{W}{U}{B}", "Legendary Creature — Cat Warlock",
+                "Vigilance\nAt the beginning of each end step, if a player lost 4 or more life this turn, you draw a card.\nWhenever you cast a noncreature " +
+                "spell with mana value 3 or greater, Y'shtola deals 2 damage to each opponent and you gain 2 life.", "2", "4"),
             Card("Yuma, Proud Protector", "{5}{R}{G}{W}", "Legendary Creature — Human Ranger",
                 "This spell costs {1} less to cast for each land card in your graveyard.\nWhenever Yuma enters or attacks, you may sacrifice a land. If you do, " +
                 "draw a card.\nWhenever a Desert card is put into your graveyard from anywhere, create a 4/2 green Plant Warrior creature token with reach.", "6", "6"),

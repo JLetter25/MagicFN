@@ -211,7 +211,7 @@ namespace Commander.Core.Cards
             new Rule("copy (?<what>target activated or triggered ability) you control from another legendary source that's not a commander", (p, m) =>
             {
                 p._scope.Targets.Add(new TargetSpec(m.Value.Substring(5), null) { Abilities = (item, c) => item.ControllerId == c.ControllerId && item.SourceCardId != c.Source.InstanceId &&
-                    (item.SourceSnapshot?.Looks ?? c.State.GetCard(item.SourceCardId).Effective).HasType("Legendary") && !c.State.GetCard(item.SourceCardId).IsCommander });
+                    item.FindSource(c.State).Looks.HasType("Legendary") && !c.State.GetCard(item.SourceCardId).IsCommander });
                 var index = p._scope.Targets.Count - 1;
                 return p._scope.Copied = new CopyOnStack(c => StackTargets.Find(c, index));
             }),

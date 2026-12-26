@@ -148,6 +148,14 @@ namespace Commander.Core.State
         /// <summary>The source as it was when an ability was put on the stack.</summary>
         internal CardSnapshot SourceSnapshot { get; set; }
 
+        /// <summary>The source as it is now, or as it was when it left (113.7a).</summary>
+        internal CardSnapshot FindSource(GameState state)
+        {
+            var card = state.GetCard(SourceCardId);
+            if (SourceSnapshot == null || SourceSnapshot.ZoneChangeCount == card.ZoneChangeCount) return new CardSnapshot(card);
+            return card.LastKnown?.ZoneChangeCount == SourceSnapshot.ZoneChangeCount ? card.LastKnown : SourceSnapshot;
+        }
+
         /// <summary>How often each targeted card had changed zones, because a card that has moved is a new object.</summary>
         internal IReadOnlyList<int> TargetZoneChanges { get; set; } = Array.Empty<int>();
 

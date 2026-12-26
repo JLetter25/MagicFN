@@ -121,7 +121,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 205.4e | Legendary instants and sorceries need a legendary creature or planeswalker | Tested | `RulesSpellTests.ALegendarySorceryNeedsALegendaryCreatureOrPlaneswalker` |
 | 205.3j | Choosing a planeswalker type | Tested | `SeldomSentencesTests.DeificationProtectsPlaneswalkersOfTheChosenType` |
 | 301.5, 702.6 | Equipment | Tested | `PermanentTests.EquipmentStaysWhenItsCreatureLeaves`, `RulesSpellTests.EquipOnlyWorksOnYourOwnCreaturesAtSorcerySpeed`, `RulesObjectTests.AnEquipmentThatBecomesACreatureComesOff`, `RareTriggerTests.AnEquipmentThatBecomesALandComesOff` |
-| 301.7 | Vehicles and crew | Tested | `RealKeywordTests.ACrewedVehicleIsACreatureUntilTheEndOfTheTurn` |
+| 301.7, 702.122 | Vehicles and crew | Tested | `RealKeywordTests.ACrewedVehicleIsACreatureUntilTheEndOfTheTurn`, `QuietPartTests.MoreCreaturesThanNecessaryMayCrew` |
 | 302.6 | Summoning sickness | Tested | `RulesSpellTests.SummoningSicknessStopsTapAbilitiesButNotOthers`, `CombatTests.OnlySuitableCreaturesCanAttack`, `QuietPartTests.CreaturesAttackUnderStasis`, `QuietPartTests.EchoAsksForItsCostUnderStasis` |
 | 303.4 | Auras | Tested, on permanents | `PermanentTests.AnAuraEntersAttachedToItsTarget`, `PermanentTests.AnAuraWithoutItsTargetNeverEnters`, `RulesInteractionTests.AnAuraNoticesTheDeathOfItsCreature` |
 | 303.4 | Auras on a card in a graveyard (Animate Dead, Necromancy) | Tested | `StapleGapTests.AnimateDeadTakesTheCreatureAlongWhenItLeaves`, `StapleGapTests.AnimateDeadCannotStayOnACreatureWithProtectionFromBlack` |

@@ -769,7 +769,7 @@ namespace Commander.Core.Cards
             new Rule(@"Counter target activated or triggered ability from an? (?<what>artifact or enchantment) source\. If a permanent's ability is countered this way, destroy that permanent\.", (p, m) =>
             {
                 var types = Regex.Split(m.Groups["what"].Value, " or ").Select(Capitalize).ToList();
-                p._scope.Targets.Add(new TargetSpec("target activated or triggered ability from an artifact or enchantment source", null) { Abilities = (item, c) => types.Any(c.State.GetCard(item.SourceCardId).Effective.HasType) });
+                p._scope.Targets.Add(new TargetSpec("target activated or triggered ability from an artifact or enchantment source", null) { Abilities = (item, c) => types.Any(item.FindSource(c.State).Looks.HasType) });
                 return new Act(MiddleScripts.CounterAndDestroy);
             }),
             new Rule(@"Add (?<n>two|three|four|five|six) \{(?<mana>[WUBRG])\}\. Until end of combat, you don't lose this mana as steps end\.", (p, m) =>

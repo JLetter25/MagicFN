@@ -4267,7 +4267,11 @@ namespace Commander.Tests
         {
             attacker.SummoningSickness = false;
             game.Attack((attacker, At(player)));
-            while (game.State.PendingChoice == null && game.State.Step.IsCombat()) game.Pass();
+            while (game.State.PendingChoice == null && game.State.Step.IsCombat())
+            {
+                if (game.State.Decision == DecisionType.DeclareBlockers) game.Submit(new DeclareBlockers(game.State.DecisionPlayerId));
+                else game.Pass();
+            }
         }
 
         /// <summary>The spell that is cast has a mana value, and not the card: Stomp costs 2 energy, and Bonecrusher Giant 3.</summary>

@@ -446,7 +446,7 @@ namespace Commander.Core.Cards
             {
                 var activated = what.Contains("activated") || what.Contains("or ability");
                 var triggered = what.Contains("triggered") || what.Contains("or ability");
-                spec.Abilities = (item, context) => (from == null || from.MatchesSnapshot(item.SourceSnapshot, context)) && (side == Side.Any || (item.ControllerId == context.ControllerId) == (side == Side.You)) && (!isSingle || StackTargets.HasSingleTarget(item)) &&
+                spec.Abilities = (item, context) => (from == null || from.MatchesSnapshot(item.FindSource(context.State), context)) && (side == Side.Any || (item.ControllerId == context.ControllerId) == (side == Side.You)) && (!isSingle || StackTargets.HasSingleTarget(item)) &&
                     (item.Ability is ActivatedAbility ? activated : triggered);
             }
             _scope.Targets.Add(spec);

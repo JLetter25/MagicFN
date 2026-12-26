@@ -85,6 +85,9 @@ Changes are first listed under Unreleased. To make a version:
     Rabble Rousing. Jin Sakai looks for other creatures that attack the same player.
   - **Spells with a side of their own count as that side:** Glamdring casts Stomp when 2 damage was dealt, although Bonecrusher Giant costs 3, and In Search of Greatness, Lady Octopus and Buster Sword do the same.
     Amped Raptor and Bismuth Mindrender say how much energy or life each side costs.
+  - **More creatures than necessary can crew a Vehicle or saddle a Mount** (702.122a), also those without power. The game asks about that when something looks at them, such as Luxurious Locomotive, Golden
+    Argosy, Mighty Servant of Leuk-o, Calamity, Galloping Inferno or Gran-Gran. Before, it stopped as soon as there was enough power.
+  - Green Slime also counters an ability whose artifact was sacrificed for it, whatever it looked like last (113.7a), and Scourge of the Throne attacks again when it is gone before its ability resolves (608.2h).
   - What Legion Loyalist says about blocks also counts for creatures that come later in the turn (611.2c), the price of Champions of Minas Tirith is for one combat, and Shiko and Narset, Unified copies only
     spells that target a permanent or a player. Aurora Phoenix also sees cascade that another card has given.
 - **Questions and buttons say more.** They name what was chosen ("Return Grizzly Bears to your hand?"), what each way to cast a spell costs, and how much mana an ability gives now. "Activate only ..." on a

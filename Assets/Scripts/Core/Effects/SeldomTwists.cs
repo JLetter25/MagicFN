@@ -99,7 +99,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Rampage(EffectContext c)
         {
             c.Game.Destroy(c.State.Battlefield.Where(o => o.Effective.HasType("Artifact") && o.ControllerId != c.ControllerId).Select(o => o.InstanceId).ToList());
-            var broken = c.State.History.Count(e => e.Type == TriggerType.PutIntoGraveyard && e.CameFrom == ZoneType.Battlefield && e.Snapshot?.Looks.HasType("Artifact") == true);
+            var broken = c.State.History.Count(e => e.Type == TriggerType.Dies && e.Snapshot?.Looks.HasType("Artifact") == true);
             foreach (var request in new ExileTop(PlayerSet.You, broken).Run(c)) yield return request;
             var creatures = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Exile && o.Face.HasType("Creature")).ToList();
             c.Selected.Clear();

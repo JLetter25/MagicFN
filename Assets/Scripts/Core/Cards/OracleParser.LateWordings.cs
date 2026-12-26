@@ -284,7 +284,8 @@ namespace Commander.Core.Cards
                 var type = match.Groups["type"].Value;
                 return count == null ? null : new Act(c => LateScripts.AddGift(c, new ManaGift { Counter = type, IsOnlyThisTurn = false }, count.Evaluate(c)));
             }
-            if (_scope.IsAboutCastSpell && Regex.IsMatch(text, "^(?:that creature|it) gains haste until end of turn$", Options)) return new Act(c => LateScripts.AddGift(c, new ManaGift { GivesHaste = true, IsOnlyThisTurn = true }, 1));
+            // After "create a token", it is the token.
+            if (_scope.IsAboutCastSpell && (_scope.It == null || _scope.It.Text == CardSet.TriggerCard.Text) && Regex.IsMatch(text, "^(?:that creature|it) gains haste until end of turn$", Options)) return new Act(c => LateScripts.AddGift(c, new ManaGift { GivesHaste = true, IsOnlyThisTurn = true }, 1));
             match = UsesLibraryDifferentNames.Match(text);
             if (match.Success)
             {

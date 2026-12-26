@@ -519,7 +519,7 @@ namespace Commander.Core.Effects
         /// <summary>For Deathmist Raptor.</summary>
         public static IEnumerable<ChoiceRequest> ReturnEitherWay(EffectContext c)
         {
-            if (c.Source.Zone != ZoneType.Graveyard) yield break;
+            if (c.Source.Zone != ZoneType.Graveyard || !c.IsSourceStillThere) yield break;
             var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: return it from your graveyard to the battlefield?",
                 new[] { new ChoiceOption("Face up", value: 0), new ChoiceOption("Face down", value: 1), new ChoiceOption("Leave it there", value: 2) }, c.Source.InstanceId);
             yield return ask;

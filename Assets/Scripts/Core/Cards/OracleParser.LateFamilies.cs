@@ -147,7 +147,7 @@ namespace Commander.Core.Cards
                 var type = counters.Groups["type"].Success ? counters.Groups["type"].Value : null;
                 return among == null ? null : new Amount(text, c => c.State.Battlefield.Where(o => among.Matches(o, c)).Sum(o => type == null ? o.Counters.Values.Sum() : o.GetCounters(type)));
             }
-            if (GreatestInExile.IsMatch(text)) return new Amount(text, c => c.State.Cards.Where(o => o.Zone == ZoneType.Exile && !o.IsFaceDown).Select(o => o.ManaValue).DefaultIfEmpty(0).Max());
+            if (GreatestInExile.IsMatch(text)) return new Amount(text, c => c.State.Cards.Where(o => o.Zone == ZoneType.Exile && !o.IsHidden).Select(o => o.ManaValue).DefaultIfEmpty(0).Max());
             if (OtherSpells.IsMatch(text)) return new Amount(text, c => c.State.History.Where(e => e.Type == TriggerType.CastSpell && e.PlayerId == c.ControllerId && e.Item != c.Item && e.Snapshot != null).Sum(e => e.Snapshot.ManaValue));
             var match = CountPlus.Match(text);
             if (match.Success)

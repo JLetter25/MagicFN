@@ -60,11 +60,15 @@ namespace Commander.Core.Cards
                 var type = match.Groups["what"].Value.StartsWith("entered", StringComparison.OrdinalIgnoreCase) ? TriggerType.EntersBattlefield
                     : match.Groups["what"].Value.StartsWith("left", StringComparison.OrdinalIgnoreCase) ? TriggerType.LeavesBattlefield : TriggerType.Dies;
                 // "Destroy target creature. If another creature died this turn" does not mean the target.
-                var except = Regex.IsMatch(match.Groups["noun"].Value, "^another ", Options) ? _scope.That ?? _scope.It : null;
+                var except = Regex.IsMatch(match.Groups["noun"].Value, "^(?:an)?other ", Options) ? _scope.That ?? _scope.It : null;
+                // "Whenever a Zombie you control enters, ... for each other Zombie that entered": other than that one, and not than this card.
+                if (except != null && except != _scope.This) filter.ExcludesSource = false;
                 return new Amount(text, c =>
                 {
-                    var mentioned = except?.Recall(c);
-                    return c.State.History.Count(e => e.Type == type && filter.MatchesSnapshot(e.Snapshot, c) && mentioned?.Contains(e.Card) != true);
+                    var mentioned = except?.Recall(c).Select(c.Remember).ToList();
+                    // One that left and came back is another object.
+                    return c.State.History.Count(e => e.Type == type && filter.MatchesSnapshot(e.Snapshot, c) &&
+                        mentioned?.Any(o => o.CardId == e.Card.InstanceId && (type != TriggerType.EntersBattlefield || o.ZoneChangeCount == e.Snapshot.ZoneChangeCount)) != true);
                 });
             }
             match = DoneByPlayer.Match(text);

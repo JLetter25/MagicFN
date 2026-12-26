@@ -38,7 +38,7 @@ namespace Commander.Core.Engine
                     WriteLog($"{player.Name} exiles {card.Name}.");
                     MoveTogether(new[] { card }, ZoneType.Exile, moment: _payment);
                 }
-                else SetTapped(card, true);
+                else DoAs(player.PlayerId, () => SetTapped(card, true));
                 if (option.Help == Keyword.Convoke) _convoked.Add((card, card.ZoneChangeCount));
                 foreach (var unit in ManaPlanner.GetMana(State, player, card, option)) player.ManaPool.Add(unit);
                 yield break;
@@ -76,7 +76,7 @@ namespace Commander.Core.Engine
                 SpendMana(player, payment);
             }
             var isRich = option.TapsSource ? State.FindRules(RuleType.ExtraMana, player).Count(r => r.Ability.Rule.AddsAnyColor && r.Fits(r.Ability.Rule.Cards, card)) : 0;
-            if (option.TapsSource) SetTapped(card, true);
+            if (option.TapsSource) DoAs(player.PlayerId, () => SetTapped(card, true));
             PayLife(player, option.LifeCost);
             if (extra != null) PayCosts(extra);
             if (option.AnyCombinationOf != null)
@@ -647,7 +647,9 @@ namespace Commander.Core.Engine
         /// <param name="a">What is paid for.</param>
         /// <param name="item">Remembers what was used, for "the sacrificed creature". Null for payments while something resolves.</param>
         /// <param name="outcome">Remembers the same for such payments.</param>
-        private void PayCosts(Announcement a, StackItem item = null, Outcome outcome = null)
+        private void PayCosts(Announcement a, StackItem item = null, Outcome outcome = null) => DoAs(a.Player.PlayerId, () => PayAll(a, item, outcome));
+
+        private void PayAll(Announcement a, StackItem item, Outcome outcome)
         {
             var life = a.PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol + a.Costs.Sum(c => a.GetLife(c, a.X));
             if (a.Costs.Any(c => c.SacrificesSource)) a.CostCards.Add((CostKind.Sacrifice, a.Card.InstanceId));
@@ -664,16 +666,16 @@ namespace Commander.Core.Engine
                 if (cost.UntapsSource) SetTapped(a.Card, false);
                 if (cost.ExertsSource) a.Card.SkipsNextUntap = true;
                 if (cost.UnattachesSource) ((IGameEffects)this).Unattach(a.Card.InstanceId);
-                if (cost.IsLoyalty) ChangeCounters(a.Card, CounterType.Loyalty, (cost.IsLoyaltyX ? -a.X : cost.Loyalty.Value) + ActionRules.FindMoreLoyalty(State, a.Player));
+                if (cost.IsLoyalty) PutCounters(a.Card, CounterType.Loyalty, (cost.IsLoyaltyX ? -a.X : cost.Loyalty.Value) + ActionRules.FindMoreLoyalty(State, a.Player), a.Player.PlayerId);
                 if (cost.RemovesCounterType != null) ChangeCounters(a.Card, cost.RemovesCounterType, cost.RemovesCounterX ? -a.X : -cost.RemovesCounterCount);
-                if (cost.AddsCounterType != null) ((IGameEffects)this).AddCounters(a.Card.InstanceId, cost.AddsCounterType, cost.AddsCounterCount);
+                if (cost.AddsCounterType != null) PutCounters(a.Card, cost.AddsCounterType, cost.AddsCounterCount, a.Player.PlayerId);
             }
             _tapping = a;
             foreach (var card in CardsFor(CostKind.Tap)) SetTapped(card, true);
             _tapping = null;
             foreach (var card in CardsFor(CostKind.Untap)) SetTapped(card, false);
             foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
-            foreach (var card in CardsFor(CostKind.Blight)) ((IGameEffects)this).AddCounters(card.InstanceId, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.Blight));
+            foreach (var card in CardsFor(CostKind.Blight)) PutCounters(card, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.Blight), a.Player.PlayerId);
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);
             foreach (var cost in a.Costs.Where(c => c.Energy > 0 || c.IsEnergyX)) a.Player.ChangeCounters(CounterType.Energy, -(cost.IsEnergyX ? a.X : cost.Energy));
             PayLife(a.Player, life);

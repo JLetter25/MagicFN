@@ -102,7 +102,7 @@ namespace Commander.Core.Effects
             if (IsPermanentCard && !looks.IsPermanent) return false;
             if (IsTapped != null && card.IsTapped != IsTapped) return false;
             if (IsToken != null && card.IsToken != IsToken) return false;
-            if (IsFaceDown != null && card.IsFaceDown != IsFaceDown) return false;
+            if (IsFaceDown != null && (card.IsFaceDown || card.IsHidden) != IsFaceDown) return false;
             if (IsAttacking != null || IsBlocking != null)
             {
                 var attackers = context.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>();
@@ -177,8 +177,11 @@ namespace Commander.Core.Effects
             var cards = zone == ZoneType.Stack
                 ? context.State.Stack.Where(i => i.Kind == StackItemKind.Spell).Select(i => context.State.GetCard(i.SourceCardId))
                 : context.State.LivingPlayers.SelectMany(p => p.GetZone(zone));
-            return cards.Where(card => Matches(card, context));
+            // A card that was exiled face down has no characteristics (406.3).
+            return cards.Where(card => Matches(card, context) && !(zone == ZoneType.Exile && card.IsHidden && AsksForLooks));
         }
+
+        private bool AsksForLooks => AnyOf.Count + AllOf.Count + Colors.Count > 0 || IsPermanentCard || MinManaValue > 0 || MinPower != null || MaxPower != null || MaxToughness != null || WithKeyword != null;
 
         public override string ToString() => Text;
     }

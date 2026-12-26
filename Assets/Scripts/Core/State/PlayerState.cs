@@ -125,7 +125,9 @@ namespace Commander.Core.State
             return size == null || since != null ? null : (int?)Math.Max(0, size.Value);
         }
 
-        private static int BeginOf(Cards.ActiveStatic change) => change.Source.Zone == ZoneType.Battlefield ? change.Source.Timestamp : int.MaxValue;
+        private static int BeginOf(Cards.ActiveStatic change) => change.Source.Zone == ZoneType.Battlefield ? change.Source.Timestamp
+            // The number of an emblem says when it was made.
+            : change.Source.IsEmblem ? change.Source.InstanceId : int.MaxValue;
 
         /// <summary>When "you have no maximum hand size for the rest of the game" began, or null.</summary>
         internal int? NoMaximumHandSizeSince { get; set; }

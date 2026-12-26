@@ -909,7 +909,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes)
                 {
-                    c.Game.SetTapped(card.InstanceId, true);
+                    c.Game.SetTapped(card.InstanceId, true, owner.PlayerId);
                     yield break;
                 }
             }

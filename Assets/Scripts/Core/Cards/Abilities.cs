@@ -528,6 +528,9 @@ namespace Commander.Core.Cards
         public int Times { get; internal set; } = 1;
         public int Plus { get; internal set; }
 
+        /// <summary>For "if an effect would put one or more counters": not for costs, combat damage and the lore counter of each turn.</summary>
+        internal bool OnlyByEffects { get; set; }
+
         /// <summary>For draws "except the first one you draw in each of your draw steps".</summary>
         public bool ExceptFirstInDrawStep { get; internal set; }
 

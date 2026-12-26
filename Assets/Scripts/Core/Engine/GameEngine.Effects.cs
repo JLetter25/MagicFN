@@ -161,7 +161,7 @@ namespace Commander.Core.Engine
             card.DamageMarked = 0;
             card.HasDeathtouchDamage = false;
             State.Combat?.Remove(card.InstanceId);
-            SetTapped(card, true);
+            DoAs(card.ControllerId, () => SetTapped(card, true));
             State.Touch();
             return true;
         }
@@ -172,8 +172,19 @@ namespace Commander.Core.Engine
             ChangeCounters(card, CounterType.Shield, -1);
         }
 
+        // Who does something that is not said by the spell or ability that resolves, if there is one: who pays, and whose creature deals damage.
+        private int? _acting;
+
         /// <summary>Whose spell or ability is doing something right now, or whose turn it is when none is.</summary>
-        private int ActingPlayerId => _resolving?.ControllerId ?? State.ActivePlayerId;
+        private int ActingPlayerId => _acting ?? _resolving?.ControllerId ?? State.ActivePlayerId;
+
+        private void DoAs(int playerId, Action action)
+        {
+            var before = _acting;
+            _acting = playerId;
+            try { action(); }
+            finally { _acting = before; }
+        }
 
         private void SetTapped(CardInstance card, bool isTapped)
         {
@@ -228,6 +239,13 @@ namespace Commander.Core.Engine
 
         private bool CannotGetCounters(CardInstance card, string type) => State.FindRules(RuleType.CannotGetCounters).Any(r =>
             r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
+
+        /// <summary>
+        /// Counters that no effect puts there, but a cost, damage or the start of a main phase. "If you would put" counts for them
+        /// too, and "if an effect would put" does not (614.16).
+        /// </summary>
+        private void PutCounters(CardInstance card, string type, int amount, int doneBy) =>
+            ChangeCounters(card, type, amount > 0 ? ReplaceAmount(ReplacementType.PlaceCounters, card.ControllerId, card, amount, type, doneBy: doneBy, isByEffect: false) : amount, doneBy);
 
         /// <summary>Adds or, with a negative amount, removes counters, exactly as many as given.</summary>
         private void ChangeCounters(CardInstance card, string type, int amount, int? doneBy = null)
@@ -525,7 +543,7 @@ namespace Commander.Core.Engine
                 var poison = isCombatDamage ? keywords.Sum(ParseToxic) : 0;
                 if (Has(Keyword.Infect)) poison += amount;
                 else if (!State.FindRules(RuleType.DamageCostsNoLife, player).Any()) ChangeLife(player, -(player.Life - amount < 1 && player.Life > 0 && State.FindRules(RuleType.DamageLeavesOneLife, player).Any() ? player.Life - 1 : amount));
-                if (poison > 0) AddPoison(player, poison);
+                if (poison > 0) DoAs(source.ControllerId, () => AddPoison(player, poison));
                 return true;
             }
 
@@ -541,7 +559,7 @@ namespace Commander.Core.Engine
             State.ExcessDamage += FindExcess(card, amount, Has(Keyword.Deathtouch));
             if (card.IsCreature)
             {
-                if (Has(Keyword.Infect) || Has(Keyword.Wither)) ChangeCounters(card, CounterType.MinusOneMinusOne, amount);
+                if (Has(Keyword.Infect) || Has(Keyword.Wither)) PutCounters(card, CounterType.MinusOneMinusOne, amount, source.ControllerId);
                 else card.DamageMarked += amount;
                 if (Has(Keyword.Deathtouch)) card.HasDeathtouchDamage = true;
             }
@@ -556,6 +574,7 @@ namespace Commander.Core.Engine
             if (amount == 0) return;
             player.PoisonCounters += amount;
             WriteLog($"{player.Name} has {player.PoisonCounters} poison counters.");
+            if (amount > 0) Trigger(new TriggerEvent(TriggerType.GetsCounters) { PlayerId = player.PlayerId, Amount = amount, CounterType = "poison", DoneBy = ActingPlayerId });
         }
 
         /// <summary>What other effects make of the number of counters that a player gets.</summary>
@@ -797,9 +816,9 @@ namespace Commander.Core.Engine
             State.Touch();
         }
 
-        void IGameEffects.SetTapped(int cardId, bool isTapped)
+        void IGameEffects.SetTapped(int cardId, bool isTapped, int? byPlayerId)
         {
-            if (State.TryGetCard(cardId, out var card) && card.Zone == ZoneType.Battlefield) SetTapped(card, isTapped);
+            if (State.TryGetCard(cardId, out var card) && card.Zone == ZoneType.Battlefield) DoAs(byPlayerId ?? ActingPlayerId, () => SetTapped(card, isTapped));
         }
 
         void IGameEffects.Attach(int cardId, int toCardId) => Attach(State.GetCard(cardId), State.GetCard(toCardId));

@@ -167,8 +167,14 @@ namespace Commander.Core.Engine
             : host.Zone == aura.Face.Behavior.Enchant.Zone && aura.Face.Behavior.Enchant.Cards?.Matches(host, new EffectContext(State, aura, aura.ControllerId)) == true;
 
         /// <summary>Nothing stays on a permanent with protection from it, unless the one that gives the protection makes an exception.</summary>
-        private bool StaysOn(CardInstance host, CardInstance card) => !host.IsProtectedFrom(card) ||
-            State.Battlefield.Any(o => o.AttachedToId == host.InstanceId && o.Face.Behavior.KeepsAttached?.Invoke(card, o) == true);
+        private bool StaysOn(CardInstance host, CardInstance card)
+        {
+            if (!host.IsProtectedFrom(card)) return true;
+            var keeping = State.Battlefield.Where(o => o.AttachedToId == host.InstanceId && o.Face.Behavior.KeepsAttached?.Invoke(card, o) == true).ToList();
+            // The exception is only for the protection of that one, and not for what another card gives.
+            return keeping.Count > 0 && host.CountProtection(host.Effective, card) <=
+                LayerSystem.Explain(State, host).Where(c => c.Effect == null && keeping.Contains(c.Source)).Sum(c => host.CountProtection(c.After, card) - host.CountProtection(c.Before, card));
+        }
 
         private void TakeOff(CardInstance card)
         {
@@ -182,7 +188,7 @@ namespace Commander.Core.Engine
         /// What is neither an Aura nor Equipment any more comes off, such as Dowsing Dagger as a land (rule 704.5p).
         /// </summary>
         private bool IsOnIllegalHost(CardInstance card) =>
-            card.AttachedToId is int id && (card.IsEquipment ? State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || !StaysOn(host, card)) : !card.Effective.HasType("Aura"));
+            card.AttachedToId is int id && (card.IsEquipment ? State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || !StaysOn(host, card) || !MayAttachTo(card, host)) : !card.Effective.HasType("Aura"));
 
         private void RemoveStrayTokens()
         {
@@ -263,7 +269,7 @@ namespace Commander.Core.Engine
             // Nobody is left to finish what one of them was doing.
             if (_process != null && State.GetPlayer(_processOwnerId).HasLost)
             {
-                _process = null;
+                (_process, _resolving) = (null, null);
                 _request = null;
             }
 

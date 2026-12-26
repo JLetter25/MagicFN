@@ -328,7 +328,7 @@ namespace Commander.Core.Engine
                     break;
 
                 case TurnStep.PrecombatMain:
-                    foreach (var saga in active.Battlefield.Where(HasChapters).ToList()) ChangeCounters(saga, CounterType.Lore, 1);
+                    foreach (var saga in active.Battlefield.Where(HasChapters).ToList()) PutCounters(saga, CounterType.Lore, 1, active.PlayerId);
                     break;
 
                 case TurnStep.DeclareAttackers:

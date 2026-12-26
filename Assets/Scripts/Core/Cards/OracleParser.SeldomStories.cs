@@ -183,7 +183,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var kinds = Regex.Split(match.Groups["what"].Value, ",? and/or | or |, ", Options).Select(ParseCardKind).ToList();
-                return kinds.Contains(null) ? null : new Amount(text, c => c.State.Cards.Count(o => o.OwnerId == c.ControllerId && !o.HasLeftGame && (o.Zone == ZoneType.Exile || o.Zone == ZoneType.Graveyard) && kinds.Any(k => k(o))));
+                return kinds.Contains(null) ? null : new Amount(text, c => c.State.Cards.Count(o => o.OwnerId == c.ControllerId && !o.HasLeftGame && !o.IsHidden && (o.Zone == ZoneType.Exile || o.Zone == ZoneType.Graveyard) && kinds.Any(k => k(o))));
             }
             match = CountersAmongTheirs.Match(text);
             if (match.Success)

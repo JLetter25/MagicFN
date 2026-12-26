@@ -62,7 +62,7 @@ namespace Commander.Core.Effects
         {
             if (!(c.Paid.Where(p => p.Kind == CostKind.Reveal).Select(p => p.Card).FirstOrDefault() is CardSnapshot beheld)) return;
             var now = c.State.GetCard(beheld.CardId);
-            var power = now.ZoneChangeCount == beheld.ZoneChangeCount ? now.Power : beheld.Power;
+            var power = now.ZoneChangeCount == beheld.ZoneChangeCount ? now.Power : now.LastKnown?.ZoneChangeCount == beheld.ZoneChangeCount ? now.LastKnown.Power : beheld.Power;
             foreach (var card in CardSet.Target(0).Find(c)) if (power > 0) c.Game.DealDamage(c.Source.InstanceId, GameTarget.Card(card.InstanceId), power);
         }
 

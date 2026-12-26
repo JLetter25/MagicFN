@@ -58,8 +58,9 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>For "one or more": damage counts once for each player it is dealt to, everything else just once.</summary>
-        private static bool IsNewMoment(TriggeredAbility ability, CardInstance source, TriggerEvent happened) => happened.Moment == null ||
-            source.UseOncePerTurn((ability, happened.Moment, !ability.When.IsOnceForAllPlayers && (ability.When.IsOncePerPlayer || happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage) ? happened.PlayerId : null));
+        /// <param name="ability">The ability, or the delayed trigger.</param>
+        private static bool IsNewMoment(object ability, TriggerCondition when, CardInstance source, TriggerEvent happened) => happened.Moment == null ||
+            source.UseOncePerTurn((ability, happened.Moment, !when.IsOnceForAllPlayers && (when.IsOncePerPlayer || happened.Type == TriggerType.DealsCombatDamage || happened.Type == TriggerType.DealsDamage) ? happened.PlayerId : null));
 
         void IGameEffects.Report(TriggerEvent happened) => Trigger(happened);
 
@@ -93,7 +94,7 @@ namespace Commander.Core.Engine
             if (when.Type == TriggerType.IsDealtDamage && when.IsForEachSource == happened.IsAllDamage) return false;
             var context = new EffectContext(State, delayed.Source, delayed.ControllerId);
             if (when.Fits != null && !when.Fits(happened, context)) return false;
-            return when.Cards == null || (happened.Card != null && when.Cards.Matches(happened.Card, context));
+            return (when.Cards == null || (happened.Card != null && when.Cards.Matches(happened.Card, context))) && (!when.IsOncePerMoment || IsNewMoment(delayed, when, delayed.Source, happened));
         }
 
         void IGameEffects.AddDelayedTrigger(DelayedTrigger trigger) => State.DelayedTriggers.Add(trigger);

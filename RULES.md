@@ -29,7 +29,6 @@ These situations can come up with cards that count as Full, and the engine then 
   other decks would tell you what is in them.
 - **Mana for X counters or X tapped tokens** (Molten Slagheap, Hazel of the Rootbloom) is made without the stack, but only while you have priority and not
   in the middle of paying a cost. Automatic payment does not use it.
-- When an Aura gives protection and "doesn't remove" some Auras, those also stay if another card gives the same protection.
 - Dredge and other things that happen instead of a draw replace normal draws, but not a draw that is part of an effect written for one single card.
 - Cards that go to the bottom of a library "in any order" are put there at random, because the order rarely matters.
 - **Order of replacement effects** (616.1): the affected player is not asked. For damage the engine tries every order and takes the one that is best
@@ -260,7 +259,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 702.12 | Indestructible | Tested | `StateBasedActionTests.LethalDamageDestroysUnlessIndestructible`, `RulesCombatTests.DamageStaysWhenIndestructibleEnds` |
 | 702.15 | Lifelink | Tested | `CombatKeywordTests.LifelinkSavesAPlayerWhoWouldDieFromTheSameCombat`, `RulesCombatTests.SeveralInstancesOfLifelinkCountOnce` |
 | 702.16 | Protection of permanents | Tested | `CombatKeywordTests.ProtectionStopsBlocksDamageAndTargets`, `PermanentTests.ProtectionMakesAnAuraFallOff` |
-| 702.16 | Protection that does not remove some Auras | Tested, see "Known differences" | `ThirdSharedWordsTests.FlickeringWardStillRemovesOtherWhiteAuras`, `ThirdSharedWordsTests.BenevolentBlessingKeepsOnlyYourAuras`, `ThirdSharedWordsTests.SpectraWardKeepsAurasButNoColoredEquipment` |
+| 702.16 | Protection that does not remove some Auras | Tested | `RulingTests7001To8200.SpectraWardKeepsAuras`, `ThirdSharedWordsTests.FlickeringWardStillRemovesOtherWhiteAuras`, `ThirdSharedWordsTests.BenevolentBlessingKeepsOnlyYourAuras`, `ThirdSharedWordsTests.SpectraWardKeepsAurasButNoColoredEquipment` |
 | 702.54 | Bloodthirst, also with X | Tested | `SeldomWordsTests.IndoraptorAsksForACreatureOrDealsDamage`, `MoreMiddleWordsTests.TwinsOfDiscordGiveBloodthirst` |
 | 702.24 | Cumulative upkeep that is something to do | Tested | `ThirdSharedWordsTests.BraidOfFireGivesOneManaMoreEachTurn`, `ThirdSharedWordsTests.PhyrexianSoulgorgerEatsAsManyCreaturesAsItHasAge` |
 | 702.25, 702.70 | Flanking and poisonous | Tested | `MiddleWordsTests.FlankingWeakensABlockerWithoutIt`, `MiddleWordsTests.PoisonousGivesThatManyCountersHoweverMuchDamageItIs` |

@@ -817,7 +817,13 @@ namespace Commander.Core.Cards
                 var kinds = new[] { "Aura", "Equipment" }.Where(match.Groups["kinds"].Value.Contains).ToArray();
                 var cards = match.Groups["what"].Value == "~" ? _scope.This : _scope.It;
                 if (cards == null) return null;
-                return new Amount(text, c => c.State.Battlefield.Count(o => o.AttachedToId != null && kinds.Any(o.Effective.HasType) && cards.Recall(c).Any(x => x.InstanceId == o.AttachedToId)));
+                // What was attached to a permanent that is gone, as it left the battlefield (608.2h).
+                return new Amount(text, c =>
+                {
+                    var there = cards.Find(c);
+                    return cards.Recall(c).Sum(x => there.Contains(x) ? c.State.Battlefield.Count(o => o.AttachedToId == x.InstanceId && kinds.Any(o.Effective.HasType))
+                        : c.Remember(x).Attachments.Count(a => kinds.Contains(a.Type)));
+                });
             }
             match = Regex.Match(text, "^creatures? attacking you$", Options);
             if (match.Success) return new Amount(text, c => c.State.Combat?.Attackers.Count(a => a.Target.PlayerId == c.ControllerId) ?? 0);

@@ -139,7 +139,8 @@ namespace Commander.Core.Engine
 
         /// <summary>Puts cards that are already on top of a library into this order, without moving them between zones.</summary>
         void ArrangeLibraryTop(int playerId, IReadOnlyList<int> cardIds);
-        void SetTapped(int cardId, bool isTapped);
+        /// <param name="byPlayerId">Who taps it, when that is not the player whose spell or ability resolves.</param>
+        void SetTapped(int cardId, bool isTapped, int? byPlayerId = null);
         void Attach(int cardId, int toCardId);
         /// <summary>For an Aura that moves to a player, also from another one.</summary>
         void AttachToPlayer(int cardId, int playerId);

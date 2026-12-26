@@ -471,6 +471,14 @@ namespace Commander.Core.Cards
                 p._scope.Those = CardSet.Selected;
                 return made;
             }),
+            // One copy of each, and not that many copies of all of them.
+            new Rule("for each (?:creature|permanent|artifact|enchantment|land|planeswalker) destroyed this way, create a token that's a copy of (?:that [a-z]+|it)", (p, m) =>
+            {
+                if (p._scope.Destroyed == null) return null;
+                p._scope.Destroyed.SelectsCards = true;
+                p._scope.It = p._scope.That = p._scope.Those = CardSet.Selected;
+                return new CreateTokenCopy(CardSet.Selected, 1);
+            }),
             new Rule("(?<cards>~|it|target .+?) becomes? a copy of (?<of>.+?)(?:, except (?<except>.+?))?(?<eot> until end of turn)?", (p, m) =>
             {
                 var cards = p.ParseCards(m.Groups["cards"].Value);
@@ -709,7 +717,7 @@ namespace Commander.Core.Cards
             }),
             new StaticRule(@"If (?:an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead|you would put one or more counters on a permanent(?: or player)?, put twice that many of each of those kinds of counters on that permanent(?: or player)? instead)", (p, m) => new[]
             {
-                new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.PlaceCounters) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Times = 2 } }
+                new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.PlaceCounters) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Times = 2, OnlyByEffects = m.Value.StartsWith("If an effect", StringComparison.OrdinalIgnoreCase) } }
             }.Where(_ => !m.Value.Contains("player"))),
             new StaticRule(@"If you would create (?:a|one or more) (?<names>Clue, Food, or Treasure) tokens?, instead create one of each", (p, m) => new[]
             {

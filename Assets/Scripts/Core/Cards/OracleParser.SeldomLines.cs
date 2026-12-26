@@ -349,7 +349,7 @@ namespace Commander.Core.Cards
                     {
                         var wasDown = card.IsFaceDown;
                         c.Game.TurnFaceDown(card.InstanceId);
-                        if (!wasDown && card.IsFaceDown) SeldomLine.MakeStranger(c, card, StrangerTypes(m.Groups["look"].Value));
+                        if (!wasDown && card.IsFaceDown) SeldomLine.MakeStranger(card, StrangerTypes(m.Groups["look"].Value));
                     }
                 }) : null),
             new Rule(@"reveal cards from the top of your library until you reveal (?<n>X|#) (?<what>[a-z]+) cards(?:, where X is (?<x>[^.]+))?\. Put any number of those \k<what> cards onto the battlefield, then put the rest of the revealed cards on the bottom of your library in a random order\.", (p, m) =>

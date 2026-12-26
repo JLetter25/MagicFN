@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using Commander.Services;
 using UnityEditor;
 using UnityEditor.Analytics;
 using UnityEditor.Build;
@@ -16,8 +15,7 @@ using Debug = UnityEngine.Debug;
 namespace Commander.Editor
 {
     /// <summary>
-    /// Makes the app for people without Unity: one zip file for Mac and one for Windows, in the folder Builds, and both once
-    /// more for apps with the old name of the game. Each has a
+    /// Makes the app for people without Unity: one zip file for Mac and one for Windows, in the folder Builds. Each has a
     /// note about opening it. The app is not signed by a known developer, so both systems warn about it.
     /// </summary>
     public static class AppBuilder
@@ -151,32 +149,6 @@ decks from Archidekt. Neither of them is part of this project.
             File.Delete(zip);
             Compress(folder, zip);
             files.Add(zip);
-            AddForOldApps(files, work, folder, system, extension);
-        }
-
-        /// <summary>
-        /// The same app once more under the name that it had up to version 0.16.0, because those apps look for exactly that
-        /// when they update themselves. They no longer can once the repository has its new name, so this can go then.
-        /// </summary>
-        private static void AddForOldApps(List<string> files, string work, string folder, string system, string extension)
-        {
-            var name = Application.productName;
-            var oldFolder = Path.Combine(work, ReleasePage.OldName);
-            Directory.Move(folder, oldFolder);
-            Rename(oldFolder, name + extension, ReleasePage.OldName + extension);
-            // The program for Windows finds its data by its own name.
-            if (extension == ".exe") Rename(oldFolder, name + "_Data", ReleasePage.OldName + "_Data");
-            var zip = Path.GetFullPath(Path.Combine(OutputFolder, $"{ReleasePage.OldName}-{Application.version}-{system}.zip"));
-            File.Delete(zip);
-            Compress(oldFolder, zip);
-            files.Add(zip);
-        }
-
-        private static void Rename(string folder, string from, string to)
-        {
-            var path = Path.Combine(folder, from);
-            if (File.Exists(path)) File.Move(path, Path.Combine(folder, to));
-            else Directory.Move(path, Path.Combine(folder, to)); // An app of a Mac is a folder.
         }
 
         private static void Compress(string folder, string zip)

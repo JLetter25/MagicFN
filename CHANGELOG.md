@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **The page on GitHub is called ManaFN, too.** Old links to it still work. Apps up to version 0.16.0 can no longer update themselves, so download the newest version once by hand if you still have one.
+
 ## 0.17.0 - 2026-12-26
 
 - **The game is called ManaFN now,** with a logo of its own: a crown of three crystals. It was MagicFN before.

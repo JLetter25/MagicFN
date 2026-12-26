@@ -1,5 +1,5 @@
 ---
-name: run-magicfn
+name: run-manafn
 description: Build, run, start, drive, play, test and screenshot the ManaFN app on Linux without Unity. Use when asked to run ManaFN, take a screenshot of the menu or table, click through a game, check that code in Client, Table3D or Relay compiles, try an online game between two players, or see what a card does.
 ---
 
@@ -29,7 +29,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends dotnet
 ## Run (agent path)
 
 ```bash
-D=.claude/skills/run-magicfn/driver.py
+D=.claude/skills/run-manafn/driver.py
 python3 $D build                       # about 20 s. Downloads the app the first time. Again after every change of code.
 python3 $D start                       # about 12 s. Returns when the main menu is there. --size 2560x1440 for others
 python3 $D new-game --bots 2 --seed 7  # clicks from the main menu to the opening hand
@@ -44,7 +44,7 @@ python3 $D errors                      # exceptions in the log. Exit code 1 if t
 python3 $D stop
 ```
 
-Pictures are in `/tmp/magicfn-run/shots/`, and the log is `/tmp/magicfn-run/players/host/player.log`. `MAGICFN_RUN` moves the folder.
+Pictures are in `/tmp/manafn-run/shots/`, and the log is `/tmp/manafn-run/players/host/player.log`. `MANAFN_RUN` moves the folder.
 
 | Command | What it does |
 | --- | --- |
@@ -66,7 +66,7 @@ To attack: `click "Go to Combat"`, `click` the creature, `click "Bot 1"`, `click
 `--as guest` is a second app with its own decks and settings.
 
 ```bash
-H="python3 .claude/skills/run-magicfn/driver.py"; G="$H --as guest"
+H="python3 .claude/skills/run-manafn/driver.py"; G="$H --as guest"
 $H start --size 1280x720
 $G start --size 1280x720
 $H click play-online; $H set online-name Hosty; $H click host-1; $H wait online-code

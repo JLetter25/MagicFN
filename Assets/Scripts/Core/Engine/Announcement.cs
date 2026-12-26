@@ -389,6 +389,9 @@ namespace Commander.Core.Engine
         /// <summary>What the player has chosen to tap or exile for convoke, improvise and delve. Null before that: anything goes.</summary>
         public List<CardInstance> ChosenHelpers { get; set; }
 
+        /// <summary>Whether the player has just picked this way out of several.</summary>
+        public bool WasPicked { get; set; }
+
         /// <summary>Set when the player takes the spell back while choosing these.</summary>
         public bool IsCancelled { get; set; }
 
@@ -1066,6 +1069,7 @@ namespace Commander.Core.Engine
                 for (var i = 0; i < times; i++) mana = TakeOff(mana, change.Less, change.ReducesOnlyColored);
             }
             if (Face.Behavior.ColoredCostsLess is (ManaCost less, Condition when) && when.IsMet(Context)) mana = TakeOff(mana, less, false);
+            if (Option?.TakesOff != null) mana = TakeOff(mana, Option.TakesOff, false);
             if (NamesOfOptions is string names)
             {
                 foreach (var rule in State.FindRules(RuleType.OptionCostsLess, Player).Where(r => CastingOption.Includes(names, r.Ability.Rule.Keyword)))

@@ -987,7 +987,7 @@ namespace Commander.Core.Engine
             return ways.Where(way => way.Any(o => o.IsFromGraveyard) == isFlashback).OrderBy(way => way.Count).Select(way => way.Count == 0 ? null : CastingOption.Join(way)).ToList();
 
             // The card is on the stack before any of this is chosen (601.2a, 601.2b), so it does not count itself in the zone that it is cast from.
-            bool IsOpen(CastingOption option) => option.Condition == null || state.Without(card, false, () => option.Condition.IsMet(context));
+            bool IsOpen(CastingOption option) => (!option.IsOnlyFromHand || card.Zone == ZoneType.Hand) && (option.Condition == null || state.Without(card, false, () => option.Condition.IsMet(context)));
 
             bool CanJoin(List<CastingOption> way) => way.Count(o => o.IsFromGraveyard) <= (isFlashback ? 1 : 0) && CastingOption.Join(way) != null;
 

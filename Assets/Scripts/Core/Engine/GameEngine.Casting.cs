@@ -214,6 +214,7 @@ namespace Commander.Core.Engine
                     yield return ask;
                     if (ask.Answer.IsCancel) yield break;
                     spell = ways[ask.Value];
+                    spell.WasPicked = true;
                 }
             }
 
@@ -370,6 +371,7 @@ namespace Commander.Core.Engine
                     (costs.Count == 0 ? "" : $" for {string.Join(", ", costs)}");
             }
             if (way.Option == null || way.Option.Parts.All(p => p.Extra == null && !p.IsInstead)) return $"{way.Option?.Name ?? usual} for {way.Mana.Text}";
+            if (way.Costs.Any(c => c.IsNamed) && way.Mana.XCount == 0) return $"{way.Option.Name} for {string.Join(", ", new[] { way.DescribePrice() }.Concat(way.Costs.Select(c => c.TextWithoutMana)))}";
             return string.Join(" + ", way.Option.Parts.Select(p => Wording.DescribeWay(p.Name, p.InsteadOfMana?.Text, p.Extra?.Text, !p.IsInstead)));
         }
 
@@ -788,6 +790,11 @@ namespace Commander.Core.Engine
                 {
                     var cards = a.LeaveOutNeeded(kind.Kind, a.GetCostOptions(cost, kind.Kind).ToList());
                     if (cards.Count == 0) yield break;
+                    if (cost.IsNamed && a.WasPicked && cards.Count == 1)
+                    {
+                        a.CostCards.Add((kind.Kind, cards[0].InstanceId));
+                        continue;
+                    }
                     var isBuried = kind.Kind == CostKind.FromExile;
                     var options = cards.Select(c => new ChoiceOption(isBuried ? $"Put {c.Name} into its owner's graveyard" : $"{kind.Verb} {c.Name}", c.InstanceId)).ToList();
                     if (canCancel) options.Add(CreateCancel());

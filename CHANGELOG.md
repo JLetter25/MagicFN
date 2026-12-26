@@ -28,6 +28,9 @@ Changes are first listed under Unreleased. To make a version:
 - **Corrected:**
   - A creature goes on blocking when the attacker that it blocked is gone (509.1g), so it is still a target for what hits a blocking creature.
   - In Thrall to the Pit asks as it resolves whether it was kicked, and sets up the sacrifice only then.
+  - Warp works only from your hand (702.185a), and no longer for a commander in the command zone or for the card in exile that was warped before.
+  - Offering takes the mana cost of what you sacrifice off everything that the spell costs, also off commander tax (702.48c).
+  - Emerge, harmonize and offering say what you pay in the end, let you choose between creatures with the same name, and do not ask twice for the same creature.
 
 ## 0.18.0 - 2026-12-26
 

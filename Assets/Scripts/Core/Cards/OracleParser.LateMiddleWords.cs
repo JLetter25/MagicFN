@@ -123,15 +123,9 @@ namespace Commander.Core.Cards
                 p._behavior.CastingOptions.Add(new CastingOption(m.Value)
                 {
                     IsAnyTime = true,
-                    Variants = c => c.Controller.Battlefield.Where(o => o.Effective.HasType(type) && c.Source.GetFace(0).ManaCost != null).Select(o =>
+                    Variants = c => c.Controller.Battlefield.Where(o => o.Effective.HasType(type)).GroupBy(o => (o.Name, Cost: o.Face.ManaCost?.Text)).Select(same => new CastingOption(m.Value)
                     {
-                        var id = o.InstanceId;
-                        var cost = c.Source.GetFace(0).ManaCost;
-                        return new CastingOption($"{m.Value}: {o.Name}")
-                        {
-                            IsAnyTime = true, InsteadOfMana = o.Face.ManaCost == null ? cost : cost.Minus(o.Face.ManaCost),
-                            Extra = new Cost { SacrificeCount = 1, Sacrifice = new CardFilter(o.Name) { Where = (other, _) => other.InstanceId == id } }
-                        };
+                        IsAnyTime = true, TakesOff = same.First().Face.ManaCost, Extra = new Cost { SacrificeCount = 1, Sacrifice = NameOneOf(same.Key.Name, same), IsNamed = true }
                     })
                 });
                 return true;

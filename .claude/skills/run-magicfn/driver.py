@@ -281,7 +281,7 @@ def play(app, turns, seconds):
         targets = [c["name"] for c in usable if not c["picked"]]
         if "question" in state:
             answers = state["answers"]
-            what = targets[0] if state["question"] == "OnTable" and targets else answers[0] if state["question"] == "Answers" else answers[0].split(": ")[0]
+            what = targets[0] if state["question"] == "OnTable" and targets else answers[0] if state["question"] == "Answers" else answers[0].split(": ")[-1]
         elif state["fight"] == "attack" and state["mainButton"] is None:
             what = next(s.split(":")[0] for s in state["seats"][1:] if ": out," not in s)
         elif state["fight"] == "attack" and [t for t in targets if ("attack", t) not in tried]:

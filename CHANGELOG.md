@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-26
+
 - **All but one of the 10,500 most played cards are Full now** (10,426 before). What is left is _____ Goblin, which needs a sheet of stickers.
 - **Mechanics that single cards need,** for cards among the 3,501st to 7,000th most played, each with tests from its official text and rulings:
   - Tokens that you may turn into other tokens: Jinnie Fay, Esix, Moonlit Meditation, Mirrormind Crown, Draconic Visitor. That counts for tokens that come with something else, too,

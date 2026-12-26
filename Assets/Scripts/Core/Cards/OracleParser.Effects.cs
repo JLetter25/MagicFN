@@ -453,9 +453,14 @@ namespace Commander.Core.Cards
             match = ForEach.Match(text);
             if (match.Success && _scope.Factor == null && Try(() =>
             {
+                // What is counted comes last in the sentence. "It" and "them" before that are something else, and only the next sentence can be about what was counted.
+                var before = (_scope.It, _scope.That, _scope.Those);
                 _scope.Factor = ParseCount(match.Groups["noun"].Value);
+                var counted = (_scope.It, _scope.That, _scope.Those);
+                (_scope.It, _scope.That, _scope.Those) = before;
                 if (match.Groups["noun"].Value.StartsWith("other ", StringComparison.OrdinalIgnoreCase)) _scope.Factor = _scope.Factor?.OtherThanReceiver();
                 var rest = _scope.Factor == null ? null : ParseSimple(match.Groups["rest"].Value + match.Groups["tail"].Value);
+                if ((_scope.It, _scope.That, _scope.Those) == before) (_scope.It, _scope.That, _scope.Those) = counted;
                 var isUsed = _scope.UsesFactor;
                 _scope.Factor = null;
                 _scope.UsesFactor = false;

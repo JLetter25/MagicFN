@@ -441,7 +441,7 @@ namespace Commander.Core.Cards
             if (spec.Abilities != null)
             {
                 var target = _scope.Targets.Count - 1;
-                _scope.ControllerOnStack = new PlayerSet("its controller", c => c.TargetControllers.TryGetValue(target, out var id) ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+                _scope.ControllerOnStack = new PlayerSet("its controller", c => StackTargets.FindController(c, target) is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
             }
             return _scope.Targets.Count - 1;
         }

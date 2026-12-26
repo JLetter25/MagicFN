@@ -487,6 +487,10 @@ namespace Commander.Core.Effects
             return context.State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Ability ? i.Id == chosen.AbilityId : i.SourceCardId == chosen.CardId);
         }
 
+        /// <summary>Who controls it, for "counter target spell or ability unless its controller pays {3}", or did so before it was countered.</summary>
+        public static int? FindController(EffectContext context, int target) =>
+            Find(context, target) is StackItem item ? item.ControllerId : context.TargetControllers.TryGetValue(target, out var id) ? id : (int?)null;
+
         /// <summary>The spell that has just been cast, for "copy that spell". It can still be copied after it has left the stack.</summary>
         public static StackItem OfTrigger(EffectContext context) => context.Trigger?.Item;
 

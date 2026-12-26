@@ -460,7 +460,8 @@ namespace Commander.Core.Cards
                 var isGroup = milled.Success || match.Groups["n"].Value.StartsWith("one", StringComparison.OrdinalIgnoreCase);
                 if (isGroup)
                 {
-                    _scope.Mention(new CardSet("those cards", c => FindTogether(c, type, filter).Select(e => e.Card).Where(card => card.Zone == ZoneType.Graveyard).Distinct()));
+                    IEnumerable<CardInstance> All(EffectContext c) => FindTogether(c, type, filter).Select(e => e.Card).Distinct();
+                    _scope.Mention(new CardSet("those cards", c => All(c).Where(card => card.Zone == ZoneType.Graveyard), All));
                     _scope.Those = _scope.It;
                     _scope.ThatMuch = CountTogether(type, filter);
                     if (type == TriggerType.Discards) _scope.DiscardedTogether = _scope.ThatMuch;
@@ -495,7 +496,8 @@ namespace Commander.Core.Cards
                 bool IsTheirs(TriggerEvent e, EffectContext c) => whose == "a" || (e.Card.OwnerId == c.ControllerId) == (whose == "your");
                 if (isGroup)
                 {
-                    _scope.Mention(new CardSet("those cards", c => FindTogether(c, type, filter).Where(e => IsTheirs(e, c)).Select(e => e.Card).Where(card => card.Zone == ZoneType.Graveyard).Distinct()));
+                    IEnumerable<CardInstance> All(EffectContext c) => FindTogether(c, type, filter).Where(e => IsTheirs(e, c)).Select(e => e.Card).Distinct();
+                    _scope.Mention(new CardSet("those cards", c => All(c).Where(card => card.Zone == ZoneType.Graveyard), All));
                     _scope.Those = _scope.It;
                     _scope.ThatMuch = new Amount("that many", c => FindTogether(c, type, filter).Count(e => IsTheirs(e, c)));
                 }

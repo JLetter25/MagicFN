@@ -168,9 +168,9 @@ namespace Commander.Core.Effects
             var steps = new Effect[]
             {
                 new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Life), (o, n) => new LoseLife(o, n)),
-                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Hand.Count), (o, n) => new DiscardCards(o, n)),
-                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Battlefield.Count(card => card.IsCreature)), (o, n) => new Sacrifice(o, n, CardFilter.Creature)),
-                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Battlefield.Count(card => card.Effective.HasType("Land"))), (o, n) => new Sacrifice(o, n, new CardFilter("land", "Land")))
+                new DiscardCards(PlayerSet.Everyone, null) { CountFor = (_, o) => Third(o.Hand.Count) },
+                new Sacrifice(PlayerSet.Everyone, 0, CardFilter.Creature) { CountFor = (_, o) => Third(o.Battlefield.Count(card => card.IsCreature)) },
+                new Sacrifice(PlayerSet.Everyone, 0, new CardFilter("land", "Land")) { CountFor = (_, o) => Third(o.Battlefield.Count(card => card.Effective.HasType("Land"))) }
             };
             foreach (var step in steps) foreach (var request in step.Run(c)) yield return request;
         }

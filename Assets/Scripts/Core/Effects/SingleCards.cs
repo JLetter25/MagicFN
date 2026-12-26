@@ -323,14 +323,20 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> TemptWithDiscovery(EffectContext c)
         {
             var searched = new List<PlayerState>();
-            IEnumerable<ChoiceRequest> FindLand(PlayerState player)
+            IEnumerable<ChoiceRequest> FindLands(params PlayerState[] players)
             {
-                var found = new List<CardInstance>();
-                if (!searched.Contains(player)) searched.Add(player);
-                foreach (var request in Search(c, player, player, "a land card", o => o.Face.IsLand, 1, found)) yield return request;
-                foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(found), _ => player.PlayerId, false)) yield return request;
+                // Everybody decides what to find before any of the lands enters (701.23i).
+                var lands = new List<CardInstance>();
+                foreach (var player in players)
+                {
+                    var found = new List<CardInstance>();
+                    if (!searched.Contains(player)) searched.Add(player);
+                    foreach (var request in Search(c, player, player, "a land card", o => o.Face.IsLand, 1, found)) yield return request;
+                    lands.AddRange(found);
+                }
+                foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(lands), o => o.OwnerId, false)) yield return request;
             }
-            foreach (var request in FindLand(c.Controller)) yield return request;
+            foreach (var request in FindLands(c.Controller)) yield return request;
             var takers = new List<PlayerState>();
             foreach (var opponent in OpponentsOf(c))
             {
@@ -338,8 +344,8 @@ namespace Commander.Core.Effects
                 yield return ask;
                 if (ask.IsYes) takers.Add(opponent);
             }
-            foreach (var opponent in takers) foreach (var request in FindLand(opponent)) yield return request;
-            foreach (var _ in takers) foreach (var request in FindLand(c.Controller)) yield return request;
+            foreach (var request in FindLands(takers.ToArray())) yield return request;
+            foreach (var _ in takers) foreach (var request in FindLands(c.Controller)) yield return request;
             foreach (var player in searched) c.Game.Shuffle(player.PlayerId);
         }
 

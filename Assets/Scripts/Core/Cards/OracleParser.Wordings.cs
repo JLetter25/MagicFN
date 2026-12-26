@@ -355,7 +355,7 @@ namespace Commander.Core.Cards
             new Rule("mill half (?:your|their) library, rounded (?<how>up|down)", (p, m) =>
             {
                 var more = m.Groups["how"].Value.Equals("up", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-                return new ForEachOwnAmount(p._who, (o, _) => (o.Library.Count + more) / 2, (o, n) => new Mill(o, n));
+                return new Mill(p._who, 0) { CountFor = o => (o.Library.Count + more) / 2 };
             }),
             new Rule("lose life equal to the (?:amount of )?life (?:they|that player|you)(?:'ve)? lost this turn", (p, m) =>
                 p.Remembering(new ForEachOwnAmount(p._who, (o, c) => c.State.History.Where(e => e.Type == TriggerType.LoseLife && e.PlayerId == o.PlayerId).Sum(e => e.Amount), (o, n) => new LoseLife(o, n)))),

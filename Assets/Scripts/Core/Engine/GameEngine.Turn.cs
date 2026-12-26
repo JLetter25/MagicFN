@@ -209,6 +209,7 @@ namespace Commander.Core.Engine
                 State.ChosenAttackers = null;
                 StartControl(State.GetPlayer(State.ActivePlayerId), isCombat: true);
             }
+            if (step == TurnStep.PrecombatMain || step == TurnStep.PostcombatMain) State.MainPhasesThisTurn++;
             if (step == TurnStep.EndStep) EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextEndStep && controllerId == State.ActivePlayerId);
             State.HasTakenTurnBasedActions = false;
             State.CleanupNeedsPriority = false;

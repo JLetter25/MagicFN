@@ -845,6 +845,14 @@ namespace Commander.Tests
                     "Other Wolves and Werewolves you control get +1/+1.\nWhenever this creature attacks, add {R} or {G}. Until end of turn, you don't lose " +
                     "this mana as steps and phases end.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next " +
                     "turn.)", "3", "3")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Kolvori, God of Kinship", "{2}{G}{G}", "Legendary Creature — God",
+                    "As long as you control three or more legendary creatures, Kolvori gets +4/+2 and has vigilance.\n{1}{G}, {T}: Look at the top six cards of " +
+                    "your library. You may reveal a legendary creature card from among them and put it into your hand. Put the rest on the bottom of your library " +
+                    "in a random order.", "2", "4"),
+                Card("The Ringhart Crest", "{1}{G}", "Legendary Artifact",
+                    "As The Ringhart Crest enters, choose a creature type.\n{T}: Add {G}. Spend this mana only to cast a creature spell of the chosen type or a " +
+                    "legendary creature spell.")),
             TestCards.TwoFaced("transform",
                 Card("Kuja, Genome Sorcerer", "{2}{B}{R}", "Legendary Creature — Human Mutant Wizard",
                     "At the beginning of your end step, create a tapped 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, this token " +

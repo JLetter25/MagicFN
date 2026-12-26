@@ -28,7 +28,7 @@ namespace Commander.Core.Engine
             State.History.Clear();
             State.Touch();
             State.Moves.Clear();
-            State.CombatsThisTurn = 0;
+            (State.CombatsThisTurn, State.MainPhasesThisTurn) = (0, 0);
             State.AttacksChosenBy = null;
             State.ChosenAttackers = null;
             State.BlocksChosenBy.Clear();

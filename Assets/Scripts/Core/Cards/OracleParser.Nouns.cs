@@ -927,11 +927,11 @@ namespace Commander.Core.Cards
             {
                 switch (match.Groups["what"].Value.ToLowerInvariant())
                 {
-                    case "untapped": return new Condition(text, c => !c.Source.IsTapped);
-                    case "tapped": return new Condition(text, c => c.Source.IsTapped);
-                    case "equipped": return new Condition(text, c => c.State.Battlefield.Any(e => e.AttachedToId == c.Source.InstanceId && e.Face.HasType("Equipment")));
-                    case "enchanted": return new Condition(text, c => c.State.Battlefield.Any(e => e.AttachedToId == c.Source.InstanceId && e.Face.HasType("Aura")));
-                    default: return new Condition(text, c => c.State.Combat?.Attackers.Any(a => a.CardId == c.Source.InstanceId) == true);
+                    case "untapped": return new Condition(text, c => !c.IsSourceTapped);
+                    case "tapped": return new Condition(text, c => c.IsSourceTapped);
+                    case "equipped": return new Condition(text, c => c.HasSource("Equipment"));
+                    case "enchanted": return new Condition(text, c => c.HasSource("Aura"));
+                    default: return new Condition(text, c => c.IsSourceAttacking);
                 }
             }
             match = Regex.Match(text, @"^(?<who>you have|an opponent has|a player has) (?<number>\w+) or (?<limit>more|less|fewer) (?<what>life|cards in hand|opponents)$", Options);

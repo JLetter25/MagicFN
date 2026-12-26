@@ -26,6 +26,12 @@ namespace Commander.Core.Effects
         /// </summary>
         internal virtual bool IsPossible(EffectContext context) => true;
 
+        /// <summary>
+        /// The same for several players at once, instead of <see cref="PlayerSet.Deciding"/>, so that all of them choose before anything happens
+        /// (608.2e). Null when each of them has to do it alone.
+        /// </summary>
+        internal virtual Effect ForAll(PlayerSet who) => null;
+
         /// <summary>What it does to <see cref="PlayerSet.Deciding"/>, in words for a button. Null when it does something else.</summary>
         internal virtual string DescribeForDeciding(EffectContext context) => null;
     }
@@ -58,6 +64,12 @@ namespace Commander.Core.Effects
         /// <summary>Without a choice at the beginning, one possible step is enough. After one, the others are about what was chosen.</summary>
         internal override bool IsPossible(EffectContext context) =>
             Steps.Count == 0 || Steps[0].IsPossible(context) || (Steps[0] is SimpleEffect && Steps.Skip(1).Any(step => step.IsPossible(context)));
+
+        internal override Effect ForAll(PlayerSet who)
+        {
+            var steps = Steps.Select(step => step.ForAll(who)).ToArray();
+            return steps.Contains(null) ? null : new Sequence(steps) { IsBySentence = IsBySentence };
+        }
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
@@ -217,6 +229,14 @@ namespace Commander.Core.Effects
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
                 yield return ask;
                 answers[player.PlayerId] = ask.IsYes;
+            }
+            var willing = players.Where(p => answers.TryGetValue(p.PlayerId, out var isYes) && isYes).ToList();
+            if (willing.Count > 1 && !IsOncePerTurn && _effect.ForAll(new PlayerSet("those who do it", _ => willing)) is Effect together)
+            {
+                context.AmountByPlayer.Clear();
+                foreach (var request in together.Run(context)) yield return request;
+                foreach (var player in players) did[player.PlayerId] = !willing.Contains(player) ? 0 : context.AmountByPlayer.TryGetValue(player.PlayerId, out var amount) ? amount : 1;
+                players.Clear();
             }
             foreach (var player in players)
             {

@@ -543,6 +543,9 @@ namespace Commander.Core.Effects
             _filter = filter;
         }
 
+        /// <summary>For "each player sacrifices half the creatures they control": a number that is different for every player.</summary>
+        internal Func<EffectContext, PlayerState, int> CountFor { get; set; }
+
         /// <summary>Only the controller of a permanent can sacrifice it.</summary>
         private IEnumerable<CardInstance> FindCertain(EffectContext context) =>
             _cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && !c.HasKeyword(Keyword.CannotBeSacrificed));
@@ -564,10 +567,11 @@ namespace Commander.Core.Effects
             }
             else
             {
-                var count = _count.Evaluate(context);
+                var many = _count.Evaluate(context);
                 context.AmountByPlayer.Clear();
                 foreach (var player in _who.Find(context).ToList())
                 {
+                    var count = CountFor?.Invoke(context, player) ?? many;
                     context.AmountByPlayer[player.PlayerId] = 0;
                     for (var i = 0; i < count; i++)
                     {

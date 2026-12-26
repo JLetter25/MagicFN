@@ -359,7 +359,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^it escaped$", Options)) return new Condition(text, c => c.Remember(c.Source).CastingOption == "Escape");
             if (Regex.IsMatch(text, "^it had no counters on it$", Options)) return new Condition(text, c => c.Trigger?.Snapshot != null && c.Trigger.Snapshot.Counters.Values.Sum() == 0);
             if (Regex.IsMatch(text, "^its toughness was less than 1$", Options)) return new Condition(text, c => c.Trigger?.Snapshot?.Toughness < 1);
-            if (Regex.IsMatch(text, "^it's untapped$", Options)) return new Condition(text, c => !c.Source.IsTapped);
+            if (Regex.IsMatch(text, "^it's untapped$", Options)) return new Condition(text, c => !c.IsSourceTapped);
             var match = Regex.Match(text, "^the discarded card (?<not>wasn't|was) an? (?<type>[a-z]+) card$", Options);
             if (match.Success && ParseType(match.Groups["type"].Value) is string discarded)
             {

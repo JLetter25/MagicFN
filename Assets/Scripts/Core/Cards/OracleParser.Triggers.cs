@@ -250,7 +250,8 @@ namespace Commander.Core.Cards
                 : step == "second main phase" || step == "postcombat main phase" ? TriggerType.PostcombatMain
                 : step.StartsWith("combat", StringComparison.Ordinal) ? TriggerType.BeginningOfCombat : TriggerType.PrecombatMain)
             {
-                Player = whose == "your" || whose == "each of your" || step.EndsWith("your turn", StringComparison.Ordinal) ? Side.You : whose == "each opponent's" ? Side.Opponent : Side.Any
+                Player = whose == "your" || whose == "each of your" || step.EndsWith("your turn", StringComparison.Ordinal) ? Side.You : whose == "each opponent's" ? Side.Opponent : Side.Any,
+                Fits = step == "second main phase" ? (_, c) => c.State.MainPhasesThisTurn == 2 : (Func<TriggerEvent, EffectContext, bool>)null
             };
         }
 

@@ -41,6 +41,7 @@ namespace Commander.Core.Effects
             IsSaddled = card.IsSaddled;
             SaddledBy = card.SaddledBy.ToList();
             IsMonstrous = card.IsMonstrous;
+            IsTapped = card.IsTapped;
             Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
         }
@@ -69,6 +70,7 @@ namespace Commander.Core.Effects
         internal bool IsSaddled { get; }
         internal IReadOnlyList<(int CardId, int ZoneChanges)> SaddledBy { get; }
         internal bool IsMonstrous { get; }
+        internal bool IsTapped { get; }
         internal int? EnchantedPlayerId { get; }
         internal int? HostId { get; }
         internal ZoneType? CastFrom { get; }
@@ -332,6 +334,12 @@ namespace Commander.Core.Effects
         /// <summary>Whether the source is saddled, or was when it left the battlefield.</summary>
         internal bool IsSourceSaddled => IsSourceStillThere ? Source.IsSaddled : Remember(Source).IsSaddled;
         internal bool IsSourceMonstrous => IsSourceStillThere ? Source.IsMonstrous : Remember(Source).IsMonstrous;
+        internal bool IsSourceTapped => IsSourceStillThere ? Source.IsTapped : Remember(Source).IsTapped;
+        internal bool IsSourceAttacking => IsSourceStillThere ? State.Combat?.Attackers.Any(a => a.CardId == Source.InstanceId) == true : !Remember(Source).Attacks.Equals(GameTarget.None);
+
+        /// <summary>Whether the source is equipped or enchanted, or was when it left the battlefield.</summary>
+        internal bool HasSource(string attachment) => IsSourceStillThere
+            ? State.Battlefield.Any(e => e.AttachedToId == Source.InstanceId && e.Face.HasType(attachment)) : Remember(Source).Attachments.Any(a => a.Type == attachment);
 
         /// <summary>The counters on the source, or those that it had when it left the battlefield (608.2h).</summary>
         internal IReadOnlyDictionary<string, int> SourceCounters => IsSourceStillThere ? Source.Counters : Remember(Source).Counters;

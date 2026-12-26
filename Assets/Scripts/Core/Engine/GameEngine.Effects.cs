@@ -286,6 +286,13 @@ namespace Commander.Core.Engine
                         hasMoved = true;
                     }
                 }
+                // An effect can also end while the permanent is phased out. Nobody notices that, and it comes back under the control of whoever has it then (702.26f).
+                foreach (var card in FindPhasedOut())
+                {
+                    var controllerId = FindController(card);
+                    if (State.GetPlayer(controllerId).HasLost) abandoned.Add(card);
+                    else if (controllerId != card.ControllerId) (card.ControllerId, card.SummoningSickness) = (controllerId, true);
+                }
             }
             // Nobody is left to take these back.
             if (abandoned.Count > 0) MoveTogether(abandoned, ZoneType.Exile);
@@ -299,6 +306,7 @@ namespace Commander.Core.Engine
                 card.SummoningSickness = true;
                 card.HasSuspendHaste = false;
                 State.Touch();
+                ShowHiddenCards(card);
                 Raise(new ControlChanged(card.InstanceId, controllerId), $"{State.GetPlayer(controllerId).Name} controls {card.Name}.");
             }
         }
@@ -314,7 +322,9 @@ namespace Commander.Core.Engine
                     (controllerId, timestamp) = (effect.NewControllerId.Value, effect.Timestamp);
                 }
             }
-            foreach (var (source, _) in State.FindStatics(s => s.GrantsControl).Where(s => s.Source.AttachedToId == card.InstanceId))
+            // What has phased out together with it still counts then.
+            var auras = card.Zone == ZoneType.PhasedOut ? FindPhasedOut().Where(c => c.Face.Behavior.Statics.Any(s => s.GrantsControl)) : State.FindStatics(s => s.GrantsControl).Select(s => s.Source);
+            foreach (var source in auras.Where(a => a.AttachedToId == card.InstanceId))
             {
                 if (source.Timestamp > timestamp && !State.GetPlayer(source.ControllerId).HasLost) (controllerId, timestamp) = (source.ControllerId, source.Timestamp);
             }
@@ -512,14 +522,25 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> IGameEffects.CreateTokenCopies(IReadOnlyList<PlayerState> players, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created) =>
             CreateTokenCopies(players, originals, count, isTapped, changes, created);
 
-        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver)
+        void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver, bool isForController)
         {
             if (ability.SourceSnapshot == null) return; // A spell is gone afterwards, so nothing can ask what was exiled with it.
-            foreach (var link in FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver, Origin = ability.Origin }).ToList())
+            foreach (var link in FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile)
+                .Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver, Origin = ability.Origin, IsForController = isForController }).ToList())
             {
                 var already = State.LinkedExiles.FindIndex(link.IsSameAs);
                 if (already < 0) State.LinkedExiles.Add(link);
-                else if (isUntilSourceLeaves || isOver != null) State.LinkedExiles[already] = link;
+                else if (isUntilSourceLeaves || isOver != null || isForController) State.LinkedExiles[already] = link;
+            }
+            if (isForController && State.TryGetCard(ability.SourceSnapshot.CardId, out var source) && source.Zone == ZoneType.Battlefield) ShowHiddenCards(source);
+        }
+
+        /// <summary>Lets whoever controls a permanent look at what it hides. Those who have controlled it before may still do that (406.3).</summary>
+        private void ShowHiddenCards(CardInstance permanent)
+        {
+            foreach (var link in State.LinkedExiles.Where(l => l.IsForController && l.SourceId == permanent.InstanceId && l.SourceZoneChanges == permanent.ZoneChangeCount))
+            {
+                link.Find(State)?.ShowTo(permanent.ControllerId);
             }
         }
 

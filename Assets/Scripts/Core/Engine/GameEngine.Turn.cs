@@ -166,7 +166,12 @@ namespace Commander.Core.Engine
             while (next.HasLost || IsTurnSkipped(next, isExtraTurn: false))
             {
                 // Effects that last until this player's next turn, or some point in it, end when that turn would have begun (800.4m).
-                if (next.HasLost) EndTemporaryRules((duration, controllerId, _) => controllerId == next.PlayerId && duration != Duration.EndOfTurn && duration != Duration.Permanent);
+                if (next.HasLost)
+                {
+                    EndTemporaryRules((duration, controllerId, _) => controllerId == next.PlayerId && duration != Duration.EndOfTurn && duration != Duration.Permanent);
+                    // What phased out under this player's control and belongs to somebody else comes back in the next untap step (702.26n).
+                    foreach (var card in FindPhasedOut().Where(c => c.Phased?.UnderPlayerId == next.PlayerId)) card.Phased.UnderPlayerId = null;
+                }
                 next = State.GetPlayer((next.PlayerId + 1) % State.Players.Count);
             }
             BeginTurn(next);
@@ -309,7 +314,9 @@ namespace Commander.Core.Engine
             switch (State.Step)
             {
                 case TurnStep.Untap:
-                    PhaseIn(active);
+                    TakeTurnsPhasing(active);
+                    // What is still away has been under this player's control all the time (702.26d).
+                    foreach (var card in FindPhasedOut().Where(c => c.ControllerId == active.PlayerId)) card.SummoningSickness = false;
                     CheckDayAndNight();
                     foreach (var card in active.Battlefield.Where(c => active.StayTapped.Any(fits => fits(c)))) card.SkipsNextUntap = true;
                     active.StayTapped.Clear();
@@ -399,9 +406,10 @@ namespace Commander.Core.Engine
                             active.Hand.Select(c => new ChoiceOption($"Discard {c.Name}", c.InstanceId)));
                         return;
                     }
-                    foreach (var card in State.Battlefield)
+                    // Phased-out permanents, too (514.2). Only what stays on others does not concern them.
+                    foreach (var card in State.Battlefield.Concat(FindPhasedOut()))
                     {
-                        if (!State.FindRules(RuleType.DamageStays).Any(r => r.Fits(r.Ability.Rule.Cards, card))) card.DamageMarked = 0;
+                        if (card.Zone == ZoneType.PhasedOut || !State.FindRules(RuleType.DamageStays).Any(r => r.Fits(r.Ability.Rule.Cards, card))) card.DamageMarked = 0;
                         card.HasDeathtouchDamage = false;
                         card.RegenerationShields = 0;
                         card.IsExiledIfDying = false;

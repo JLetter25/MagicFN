@@ -395,6 +395,9 @@ namespace Commander.Core.Cards
         /// <summary>Permanents that phase out together have the same moment. They never leave the battlefield by it.</summary>
         PhasesOut,
 
+        /// <summary>The same for those that phase in together.</summary>
+        PhasesIn,
+
         /// <summary>For "Whenever you reveal ... this way" after "You may reveal the first card you draw each turn": the owner is asked, and nothing else triggers it.</summary>
         RevealsFirstDraw,
 

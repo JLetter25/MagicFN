@@ -183,7 +183,8 @@ namespace Commander.Core.Engine
 
         /// <summary>Remembers which cards an ability of a permanent has exiled, and whether they come back when it leaves.</summary>
         /// <param name="isOver">For "until an opponent becomes the monarch": looked at again and again, and the cards return as soon as it is true.</param>
-        void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver = null);
+        /// <param name="isForController">For hideaway: whoever controls the permanent, now or later, may look at the cards.</param>
+        void LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver = null, bool isForController = false);
 
         /// <summary>Returns what was exiled until something left the battlefield that has left it by now, which happens in the middle of an effect, too (610.3).</summary>
         IEnumerable<ChoiceRequest> ReturnExiledCards();

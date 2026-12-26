@@ -197,7 +197,7 @@ namespace Commander.Table3D
         private static string Explain(string text) => text.Length == 0 ? "" : ": " + text.TrimEnd('.');
 
         /// <summary>For example "2 x Bear and Elf".</summary>
-        private static string Join(IEnumerable<string> names)
+        internal static string Join(IEnumerable<string> names)
         {
             var groups = names.Where(n => !string.IsNullOrEmpty(n)).GroupBy(n => n).ToList();
             var isLong = groups.Count > MostNames;

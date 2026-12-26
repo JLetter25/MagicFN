@@ -36,7 +36,7 @@ namespace Commander.Core.Engine
             var card = State.GetCard(cardId);
             if (card.Zone == ZoneType.Exile && card.IsHidden)
             {
-                (card.IsHidden, card.HiddenFor) = (false, null);
+                card.IsHidden = false;
                 WriteLog($"{card.Name} is turned face up in exile.");
             }
             if (card.Zone != ZoneType.Battlefield || !card.IsFaceDown || FaceDown.IsHeldDown(State, card)) yield break;
@@ -104,6 +104,16 @@ namespace Commander.Core.Engine
         private void RevealFaceDown(CardInstance card, ZoneType destination)
         {
             if (card.IsFaceDown && destination != ZoneType.Battlefield && !card.IsToken) WriteLog($"The face-down card was {card.GetFace(0).Name}.");
+        }
+
+        /// <summary>The same for all spells and permanents of players who leave the game, and for everybody's at the end of it (708.9).</summary>
+        private void RevealFaceDownCards(IEnumerable<PlayerState> owners)
+        {
+            foreach (var player in owners)
+            {
+                var names = State.Cards.Where(c => c.OwnerId == player.PlayerId && !c.HasLeftGame && c.IsFaceDown && !c.IsToken).SelectMany(c => c.MergedCards.Prepend(c)).Select(c => c.GetFace(0).Name).ToList();
+                if (names.Count > 0) WriteLog($"{(names.Count == 1 ? "The face-down card" : "The face-down cards")} of {player.Name} {(names.Count == 1 ? "was" : "were")} {string.Join(", ", names)}.");
+            }
         }
     }
 }

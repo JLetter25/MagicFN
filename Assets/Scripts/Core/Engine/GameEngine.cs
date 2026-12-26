@@ -267,6 +267,7 @@ namespace Commander.Core.Engine
             State.PendingChoice = null;
             State.AssigningCardId = null;
             State.Touch();
+            RevealFaceDownCards(State.LivingPlayers);
             State.IsGameOver = true;
             State.WinnerId = null;
         }

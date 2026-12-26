@@ -325,6 +325,7 @@ namespace Commander.Core.Engine
 
             var living = State.LivingPlayers.ToList();
             if (living.Count > 1) return;
+            RevealFaceDownCards(living);
             State.IsGameOver = true;
             State.WinnerId = living.FirstOrDefault()?.PlayerId;
             Raise(new GameEnded(State.WinnerId), living.Count == 1 ? $"{living[0].Name} wins the game." : "The game is a draw.");
@@ -336,6 +337,7 @@ namespace Commander.Core.Engine
         /// </summary>
         private void RemoveFromGame(PlayerState player)
         {
+            RevealFaceDownCards(new[] { player });
             // Other players' abilities notice that these permanents leave the battlefield, although they do not die.
             foreach (var card in State.Battlefield.Where(c => c.OwnerId == player.PlayerId).ToList())
             {

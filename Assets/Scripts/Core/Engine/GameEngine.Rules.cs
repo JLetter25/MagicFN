@@ -32,6 +32,7 @@ namespace Commander.Core.Engine
         {
             permission.Turn = State.TurnNumber;
             State.PlayPermissions.Add(permission);
+            if (State.TryGetCard(permission.CardId, out var card) && card.ZoneChangeCount == permission.ZoneChanges) card.ShowTo(permission.PlayerId);
         }
 
         private void UsePermission(PlayPermission permission)
@@ -114,7 +115,7 @@ namespace Commander.Core.Engine
             foreach (var card in cardIds.Select(State.GetCard).Where(c => c.Zone == ZoneType.Exile))
             {
                 card.IsHidden = true;
-                card.HiddenFor = knownTo;
+                if (knownTo is int viewer) card.ShowTo(viewer);
             }
         }
 

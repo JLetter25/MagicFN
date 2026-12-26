@@ -930,7 +930,7 @@ namespace Commander.Core.Effects
         public static void UginTheIneffable(EffectContext c, CardDefinition token)
         {
             var card = c.Controller.Library.FirstOrDefault();
-            if (card != null) c.Game.ExileFaceDown(new[] { card.InstanceId });
+            if (card != null) c.Game.ExileFaceDown(new[] { card.InstanceId }, c.ControllerId);
             var count = card?.ZoneChangeCount;
             var created = c.Game.CreateTokens(c.ControllerId, token, 1, false).Select(c.State.GetCard).ToList();
             if (card == null) return;

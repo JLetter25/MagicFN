@@ -84,7 +84,7 @@ namespace Commander.Core.Effects
             var (lost, kept) = ask.Value == 0 ? (open, hidden) : (hidden, open);
             c.Game.MoveCards(lost.Select(o => o.InstanceId).ToList(), ZoneType.Graveyard);
             if (c.State.IsMoveOpen) yield return null;
-            if (kept == hidden) foreach (var card in kept) card.HiddenFor = c.ControllerId;
+            if (kept == hidden) foreach (var card in kept) card.ShowTo(c.ControllerId);
             c.State.Touch();
             c.Pile = new LibraryPile(kept);
             c.Selected.AddRange(kept.Select(o => o.InstanceId));

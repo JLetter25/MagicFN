@@ -33,6 +33,7 @@ Changes are first listed under Unreleased. To make a version:
     Grand Summoner, Energy Refractor, Blood Celebrant and others. Before, you had to use them yourself.
   - Treasures pay for spells and abilities that also need a sacrifice, such as Deadly Dispute, Village Rites and Trading Post, and only the Treasures that are left over. Before, you had to use
     them yourself first. What you cannot do without is not offered as the sacrifice. A creature that is sacrificed anyway is tapped for its mana before that.
+- **The page on GitHub is called ManaFN, too.** Old links to it still work. Apps up to version 0.16.0 can no longer update themselves, so download the newest version once by hand if you still have one.
 
 ## 0.17.0 - 2026-12-26
 

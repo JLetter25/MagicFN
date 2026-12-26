@@ -8,7 +8,7 @@
 # With --yes it does not ask.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-repository=JLetter25/MagicFN # GitHub follows this name after the repository is renamed, too.
+repository=JLetter25/ManaFN
 
 stop() { echo "Not published: $1" >&2; exit 1; }
 
@@ -43,8 +43,6 @@ fi
 version=$(sed -n 's/^  bundleVersion: //p' ProjectSettings/ProjectSettings.asset | tr -d '\r')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "the version of the project is not like 0.8.0."
 files=("Builds/ManaFN-$version-Mac.zip" "Builds/ManaFN-$version-Windows.zip")
-# Apps up to version 0.16.0 only find files with the old name of the game. See AddForOldApps in AppBuilder.cs.
-files+=("Builds/MagicFN-$version-Mac.zip" "Builds/MagicFN-$version-Windows.zip")
 for file in "${files[@]}"; do [[ -f $file ]] || stop "$file is missing. In Unity, select ManaFN > Build App for Friends."; done
 
 # What is new in this version, from the changelog.

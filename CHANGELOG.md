@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-26
+
 - **Play mats and card backs.** Choose them under Mats & Backs, in the main menu, in the lobby and in the settings, also in the middle of a game.
   - Six mats come with the game, one for each color and one for colorless decks, and seven card backs that were drawn for it. Until you choose, you get what fits your commander, and so do the bots.
   - You can add your own pictures (JPEG or PNG). They are made smaller, and what a camera has noted in them, such as the place, is left out.

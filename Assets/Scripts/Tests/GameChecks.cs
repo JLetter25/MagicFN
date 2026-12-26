@@ -46,7 +46,7 @@ namespace Commander.Tests
             var lost = state.Cards.FirstOrDefault(c => !c.HasLeftGame && !c.IsToken && c.Zone != ZoneType.PhasedOut && !IsPart(state, c) && !seen.Contains(c.InstanceId) &&
                 !(c.Zone == ZoneType.Stack && state.HeldEvents.Any(e => e.Contains(c))));
             if (lost != null) return $"{lost} is in no zone at all.";
-            if (state.Stack.Any(i => state.GetPlayer(i.ControllerId).HasLost)) return "Something of a player who left is on the stack.";
+            if (!state.IsGameOver && state.Stack.Any(i => state.GetPlayer(i.ControllerId).HasLost)) return "Something of a player who left is on the stack.";
 
             if (state.IsGameOver) return state.LivingPlayers.Count() > 1 && !isDraw ? "The game ended with several players left." : null;
             if (state.GetPlayer(state.DecisionPlayerId).HasLost) return "The game waits for somebody who has left.";

@@ -143,7 +143,7 @@ namespace Commander.Tests
             var next = game.Put(0, Creature("Next", "{5}{R}", 5, 5), ZoneType.Hand);
             game.GiveMana(0, "CR");
             game.Submit(new CastSpell(0, next.InstanceId, option: "Emerge"));
-            game.Say("Food", "Food");
+            game.Say("Food");
             game.ResolveStack();
             Assert.That(next.Zone, Is.EqualTo(ZoneType.Battlefield));
         }

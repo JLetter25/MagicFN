@@ -127,7 +127,7 @@ namespace Commander.Core.Cards
 
         private Effect ParseMoreDamage(Amount amount, string to)
         {
-            var match = Regex.Match(to, "^each (?<who>opponent|player) and each (?<cards>.+?)(?<they> they control)?$", Options);
+            var match = Regex.Match(to, "^each (?<who>opponent|player) and each (?<cards>.+?)(?<they> (?:they|your opponents) control)?$", Options);
             if (match.Success)
             {
                 var isOpponent = match.Groups["who"].Value.Equals("opponent", StringComparison.OrdinalIgnoreCase);
@@ -136,6 +136,8 @@ namespace Commander.Core.Cards
                 if (isOpponent) filter.Side = Side.Opponent;
                 return new DealDamage(amount, CardSet.All(filter), isOpponent ? PlayerSet.Opponents : PlayerSet.Everyone);
             }
+            match = Regex.Match(to, "^you and each (?<cards>.+? you control)$", Options);
+            if (match.Success) return ParsePermanents(match.Groups["cards"].Value) is CardFilter yours ? new DealDamage(amount, CardSet.All(yours), PlayerSet.You) : null;
             match = Regex.Match(to, "^each (?<cards>creature[^,]*?) and each (?<who>opponent|player)$", Options);
             if (match.Success)
             {

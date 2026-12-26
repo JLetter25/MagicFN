@@ -44,6 +44,7 @@ namespace Commander.Core.Effects
             NotedWords = card.NotedWords.ToList();
             Attacks = card.AttackTarget;
             BlockedIds = card.Game.Combat?.FindBlockedBy(card.InstanceId).Select(a => a.CardId).ToList() ?? (IReadOnlyList<int>)Array.Empty<int>();
+            IsBlocking = card.Game.Combat?.IsBlocking(card.InstanceId) == true;
             IsSaddled = card.IsSaddled;
             SaddledBy = card.SaddledBy.ToList();
             IsMonstrous = card.IsMonstrous;
@@ -106,6 +107,9 @@ namespace Commander.Core.Effects
 
         /// <summary>The attackers that it was blocking.</summary>
         internal IReadOnlyList<int> BlockedIds { get; }
+
+        /// <summary>Whether it was a blocking creature, also when nothing of what it blocked was there any more (509.1g).</summary>
+        internal bool IsBlocking { get; }
         internal IReadOnlyList<string> Keywords { get; }
 
         /// <summary>For a permanent that left the battlefield: the Auras and Equipment on it then, and who controlled them.</summary>
@@ -473,6 +477,12 @@ namespace Commander.Core.Effects
         /// <summary>The counters on the source, or those that it had when it left the battlefield (608.2h).</summary>
         internal IReadOnlyDictionary<string, int> SourceCounters => IsSourceStillThere ? Source.Counters : Remember(Source).Counters;
         internal int CountOnSource(string type) => SourceCounters.TryGetValue(type, out var count) ? count : 0;
+
+        /// <summary>
+        /// For "if this is the second time this ability has resolved this turn", this time included. A permanent that has left and come back is a
+        /// new one, and its ability begins to count again (400.7).
+        /// </summary>
+        internal int CountResolutions() => Item?.Ability == null ? 0 : Source.GetResolutions(Item.Ability, Item.SourceSnapshot?.ZoneChangeCount ?? Source.ZoneChangeCount);
 
         /// <summary>
         /// "When enchanted creature dies, return this card to its owner's hand": the Aura goes to the graveyard because of that

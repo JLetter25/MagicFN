@@ -482,13 +482,16 @@ namespace Commander.Core.Effects
             _keywords = keywords;
         }
 
+        /// <summary>For "until end of combat".</summary>
+        internal Duration Duration { get; set; } = Duration.EndOfTurn;
+
         protected override void Apply(EffectContext context)
         {
             var cards = _cards.Find(context).ToList();
             context.Receiver = cards.Count == 1 ? cards[0] : null;
             var (power, toughness) = (_power.Evaluate(context), _toughness.Evaluate(context));
             context.Receiver = null;
-            context.Game.AddContinuousEffect(new ContinuousEffect(cards, new Modification { Power = power, Toughness = toughness, Keywords = _keywords }, Duration.EndOfTurn, context.ControllerId));
+            context.Game.AddContinuousEffect(new ContinuousEffect(cards, new Modification { Power = power, Toughness = toughness, Keywords = _keywords }, Duration, context.ControllerId));
         }
     }
 
@@ -503,12 +506,15 @@ namespace Commander.Core.Effects
             _keywords = keywords;
         }
 
+        /// <summary>For "until end of combat".</summary>
+        internal Duration Duration { get; set; } = Duration.EndOfTurn;
+
         protected override void Apply(EffectContext context)
         {
             // "Creatures can't be blocked this turn" changes no creature but the rules, so it is also about those that come later (611.2c).
             var group = _keywords.All(Keyword.IsRestriction) ? _cards.Group : null;
             context.Game.AddContinuousEffect(new ContinuousEffect(group == null ? _cards.Find(context) : new List<CardInstance>(), new Modification { Keywords = _keywords },
-                Duration.EndOfTurn, context.ControllerId) { AlsoLater = group == null ? null : (Func<CardInstance, bool>)(card => group.Matches(card, context)) });
+                Duration, context.ControllerId) { AlsoLater = group == null ? null : (Func<CardInstance, bool>)(card => group.Matches(card, context)) });
         }
     }
 

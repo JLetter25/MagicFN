@@ -20,7 +20,17 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Assist** (702.132): another player can help to pay for a spell, such as The Crowd Goes Wild or Game Plan. You choose whom you ask, and they decide how much of the generic mana they pay. All 17 cards with
+  it work, also Yume, Chronicler of Valor, who gives assist to your first spell each turn. The game offers it with "Click it to ask another player to help pay for it", and asks only people and no bots.
+- **Banding and "bands with other"** (702.22), the last old combat keyword that was missing. While you attack, you are asked who attacks in a band. Whoever blocks one of them blocks all, and you divide the damage of
+  what fights your band. About 70 more cards work with it, also those that change blocks after they were made, such as Balduvian Warlord, Sorrow's Path, General Jarkeld, Curtain of Light and Choking Vines, those
+  whose effects last until the end of combat, such as Jade Statue and Serene Master, and those that burn out when they are used too often, such as Dragon Whelp.
 - **Corrected:**
+  - A creature goes on blocking when the attacker that it blocked is gone (509.1g), so it is still a target for what hits a blocking creature.
+  - In Thrall to the Pit asks as it resolves whether it was kicked, and sets up the sacrifice only then.
+  - Warp works only from your hand (702.185a), and no longer for a commander in the command zone or for the card in exile that was warped before.
+  - Offering takes the mana cost of what you sacrifice off everything that the spell costs, also off commander tax (702.48c).
+  - Emerge, harmonize and offering say what you pay in the end, let you choose between creatures with the same name, and do not ask twice for the same creature.
   - **What was really lost counts, and not what somebody was meant to lose** (608.2c). Gray Merchant of Asphodel, Exsanguinate, Kokusho, the Evening Star, extort, Debt to the Deathless and others give you
     twice as much life with Bloodletter of Aclazotz, and nothing for a player whose life total cannot change.
   - Life that is paid in the middle of an effect is paid, and not only lost (119.4). So Font of Agonies sees what you pay for Sylvan Library, Killing Wave, Lim-Dûl's Vault, Plague of Vermin and Protection
@@ -31,6 +41,7 @@ Changes are first listed under Unreleased. To make a version:
   - The copies of Renewed Solidarity are created together, so each of them sees the others enter.
   - The mana of Thieving Varmint pays for spells that you don't own. Before, it could not pay for anything. Nightkin Ambusher looks at the protector of a battle that it attacks (508.5), and Mangara, the
     Diplomat still counts attackers that have died since.
+  - "If this is the second time this ability has resolved this turn" begins to count again for a permanent that has left and come back (400.7), such as Omnath, Locus of Creation.
   - Eumidian Wastewaker draws no card for a token that is a land. Wheel of Potential asks only players who can draw that many cards (121.3), and the cascade of Bigger on the Inside knows the X of a spell
     that has left the stack.
 

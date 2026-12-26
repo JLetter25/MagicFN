@@ -122,7 +122,7 @@ namespace Commander.Core.Cards
                 var first = p.ParseEffect(m.Groups["a"].Value + ".");
                 var second = first == null ? null : p.ParseEffect(m.Groups["b"].Value + ".");
                 if (second == null) return null;
-                var isIt = new Condition($"it is time {number}", c => c.Item?.Ability != null && c.Source.GetResolutions(c.Item.Ability) == number);
+                var isIt = new Condition($"it is time {number}", c => c.CountResolutions() == number);
                 return m.Groups["instead"].Success ? new Conditional(isIt, second, first) : (Effect)new Sequence(first, new Conditional(isIt, second));
             }),
             // "Draw two cards. If the sacrificed creature was legendary, draw three cards instead."

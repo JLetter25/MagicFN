@@ -396,6 +396,18 @@ namespace Commander.Core.Engine
         /// <summary>For tokens "that are blocking that creature". Nothing happens unless it attacks the token's controller (506.3e).</summary>
         void PutIntoBlock(int cardId, int attackerId);
 
+        /// <summary>An effect has a creature that is on the battlefield already block these attackers, which counts as blocking (509.3a, 509.3b).</summary>
+        void LetBlock(int cardId, IReadOnlyList<int> attackerIds);
+
+        /// <summary>The creature goes on being a blocking creature, but it does not block this attacker any more. That one stays blocked.</summary>
+        void StopBlocking(int cardId, int attackerId);
+
+        /// <summary>These attackers become blocked although no creature blocks them, together with the rest of their bands (702.22i).</summary>
+        void BecomeBlocked(IReadOnlyList<int> attackerIds);
+
+        /// <summary>These attackers count as unblocked again.</summary>
+        void BecomeUnblocked(IReadOnlyList<int> attackerIds);
+
         /// <summary>The card will be attacking when it enters, before anything triggers. Null for no card any more.</summary>
         void LetEnterAttacking(int? cardId, GameTarget target);
         void LoseGame(int playerId, string reason);

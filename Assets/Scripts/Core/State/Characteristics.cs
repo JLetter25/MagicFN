@@ -183,11 +183,12 @@ namespace Commander.Core.State
             if (!CannotHave(keyword)) _keywords.Add(keyword);
         }
 
-        /// <param name="keyword">For hexproof, "hexproof from ..." goes as well.</param>
+        /// <param name="keyword">For hexproof, "hexproof from ..." goes as well, and for banding "bands with other ..." (702.22b).</param>
         /// <param name="isForGood">Whether it can't get it back in the same calculation.</param>
         internal void RemoveKeyword(string keyword, bool isForGood)
         {
-            _keywords.RemoveAll(k => Keyword.Is(k, keyword) || (Keyword.Is(keyword, Keyword.Hexproof) && k.StartsWith(Keyword.HexproofFrom, StringComparison.OrdinalIgnoreCase)));
+            _keywords.RemoveAll(k => Keyword.Is(k, keyword) || (Keyword.Is(keyword, Keyword.Hexproof) && k.StartsWith(Keyword.HexproofFrom, StringComparison.OrdinalIgnoreCase)) ||
+                ((Keyword.Is(keyword, Keyword.Banding) || keyword == Keyword.BandsWithOther) && k.StartsWith(Keyword.BandsWithOther, StringComparison.OrdinalIgnoreCase)));
             if (isForGood) (_cannotHave = _cannotHave ?? new List<string>()).Add(keyword);
         }
 

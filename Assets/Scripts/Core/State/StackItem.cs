@@ -84,6 +84,9 @@ namespace Commander.Core.State
         /// <summary>What it does. Null for permanent spells and for cards the engine does not know.</summary>
         public Ability Ability { get; private set; }
 
+        /// <summary>For what a mana ability does besides adding mana: which one it is. It has no <see cref="Ability"/>, because it never was on the stack.</summary>
+        internal object ManaAbility { get; set; }
+
         /// <summary>For an ability that its source only has because of another card: that card.</summary>
         internal (int CardId, int ZoneChanges)? Origin => Memory?.Origin ?? SourceSnapshot?.Looks.FindOrigin(Ability);
 
@@ -113,6 +116,9 @@ namespace Commander.Core.State
 
         /// <summary>The opponent who was promised the gift, which is part of casting the spell (rule 702.174a). Null without a gift.</summary>
         public int? GiftedPlayerId { get; internal set; }
+
+        /// <summary>For assist: the other player who has paid for some of the spell, or null.</summary>
+        public int? AssistantId { get; internal set; }
 
         /// <summary>The abilities that came with the way it was cast, when something else gave that to it.</summary>
         internal Cards.CardBehavior Given { get; set; }
@@ -278,6 +284,9 @@ namespace Commander.Core.State
         /// <summary>For a permanent that is dealt damage outside of combat: the spell or ability that did it.</summary>
         internal StackItem SourceItem { get; set; }
 
+        /// <summary>For IsBlockedBy: the blocker was put onto the battlefield blocking, so it never "blocked" anything (509.4).</summary>
+        internal bool IsEntering { get; set; }
+
         /// <summary>For counters: who put them there, which need not be the controller of the permanent.</summary>
         internal int? DoneBy { get; set; }
 
@@ -306,6 +315,9 @@ namespace Commander.Core.State
             get => _item;
             internal set => (_item, Targets) = (value, value?.Targets.ToList());
         }
+
+        /// <summary>For ActivatesManaAbility, which has no item: the <see cref="ManaOption"/>, or the ability when it is written as one.</summary>
+        internal object ManaAbility { get; set; }
 
         /// <summary>What <see cref="Item"/> had as targets at that moment. It may have others by now.</summary>
         internal IReadOnlyList<GameTarget> Targets { get; private set; }

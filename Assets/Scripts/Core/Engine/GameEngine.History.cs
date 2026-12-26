@@ -137,20 +137,6 @@ namespace Commander.Core.Engine
             WriteLog($"{State.GetCard(cardId).Name} now attacks {(target.CardId is int id ? State.GetCard(id).Name : State.GetPlayer(defender).Name)}.");
         }
 
-        // It is blocking, but it never "blocked", so only what is about the attacker triggers (509.3a, 509.3c, 509.3d).
-        void IGameEffects.PutIntoBlock(int cardId, int attackerId)
-        {
-            var card = State.GetCard(cardId);
-            var attack = State.Combat?.Attackers.FirstOrDefault(a => a.CardId == attackerId);
-            if (attack == null || attack.DefendingPlayerId != card.ControllerId || attack.HasLostTarget || card.Zone != ZoneType.Battlefield || !card.IsCreature || attack.BlockerIds.Contains(cardId)) return;
-            var wasBlocked = attack.IsBlocked;
-            attack.AddBlocker(cardId);
-            State.Touch();
-            WriteLog($"{card.Name} blocks {State.GetCard(attackerId).Name}.");
-            Trigger(new TriggerEvent(TriggerType.IsBlockedBy) { Card = State.GetCard(attackerId), Source = card, PlayerId = card.ControllerId });
-            if (!wasBlocked) Trigger(new TriggerEvent(TriggerType.BecomesBlocked) { Card = State.GetCard(attackerId), PlayerId = card.ControllerId });
-        }
-
         // State-based actions take the player out of the game right after the effect.
         void IGameEffects.LoseGame(int playerId, string reason) => State.GetPlayer(playerId).ReasonToLose = State.GetPlayer(playerId).ReasonToLose ?? reason;
 

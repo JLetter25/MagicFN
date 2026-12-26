@@ -2887,5 +2887,29 @@ namespace Commander.Tests
             game.AdvanceTo(TurnStep.EndOfCombat);
             Assert.That((defense - own.GetCounters("defense"), loyalty - walker.GetCounters("loyalty"), life - game.Player(1).Life), Is.EqualTo((2, 2, 3)));
         }
+
+        /// <summary>A permanent that has left and come back is a new one, so its ability has not resolved yet this turn (400.7). What the old one has left on the stack still counts for that one.</summary>
+        [Test]
+        public void OmnathCountsAgainAfterItHasComeBack()
+        {
+            var game = new TestGame(2).Main();
+            var omnath = game.Put(0, Real("Omnath, Locus of Creation"));
+            void Land(string note, int life, int mana, int damage)
+            {
+                var before = (game.Player(0).Life, game.Player(1).Life);
+                Effects(game).MoveCards(new[] { game.PutOnTop(0, Forest).InstanceId }, ZoneType.Battlefield);
+                Finish(game);
+                Assert.That((game.Player(0).Life - before.Item1, game.Player(0).ManaPool.Total, before.Item2 - game.Player(1).Life), Is.EqualTo((life, mana, damage)), note);
+            }
+            Land("The first time.", 4, 0, 0);
+            Land("The second time.", 0, 4, 0);
+            Effects(game).MoveCards(new[] { omnath.InstanceId }, ZoneType.Exile);
+            Effects(game).MoveCards(new[] { omnath.InstanceId }, ZoneType.Battlefield);
+            Finish(game);
+            GoTo(game, TurnStep.PostcombatMain, 0);
+            Land("The first time for the new one.", 4, 0, 0);
+            Land("Its second time.", 0, 4, 0);
+            Land("Its third time.", 0, 4, 4);
+        }
     }
 }

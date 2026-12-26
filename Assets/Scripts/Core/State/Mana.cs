@@ -327,6 +327,14 @@ namespace Commander.Core.State
         internal int CountGranted(IReadOnlyCollection<ManaUnit> payment) => Wishes.Count(wish => wish.GroupBy(type => type).All(g => payment.Count(u => !u.IsHelp && u.Type == g.Key) >= g.Count()));
 
         internal bool Accepts(ManaUnit unit) => (OnlyColor == null || unit.Type == OnlyColor) && (unit.Restriction == null || unit.Restriction.Allows(Purpose));
+
+        /// <summary>The same with less generic mana, because another player pays for that.</summary>
+        internal PaymentTerms WithLess(int generic)
+        {
+            var terms = (PaymentTerms)MemberwiseClone();
+            terms.ExtraGeneric -= generic;
+            return terms;
+        }
     }
 
     /// <summary>What mana may pay for besides itself, as cards say it. Each of them allows all that the ones before it do.</summary>

@@ -156,6 +156,11 @@ namespace Commander.Core.Cards
         private static readonly Reading<Condition>[] RareKeywordConditions =
         {
             new Reading<Condition>("tribute wasn't paid", (p, m) => Condition.TributeWasNotPaid),
+            new Reading<Condition>("another player spent mana to cast it", (p, m) =>
+            {
+                p._scope.ThatPlayer = PlayerSet.Assistant;
+                return new Condition(m.Value, c => c.Trigger?.Item?.AssistantId != null);
+            }),
         };
 
         // ---------------------------------------------------------------- Landwalk

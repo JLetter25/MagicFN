@@ -1720,6 +1720,11 @@ namespace Commander.Tests
                     "Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each " +
                     "player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains " +
                     "3 life.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Waterlogged Teachings", "{3}{U/B}", "Instant",
+                    "Search your library for an instant card or a card with flash, reveal it, put it into your hand, then shuffle."),
+                Card("Inundated Archive", "", "Land",
+                    "This land enters tapped.\n{T}: Add {U} or {B}.")),
             TestCards.TwoFaced("split",
                 Card("Wear", "{1}{R}", "Instant",
                     "Destroy target artifact.\nFuse (You may cast one or both halves of this card from your hand.)"),

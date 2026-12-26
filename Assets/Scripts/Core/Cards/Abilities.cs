@@ -639,6 +639,9 @@ namespace Commander.Core.Cards
         /// <summary>For "a triggered ability of this creature or an emblem you own": emblems of its controller count too.</summary>
         internal bool IncludesEmblems { get; set; }
 
+        /// <summary>For "a triggered ability of a colorless spell you control". What does not say "spell" is about permanents only (109.2).</summary>
+        internal bool IncludesSpells { get; set; }
+
         /// <summary>For "with additional counters and as a Mutant in addition to its other types". Null for no types.</summary>
         internal IReadOnlyList<string> AddsTypes { get; set; }
 

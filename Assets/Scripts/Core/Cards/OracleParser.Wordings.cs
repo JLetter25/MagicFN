@@ -1130,7 +1130,7 @@ namespace Commander.Core.Cards
                 var kinds = Regex.Split(m.Groups["what"].Value, " or an? ", Options).Select(p.ParsePermanents).ToList();
                 if (kinds.Contains(null)) return null;
                 var by = new CardFilter(m.Groups["what"].Value) { Where = (card, c) => kinds.Any(k => k.Matches(card, c)) };
-                return new[] { TriggerType.EntersBattlefield, TriggerType.LeavesBattlefield, TriggerType.Dies }.Select(cause => new StaticAbility(m.Value)
+                return new[] { TriggerType.EntersBattlefield, TriggerType.LeavesBattlefield }.Select(cause => new StaticAbility(m.Value)
                 {
                     Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Cards = new CardFilter("permanents you control") { Side = Side.You }, Cause = cause, CausedBy = by }
                 }).ToArray();

@@ -207,8 +207,19 @@ namespace Commander.Core.Cards
         {
             if (SpentLess.IsMatch(condition)) _manaSaved = new Amount("the difference", c => c.Trigger?.Card is CardInstance card ? Math.Max(0, card.ManaValue - card.ManaSpent.Count) : 0);
             if (HadSome.IsMatch(condition) && _scope.ThatMuch == null) _scope.ThatMuch = new Amount("that many", c => c.Trigger?.Snapshot?.Counters.Values.Sum() ?? 0);
+            if (HasExiledSome.IsMatch(condition) && _scope.Those == null)
+            {
+                _scope.Those = new CardSet("the cards exiled with it", c => FindExiledWith(c).Where(o => o.Zone == ZoneType.Exile).ToList());
+                if (_scope.It == null) _scope.It = _scope.This;
+            }
+            var had = HadSomeOf.Match(condition);
+            if (!had.Success || _scope.ThatMuch != null) return;
+            var type = had.Groups["type"].Value.ToLowerInvariant();
+            _scope.ThatMuch = new Amount("that many", c => c.Trigger?.Snapshot != null && c.Trigger.Snapshot.Counters.TryGetValue(type, out var n) ? n : 0);
         }
 
+        private static readonly Regex HadSomeOf = new Regex("^it had (?:one or more|an?|two or more|three or more) (?<type>[+-]1/[+-]1|[a-z]+) counters? on it$", Options);
+        private static readonly Regex HasExiledSome = new Regex("^(?:there are )?[a-z]+ or more cards (?:have been )?exiled with ~$", Options);
         private static readonly Regex HadSome = new Regex("^it had (?:one or more )?counters on it$", Options);
         private static readonly Regex PutThereThisTurn = new Regex("^the number of cards put into (?:their|enchanted player's) graveyard from anywhere this turn$", Options);
 

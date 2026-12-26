@@ -323,6 +323,12 @@ namespace Commander.Core.Cards
                     continue;
                 }
                 if (ParseNewSelf(part, changes) || ParseMoreCopyChange(part, changes)) continue;
+                match = Regex.Match(part, @"^its starting loyalty is (?<n>\d+)$", Options);
+                if (match.Success)
+                {
+                    changes.Loyalty = int.Parse(match.Groups["n"].Value);
+                    continue;
+                }
                 match = Regex.Match(part, @"^(?:it|the token) enters with an additional (?<counter>[+-]1/[+-]1|[a-z]+) counter on it(?: if it's an? (?<type>[a-z]+))?$", Options);
                 if (match.Success)
                 {

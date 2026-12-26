@@ -129,7 +129,7 @@ namespace Commander.Core.Cards
             if (Regex.IsMatch(text, "^spells you don't own$", Options)) return p => p.SpellCard != null && p.SpellCard.OwnerId != p.SpellCard.ControllerId;
             if (text.Contains("don't own")) return null;
             ZoneType? from = null;
-            var where = Regex.Match(text, "^(?<rest>.+?spells?) from (?<zone>exile|your graveyard|(?<other>anywhere other than your hand))$", Options);
+            var where = Regex.Match(text, "^(?<rest>(?:.+? )?spells?) from (?<zone>exile|your graveyard|(?<other>anywhere other than your hand))$", Options);
             if (where.Success)
             {
                 from = where.Groups["other"].Success ? ZoneType.Hand : where.Groups["zone"].Value.Equals("exile", StringComparison.OrdinalIgnoreCase) ? ZoneType.Exile : ZoneType.Graveyard;
@@ -138,6 +138,7 @@ namespace Commander.Core.Cards
             text = Regex.Replace(text, "^an? ", "", Options);
             var isOtherZone = where.Groups["other"].Success;
             var devoid = Regex.IsMatch(text, "^spells? with devoid$", Options);
+            if (Regex.IsMatch(text, "^spells? that ha(?:s|ve) freerunning$", Options)) return p => p.Spell?.Behavior.CastingOptions.Any(o => o.Name == "Freerunning") == true;
             // "Vampire, Cleric, and/or Demon spells" and "Time Lord or Alien spell"
             var list = Regex.Match(text, "^(?<types>(?:[A-Z][A-Za-z]+,? (?:and/or |or )?)+)spells?$", Options);
             var types = list.Success ? Regex.Split(list.Groups["types"].Value.Trim(), ",? and/or |,? or |, ").Select(ParseType).ToList() : null;

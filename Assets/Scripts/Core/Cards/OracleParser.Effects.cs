@@ -228,7 +228,7 @@ namespace Commander.Core.Cards
 
         private Effect ParsePassage(string text)
         {
-            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages) : Array.Empty<Rule>()))
+            foreach (var passage in Passages.Concat(ThisWayPassages).Concat(SmallPassages).Concat(StaplePassages).Concat(TailPassages).Concat(TailWordingPassages).Concat(LatePassages).Concat(LateMechanicPassages).Concat(AfterThatPassages).Concat(RarePassages).Concat(MorePassages).Concat(PopularPassages).Concat(InteractionPassages).Concat(EnchantedPlayerPassages).Concat(PlaytestPassages).Concat(FamilyPassages).Concat(HandPassages).Concat(PilePassages).Concat(LibraryPassages).Concat(OtherPassages).Concat(SumPassages).Concat(WiderPassages).Concat(NearPassages).Concat(PlainPassages).Concat(PlainFamilyPassages).Concat(BroadPassages).Concat(RemainingPassages).Concat(ScenePassages).Concat(SharedPassages).Concat(GapPassages).Concat(MiddlePassages).Concat(LastPassages).Concat(LastWordPassages).Concat(LastTextPassages).Concat(LateMiddlePassages).Concat(_isSeldom ? MoreMiddlePassages.Concat(SeldomPassages).Concat(SeldomStories).Concat(SeldomDeedPassages).Concat(SeldomTwistPassages).Concat(SeldomStepPassages).Concat(SeldomLinePassages).Concat(SeldomOfferPassages).Concat(SeldomRestPassages).Concat(SeldomEndPassages).Concat(OwnPassages).Concat(OddPassages) : Array.Empty<Rule>()))
             {
                 if (Try(() => passage.Apply(this, text)) is Effect effect) return effect;
             }
@@ -252,7 +252,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- One sentence
 
-        private static readonly Regex Where = new Regex(@"^(?<rest>.+?), where X is (?<what>[^,]+|[^,]+, rounded (?:up|down)|the number of [^.""]+?,? (?:and|or|and/or) [^,]+)$", Options);
+        private static readonly Regex Where = new Regex(@"^(?<rest>(?:[^""]|""[^""]*"")+?), where X is (?<what>[^,]+|[^,]+, rounded (?:up|down)|the number of [^.""]+?,? (?:and|or|and/or) [^,]+)$", Options);
         private static readonly Regex UntilFirst = new Regex(@"^Until (?<when>end of turn|your next turn), (?<rest>.+)$", Options);
 
         private Effect ParseSentence(string sentence)
@@ -573,7 +573,7 @@ namespace Commander.Core.Cards
             new Rule("lose life equal to (?<what>.+)", (p, m) => p.WithExpression(m, n => p.Remembering(new LoseLife(p._who, n)))),
             new Rule("discard (?<n>#) cards?", (p, m) => p.With(m, n => p.Remembering(new DiscardCards(p._who, n)))),
             new Rule("discard (?:your|their) hand", (p, m) => p.Remembering(new DiscardCards(p._who, null))),
-            new Rule("mill (?<n>#) cards?", (p, m) => { p._scope.HasMilled = true; return p.With(m, n => new Mill(p._who, n)); }),
+            new Rule("mill (?<n>#) cards?", (p, m) => { p._scope.HasMilled = true; return p.With(m, n => (p._scope.Milled = (new Mill(p._who, n), p._scope.It)).Mill); }),
             new Rule("put the top (?<n>#) cards of (?:your|their) library into (?:your|their) graveyard", (p, m) => p.With(m, n => new Mill(p._who, n))),
             new Rule("scry (?<n>#)", (p, m) => p.With(m, n => new Scry(n) { Who = p._who })),
             new Rule("surveil (?<n>#)", (p, m) => p.With(m, n => new Scry(n, isSurveil: true) { Who = p._who })),

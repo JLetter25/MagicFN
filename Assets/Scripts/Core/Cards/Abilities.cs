@@ -46,9 +46,6 @@ namespace Commander.Core.Cards
         public int MinimumModes { get; internal set; } = 1;
         public int MaximumModes { get; internal set; } = 1;
 
-        /// <summary>For "choose one at random": nobody chooses, but it is still known before anybody can respond.</summary>
-        internal bool PicksModeAtRandom { get; set; }
-
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
 
@@ -57,6 +54,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "you may choose two": none or that many.</summary>
         internal bool MayChooseNoMode { get; set; }
+
+        /// <summary>For "Choose one at random": nobody is asked, only modes that are possible count, and it is known before anybody can respond.</summary>
+        internal bool ChoosesAtRandom { get; set; }
 
         /// <summary>For "You may choose the same mode more than once."</summary>
         internal bool MayRepeatModes { get; set; }
@@ -133,6 +133,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "Spend only mana of the chosen color to activate this ability."</summary>
         internal bool OnlyChosenColor { get; set; }
+
+        /// <summary>For "Spend only black mana on X." when the cost has no other mana. Null for any color.</summary>
+        internal ManaType? OnlyColor { get; set; }
 
         /// <summary>For exhaust: only once as long as it stays the same object.</summary>
         public bool IsExhaust { get; internal set; }
@@ -240,6 +243,10 @@ namespace Commander.Core.Cards
         BecomesTarget,
         BecomesTapped,
         Sacrificed,
+
+        /// <summary>A permanent is destroyed, whatever happens to it instead of going to the graveyard. DoneBy is whose spell or ability did it, or null for damage.</summary>
+        IsDestroyed,
+
         /// <summary>The last defense counter was removed from a battle.</summary>
         Defeated,
         TokenCreated,
@@ -266,9 +273,6 @@ namespace Commander.Core.Cards
 
         /// <summary>An Aura or Equipment is put onto a permanent, whose number is the Amount. Also an Aura that enters attached to it.</summary>
         BecomesAttached,
-
-        /// <summary>A permanent is destroyed, whatever happens to it instead of going to the graveyard.</summary>
-        IsDestroyed,
 
         /// <summary>A commander is put into the command zone.</summary>
         PutIntoCommandZone,
@@ -616,6 +620,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "with additional counters and as a Mutant in addition to its other types". Null for no types.</summary>
         internal IReadOnlyList<string> AddsTypes { get; set; }
+
+        /// <summary>For "As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature": what it is from then on.</summary>
+        internal Modification Becomes { get; set; }
     }
 
     /// <summary>Abilities for cards in a hand or a graveyard, such as "each land card in your hand has cycling {R}".</summary>

@@ -40,11 +40,12 @@ namespace Commander.Core.State
 
         internal void ChangeCounters(string type, int amount)
         {
-            if (type == CounterType.Energy && amount < 0) EnergyLostThisTurn += Math.Min(GetCounters(type), -amount);
-            _counters[type] = Math.Max(0, GetCounters(type) + amount);
+            var before = GetCounters(type);
+            _counters[type] = Math.Max(0, before + amount);
+            if (type == CounterType.Energy && amount < 0) EnergyLostThisTurn += before - _counters[type];
         }
 
-        /// <summary>How much energy was paid or lost this turn.</summary>
+        /// <summary>For "if you've paid or lost four or more {E} this turn", whoever's turn it is.</summary>
         internal int EnergyLostThisTurn { get; set; }
 
         /// <summary>The names of all cards that this player has cycled this game.</summary>
@@ -150,6 +151,9 @@ namespace Commander.Core.State
         /// <summary>Set by effects such as "you lose the game" and "you win the game", which make players lose.</summary>
         internal string ReasonToLose { get; set; }
 
+        /// <summary>The reason is that somebody else wins the game, which is not the same as losing it (104.2b).</summary>
+        internal bool LosesToWinner { get; set; }
+
         /// <summary>Extra generic mana to cast each of this player's commanders from the command zone.</summary>
         public IReadOnlyDictionary<int, int> CommanderTaxByCardId => _commanderTax;
 
@@ -181,7 +185,7 @@ namespace Commander.Core.State
         internal void Restart(int life)
         {
             (Life, PoisonCounters, EnergyLostThisTurn, Speed, TimesTempted, LandsPlayedThisTurn, SpellsCastThisGame, TurnsTaken, TurnsToSkip, MulligansTaken, CardsToPutOnBottom) = (life, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            (HasCitysBlessing, HasEnduringStory, AttemptedDrawFromEmptyLibrary, HasKeptHand, HasDecidedMulligan, HasPassedPriority) = (false, false, false, false, false, false);
+            (HasCitysBlessing, HasEnduringStory, AttemptedDrawFromEmptyLibrary, HasKeptHand, HasDecidedMulligan, HasPassedPriority, LosesToWinner) = (false, false, false, false, false, false, false);
             (RingBearerChoice, ReasonToLose, NoMaximumHandSizeSince) = (null, null, null);
             foreach (var zone in _zones.Values) zone.Clear();
             _commanderTax.Clear();

@@ -557,22 +557,30 @@ namespace Commander.Tests
             var elf = game.PutOnTop(1, Creature("Their Elf", "{G}", 1, 1));
             var other = game.PutOnTop(1, Creature("Their Other", "{G}", 1, 1));
             game.Use(0, rakdos, "Sacrifice another creature");
-            game.Choose(0);
-            while (game.State.PendingChoice == null) game.Pass();
-            game.Choose(game.Options.FindIndex(o => o.Contains(game.Player(1).Name)));
-            Finish(game);
-            Assert.That((elf.Zone, other.Zone), Is.EqualTo((ZoneType.Exile, ZoneType.Exile)));
+            game.Say("Offering", "P1");
+            game.ResolveStack();
+            Assert.That((elf.Zone, other.Zone), Is.EqualTo((ZoneType.Exile, ZoneType.Exile)), "the Offering has mana value 2");
             Assert.That(rakdos.HasKeyword(Keyword.Indestructible) && rakdos.IsTapped, Is.True);
             game.GiveMana(0, "BB");
             game.Submit(new CastSpell(0, elf.InstanceId));
             game.PassAround();
             Assert.That(elf.ControllerId, Is.EqualTo(0));
-            game.GiveMana(0, "G");
-            Assert.That(CanPlay(game, 0, other), Is.True);
+            game.GiveMana(0, "B");
+            Assert.That(CanPlay(game, 0, other), Is.True, "until your next end step, with mana of any type");
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            while (game.State.PriorityPlayerId != 0) game.Pass();
+            var third = game.PutOnTop(2, Creature("Their Third", "{G}", 1, 1));
+            game.Use(0, rakdos, "Sacrifice another creature");
+            game.Say("Their Elf", "P2");
+            game.ResolveStack();
+            Assert.That(third.Zone, Is.EqualTo(ZoneType.Exile), "in the turn of somebody else");
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.GiveMana(0, "B");
+            Assert.That((CanPlay(game, 0, other), CanPlay(game, 0, third)), Is.EqualTo((false, true)), "the next end step after that is only now");
             game.AdvanceTo(TurnStep.PrecombatMain, 1);
             game.AdvanceTo(TurnStep.PrecombatMain, 0);
-            game.GiveMana(0, "G");
-            Assert.That(CanPlay(game, 0, other), Is.False, "the next end step was that of the same turn");
+            game.GiveMana(0, "B");
+            Assert.That(CanPlay(game, 0, third), Is.False);
         }
 
         [Test]

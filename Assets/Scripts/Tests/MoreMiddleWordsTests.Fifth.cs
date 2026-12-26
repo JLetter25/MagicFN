@@ -33,7 +33,7 @@ namespace Commander.Tests
             var game = Start();
             game.Put(1, Bolt, ZoneType.Graveyard);
             var nemesis = game.Resolve(0, Real("Sewer Nemesis"), "CCCB");
-            game.Choose(game.Options.FindIndex(o => o.Contains(game.Player(1).Name)));
+            game.Say("P1");
             Assert.That(game.State.PendingChoice, Is.Null);
             Assert.That(nemesis.Zone, Is.EqualTo(ZoneType.Battlefield));
             Assert.That(nemesis.Power, Is.EqualTo(1));

@@ -132,8 +132,6 @@ namespace Commander.Core.State
         internal int NextPriorityPlayerId { get; set; }
         internal bool CleanupNeedsPriority { get; set; }
 
-        /// <summary>For "you choose which creatures block this turn and how those creatures block": who does it for all players.</summary>
-        internal int? BlocksChosenBy { get; set; }
         internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
         internal List<HeldMove> HeldMoves { get; } = new List<HeldMove>();
 
@@ -153,6 +151,9 @@ namespace Commander.Core.State
         internal List<int> MutableExtraTurns { get; } = new List<int>();
         /// <summary>What abilities of permanents have exiled, for "the exiled card" and "until ~ leaves the battlefield".</summary>
         internal List<LinkedExile> LinkedExiles { get; } = new List<LinkedExile>();
+
+        /// <summary>Permanents that stay phased out until another one leaves the battlefield.</summary>
+        internal List<(CardInstance Card, CardInstance Until, int ZoneChanges, bool ReturnsTapped)> LinkedPhases { get; } = new List<(CardInstance, CardInstance, int, bool)>();
 
         /// <summary>Exiled cards whose time is up. They return before anything else happens.</summary>
         internal List<LinkedExile> CardsToReturn { get; } = new List<LinkedExile>();
@@ -185,6 +186,17 @@ namespace Commander.Core.State
         /// <summary>Every card that changed zones this turn, as it was before that. For "exiled this way".</summary>
         internal List<(CardSnapshot Card, ZoneType From, ZoneType To)> Moves { get; } = new List<(CardSnapshot, ZoneType, ZoneType)>();
         internal int CombatsThisTurn { get; set; }
+
+        /// <summary>For "dealt combat damage this game by a creature named ...": the names, and whom they have hurt.</summary>
+        internal HashSet<(string Name, int PlayerId)> CombatDamageThisGame { get; } = new HashSet<(string Name, int PlayerId)>();
+
+        /// <summary>For "you choose which creatures attack this turn": who does it, and which creatures they have chosen in this combat.</summary>
+        internal int? AttacksChosenBy { get; set; }
+        internal IReadOnlyCollection<int> ChosenAttackers { get; set; }
+
+        /// <summary>For "you choose which creatures block this turn": who does it, and whether only for their opponents. The last one counts.</summary>
+        internal List<(int PlayerId, bool OnlyOpponents)> BlocksChosenBy { get; } = new List<(int PlayerId, bool OnlyOpponents)>();
+        internal int? FindWhoChoosesBlocks(int defenderId) => BlocksChosenBy.Where(b => !b.OnlyOpponents || b.PlayerId != defenderId).Select(b => (int?)b.PlayerId).LastOrDefault();
 
         /// <summary>All damage beyond what was lethal, in the whole game. Effects look at how much it grows.</summary>
         internal int ExcessDamage { get; set; }
@@ -255,14 +267,15 @@ namespace Commander.Core.State
             (Combat, PendingChoice, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, DecisionType.None, 0);
             (TurnNumber, ActivePlayerId, StartingPlayerId, LastActivePlayerId, LastNormalTurnPlayerId, NextPriorityPlayerId, Step) = (0, 0, 0, -1, 0, 0, TurnStep.Setup);
             (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, IsExtraTurn, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false, false);
-            (IsGameOver, WinnerId, BlocksChosenBy, StepAfterExtraPhases, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null);
+            (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null);
             (CombatsThisTurn, ExcessDamage, MoreUpkeeps, MoreEndSteps) = (0, 0, 0, 0);
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
             {
-                _stack, CommanderMoves, HeldMoves, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, CardsToReturn, PendingTriggers, SpellsCast, TemporaryCopies, LastingCopies,
+                _stack, CommanderMoves, HeldMoves, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, TemporaryCopies, LastingCopies,
                 DelayedTriggers, History, PastTurns, Moves, ExtraPhases, RuleEffects, PlayPermissions, StrayTokens
             }) list.Clear();
+            CombatDamageThisGame.Clear();
             Touch();
         }
 
@@ -384,6 +397,9 @@ namespace Commander.Core.State
         public IEnumerable<(int PlayerId, int? ViewerId)> TopCardViews => FindRules(RuleType.SeesTopOfLibrary)
             .Select(r => (r.Ability.Rule.LibraryOf ?? r.ControllerId, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId));
 
+        /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
+        public bool IsHandRevealed(int playerId) => FindRules(RuleType.HandIsRevealed, GetPlayer(playerId)).Any();
+
         /// <summary>The player who is the monarch, or null as long as nobody has become it.</summary>
         public int? MonarchId { get; internal set; }
 
@@ -501,5 +517,11 @@ namespace Commander.Core.State
 
         /// <summary>What it is exiled with, for "cards exiled with ~", or null.</summary>
         public Effects.CardSnapshot With { get; set; }
+
+        /// <summary>For "instead of putting it into your graveyard": only when the player who cast it is its owner.</summary>
+        public bool OnlyOwn { get; set; }
+
+        /// <summary>What follows once it is exiled, or null.</summary>
+        public System.Action<CardInstance> Then { get; set; }
     }
 }

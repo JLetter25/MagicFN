@@ -141,7 +141,7 @@ namespace Commander.Core.Engine
             destroyed.RemoveAll(TryUmbraArmor);
             foreach (var card in destroyed) WriteLog($"{card.Name} is destroyed.");
             var moment = new object();
-            foreach (var card in destroyed) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, Moment = moment });
+            foreach (var card in destroyed) Trigger(new TriggerEvent(TriggerType.IsDestroyed) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = card.ControllerId, DoneBy = _resolving?.ControllerId, Moment = moment });
             MoveTogether(destroyed, ZoneType.Graveyard);
         }
 
@@ -272,15 +272,16 @@ namespace Commander.Core.Engine
             if (target.PlayerId is int playerId && State.GetPlayer(playerId).HasLost) return 0;
             var rules = FindDamageRules(source, target, isCombatDamage).Where(r => r.Ability.Rule.RedirectsTo == null && (!r.Ability.Rule.Prevents || r.Source != null)).ToList();
             if (rules.Count == 0) return amount;
-            if (rules.Any(r => r.Ability.Rule.Prevents) && CannotBePrevented(source, isCombatDamage))
+            if (rules.Any(r => r.Ability.Rule.Prevents && !r.Ability.Rule.IsReplacement) && CannotBePrevented(source, isCombatDamage))
             {
                 prevented.AddRange(rules.Where(r => r.Ability.Rule.Prevents && r.Ability.Rule.ActsOnAllDamage).Select(r => new PreventedDamage(r, source, target, amount, 0)));
-                rules.RemoveAll(r => r.Ability.Rule.Prevents);
+                rules.RemoveAll(r => r.Ability.Rule.Prevents && !r.Ability.Rule.IsReplacement);
             }
             foreach (var rule in FindBestOrder(rules, amount))
             {
                 var after = ApplyTo(amount, rule);
-                if (rule.Ability.Rule.Prevents && after < amount)
+                if (rule.Ability.Rule.IsReplacement) prevented.Add(new PreventedDamage(rule, source, target, amount, 0));
+                else if (rule.Ability.Rule.Prevents && after < amount)
                 {
                     prevented.Add(new PreventedDamage(rule, source, target, amount - after, amount - after));
                     if (rule.Ability.Rule.Shield?.Left is int left) rule.Ability.Rule.Shield.Left = left - (amount - after);
@@ -459,6 +460,7 @@ namespace Commander.Core.Engine
                 {
                     dealtToPlayers.TryGetValue(hit.Target.PlayerId.Value, out var already);
                     dealtToPlayers[hit.Target.PlayerId.Value] = already + hit.Amount;
+                    if (isCombatDamage) State.CombatDamageThisGame.Add((lastKnown?.Name ?? card.Name, hit.Target.PlayerId.Value));
                 }
 
                 // Lifelink is part of the damage itself and does not use the stack.

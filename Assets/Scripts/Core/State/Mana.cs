@@ -288,10 +288,10 @@ namespace Commander.Core.State
 
         private static readonly string[] ColorNames = { "White", "Blue", "Black", "Red", "Green" };
 
-        /// <summary>"White" to W, for colors that a player has chosen.</summary>
+        /// <summary>"White" to W, for colors that a player has chosen or that a text names.</summary>
         internal static bool TryParseColor(string name, out ManaType color)
         {
-            var index = Array.IndexOf(ColorNames, name);
+            var index = Array.FindIndex(ColorNames, c => c.Equals(name, StringComparison.OrdinalIgnoreCase));
             color = (ManaType)Math.Max(0, index);
             return index >= 0;
         }

@@ -167,12 +167,37 @@ namespace Commander.Tests
             var (bear, top) = (game.Put(0, Bear), game.PutOnTop(1, Bolt));
             game.Fight(bear, At(1));
             game.AdvanceTo(TurnStep.PostcombatMain);
-            Assert.That(top.Zone, Is.EqualTo(ZoneType.Exile));
+            Assert.That((top.Zone, top.IsKnownTo(0), top.IsKnownTo(1)), Is.EqualTo((ZoneType.Exile, true, false)));
             game.GiveMana(0, "G");
             game.Submit(new CastSpell(0, top.InstanceId, targets: new[] { At(2) }));
             Settle(game);
             Assert.That(game.Player(2).Life, Is.EqualTo(37));
             Assert.That(game.Named(0, "Treasure").Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void GontiLetsOtherPlayersPlayWhatTheirCreaturesFind()
+        {
+            var game = Start();
+            game.Put(0, Real("Gonti, Night Minister"));
+            var theirs = game.Put(2, Bear);
+            game.AdvanceTo(TurnStep.PrecombatMain, 2);
+            var top = game.PutOnTop(1, Bolt);
+            game.Fight(theirs, At(1));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            Assert.That((top.Zone, top.IsKnownTo(2), top.IsKnownTo(0), top.IsKnownTo(1)), Is.EqualTo((ZoneType.Exile, true, false, false)));
+            game.GiveMana(2, "G");
+            game.Submit(new CastSpell(2, top.InstanceId, targets: new[] { At(3) }));
+            Settle(game);
+            Assert.That((game.Player(3).Life, game.Named(2, "Treasure").Count, game.Named(0, "Treasure").Count), Is.EqualTo((37, 1, 0)));
+
+            // Creatures that hit you find nothing, because you are not one of your opponents.
+            var other = game.Put(3, Bear);
+            game.AdvanceTo(TurnStep.PrecombatMain, 3);
+            var mine = game.PutOnTop(0, Bolt);
+            game.Fight(other, At(0));
+            game.AdvanceTo(TurnStep.PostcombatMain);
+            Assert.That(mine.Zone, Is.EqualTo(ZoneType.Library));
         }
 
         [Test]

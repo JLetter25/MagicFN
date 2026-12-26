@@ -60,8 +60,7 @@ namespace Commander.Core.Cards
                 new SetUpTrigger("That spell gains rebound.", new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, new CardFilter("an instant or sorcery spell") { AnyOf = new[] { "Instant", "Sorcery" } })
                 {
                     Player = Side.You, Fits = (e, _) => e.Item?.CastFrom == ZoneType.Hand
-                }, new Act(GiveRebound)) { IsOnlyThisTurn = true }),
-            new Rule("you choose which creatures block this turn and how those creatures block", (p, m) => new Act(c => c.State.BlocksChosenBy = c.ControllerId))
+                }, new Act(GiveRebound)) { IsOnlyThisTurn = true })
         };
 
         /// <summary>For the spell that caused the trigger.</summary>
@@ -130,7 +129,7 @@ namespace Commander.Core.Cards
                 var host = CardCharacteristics.Of(token, 0).Behavior.UnimplementedLines.Count > 0 ? null : p.ParseCards(m.Groups["host"].Value);
                 return host == null ? null : new CreateRole(token, host);
             }),
-            new Rule(@"It deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets\.", (p, m) =>
+            new Rule(@"(?:It|~) deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets\.", (p, m) =>
             {
                 var first = p._scope.Targets.Count;
                 p.AddAnyTargets(3, 1);

@@ -87,14 +87,6 @@ namespace Commander.Core.Cards
                 if (m.Groups["name"].Success) p._behavior.NewNameOfHost = m.Groups["name"].Value;
                 return true;
             }),
-            new Reading<object>("(?<rest>(?:.+, )?choose one) at random —(?<modes>(?:\\n• .+)+)", (p, m) =>
-            {
-                var (triggers, activated) = (p._behavior.Triggers.Count, p._behavior.Activated.Count);
-                if (!p.TryLine($"{m.Groups["rest"].Value} —{m.Groups["modes"].Value}")) return null;
-                var abilities = p._behavior.Triggers.Skip(triggers).Concat<Ability>(p._behavior.Activated.Skip(activated)).ToList();
-                foreach (var ability in abilities) ability.PicksModeAtRandom = true;
-                return abilities.Count > 0 ? (object)true : null;
-            }),
             new Reading<object>("(?<rest>.+, choose one at random)\\. Create an? (?<colors>[a-z]+(?: and [a-z]+)?) creature token with those characteristics\\.(?<rows>(?:\\n• .+)+)", (p, m) =>
             {
                 var tokens = Regex.Matches(m.Groups["rows"].Value, "\\n• (?<size>\\d+/\\d+) (?<types>[A-Z][A-Za-z ]+?)(?<with> with .+)?(?=\\n|$)").Cast<Match>()

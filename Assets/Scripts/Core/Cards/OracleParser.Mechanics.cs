@@ -269,6 +269,7 @@ namespace Commander.Core.Cards
             var text = Regex.Replace(Gift.Replace(oracleText, "").Trim(), @"(If the gift was promised, )([^.]+), and (until your next turn, )", "$1$2. $1$3", Options);
             // "Put a counter on it if the gift was promised" says the same in the other order.
             text = Regex.Replace(text, @"(?<=^|\. |\n)([A-Z][^.\n]*?) if the gift was promised\.", m => $"If the gift was promised, {char.ToLowerInvariant(m.Groups[1].Value[0])}{m.Groups[1].Value.Substring(1)}.");
+            text = Regex.Replace(text, @"\bThen if the gift was promised and (that creature isn't legendary), ", "If the gift was promised, if $1, ");
             string Rewrite(bool isPromised) => string.Join("\n", text.Split('\n').Select(line =>
             {
                 while (Promised.Match(line) is Match match && match.Success)

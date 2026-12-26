@@ -56,12 +56,14 @@ namespace Commander.Core.Cards
         private bool _onlyNewModesForGood;
         private bool _hasOwnPlayers;
         private bool _mayChooseNoMode;
+        private bool _choosesAtRandom;
 
         /// <summary>Gives an ability what <see cref="ParseModes"/> has found out about the choice of its modes.</summary>
         private T WithModes<T>(T ability, int minimum, int maximum) where T : Ability
         {
             (ability.MinimumModes, ability.MaximumModes, ability.MoreModesIf, ability.NeedsMoreModes) = (minimum, maximum, _moreModesIf, _needsMoreModes);
             (ability.OnlyNewModes, ability.OnlyNewModesForGood, ability.HasOwnPlayerForEachMode, ability.MayChooseNoMode) = (_onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode);
+            ability.ChoosesAtRandom = _choosesAtRandom;
             return ability;
         }
 
@@ -122,6 +124,9 @@ namespace Commander.Core.Cards
 
             /// <summary>Cards were milled, so that "those cards" can be them.</summary>
             public bool HasMilled;
+
+            /// <summary>The last "mill", which remembers its cards when a later sentence is about them, and what "it" was before that.</summary>
+            public (Mill Mill, CardSet Before) Milled;
 
             /// <summary>The player tapped any number of permanents, so that "tapped this way" means something.</summary>
             public bool HasTappedSome;
@@ -334,7 +339,7 @@ namespace Commander.Core.Cards
 
         /// <summary>In quotes is what a token or another card can do, so there "~" is not this card.</summary>
         private static string WithNames(string text, string name) =>
-            Regex.Replace(text, "\"[^\"]*\"", quote => quote.Value.Replace("~", Regex.IsMatch(text, @"\btokens?\b", Options) ? "this token" : "this permanent")).Replace("~", name);
+            Regex.Replace(text, "\"[^\"]*\"", quote => quote.Value.Replace("~", Regex.IsMatch(text, @"\btokens?\b", Options) ? "this token" : "this permanent")).Replace("~", name).Replace("the permanent named ", "");
 
         /// <summary>In the order of <see cref="ManaType"/>, because each makes one color.</summary>
         private static string[] BasicLandTypes => Subtypes.BasicLandTypes;
@@ -395,7 +400,7 @@ namespace Commander.Core.Cards
                 return;
             }
             _scope = new Scope();
-            if ((Reinforces.IsMatch(line) && TrySharedLine(line)) || (LandMayhem.IsMatch(line) && TryLastTextLine(line)) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)))
+            if ((Reinforces.IsMatch(line) && TrySharedLine(line)) || (LandMayhem.IsMatch(line) && TryLastTextLine(line)) || (_isSeldom && SeldomKeyword.IsMatch(line) && TrySeldomLine(line)) || (_isSeldom && LateKeyword.IsMatch(line) && TryMoreMiddleLine(line)))
             {
                 _behavior.ImplementedLines.Add(original);
                 return;
@@ -430,14 +435,14 @@ namespace Commander.Core.Cards
                 // What the equipped creature can do is not done by this card, so "Sacrifice Rock" there is not its own sacrifice.
                 if (_typeLine.Contains("Equipment")) line = Regex.Replace(line, $"(?<=^Equipped creature .*\"[^\"]*)Sacrifice {Regex.Escape(_name)}(?=[:,])", "Sacrifice the attached \u0001", RegexOptions.CultureInvariant);
                 // "This creature" there is the one that got the ability, so the name is this card and not the same.
-                line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) ? quote.Value.Replace(_name, "the permanent named \u0001") : quote.Value);
+                line = Regex.Replace(line, "\"[^\"]*\"", quote => GivenAbilityOwner.IsMatch(quote.Value) || quote.Value.Contains("Unattach " + _name) ? quote.Value.Replace(_name, "the permanent named \u0001") : quote.Value);
                 line = !_typeLine.Contains("Creature") || !_typeLine.Split(' ').Contains(_name) ? line.Replace(_name, "~")
                     : Regex.Replace(line, $@"(?<!\b(?:other|another|each|an?|target) ){Regex.Escape(_name)}\b(?! (?:you|creature|card|spell))", "~", RegexOptions.CultureInvariant);
                 // Legends are often called by the first part of their name.
                 var comma = _name.IndexOf(',');
                 var shortName = comma > 0 ? _name.Substring(0, comma) : _typeLine.Contains("Legendary") ? FindShortName(line) : null;
                 _nameInTokens = shortName ?? _name;
-                if (shortName != null && shortName.Length > 2 && shortName != "The")
+                if (shortName != null && shortName.Length > 1 && shortName != "The")
                 {
                     // "A green Lizard creature" is not about the legend that is called Lizard.
                     var isType = _typeLine.Contains("Creature") && _typeLine.Split(' ').Contains(shortName);
@@ -493,6 +498,11 @@ namespace Commander.Core.Cards
             if (_behavior.Spell != null) return false;
             if (line.StartsWith("When you cast ~, ", StringComparison.OrdinalIgnoreCase)) return TryTrigger(line);
             if (TryKickedInstead(line)) return true;
+            if (_isSeldom && _hasX && NoZero.IsMatch(line))
+            {
+                _behavior.MinimumX = 1;
+                line = NoZero.Replace(line, "");
+            }
             var (minimum, maximum) = (1, 1);
             // "Permanents destroyed this way" can be about the line before it, so they are read together first.
             if (_spellModes.Count > 0 && line.IndexOf("this way", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -558,6 +568,8 @@ namespace Commander.Core.Cards
         private static readonly Regex OnlySorcery = new Regex(@" (?:Activate|Equip) only as a sorcery\.", Options);
         private static readonly Regex OnlyOnce = new Regex(@" Activate only once each turn\.", Options);
         private static readonly Regex OnlyChosenMana = new Regex(@" Spend only mana of the chosen color to activate this ability\.", Options);
+        private static readonly Regex OnlyOneColorOnX = new Regex(@" Spend only (?<color>white|blue|black|red|green) mana on X\.", Options);
+        private static readonly Regex AtLeastOne = new Regex("(?<=^|, )Sacrifice one or more(?= [a-z]+s(?:,|$))", Options);
         private static readonly Regex OnlyYourTurn = new Regex(@" Activate only during your turn\.", Options);
         private static readonly Regex OnlyIf = new Regex(@" Activate only if (?<condition>[^.]+)\.", Options);
 
@@ -581,6 +593,7 @@ namespace Commander.Core.Cards
             var isSorcerySpeed = Take(OnlySorcery, out _) || others?.Groups["when"].Success == true;
             var isOnce = Take(OnlyOnce, out _);
             var isOneColor = Take(OnlyChosenMana, out _);
+            var isOneColorOnX = Take(OnlyOneColorOnX, out var onX);
             if (isOneColor && !_choosesColor) return false;
             var condition = Take(OnlyYourTurn, out _) ? Condition.YourTurn : null;
             if (Take(OnlyThen, out var then) && (condition = ParseTiming(then.Groups["when"].Value)) == null) return false;
@@ -593,8 +606,11 @@ namespace Commander.Core.Cards
             // "This ability can't be copied and X can't be 0."
             var cannotBeCopied = Take(NoCopies, out _);
             var cannotBeZero = Take(NoZero, out _);
+            if (_isSeldom && AtLeastOne.IsMatch(costText)) (costText, cannotBeZero) = (AtLeastOne.Replace(costText, "Sacrifice X"), true);
             var cost = ParseCost(costText);
             if (cost == null || (cannotBeZero && !cost.HasX)) return false;
+            // The rest of such a cost could be paid with anything, so it has to be only X.
+            if (isOneColorOnX && !(_isSeldom && cost.Mana.XCount == 1 && cost.Mana.ManaValue == 0)) return false;
             // "Sacrifice this creature: It deals 1 damage to any target."
             if (costText.Contains("~")) _scope.It = _scope.This;
             if (cost.Sacrifice != null) _scope.Sacrificed = CardSet.Sacrificed;
@@ -626,6 +642,7 @@ namespace Commander.Core.Cards
                 IsForOthers = isForOthers,
                 IsOnlyForOthers = isForOthers && others.Groups["only"].Success,
                 OnlyChosenColor = isOneColor,
+                OnlyColor = isOneColorOnX && ManaCost.TryParseColor(onX.Groups["color"].Value, out var paid) ? paid : (ManaType?)null,
                 Condition = condition,
                 CostsLess = less,
                 CostsLessForTarget = lessForTarget,
@@ -642,11 +659,15 @@ namespace Commander.Core.Cards
 
         private static readonly Regex Choose = new Regex(@"^(?<may>You may )?Choose (?<count>one|two|three|up to one|up to two|one or both|one or more|any number)(?:(?<new> that hasn't been chosen(?<turn> this turn)?)?(?: —|\.)(?<own> Each mode must target a different player\.)?|\. If (?<if>[^,.]+), (?<free>you may )?choose (?<more>both|two|any number|one or more)(?: instead)?\.)\n(?<modes>.+)$", Options | RegexOptions.Singleline);
 
+        private static readonly Regex AtRandom = new Regex("^(Choose one) at random(?= —)", Options);
+
         /// <summary>One mode for normal text, or several for "choose one".</summary>
         private List<Mode> ParseModes(string text, out int minimum, out int maximum)
         {
             minimum = maximum = 1;
             (_moreModesIf, _needsMoreModes, _onlyNewModes, _onlyNewModesForGood, _hasOwnPlayers, _mayChooseNoMode) = (null, false, false, false, false, false);
+            _choosesAtRandom = _isSeldom && AtRandom.IsMatch(text);
+            if (_choosesAtRandom) text = AtRandom.Replace(text, "$1");
             var choose = Choose.Match(text);
             if (!choose.Success)
             {

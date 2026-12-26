@@ -42,8 +42,15 @@ namespace Commander.Core.Engine
                 Permission = permission,
                 Costs = new[] { behavior.AdditionalCost, option?.Extra, permission?.Extra }.SelectMany(WithAlso).ToList(),
                 Tax = ActionRules.GetCommanderTax(state, player.PlayerId, card.InstanceId),
-                TapsForMana = tapsForMana
+                TapsForMana = tapsForMana,
+                _leastX = behavior.MinimumX
             };
+            if (behavior.PaysLifeForTax && spell.Tax > 0)
+            {
+                // The tax is 2 each time, and so is the life.
+                spell.Costs = spell.Costs.Concat(new[] { new Cost { Life = spell.Tax } }).ToList();
+                spell.Tax = 0;
+            }
             spell.Context.IsAnnouncing = true;
             spell.Context.AnnouncedOption = () => spell.Option?.Name;
             spell.Context.AnnouncedTimes = () => spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
@@ -379,6 +386,9 @@ namespace Commander.Core.Engine
             return available < price ? $"{name} costs {price} mana, and you have {available} left." : $"Your mana is not of the right kind for {name}.";
         }
 
+        /// <summary>The Equipment that gave the ability and is unattached for it.</summary>
+        internal CardInstance FindUnattached(Cost cost) => State.Battlefield.FirstOrDefault(o => o.AttachedToId == Card.InstanceId && o.Name == cost.UnattachesNamed);
+
         /// <summary>Checks everything about the costs except mana.</summary>
         public string FindCostProblem()
         {
@@ -387,6 +397,7 @@ namespace Commander.Core.Engine
                 if (cost.TapsSource && Card.IsTapped) return $"{Card.Name} is already tapped.";
                 if (cost.TapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.UnattachesSource && Card.AttachedToId == null) return $"{Card.Name} is not attached to anything.";
+                if (cost.UnattachesNamed != null && FindUnattached(cost) == null) return $"{cost.UnattachesNamed} is not attached to {Card.Name}.";
                 if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
                 if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
@@ -426,7 +437,7 @@ namespace Commander.Core.Engine
             {
                 case CostKind.Sacrifice: return Player.Battlefield.Where(c => IsFree(c) && HasValue(c) && LeavesOther(cost, c) && !(cost.HasDifferentNames && CostCards.Any(o => State.GetCard(o.CardId).Name == c.Name)) && !(cost.SacrificesSource && c == Card) && !c.HasKeyword(Keyword.CannotBeSacrificed) &&
                     (IsOnlyPayment || !ActionRules.IsBarredAsCost(State, c)) && cost.Sacrifice.Matches(c, Context));
-                case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && cost.Discard?.Matches(c, Context) != false);
+                case CostKind.Discard: return Player.Hand.Where(c => c != Card && IsFree(c) && HasValue(c) && LeavesOther(cost, c) && cost.Discard?.Matches(c, Context) != false);
                 case CostKind.Exile: return Player.Hand.Where(c => c != Card && IsFree(c) && cost.Exile.Matches(c, Context));
                 case CostKind.ExileFromGraveyard: return Player.Graveyard.Where(c => c != Card && IsFree(c) && cost.GraveyardExile.Matches(c, Context));
                 case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
@@ -467,8 +478,10 @@ namespace Commander.Core.Engine
             return kind == CostKind.Sacrifice && cost.HasDifferentNames ? options.Select(c => c.Name).Distinct().Count() : options.Count();
         }
 
-        /// <summary>For "sacrifice a Swamp and a Forest": a land that is both can only be one of them.</summary>
-        private bool LeavesOther(Cost cost, CardInstance card) => cost.Also?.Sacrifice == null ||
+        /// <summary>For "sacrifice a Swamp and a Forest" and "discard an Island card and another card": one card can only be one of them.</summary>
+        private bool LeavesOther(Cost cost, CardInstance card) => cost.Also?.DiscardCount > 0
+            ? Player.Hand.Count(o => o != card && o != Card && CostCards.All(c => c.CardId != o.InstanceId) && cost.Also.Discard?.Matches(o, Context) != false) >= cost.Also.DiscardCount
+            : cost.Also?.Sacrifice == null ||
             Player.Battlefield.Any(o => o != card && CostCards.All(c => c.CardId != o.InstanceId) && !o.HasKeyword(Keyword.CannotBeSacrificed) && cost.Also.Sacrifice.Matches(o, Context));
 
         /// <summary>The counters that were picked to pay with, one by one.</summary>
@@ -539,7 +552,9 @@ namespace Commander.Core.Engine
             return count == 0 || CountCostOptions(cost, kind) >= count;
         }
 
-        internal int MinimumX => Ability?.MinimumX ?? Option?.MinimumX ?? 0;
+        private int _leastX;
+
+        internal int MinimumX => Math.Max(Math.Max(Ability?.MinimumX ?? 0, Option?.MinimumX ?? 0), _leastX);
 
         /// <summary>For an ability that says what X is although it is in its cost, such as "X is the mana value of that card".</summary>
         internal Amount OnlyX => (Ability as ActivatedAbility)?.OnlyX;
@@ -579,6 +594,8 @@ namespace Commander.Core.Engine
         {
             var limits = Costs.Where(c => c.IsSacrificeX).Select(c => GetCostOptions(c, CostKind.Sacrifice).Count()).Concat(Costs.Where(c => c.IsLifeX).Select(_ => CanPayLife(1) ? Player.Life : 0)).ToList();
             limits.AddRange(Costs.Where(c => c.IsTapX).Select(c => GetCostOptions(c, CostKind.Tap).Count()));
+            limits.AddRange(Costs.Where(c => c.IsGraveyardExileX).Select(c => GetCostOptions(c, CostKind.ExileFromGraveyard).Count()));
+            limits.AddRange(Costs.Where(c => c.IsBlightX).Select(c => GetCostOptions(c, CostKind.Blight).Select(o => o.Toughness).DefaultIfEmpty(0).Max()));
             limits.AddRange(Costs.Where(c => c.IsDiscardX).Select(c => GetCostOptions(c, CostKind.Discard).Count()));
             limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => FindCostCounters(c).Sum(n => n.Count)));
             limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => Player.GetCounters(CounterType.Energy)));
@@ -646,7 +663,7 @@ namespace Commander.Core.Engine
             PhyrexianPaidWithLife = phyrexianPaidWithLife,
             ExtraGeneric = FindExtraGeneric(x, phyrexianPaidWithLife),
             PrefersSnow = Face?.Behavior.CountsSnowMana == true,
-            OnlyColor = Ability is ActivatedAbility used && used.OnlyChosenColor && ManaCost.TryParseColor(Card.ChosenType, out var only) ? only : (ManaType?)null,
+            OnlyColor = Ability is ActivatedAbility used && used.OnlyChosenColor && ManaCost.TryParseColor(Card.ChosenType, out var only) ? only : (Ability as ActivatedAbility)?.OnlyColor,
             Purpose = IsOnlyPayment ? null : (Face != null ? ManaPurpose.Cast(Face, FaceIndex == Card.CurrentFaceIndex ? Card : null) : ManaPurpose.Activate(Card)).With(Mana?.XCount > 0, State)
         };
 

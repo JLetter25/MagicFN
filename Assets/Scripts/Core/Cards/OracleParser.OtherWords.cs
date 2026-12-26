@@ -39,7 +39,7 @@ namespace Commander.Core.Cards
             ("^return (?<it>~|it) to the battlefield tapped and transformed under its owner's control with (?<n>[a-z]+) (?<type>[a-z]+) counters on it$", "return ${it} to the battlefield tapped and transformed under its owner's control. Put ${n} ${type} counters on ${it}"),
             ("^if a card would be put into (?<whose>your|a|an opponent's) graveyard from anywhere this turn, exile (?:it|that card) instead$", "this turn, if a card would be put into ${whose} graveyard from anywhere, exile it instead"),
             ("^look at the top (?<n>[a-z]+) cards of your library, then put one into your hand and the rest (?<where>into your graveyard|on the bottom of your library in any order|on the bottom of your library in a random order)$", "look at the top ${n} cards of your library. Put one of them into your hand and the rest ${where}"),
-            ("^(?<rest>(?:you may )?(?:return|put|cast|exile|destroy) .+? with (?:mana value|power|toughness)) less than or equal to (?<x>~'s (?:power|toughness)|the number of [^,.]+? you control|the amount of life you gained this turn|that damage)(?<more> from .+| to .+| onto .+| and .+)?$", "${rest} X or less${more}, where X is ${x}")
+            ("^(?<rest>(?:you may )?(?:return|put|cast|exile|destroy) .+? with (?:mana value|power|toughness)) less than or equal to (?<x>~'s (?:power|toughness)|the number of [^,.]+? you control|the amount of life you (?:gained|lost) this turn|that damage)(?<more> from .+| to .+| onto .+| and .+)?$", "${rest} X or less${more}, where X is ${x}")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines

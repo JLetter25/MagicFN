@@ -73,11 +73,12 @@ namespace Commander.Core.Engine
             if (card.HasKeyword(Keyword.Defender) && !card.HasKeyword(Keyword.AttacksDespiteDefender) &&
                 !(attack.Target.PlayerId is int whom && state.FindRules(RuleType.AttacksDespiteDefender).Any(r => r.Fits(r.Ability.Rule.Cards, card) && r.Ability.Rule.OnlyPlayersWho(state, whom)))) return $"{card.Name} has defender.";
             if (card.HasKeyword(Keyword.CannotAttack)) return $"{card.Name} can't attack.";
+            if (state.ChosenAttackers != null && !state.ChosenAttackers.Contains(card.InstanceId) && state.AttacksChosenBy is int chooser) return $"{state.GetPlayer(chooser).Name} chooses who attacks, and not {card.Name}.";
             var goaders = FindGoaders(card);
             if (goaders.Count > 0 && GetDefendingPlayer(state, attack.Target) is int goader && goaders.Contains(goader) && state.LivingPlayers.Any(p => p.PlayerId != playerId && !goaders.Contains(p.PlayerId) &&
                 !state.FindRules(RuleType.AttackLimit, p).Any() && GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == null))
             {
-                return $"{card.Name} is goaded, so it has to attack somebody else.";
+                return $"{card.Name} has to attack somebody else{(card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal)) ? ", because it is goaded" : "")}.";
             }
             var wanted = FindWantedTargets(card);
             if (wanted.Count > 0 && !(attack.Target.PlayerId is int chosen && wanted.Contains(chosen)) && wanted.Where(w => !state.GetPlayer(w).HasLost && !state.FindRules(RuleType.AttackLimit, state.GetPlayer(w)).Any() &&
@@ -108,13 +109,14 @@ namespace Commander.Core.Engine
         private static bool IsAttackBanned(GameState state, CardInstance attacker, GameTarget target, int defenderId) => state.FindRules(RuleType.AttackBan).Any(r =>
         {
             var rule = r.Ability.Rule;
+            if (rule.ForbidsBySource != null) return rule.ForbidsBySource(r.Source, state, attacker, target, defenderId);
             if (rule.Forbids != null) return r.Fits(rule.Cards, attacker) && rule.Forbids(state, attacker, target, defenderId);
             return rule.Number == 0 && target.CardId is int id && r.Fits(rule.OtherCards, state.GetCard(id));
         });
 
         /// <summary>The players who goaded a creature. It attacks somebody else if it can.</summary>
-        private static List<int> FindGoaders(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal))
-            .Select(k => int.Parse(k.Substring(Keyword.GoadedBy.Length))).ToList();
+        private static List<int> FindGoaders(CardInstance card) => new[] { Keyword.GoadedBy, Keyword.AttacksOthersThan }
+            .SelectMany(start => card.Effective.Keywords.Where(k => k.StartsWith(start, StringComparison.Ordinal)).Select(k => int.Parse(k.Substring(start.Length)))).Distinct().ToList();
 
         /// <summary>For "attacks that opponent this turn if able", and one of several for "an opponent with the most life".</summary>
         private static List<int> FindWantedTargets(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal))
@@ -216,34 +218,36 @@ namespace Commander.Core.Engine
             if (tax != null && CreateAttackPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {tax.Text} for these attacks.";
 
             if (action.Attacks.Count == most) return null;
-            var missing = GetForcedAttackers(state, action.PlayerId).FirstOrDefault(c => action.Attacks.All(a => a.AttackerId != c.InstanceId));
+            var missing = GetForcedAttackers(state, action.PlayerId, action.Attacks.Count > 0).FirstOrDefault(c => action.Attacks.All(a => a.AttackerId != c.InstanceId));
             return missing == null ? null : $"{missing.Name} has to attack.";
         }
 
         /// <summary>For "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you." Null when nothing has to be paid.</summary>
-        public static ManaCost GetAttackTax(GameState state, IEnumerable<AttackDeclaration> attacks)
+        public static Cost GetAttackTax(GameState state, IEnumerable<AttackDeclaration> attacks)
         {
-            var (generic, symbols) = (0, "");
+            var (generic, symbols, life) = (0, "", 0);
             var rules = state.FindRules(RuleType.AttackTax).ToList();
             foreach (var attack in rules.Count == 0 ? Array.Empty<AttackDeclaration>() : attacks)
             {
                 if (!(GetDefendingPlayer(state, attack.Target) is int defender)) continue;
-                foreach (var rule in rules.Where(r => r.IsAbout(state.GetPlayer(defender)) && !(r.Ability.Rule.OnlyToPlayers && attack.Target.PlayerId == null) &&
+                foreach (var rule in rules.Where(r => r.IsAbout(state.GetPlayer(defender)) && !(r.Ability.Rule.OnlyToPlayers && attack.Target.PlayerId == null) && !(r.Ability.Rule.OnlyToPlaneswalkers && attack.Target.PlayerId != null) &&
                     (r.Ability.Rule.Cards == null || r.Fits(r.Ability.Rule.Cards, state.GetCard(attack.AttackerId))) &&
                     !(attack.Target.CardId is int id && state.GetCard(id).IsBattle)))
                 {
-                    if (rule.Ability.Rule.ManaSymbol is string symbol) symbols += symbol;
+                    if (rule.Ability.Rule.PaysLifeInstead) life += rule.Ability.Rule.Number;
+                    else if (rule.Ability.Rule.ManaSymbol is string symbol) symbols += symbol;
                     else generic += Math.Max(0, rule.Ability.Rule.AmountFor?.Invoke(state.GetCard(attack.AttackerId)) ?? rule.Ability.Rule.Amount.Evaluate(new EffectContext(state, rule.Source, rule.ControllerId)));
                 }
             }
-            return generic == 0 && symbols.Length == 0 ? null : ManaCost.Parse((generic > 0 ? $"{{{generic}}}" : "") + symbols);
+            if (generic == 0 && symbols.Length == 0 && life == 0) return null;
+            return new Cost { Mana = generic == 0 && symbols.Length == 0 ? null : ManaCost.Parse((generic > 0 ? $"{{{generic}}}" : "") + symbols), Life = life };
         }
 
         /// <summary>Attackers are tapped before the payment, so they cannot help with it.</summary>
-        public static Announcement CreateAttackPayment(GameState state, DeclareAttackers action, ManaCost tax)
+        public static Announcement CreateAttackPayment(GameState state, DeclareAttackers action, Cost tax)
         {
             var attackers = action.Attacks.Select(a => state.GetCard(a.AttackerId)).ToList();
-            var payment = Announcement.ForPayment(state, state.GetPlayer(action.PlayerId), attackers[0], new Cost { Mana = tax }, tapsForMana: true);
+            var payment = Announcement.ForPayment(state, state.GetPlayer(action.PlayerId), attackers[0], tax, tapsForMana: true);
             payment.Reserved = attackers.Where(c => !c.HasKeyword(Keyword.Vigilance)).ToList();
             return payment;
         }
@@ -264,13 +268,22 @@ namespace Commander.Core.Engine
             !state.FindRules(RuleType.IgnoresSummoningSickness, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
         /// <summary>Whether something requires this creature itself to attack.</summary>
-        internal static bool HasToAttack(CardInstance card) => card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTargets(card).Count > 0;
+        internal static bool HasToAttack(CardInstance card) => card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTargets(card).Count > 0 ||
+            card.Game.ChosenAttackers?.Contains(card.InstanceId) == true;
 
         /// <summary>Creatures that attack each combat if able, and are able to. Nobody has to pay for that.</summary>
-        public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId) =>
-            state.GetPlayer(playerId).Battlefield.Where(card => HasToAttack(card) &&
-                state.LivingPlayers.Any(p => GetAttackerError(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId))) == null &&
-                    GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == null && !state.FindRules(RuleType.AttackLimit, p).Any()));
+        /// <param name="isAttacking">Whether any creature attacks, for "If a creature an opponent controls attacks, all creatures that opponent controls attack if able."</param>
+        public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId, bool isAttacking = false)
+        {
+            var isAll = isAttacking && state.FindRules(RuleType.AttacksTogether, state.GetPlayer(playerId)).Any();
+            bool CanAttackSomebody(CardInstance card) => state.LivingPlayers.Any(p => GetAttackerError(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId))) == null &&
+                GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(p.PlayerId)) }) == null && !state.FindRules(RuleType.AttackLimit, p).Any());
+            var forced = state.GetPlayer(playerId).Battlefield.Where(card => (isAll || HasToAttack(card)) && CanAttackSomebody(card)).ToList();
+            // What a creature is not allowed to do counts more than what it has to do (508.1d).
+            if (forced.Count > 1 && forced.Any(c => c.HasKeyword(Keyword.OnlyAttacksAlone))) forced.RemoveAll(c => c.HasKeyword(Keyword.OnlyAttacksAlone));
+            if (forced.Count == 1 && forced[0].HasKeyword(Keyword.CannotAttackAlone) && !state.GetPlayer(playerId).Battlefield.Any(c => c != forced[0] && CanAttackSomebody(c))) forced.Clear();
+            return forced;
+        }
 
         /// <summary>How much combat damage a creature deals: its power, or its toughness with cards such as Doran.</summary>
         public static int GetCombatDamage(GameState state, CardInstance creature) => creature.HasKeyword(Keyword.NoCombatDamage) ? 0 :
@@ -383,6 +396,7 @@ namespace Commander.Core.Engine
             {
                 var attacker = state.GetCard(group.Key);
                 if (attacker.HasKeyword(Keyword.NeedsThreeBlockers) && group.Count() < 3) return $"It takes three or more creatures to block {attacker.Name}.";
+                if (attacker.HasKeyword(Keyword.NeedsAllBlockers) && group.Select(b => b.BlockerId).Distinct().Count() < state.GetPlayer(action.PlayerId).Battlefield.Count(o => o.IsCreature)) return $"{attacker.Name} can only be blocked by all of your creatures together.";
                 if (attacker.HasKeyword(Keyword.OnlyOneBlocker) && group.Count() > 1) return $"{attacker.Name} can't be blocked by more than one creature.";
             }
             var menace = action.Blocks.GroupBy(b => b.AttackerId).Where(g => g.Count() == 1)

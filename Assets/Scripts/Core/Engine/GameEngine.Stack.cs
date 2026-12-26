@@ -318,12 +318,13 @@ namespace Commander.Core.Engine
                 MoveCard(card, ZoneType.Library);
                 Shuffle(State.GetPlayer(card.OwnerId));
             }
-            else if (card.Ends.FirstOrDefault(e => e.OnlyAsItResolves) is SpellEnd end && !card.IsExiledFromStack)
+            else if (card.Ends.FirstOrDefault(e => e.OnlyAsItResolves && !(e.OnlyOwn && card.OwnerId != item.ControllerId)) is SpellEnd end && !card.IsExiledFromStack)
             {
                 MoveCard(card, end.Zone, toBottom: end.Zone == ZoneType.Library, text: end.Zone == ZoneType.Exile ? $"{card.Name} is exiled." : null);
                 if (card.Zone != ZoneType.Exile) return;
                 if (end.CounterType != null) ((IGameEffects)this).AddCounters(card.InstanceId, end.CounterType, 1);
                 if (end.With != null) State.LinkedExiles.Add(new LinkedExile(end.With, card, false));
+                end.Then?.Invoke(card);
             }
             else
             {

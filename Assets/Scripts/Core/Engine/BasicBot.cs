@@ -262,12 +262,12 @@ namespace Commander.Core.Engine
             if (possible.Count == 0) return LegalActionGenerator.GetLegalActions(state, _playerId).First();
             var attackers = possible.Select(a => a.AttackerId).Distinct().Select(state.GetCard).ToList();
             // Whoever has the most life comes first, and then the next in turn order, so that the bots do not gang up on one player.
-            // An attack that costs mana comes last.
-            int GetTax(PlayerState p) => ActionRules.GetAttackTax(state, new[] { new AttackDeclaration(attackers[0].InstanceId, GameTarget.Player(p.PlayerId)) })?.ManaValue ?? 0;
+            // An attack that costs mana or life comes last.
+            int GetTax(PlayerState p) => ActionRules.GetAttackTax(state, new[] { new AttackDeclaration(attackers[0].InstanceId, GameTarget.Player(p.PlayerId)) }) is Cost tax ? (tax.Mana?.ManaValue ?? 0) + tax.Life : 0;
             var opponents = state.TurnOrderFrom(_playerId).Where(p => possible.Any(a => a.Target.PlayerId == p.PlayerId))
                 .OrderBy(GetTax).ThenByDescending(p => p.Life).ToList();
             bool CanAttack(CardInstance attacker, PlayerState opponent) => possible.Any(a => a.AttackerId == attacker.InstanceId && a.Target.PlayerId == opponent.PlayerId);
-            var forced = ActionRules.GetForcedAttackers(state, _playerId).ToList();
+            var forced = ActionRules.GetForcedAttackers(state, _playerId, isAttacking: true).ToList();
 
             // Everything goes in when the opponent cannot block enough of it.
             var doomed = opponents.FirstOrDefault(o => attackers.Where(a => CanAttack(a, o)).Select(a => a.Power).OrderByDescending(p => p)
@@ -373,7 +373,7 @@ namespace Commander.Core.Engine
 
             void AddGoodBlocks()
             {
-                foreach (var attacker in attackers.Where(a => IsUnblocked(a) && !a.HasKeyword(Keyword.Menace) && !a.HasKeyword(Keyword.NeedsThreeBlockers)))
+                foreach (var attacker in attackers.Where(a => IsUnblocked(a) && !a.HasKeyword(Keyword.Menace) && !a.HasKeyword(Keyword.NeedsThreeBlockers) && !a.HasKeyword(Keyword.NeedsAllBlockers)))
                 {
                     var blocker = FindGoodBlocker(attacker, FreeBlockers(attacker).ToList());
                     if (blocker != null) blocks.Add(new BlockDeclaration(blocker.InstanceId, attacker.InstanceId));
@@ -390,7 +390,7 @@ namespace Commander.Core.Engine
                 {
                     if (!IsDeadly()) break;
                     var free = FreeBlockers(attacker).ToList();
-                    var needed = attacker.HasKeyword(Keyword.NeedsThreeBlockers) ? 3 : attacker.HasKeyword(Keyword.Menace) ? 2 : 1;
+                    var needed = attacker.HasKeyword(Keyword.NeedsAllBlockers) ? player.Battlefield.Count(o => o.IsCreature) : attacker.HasKeyword(Keyword.NeedsThreeBlockers) ? 3 : attacker.HasKeyword(Keyword.Menace) ? 2 : 1;
                     if (needed > 1)
                     {
                         if (free.Count >= needed) blocks.AddRange(free.Take(needed).Select(b => new BlockDeclaration(b.InstanceId, attacker.InstanceId)));

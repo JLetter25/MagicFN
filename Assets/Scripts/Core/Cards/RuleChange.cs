@@ -48,6 +48,12 @@ namespace Commander.Core.Cards
         TakesSearches,
         /// <summary>Matching permanents also untap during the untap steps of other players.</summary>
         UntapsInOtherTurns,
+
+        /// <summary>The player draws a card in the draw step of each opponent.</summary>
+        DrawsInOtherTurns,
+
+        /// <summary>Whenever the player would lose the game, the card is exiled and their life total becomes <see cref="RuleChange.Number"/>.</summary>
+        InsteadOfLosing,
         LifeCannotChange,
         CannotGainLife,
         CannotLoseTheGame,
@@ -108,6 +114,18 @@ namespace Commander.Core.Cards
         /// <summary>"If an opponent would draw a card ..., instead you draw a card."</summary>
         StealsDraws,
 
+        /// <summary>"If a creature an opponent controls attacks, all creatures that opponent controls attack if able."</summary>
+        AttacksTogether,
+
+        /// <summary>"You gain life rather than lose life from radiation."</summary>
+        RadiationGivesLife,
+
+        /// <summary>"Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty."</summary>
+        SurvivesWithoutLoyalty,
+
+        /// <summary>Everybody sees the cards in the hands of these players.</summary>
+        HandIsRevealed,
+
         /// <summary>"For each {B} in a cost, you may pay 2 life rather than pay that mana."</summary>
         PaysLifeForBlack,
 
@@ -137,6 +155,9 @@ namespace Commander.Core.Cards
         /// creatures can attack those each combat.
         /// </summary>
         AttackBan,
+
+        /// <summary>"As long as enchanted creature is face down, it can't be turned face up."</summary>
+        CannotTurnFaceUp,
 
         /// <summary>"Damage that would reduce your life total to less than 1 reduces it to 1 instead."</summary>
         DamageLeavesOneLife,
@@ -425,6 +446,9 @@ namespace Commander.Core.Cards
         /// <summary>For AttackBan: the attacker, what it would attack, and who defends that.</summary>
         internal System.Func<State.GameState, CardInstance, GameTarget, int, bool> Forbids { get; set; }
 
+        /// <summary>The same with the permanent that says so first, for what it has chosen.</summary>
+        internal System.Func<CardInstance, State.GameState, CardInstance, GameTarget, int, bool> ForbidsBySource { get; set; }
+
         /// <summary>For PlayFromZone: "as though they had flash".</summary>
         internal bool IsAnyTime { get; set; }
 
@@ -493,6 +517,12 @@ namespace Commander.Core.Cards
 
         /// <summary>For Damage: only this player.</summary>
         internal int? HarmedPlayerId { get; set; }
+
+        /// <summary>For Prevents: the damage is replaced and not prevented, so damage that can't be prevented is too.</summary>
+        internal bool IsReplacement { get; set; }
+
+        /// <summary>For AttackTax: only attacks on planeswalkers.</summary>
+        internal bool OnlyToPlaneswalkers { get; set; }
 
         /// <summary>For Damage: only this player and the permanents they control.</summary>
         internal int? HarmedSideOf { get; set; }

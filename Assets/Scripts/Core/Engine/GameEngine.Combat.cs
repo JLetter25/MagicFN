@@ -36,7 +36,7 @@ namespace Commander.Core.Engine
             else AnnounceAttack(player, action, attackers);
         }
 
-        private IEnumerable<ChoiceRequest> PayToAttack(PlayerState player, DeclareAttackers action, ManaCost tax, List<AttackingCreature> attackers)
+        private IEnumerable<ChoiceRequest> PayToAttack(PlayerState player, DeclareAttackers action, Cost tax, List<AttackingCreature> attackers)
         {
             foreach (var request in PayForCombat(player, ActionRules.CreateAttackPayment(State, action, tax), "to attack")) yield return request;
             AnnounceAttack(player, action, attackers);
@@ -56,8 +56,8 @@ namespace Commander.Core.Engine
             }
             foreach (var request in TapForCost(player, payment)) yield return request;
             SpendMana(player, payment.FindPayment());
-            ChangeLife(player, -payment.PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol);
-            WriteLog($"{player.Name} pays {payment.Mana.Text} {why}.");
+            PayLife(player, payment.Costs.Sum(c => c.Life) + payment.PhyrexianPaidWithLife * ManaCost.LifePerPhyrexianSymbol);
+            WriteLog($"{player.Name} pays {string.Join(" and ", payment.Costs.Select(c => c.Text))} {why}.");
         }
 
         private void AnnounceAttack(PlayerState player, DeclareAttackers action, List<AttackingCreature> attackers)
@@ -81,6 +81,28 @@ namespace Commander.Core.Engine
             var tax = ActionRules.GetBlockTax(State, action.Blocks);
             if (tax != null) StartProcess(player, PayToBlock(player, action, tax));
             else AnnounceBlocks(player, action);
+        }
+
+        /// <summary>"You choose which creatures attack this turn." Whom they attack is up to their controller.</summary>
+        private IEnumerable<ChoiceRequest> ChooseAttackers(int chooserId, PlayerState attacker)
+        {
+            var left = LegalActionGenerator.GetPossibleAttacks(State, attacker.PlayerId).Select(a => a.AttackerId).Distinct().Select(State.GetCard).ToList();
+            var chosen = ActionRules.GetForcedAttackers(State, attacker.PlayerId).ToList();
+            left.RemoveAll(chosen.Contains);
+            for (var most = ActionRules.GetCombatLimit(State, "attack"); left.Count > 0 && chosen.Count < most;)
+            {
+                var names = chosen.Count == 0 ? "" : $" So far: {string.Join(", ", chosen.Select(c => c.Name))}.";
+                var ask = ChoiceRequest.ForCards(chooserId, $"Which creatures of {attacker.Name} attack?{names}", left, "{0} attacks", chosen.Count == 0 ? "None" : "No more");
+                yield return ask;
+                if (ask.CardId == null) break;
+                chosen.Add(State.GetCard(ask.CardId.Value));
+                left.Remove(State.GetCard(ask.CardId.Value));
+            }
+            if (chosen.Count > 1) chosen.RemoveAll(c => c.HasKeyword(Keyword.OnlyAttacksAlone));
+            if (chosen.Count == 1 && chosen[0].HasKeyword(Keyword.CannotAttackAlone)) chosen.Clear();
+            State.ChosenAttackers = chosen.Select(c => c.InstanceId).ToList();
+            State.Touch();
+            WriteLog($"{State.GetPlayer(chooserId).Name} chooses who attacks: {(chosen.Count == 0 ? "nobody" : string.Join(", ", chosen.Select(c => c.Name)))}.");
         }
 
         /// <summary>

@@ -82,7 +82,7 @@ namespace Commander.Core.Cards
                         var nonlands = cards.Count(o => !o.Face.IsLand);
                         c.Game.Mill(c.ControllerId, cards.Select(o => o.InstanceId).ToList());
                         if (nonlands == 0) return;
-                        c.Game.ChangeLife(c.ControllerId, -nonlands);
+                        c.Game.ChangeLife(c.ControllerId, c.State.FindRules(RuleType.RadiationGivesLife, c.Controller).Any() ? nonlands : -nonlands);
                         c.Game.LoseRadCounters(c.ControllerId, nonlands);
                     }), new Condition("you have any rad counters", c => c.Controller.GetCounters(CounterType.Rad) > 0));
                     break;

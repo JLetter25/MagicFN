@@ -42,7 +42,7 @@ namespace Commander.Core.Cards
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
-            if ((AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
+            if ((AddLateMiddleCost(cost, part) ?? AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;
@@ -203,7 +203,7 @@ namespace Commander.Core.Cards
 
         private bool TryManaAbility(Cost cost, string costText, string text, Condition condition)
         {
-            if (cost.HasX || cost.Loyalty != null || cost.IsWaterbend || cost.Also != null || cost.Reveal != null || cost.UnattachesSource || cost.HasDifferentNames) return false;
+            if (cost.HasX || cost.Loyalty != null || cost.IsWaterbend || cost.Also != null || cost.Reveal != null || cost.UnattachesSource || cost.UnattachesNamed != null || cost.HasDifferentNames) return false;
 
             var ofOneColor = AddOneColorEqual.Match(text);
             var sentences = SplitSentences(text).ToList();
@@ -268,7 +268,7 @@ namespace Commander.Core.Cards
                 DiscardsHand = cost.DiscardsHand, ExilesSource = cost.ExilesSource, AddsCounterType = cost.AddsCounterType, AddsCounterCount = cost.AddsCounterCount, ExertsSource = cost.ExertsSource,
                 DiscardsSource = cost.DiscardsSource, RemovesCounterType = cost.RemovesCounterType, RemovesCounterCount = cost.RemovesCounterCount, MillCount = cost.MillCount, LifeAmount = cost.LifeAmount,
                 PermanentExile = cost.PermanentExile, PermanentExileCount = cost.PermanentExileCount, Untap = cost.Untap, UntapCount = cost.UntapCount, UntapsSource = cost.UntapsSource,
-                ReturnsSource = cost.ReturnsSource, Blight = cost.Blight, Evidence = cost.Evidence, Energy = cost.Energy,
+                ReturnsSource = cost.ReturnsSource, Blight = cost.Blight, Evidence = cost.Evidence, Energy = cost.Energy, PutsSourceOnBottom = cost.PutsSourceOnBottom,
                 TakesCountersFrom = cost.TakesCountersFrom, TakesCounterCount = cost.TakesCounterCount, TakesCounterType = cost.TakesCounterType
             };
             // A single sacrifice has its own place, because what it makes can depend on it.
@@ -321,6 +321,7 @@ namespace Commander.Core.Cards
             }
 
             if (ParseNotedMana(text) is List<ManaOption> noted) return noted;
+            if (ParseLateMana(text) is List<ManaOption> late) return late;
             if (DifferentColors.IsMatch(text)) return FindCombinations(Colors, 2).Where(c => c[0] != c[1]).Select(c => new ManaOption(c)).ToList();
             var own = Regex.Match(text, "^add one mana of any (?<how>color|type) that an? (?<what>[a-z ]+?) you control could produce$", Options);
             if (own.Success)

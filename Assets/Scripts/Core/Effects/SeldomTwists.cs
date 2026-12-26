@@ -172,7 +172,8 @@ namespace Commander.Core.Effects
             foreach (var player in players) counts[player.PlayerId] = permanents.Count(o => o.OwnerId == player.PlayerId);
             c.Game.MoveCards(permanents.Select(o => o.InstanceId).ToList(), ZoneType.Library);
             foreach (var player in players) c.Game.Shuffle(player.PlayerId);
-            var revealed = players.SelectMany(o => o.Library.Take(counts[o.PlayerId])).ToList();
+            // Tokens count as permanents, but they are no cards that could be revealed.
+            var revealed = players.SelectMany(o => o.Library.Where(card => !card.IsToken).Take(counts[o.PlayerId])).ToList();
             foreach (var player in players) c.Game.Write($"{player.Name} reveals {string.Join(", ", revealed.Where(o => o.OwnerId == player.PlayerId).Select(o => o.Name).DefaultIfEmpty("nothing"))}.");
             var first = revealed.Where(o => new[] { "Artifact", "Creature", "Land" }.Any(o.Face.HasType)).Select(o => o.InstanceId).ToList();
             foreach (var request in c.Game.PutOntoBattlefieldTogether(first, o => o.OwnerId, false)) yield return request;

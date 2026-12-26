@@ -78,9 +78,9 @@ namespace Commander.Core.Cards
                 case Radiation:
                     Add("Mill a card for each rad counter. For each nonland card milled this way, lose 1 life and a rad counter.", new TriggerCondition(TriggerType.PrecombatMain) { Player = Side.You }, new Act(c =>
                     {
-                        var cards = c.Controller.Library.Take(c.Controller.GetCounters(CounterType.Rad)).ToList();
+                        var cards = c.Controller.Library.Take(c.Game.FindMillCount(c.ControllerId, c.Controller.GetCounters(CounterType.Rad))).ToList();
                         var nonlands = cards.Count(o => !o.Face.IsLand);
-                        c.Game.Mill(c.ControllerId, cards.Select(o => o.InstanceId).ToList());
+                        c.Game.Mill(cards.Select(o => o.InstanceId).ToList());
                         if (nonlands == 0) return;
                         c.Game.ChangeLife(c.ControllerId, -nonlands);
                         c.Game.LoseRadCounters(c.ControllerId, nonlands);

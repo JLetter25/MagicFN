@@ -257,7 +257,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?<cards>.+? you control) become copies of it until the next end step", (p, m) =>
             {
                 var filter = p.ParsePermanents(m.Groups["cards"].Value);
-                return filter == null || p._scope.It == null ? null : new BecomeCopy(CardSet.All(filter), p._scope.It, null, false) { Lasts = Duration.UntilYourNextEndStep, IsLastKnown = true };
+                return filter == null || p._scope.It == null ? null : new BecomeCopy(CardSet.All(filter), p._scope.It, null, false) { Lasts = Duration.UntilYourNextEndStep };
             }),
             new Rule(@"secretly choose an opponent", (p, m) => new Script(SeldomLine.ChooseSecretly)),
             new Rule(@"reveal the player you chose, then exile (?<cards>target creature that's attacking you) if it's controlled by the chosen player", (p, m) => p.On(m, cards => new Act(c => SeldomLine.ExileOfSecret(c, cards)))),

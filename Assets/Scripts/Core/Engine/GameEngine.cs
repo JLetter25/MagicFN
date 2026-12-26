@@ -120,7 +120,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>Does something, carries the game on to the next decision, and then tells the listeners.</summary>
-        private void Run(Action start)
+        internal void Run(Action start)
         {
             _guard.Reset(nameof(GameLimits.StepsPerAction), nameof(GameLimits.Recalculations));
             _isRunning = true;

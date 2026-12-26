@@ -96,7 +96,7 @@ namespace Commander.Core.Cards
             new Rule(@"create a token that's a copy of that artifact or creature(?<but>, except [^.]+)?", (p, m) =>
             {
                 if (!p._scope.IsAboutCastSpell) return null;
-                p._scope.Mention(new CardSet("that permanent", c => (c.Trigger?.Item?.Targets ?? Array.Empty<GameTarget>()).Where(t => t.CardId != null).Select(t => c.State.GetCard(t.CardId.Value)).Where(o => o.Zone == ZoneType.Battlefield).Distinct()));
+                p._scope.Mention(MiddleScripts.TargetedThen);
                 return p.ParseTokenCopy($"a token that's a copy of it{m.Groups["but"].Value}");
             }),
             new Rule(@"add an amount of (?<mana>\{[WUBRGC]\}) equal to (?<x>[^.]+)", (p, m) =>
@@ -412,7 +412,7 @@ namespace Commander.Core.Cards
             }),
             new Rule("exile an? (?<what>[^.]+? card) from each graveyard", (p, m) => p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => MiddleScripts.ExileFromEachGraveyard(c, filter)) : null),
             new Rule("create a token that's a copy of one of those permanents", (p, m) => !p._scope.IsAboutCastSpell ? null : new Script(MiddleScripts.CopyOneTarget)),
-            new Rule("(?:until end of turn, )?each other creature you control gets \\+1/\\+1 if it has flying, \\+1/\\+1 if it has first strike, and so on for (?<rest>[a-z, ]+)", (p, m) =>
+            new Rule("(?:until end of turn, )?each other creature you control gets \\+1/\\+1 if it has flying, \\+1/\\+1 if it has first strike, and so on for (?<rest>[a-z, ]+?)(?: until end of turn)?", (p, m) =>
             {
                 var keywords = new[] { "flying", "first strike" }.Concat(Regex.Split(m.Groups["rest"].Value, ",? and |, ").Where(o => o.Length > 0)).ToList();
                 return new Act(c => MiddleScripts.PraiseKeywords(c, keywords));

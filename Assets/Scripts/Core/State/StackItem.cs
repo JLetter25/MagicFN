@@ -157,6 +157,8 @@ namespace Commander.Core.State
     /// <summary>Something that happened and may set off triggered abilities.</summary>
     public sealed class TriggerEvent
     {
+        private StackItem _item;
+
         internal TriggerEvent(TriggerType type)
         {
             Type = type;
@@ -223,7 +225,14 @@ namespace Commander.Core.State
         public string CounterType { get; internal set; }
 
         /// <summary>The spell that was cast, or the spell or ability that targets the card.</summary>
-        public StackItem Item { get; internal set; }
+        public StackItem Item
+        {
+            get => _item;
+            internal set => (_item, Targets) = (value, value?.Targets.ToList());
+        }
+
+        /// <summary>What <see cref="Item"/> had as targets at that moment. It may have others by now.</summary>
+        internal IReadOnlyList<GameTarget> Targets { get; private set; }
 
         /// <summary>For ChapterReached.</summary>
         public int Chapter { get; internal set; }

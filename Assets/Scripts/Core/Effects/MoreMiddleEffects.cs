@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
 using Commander.Core.Models;
@@ -232,7 +233,12 @@ namespace Commander.Core.Effects
             c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { AddTypes = new[] { type } }, Duration.Permanent, c.ControllerId));
         }
 
-        /// <summary>The permanents that the spell of the event has as targets.</summary>
+        /// <summary>The permanents that the spell of the event had as targets then, for "that permanent".</summary>
+        public static CardSet TargetedThen { get; } = new CardSet("that permanent", c => TargetsThen(c).Where(o => o.Zone == ZoneType.Battlefield), TargetsThen);
+
+        private static IEnumerable<CardInstance> TargetsThen(EffectContext c) => (c.Trigger?.Targets ?? Array.Empty<GameTarget>()).Where(t => t.CardId != null).Select(t => c.State.GetCard(t.CardId.Value)).Distinct();
+
+        /// <summary>The permanents that the spell of the event has as targets now.</summary>
         public static IEnumerable<CardInstance> FindTargetsOf(EffectContext c) => (c.Trigger?.Item?.Targets ?? Array.Empty<GameTarget>()).Where(t => t.CardId != null).Select(t => c.State.GetCard(t.CardId.Value))
             .Where(o => o.Zone == ZoneType.Battlefield).Distinct();
 
@@ -278,13 +284,15 @@ namespace Commander.Core.Effects
         /// <summary>For Danitha: an Aura or Equipment card from the hand or the graveyard.</summary>
         public static IEnumerable<ChoiceRequest> PutAttachedToSource(EffectContext c, CardFilter filter)
         {
-            if (!c.IsSourceStillThere || c.Source.Zone != ZoneType.Battlefield) yield break;
-            var options = c.Controller.Hand.Concat(c.Controller.Graveyard).Where(o => filter.Matches(o, c) && SceneScripts.CanBeAttached(o, c.Source, c)).ToList();
+            // An Aura that cannot enchant it stays where it is. An Equipment enters in any case.
+            var isThere = c.IsSourceStillThere && c.Source.Zone == ZoneType.Battlefield;
+            var options = c.Controller.Hand.Concat(c.Controller.Graveyard)
+                .Where(o => filter.Matches(o, c) && (!o.Face.HasType("Aura") || (isThere && SceneScripts.CanBeAttached(o, c.Source, c)))).ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: put a card onto the battlefield attached to it?", options, "Put {0}", "Put nothing");
             yield return ask;
             if (!(ask.CardId is int id)) yield break;
-            foreach (var request in SceneScripts.PutAttached(c, new[] { c.State.GetCard(id) }, CardSet.Source)) yield return request;
+            foreach (var request in SceneScripts.PutAttached(c, new[] { c.State.GetCard(id) }, isThere ? CardSet.Source : new CardSet("nothing", x => Array.Empty<CardInstance>()))) yield return request;
         }
 
         /// <summary>For Yorion: which of them, chosen one after the other, and exiled together.</summary>
@@ -322,13 +330,15 @@ namespace Commander.Core.Effects
             c.Selected.AddRange(chosen);
         }
 
+        private static readonly Regex PartnerLine = new Regex(@"^Partner(?: with .+)?(?: \(.+)?$", RegexOptions.Multiline);
+
         /// <summary>For Akroma, Vision of Ixidor: +1/+1 for each of the keywords.</summary>
         public static void PraiseKeywords(EffectContext c, IReadOnlyList<string> keywords)
         {
             foreach (var card in c.Controller.Battlefield.Where(o => o.IsCreature && o != c.Source).ToList())
             {
-                // Protection, hexproof and partner count in every form that they have.
-                var count = keywords.Count(k => card.Effective.Keywords.Any(o => o.Equals(k, StringComparison.OrdinalIgnoreCase) || o.StartsWith(k + " ", StringComparison.OrdinalIgnoreCase)));
+                // Protection and hexproof count in every form that they have. Partner matters nowhere else in a game, so it is only in the text.
+                var count = keywords.Count(k => k == "partner" ? PartnerLine.IsMatch(card.Face.OracleText) : card.Effective.Keywords.Any(o => o.Equals(k, StringComparison.OrdinalIgnoreCase) || o.StartsWith(k + " ", StringComparison.OrdinalIgnoreCase)));
                 if (count > 0) c.Game.AddContinuousEffect(new ContinuousEffect(new[] { card }, new Modification { Power = count, Toughness = count }, Duration.EndOfTurn, c.ControllerId));
             }
         }

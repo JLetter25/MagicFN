@@ -338,14 +338,14 @@ namespace Commander.Core.Effects
         /// <summary>For "until your next turn", or "until the next end step" of any player.</summary>
         internal Duration? Lasts { get; set; }
 
-        /// <summary>What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it."</summary>
-        internal bool IsLastKnown { get; set; }
-
         protected override void Apply(EffectContext context)
         {
-            foreach (var original in (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Take(1).ToList())
+            // What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it" (608.2h).
+            var there = _original.Find(context);
+            foreach (var original in there.DefaultIfEmpty(_original.Recall(context).FirstOrDefault()).Where(o => o != null).Take(1).ToList())
             {
-                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, original.FaceToCopy.With(_changes, card.Face.Name), _isUntilEndOfTurn, Lasts, context.ControllerId);
+                var face = there.Contains(original) ? original.FaceToCopy : context.Remember(original).Face;
+                foreach (var card in _cards.Find(context)) context.Game.BecomeCopy(card.InstanceId, face.With(_changes, card.Face.Name), _isUntilEndOfTurn, Lasts, context.ControllerId);
             }
         }
     }

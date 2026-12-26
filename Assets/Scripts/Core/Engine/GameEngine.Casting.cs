@@ -701,6 +701,7 @@ namespace Commander.Core.Engine
         public IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome)
         {
             var player = State.GetPlayer(playerId);
+            if (IsKeptFromPaying(player, cost)) yield break;
             while (!player.HasLost)
             {
                 var isInPool = Announcement.ForPayment(State, player, source, cost).FindProblem() == null;
@@ -736,9 +737,15 @@ namespace Commander.Core.Engine
             }
         }
 
+        /// <summary>A spell or ability of an opponent asks for a sacrifice or a discard that it cannot cause.</summary>
+        private bool IsKeptFromPaying(PlayerState player, Cost cost) =>
+            ((cost.Sacrifice != null || cost.SacrificesSource) && IsProtectedFromOpponents(player, "sacrifice")) ||
+            ((cost.DiscardCount > 0 || cost.IsDiscardX || cost.DiscardsHand || cost.DiscardsSource) && IsProtectedFromOpponents(player, "discard"));
+
         public bool CouldPay(int playerId, Cost cost, CardInstance source)
         {
             var player = State.GetPlayer(playerId);
+            if (IsKeptFromPaying(player, cost)) return false;
             var payment = Announcement.ForPayment(State, player, source, cost, tapsForMana: true);
             return payment.FindProblem() == null || (payment.FindCostProblem() == null && CouldPay(player, payment.Mana, FindManaAbilities(player)));
         }

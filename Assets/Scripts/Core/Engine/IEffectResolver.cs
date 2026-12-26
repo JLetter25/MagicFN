@@ -87,8 +87,8 @@ namespace Commander.Core.Engine
         /// <summary>How many cards a player really looks at for scry, after what changes the number.</summary>
         int FindScryCount(int playerId, int count);
 
-        /// <summary>Puts cards from the top of a library into the graveyard, as milling.</summary>
-        void Mill(int playerId, IReadOnlyList<int> cardIds);
+        /// <summary>Puts cards from the top of one or more libraries into the graveyards, as milling. All of them go at the same time.</summary>
+        void Mill(IReadOnlyList<int> cardIds);
 
         /// <summary>
         /// Moves a card to one of its owner's zones. A commander headed for a hand or library stays where it is

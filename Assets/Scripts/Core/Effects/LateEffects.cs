@@ -102,14 +102,14 @@ namespace Commander.Core.Effects
         public static void TakeHalf(EffectContext c, PlayerSet who, bool isUp, bool mills)
         {
             c.Selected.Clear();
-            foreach (var player in who.Find(c).ToList())
+            var cards = who.Find(c).ToList().SelectMany(player =>
             {
                 var count = (player.Library.Count + (isUp ? 1 : 0)) / 2;
-                var cards = Ids(player.Library.Take(mills ? c.Game.FindMillCount(player.PlayerId, count) : count));
-                if (mills) c.Game.Mill(player.PlayerId, cards);
-                else c.Game.MoveCards(cards, ZoneType.Exile);
-                c.Selected.AddRange(cards);
-            }
+                return Ids(player.Library.Take(mills ? c.Game.FindMillCount(player.PlayerId, count) : count));
+            }).ToList();
+            if (mills) c.Game.Mill(cards);
+            else c.Game.MoveCards(cards, ZoneType.Exile);
+            c.Selected.AddRange(cards);
         }
 
         /// <summary>Teferi's Puzzle Box: the hand goes to the bottom in an order of the player's choice, and as many cards come back.</summary>

@@ -62,6 +62,16 @@ namespace Commander.Core.Effects
         public bool IsPermanentCard { get; internal set; }
         public int? MinManaValue { get; internal set; }
         public int? MaxManaValue { get; internal set; }
+        internal bool LimitsManaValue => MinManaValue != null || MaxManaValue != null;
+        private CardFilter _withoutManaValue;
+
+        private CardFilter CreateWithoutManaValue()
+        {
+            var filter = (CardFilter)MemberwiseClone();
+            (filter.MinManaValue, filter.MaxManaValue) = (null, null);
+            return filter;
+        }
+
         public int? MinPower { get; internal set; }
         public int? MaxPower { get; internal set; }
         public int? MaxToughness { get; internal set; }
@@ -125,8 +135,17 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up.</summary>
-        internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context)
+        /// <param name="card">The card.</param>
+        /// <param name="faceIndex">Its face.</param>
+        /// <param name="context">Who asks.</param>
+        /// <param name="manaValueWithX">The mana value once X has been chosen. Null counts X as 0.</param>
+        internal bool MatchesSpell(CardInstance card, int faceIndex, EffectContext context, int? manaValueWithX = null)
         {
+            if (manaValueWithX is int withX && LimitsManaValue)
+            {
+                _withoutManaValue ??= CreateWithoutManaValue();
+                return !(withX < MinManaValue) && !(withX > MaxManaValue) && _withoutManaValue.MatchesSpell(card, faceIndex, context);
+            }
             if (faceIndex == card.CurrentFaceIndex) return Matches(card, context);
             var face = card.GetFace(faceIndex);
             if (IsFaceDown != null && Cards.FaceDown.Is(face) != IsFaceDown) return false;

@@ -236,12 +236,9 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             if (SelectsCards) context.Selected.Clear();
-            foreach (var player in _who.Find(context))
-            {
-                var cards = player.Library.Take(context.Game.FindMillCount(player.PlayerId, _count.Evaluate(context))).Select(c => c.InstanceId).ToList();
-                context.Game.Mill(player.PlayerId, cards);
-                if (SelectsCards) context.Selected.AddRange(cards);
-            }
+            var cards = _who.Find(context).SelectMany(player => player.Library.Take(context.Game.FindMillCount(player.PlayerId, _count.Evaluate(context)))).Select(c => c.InstanceId).ToList();
+            context.Game.Mill(cards);
+            if (SelectsCards) context.Selected.AddRange(cards);
         }
     }
 

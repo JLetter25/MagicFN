@@ -1254,6 +1254,14 @@ namespace Commander.Tests
                 Card("Garenbrig Growth", "{G}", "Sorcery — Adventure",
                     "Return target creature or land card from your graveyard to your hand. (Then exile this card. You may cast the enchantment later from exile.)")),
             TestCards.TwoFaced("transform",
+                Card("Voldaren Bloodcaster", "{1}{B}", "Creature — Vampire Wizard",
+                    "Flying\nWhenever this creature or another nontoken creature you control dies, create a Blood token. (It's an artifact with \"{1}, {T}, Discard " +
+                    "a card, Sacrifice this token: Draw a card.\")\nWhenever you create a Blood token, if you control five or more Blood tokens, transform this " +
+                    "creature.", "2", "1"),
+                Card("Bloodbat Summoner", "", "Creature — Vampire Wizard",
+                    "Flying\nAt the beginning of combat on your turn, up to one target Blood token you control becomes a 2/2 black Bat creature with flying and " +
+                    "haste in addition to its other types.", "3", "3")),
+            TestCards.TwoFaced("transform",
                 Card("Vorinclex", "{3}{G}{G}", "Legendary Creature — Phyrexian Praetor",
                     "Reach, trample\nWhen Vorinclex enters, search your library for up to two Forest cards, reveal them, put them into your hand, then " +
                     "shuffle.\n{6}{G}{G}: Exile Vorinclex, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery.", "6", "6"),

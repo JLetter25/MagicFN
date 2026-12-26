@@ -568,8 +568,23 @@ namespace Commander.Core.Engine
         internal static bool HasGivenFlashback(GameState state, PlayerState player, CardInstance card) => card.Zone == ZoneType.Graveyard && card.OwnerId == player.PlayerId &&
             card.PlayableFaces.Any(i => FindGivenOptions(state, player, card, card.GetFace(i)).Any(o => o.IsFromGraveyard));
 
-        private static bool FitsSpell(GameState state, PlayerState player, ActiveStatic rule, CardInstance card, int faceIndex) =>
-            rule.Ability.Rule.Cards?.MatchesSpell(card, faceIndex, new EffectContext(state, rule.Source, player.PlayerId)) != false;
+        private static bool FitsSpell(GameState state, PlayerState player, ActiveStatic rule, CardInstance card, int faceIndex, int? manaValueWithX = null) =>
+            rule.Ability.Rule.Cards?.MatchesSpell(card, faceIndex, new EffectContext(state, rule.Source, player.PlayerId), manaValueWithX) != false;
+
+        /// <summary>The card that forbids to cast this, for a spell with {X} once X has been chosen. Without that, only what forbids it for every X counts.</summary>
+        internal static CardInstance FindForbidding(GameState state, PlayerState player, CardInstance card, int faceIndex, int? manaValueWithX = null)
+        {
+            var hasOpenX = manaValueWithX == null && card.GetFace(faceIndex).ManaCost?.XCount > 0;
+            foreach (var rule in state.FindRules(RuleType.CannotCast, player))
+            {
+                var change = rule.Ability.Rule;
+                if (change.Zone != null && change.Zone == card.Zone) continue;
+                if (change.NotFrom != null && !change.NotFrom.Contains(card.Zone)) continue;
+                if (hasOpenX && change.Cards?.MaxManaValue != null) continue;
+                if (FitsSpell(state, player, rule, card, faceIndex, manaValueWithX)) return rule.Source;
+            }
+            return null;
+        }
 
         /// <summary>For "can't cast spells", whichever way a spell would be cast.</summary>
         public static string FindCastingBan(GameState state, PlayerState player, CardInstance card, int faceIndex)
@@ -577,13 +592,7 @@ namespace Commander.Core.Engine
             if (IsFrozen(state)) return SplitSecondError;
             var face = card.GetFace(faceIndex);
             if (face.Behavior.CastOnlyIf?.IsMet(new EffectContext(state, card, player.PlayerId)) == false) return $"{face.Name} can be cast only if {face.Behavior.CastOnlyIf.Text}.";
-            foreach (var rule in state.FindRules(RuleType.CannotCast, player))
-            {
-                var change = rule.Ability.Rule;
-                if (change.Zone != null && change.Zone == card.Zone) continue;
-                if (change.NotFrom != null && !change.NotFrom.Contains(card.Zone)) continue;
-                if (FitsSpell(state, player, rule, card, faceIndex)) return $"You can't cast that because of {rule.Source.Name}.";
-            }
+            if (FindForbidding(state, player, card, faceIndex) is CardInstance forbidding) return $"You can't cast that because of {forbidding.Name}.";
             if (!IsSorceryTime(state, player))
             {
                 foreach (var timing in state.FindRules(RuleType.OnlySorceryTiming, player)) return $"You can cast spells only when you could cast a sorcery because of {timing.Source.Name}.";
@@ -776,7 +785,7 @@ namespace Commander.Core.Engine
                 if (modes.Except(spell.GetPossibleModes()).Any()) return "There is no legal target for that mode.";
                 if (!spell.CanPayFor(modes)) return "There is not enough mana for these modes.";
             }
-            if (x != null && (!spell.HasX || x < spell.MinimumX || x > spell.GetMaximumX())) return "X cannot have that value.";
+            if (x != null && (!spell.HasX || x < spell.MinimumX || x > spell.GetMaximumX() || !spell.AllowsX(x.Value))) return "X cannot have that value.";
             if (phyrexianPaidWithLife != null && !spell.GetPhyrexianChoices(x ?? 0).Contains(phyrexianPaidWithLife.Value)) return "You cannot pay that much life.";
             if (targets.Count == 0) return null;
 

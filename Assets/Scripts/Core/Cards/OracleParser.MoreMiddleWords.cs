@@ -510,7 +510,7 @@ namespace Commander.Core.Cards
 
         private static readonly Reading<Amount>[] MoreMiddleAmounts =
         {
-            new Reading<Amount>("(?:~'s|its) loyalty", (p, m) => new Amount(m.Value, c => c.Source.GetCounters(CounterType.Loyalty))),
+            new Reading<Amount>("(?:~'s|its) loyalty", (p, m) => Amount.CountersOn(CardSet.Source, CounterType.Loyalty)),
             // After "draw a card and reveal it". The card is what was selected.
             new Reading<Amount>("the drawn card's mana value", (p, m) => new Amount(m.Value, c => c.Selected.Select(id => c.State.GetCard(id).ManaValue).DefaultIfEmpty(0).Max())),
             new Reading<Amount>("the greatest mana value among your commanders", (p, m) => new Amount(m.Value, c => c.State.Cards.Where(o => o.IsCommander && o.OwnerId == c.ControllerId).Select(o => o.ManaValue).DefaultIfEmpty(0).Max())),

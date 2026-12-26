@@ -276,11 +276,11 @@ namespace Commander.Core.Engine
             return amount;
         }
 
-        void IGameEffects.Mill(int playerId, IReadOnlyList<int> cardIds)
+        void IGameEffects.Mill(IReadOnlyList<int> cardIds)
         {
             ((IGameEffects)this).MoveCards(cardIds, ZoneType.Graveyard);
             var moment = new object();
-            foreach (var id in cardIds) Trigger(new TriggerEvent(TriggerType.Mills) { Card = State.GetCard(id), PlayerId = playerId, Moment = moment });
+            foreach (var id in cardIds) Trigger(new TriggerEvent(TriggerType.Mills) { Card = State.GetCard(id), PlayerId = State.GetCard(id).OwnerId, Moment = moment });
         }
 
         int IGameEffects.FindScryCount(int playerId, int count) => ReplaceAmount(ReplacementType.Scry, playerId, null, count);

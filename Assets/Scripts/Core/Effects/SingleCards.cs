@@ -403,9 +403,10 @@ namespace Commander.Core.Effects
             var opponent = PlayerSet.Target().Find(c).FirstOrDefault();
             if (opponent == null) yield break;
             var count = c.Remember(c.Source).Counters.TryGetValue("influence", out var n) ? n : 0;
-            var ask = YesOrNo(c, opponent, $"let {c.Controller.Name} draw a card? Otherwise they mill {count} and you lose life equal to the total mana value.", "Let them draw", "Let them mill");
-            yield return ask;
-            if (ask.IsYes)
+            // Nobody can choose a draw that is not possible, also not for another player (121.3a).
+            var ask = !c.State.CanDraw(c.Controller) ? null : YesOrNo(c, opponent, $"let {c.Controller.Name} draw a card? Otherwise they mill {count} and you lose life equal to the total mana value.", "Let them draw", "Let them mill");
+            if (ask != null) yield return ask;
+            if (ask?.IsYes == true)
             {
                 foreach (var request in Draws.Take(c, c.ControllerId, 1)) yield return request;
                 yield break;

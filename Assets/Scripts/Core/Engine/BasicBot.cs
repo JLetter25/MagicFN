@@ -71,7 +71,8 @@ namespace Commander.Core.Engine
                     var creature = state.AssigningCardId.Value;
                     if (state.Combat.Attackers.FirstOrDefault(a => a.CardId == creature) is AttackingCreature attack && ActionRules.DamagesAsUnblocked(state, attack))
                     {
-                        return new AssignDamage(_playerId, creature, new DamageAssignment(attack.Target, ActionRules.GetCombatDamage(state, state.GetCard(creature))));
+                        var goesOn = new AssignDamage(_playerId, creature, new DamageAssignment(attack.Target, ActionRules.GetCombatDamage(state, state.GetCard(creature))));
+                        if (ActionRules.GetError(state, goesOn) == null) return goesOn;
                     }
                     return new AssignDamage(_playerId, creature, LegalActionGenerator.GetDefaultAssignment(state, creature).ToArray());
                 default: return Play(state) ?? Respond(state) ?? new PassPriority(_playerId);

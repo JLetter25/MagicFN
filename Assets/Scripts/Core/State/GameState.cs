@@ -507,10 +507,13 @@ namespace Commander.Core.State
         /// <summary>Those that are about a player.</summary>
         internal IEnumerable<ActiveStatic> FindRules(RuleType type, PlayerState player) => FindRules(type).Where(r => r.IsAbout(player));
 
-        /// <summary>False when "Each player can't draw more than one card each turn" or the like stops this player.</summary>
+        /// <summary>
+        /// False when "Each player can't draw more than one card each turn" or the like stops this player. Whoever may choose to draw that many cards
+        /// cannot choose it then (121.2b, 121.3).
+        /// </summary>
         internal bool CanDraw(PlayerState player, int count = 1)
         {
-            if (Step == TurnStep.Setup) return true;
+            if (Step == TurnStep.Setup || count <= 0) return true;
             var limits = FindRules(RuleType.DrawLimit, player).Select(r => r.Ability.Rule.Number).ToList();
             return limits.Count == 0 || History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId) + count <= limits.Min();
         }

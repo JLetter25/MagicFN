@@ -123,6 +123,7 @@ namespace Commander.Core.Effects
             foreach (var player in PlayerSet.Everyone.Find(c).ToList())
             {
                 var count = GreatestCommander(c, player.PlayerId);
+                if (!c.State.CanDraw(player, count)) continue;
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: discard your hand and draw {Wording.Count(count, "card")}?", c.Source.InstanceId, "Discard and draw", "Keep your hand");
                 yield return ask;
                 if (ask.IsYes) chosen.Add((player, count));
@@ -537,7 +538,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> CivilOffer(EffectContext c)
         {
             var takers = new List<PlayerState>();
-            foreach (var player in PlayerSet.Everyone.Find(c).ToList())
+            foreach (var player in PlayerSet.Everyone.Find(c).Where(p => c.State.CanDraw(p)).ToList())
             {
                 var isYou = player.PlayerId == c.ControllerId;
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: draw a card?{(isYou ? "" : $" Then you can't attack {c.Controller.Name} during your next turn.")}", c.Source.InstanceId, "Draw", "Don't");

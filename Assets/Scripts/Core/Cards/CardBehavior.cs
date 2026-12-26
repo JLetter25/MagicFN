@@ -251,6 +251,13 @@ namespace Commander.Core.Cards
         public List<ActivatedAbility> Activated { get; } = new List<ActivatedAbility>();
         public List<StaticAbility> Statics { get; } = new List<StaticAbility>();
         public List<ManaOption> ManaOptions { get; } = new List<ManaOption>();
+
+        /// <summary>Whether something of it is a mana ability, either activated (605.1a) or triggered (605.1b).</summary>
+        internal bool HasManaAbility => IsAnyForMana(ManaOptions, Activated, Statics);
+
+        internal static bool IsAnyForMana(IEnumerable<ManaOption> options, IEnumerable<ActivatedAbility> activated, IEnumerable<StaticAbility> statics) =>
+            options.Any() || activated.Any(a => a.IsManaAbility) || statics.Any(s => s.Rule?.Type == RuleType.ExtraMana && s.Rule.Times <= 1);
+
         public EntersRule Enters { get; internal set; }
 
         /// <summary>For permanents that may enter as a copy of another one.</summary>

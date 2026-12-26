@@ -191,10 +191,10 @@ namespace Commander.Core.Effects
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = _count.Evaluate(context);
-            foreach (var player in _who.Find(context))
+            foreach (var player in _who.Find(context).Where(p => count > 0 && context.State.CanDraw(p)))
             {
                 var ask = new ChoiceRequest(ChoiceType.X, player.PlayerId, $"{context.Source.Name}: how many cards do you draw?",
-                    Enumerable.Range(0, count + 1).Reverse().Select(n => new ChoiceOption(n.ToString(), value: n)), context.Source.InstanceId);
+                    Enumerable.Range(0, count + 1).Where(n => context.State.CanDraw(player, n)).Reverse().Select(n => new ChoiceOption(n.ToString(), value: n)), context.Source.InstanceId);
                 yield return ask;
                 foreach (var request in Draws.Take(context, player.PlayerId, ask.Value)) yield return request;
             }
@@ -617,6 +617,7 @@ namespace Commander.Core.Effects
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var player = context.Controller;
+            if (!context.State.CanDraw(player, 2)) yield break;
             var may = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: draw two additional cards?", context.Source.InstanceId, "Draw two cards", "No");
             yield return may;
             if (!may.IsYes) yield break;

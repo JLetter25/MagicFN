@@ -3225,6 +3225,8 @@ namespace Commander.Tests
                 "Zombies you control get +1/+1.\n{T}: Target creature card in your graveyard gains embalm until end of turn. The embalm cost is equal to " +
                 "its mana cost. (Exile that card and pay its embalm cost: Create a token that's a copy of it, except it's a white Zombie in addition to " +
                 "its other types and has no mana cost. Embalm only as a sorcery.)"),
+            Card("Cursed Totem", "{2}", "Artifact",
+                "Activated abilities of creatures can't be activated."),
             Card("Cybership", "{6}", "Artifact — Vehicle",
                 "Flying\nWhenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down " +
                 "under your control. They're 2/2 Cyberman artifact creatures.\nCrew 4", "8", "8"),
@@ -4590,6 +4592,9 @@ namespace Commander.Tests
                 "At the beginning of combat on your turn, exile up to one target card from a graveyard.\n{1}{B}: Adapt 2.\nWhenever one or more +1/+1 counters are " +
                 "put on this creature, put a creature card exiled with this creature onto the battlefield under your control with a finality counter on it. It " +
                 "gains haste. Sacrifice it at the beginning of the next end step.", "2", "2"),
+            Card("Empowered Autogenerator", "{4}", "Artifact",
+                "This artifact enters tapped.\n{T}: Put a charge counter on this artifact. Add X mana of any one color, where X is the number of charge " +
+                "counters on this artifact."),
             Card("Empty the Laboratory", "{X}{U}{U}", "Sorcery",
                 "Sacrifice X Zombies, then reveal cards from the top of your library until you reveal a number of Zombie creature cards equal to the number of " +
                 "Zombies sacrificed this way. Put those cards onto the battlefield and the rest on the bottom of your library in a random order."),
@@ -9718,6 +9723,9 @@ namespace Commander.Tests
             Card("Moonlit Meditation", "{2}{U}", "Enchantment — Aura",
                 "Enchant artifact or creature you control\nThe first time you would create one or more tokens each turn, you may instead create that many tokens " +
                 "that are copies of enchanted permanent."),
+            Card("Moonsilver Key", "{2}", "Artifact",
+                "{1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it " +
+                "into your hand, then shuffle."),
             Card("Moonstone Eulogist", "{3}{B}{B}", "Creature — Bat Warlock",
                 "Flying\nWhenever a creature an opponent controls dies, you create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice " +
                 "this token: Draw a card.\")\nWhenever you sacrifice an artifact, put a +1/+1 counter on this creature and you gain 1 life.", "4", "4"),
@@ -17547,7 +17555,7 @@ namespace Commander.Tests
                 "equipped, it gains first strike and vigilance until end of turn instead.\nEquip abilities you activate cost {1} less to activate.", "2", "4"),
             Card("Óin the Brave", "{1}{R}", "Legendary Creature — Dwarf Warrior",
                 "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you " +
-                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3")
+                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3"),
         }.ToDictionary(c => c.Name);
 
         public static IEnumerable<string> Names => ByName.Keys;

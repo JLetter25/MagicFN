@@ -85,7 +85,7 @@ namespace Commander.Core.Cards
                 return when;
             }
             if (!text.Equals("you activate an exhaust ability", StringComparison.OrdinalIgnoreCase)) return null;
-            return new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, _) => e.Item?.Ability is ActivatedAbility used && used.IsExhaust };
+            return new TriggerCondition(TriggerType.ActivatesExhaustAbility) { Player = Side.You };
         }
 
         /// <summary>"It's their turn", about the player who did something.</summary>
@@ -116,7 +116,7 @@ namespace Commander.Core.Cards
             if (!TryLine(line.Substring(word.Length))) return false;
             if (_behavior.Activated.Count != abilities + 1 || _behavior.ManaOptions.Count != mana)
             {
-                // Mana abilities have no such limit here, so the whole line has to stay unread.
+                // The automatic payment knows no such limit. ExhaustsForMana reads the mana abilities.
                 _behavior.Activated.RemoveRange(abilities, _behavior.Activated.Count - abilities);
                 _behavior.ManaOptions.RemoveRange(mana, _behavior.ManaOptions.Count - mana);
                 return false;

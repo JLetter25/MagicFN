@@ -111,7 +111,7 @@ namespace Commander.Core.Effects
             foreach (var request in c.Game.Pay(player.PlayerId, cost, Wording.DescribePayment(cost.Text) + "?", c.Source, payment)) yield return request;
             if (payment.IsSuccess) yield break;
             c.Game.CounterSpell(card.InstanceId);
-            foreach (var land in player.Battlefield.Where(o => o.Effective.HasType("Land") && o.Effective.ManaOptions.Count > 0).ToList()) c.Game.SetTapped(land.InstanceId, true, player.PlayerId);
+            foreach (var land in player.Battlefield.Where(o => o.Effective.HasType("Land") && o.Effective.HasManaAbility).ToList()) c.Game.SetTapped(land.InstanceId, true, player.PlayerId);
             c.Game.EmptyMana(player.PlayerId);
         }
 

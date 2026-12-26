@@ -211,6 +211,21 @@ namespace Commander.Core.Cards
         /// </summary>
         private static bool MovesCardOfLibrary(Cost cost, string text) => cost.MillCount > 0 || cost.PutsSourceOnBottom || DrawsAfterMana.IsMatch(text);
 
+        // What "at the beginning of your next main phase" adds comes later, and that uses the stack.
+        private static readonly Regex AddsManaNow = new Regex(@"^(?!At |When |Whenever )[^.]*?\badds? [^.]*?(?:\bmana\b|\{[WUBRGC]\})", Options);
+        private static readonly Regex UsesLibrary = new Regex(@"\b(?:draws?|mills?|librar(?:y|ies)|surveils?|explores?|connives?|learns?|manifests?|cloaks?|discovers?)\b", Options);
+        private static readonly Regex InQuotes = new Regex("\"[^\"]*\"", Options);
+
+        /// <summary>
+        /// Whether this is a mana ability although it does more than <see cref="TryManaAbility"/> knows: it could add mana as it resolves, is no loyalty
+        /// ability, and moves no card to or from a library (605.1a). That it has no target has to be looked at as well.
+        /// </summary>
+        private static bool IsUnusualManaAbility(Cost cost, string effect)
+        {
+            var text = InQuotes.Replace(effect, "");
+            return !cost.IsLoyalty && !MovesCardOfLibrary(cost, text) && !UsesLibrary.IsMatch(text) && text.Split('.', '\n').Any(s => AddsManaNow.IsMatch(s.TrimStart(' ', '•')));
+        }
+
         private bool TryManaAbility(Cost cost, string costText, string text, Condition condition)
         {
             if (cost.HasX || cost.Loyalty != null || cost.IsWaterbend || cost.Also != null || cost.Reveal != null || cost.UnattachesSource || cost.UsesGiver != null || cost.HasDifferentNames) return false;

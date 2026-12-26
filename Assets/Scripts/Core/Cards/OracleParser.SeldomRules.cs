@@ -350,7 +350,7 @@ namespace Commander.Core.Cards
             new StaticRule(@"spells your opponents cast cost (?<spells>\{\d+\}) more to cast and abilities your opponents activate cost \{(?<n>\d+)\} more to activate unless they're mana abilities", (p, m) => new[]
             {
                 new StaticAbility(m.Value) { CostChange = new CostChange(new CardFilter("spells"), Side.Opponent, null, ManaCost.Parse(m.Groups["spells"].Value)) },
-                Rules(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.Opponent, Amount = -int.Parse(m.Groups["n"].Value) })
+                Rules(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.Opponent, Amount = -int.Parse(m.Groups["n"].Value), OnlyAbilities = a => !a.IsSpecialAction })
             }),
             new StaticRule(@"spells you cast cost \{(?<n>\d+)\} less to cast for each card with the same name as that spell in your graveyard", (p, m) => new[]
             {

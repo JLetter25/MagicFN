@@ -440,7 +440,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> NewHands(EffectContext c, int count, int damage)
         {
             var willing = new List<PlayerState>();
-            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).ToList())
+            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => c.State.CanDraw(p, count)).ToList())
             {
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: discard your hand and draw {count} cards?", c.Source.InstanceId, "Discard and draw", "Keep my hand");
                 yield return ask;

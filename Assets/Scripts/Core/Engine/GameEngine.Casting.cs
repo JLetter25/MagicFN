@@ -332,6 +332,7 @@ namespace Commander.Core.Engine
 
             KeepPriority(player);
             SpendMana(player, payment);
+            if (ability.IsExhaust || ability.IsOnlyOnceEver) card.Exhaust(ability);
             if (ability.IsSpecialAction)
             {
                 var place = card.Zone == ZoneType.Library ? "the top of their library" : "their hand";
@@ -344,6 +345,8 @@ namespace Commander.Core.Engine
                 var (made, like) = (new List<ManaUnit>(), ManaPlanner.CreateMana(card));
                 PayCosts(announcement, direct);
                 if (State.IsMoveOpen) yield return null;
+                if (ability.IsManaAbility) Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
+                if (ability.IsExhaust) Trigger(new TriggerEvent(TriggerType.ActivatesExhaustAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId });
                 _making = (made, like, player.PlayerId);
                 try
                 {
@@ -356,7 +359,6 @@ namespace Commander.Core.Engine
                 if (made.Count > 0)
                 {
                     var open = MakeMana(player, player, card, changes.Apply(made), null, ability.Cost.TapsSource ? "taps" : "uses");
-                    Trigger(new TriggerEvent(TriggerType.ActivatesManaAbility) { Card = card, Snapshot = before, PlayerId = player.PlayerId, CameFrom = from, IsFromBattlefield = from == ZoneType.Battlefield });
                     if (ability.Cost.TapsSource) Trigger(new TriggerEvent(TriggerType.TapsForMana) { Card = card, PlayerId = player.PlayerId });
                     Trigger(new TriggerEvent(TriggerType.ManaAbilityResolves) { Card = card, PlayerId = player.PlayerId, Amount = made.Count });
                     foreach (var request in AddMana(player, open, changes)) yield return request;
@@ -373,12 +375,12 @@ namespace Commander.Core.Engine
             item.ManaSpent = payment.Select(u => u.Type).ToList();
             if (ability.IsLoyalty || card.Effective.IsOnceEachTurn(ability)) ActionRules.UseUp(card, ability);
             var isPermanent = card.Zone == ZoneType.Battlefield;
-            if (ability.IsExhaust || ability.IsOnlyOnceEver) card.Exhaust(ability);
             PayCosts(announcement, item);
             if (State.IsMoveOpen) yield return null;
             _crafterId = null;
             Raise(new AbilityActivated(item), $"{player.Name} uses {item.Describe()}{DescribeTargets(item)}");
             Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item, IsFromBattlefield = isPermanent });
+            if (ability.IsExhaust) Trigger(new TriggerEvent(TriggerType.ActivatesExhaustAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item });
             if (ability.IsCycling) player.Cycled.Add(card.Name);
             if (ability.IsCycling) Trigger(new TriggerEvent(TriggerType.Cycles) { Card = card, PlayerId = player.PlayerId, Amount = item.X, Item = item });
             TriggerManaSpent(player, card, item, payment);

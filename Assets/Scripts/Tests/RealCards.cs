@@ -1573,6 +1573,10 @@ namespace Commander.Tests
             Card("Basilisk Collar", "{1}", "Artifact — Equipment",
                 "Equipped creature has deathtouch and lifelink. (Any amount of damage it deals to a creature is enough to destroy it. Damage dealt by this " +
                 "creature also causes you to gain that much life.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)"),
+            Card("Basking Broodscale", "{1}{G}", "Creature — Eldrazi Lizard",
+                "Devoid (This card has no color.)\n{1}{G}: Adapt 1. (If this creature has no +1/+1 counters on it, put a +1/+1 counter on it.)\nWhenever " +
+                "one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this " +
+                "token: Add {C}.\"", "2", "2"),
             Card("Basri Ket", "{1}{W}{W}", "Legendary Planeswalker — Basri",
                 "+1: Put a +1/+1 counter on up to one target creature. It gains indestructible until end of turn.\n−2: Whenever one or more nontoken creatures " +
                 "attack this turn, create that many 1/1 white Soldier creature tokens that are tapped and attacking.\n−6: You get an emblem with \"At the " +
@@ -5068,6 +5072,10 @@ namespace Commander.Tests
             Card("Dreadhorde Arcanist", "{1}{R}", "Creature — Zombie Wizard",
                 "Trample\nWhenever this creature attacks, you may cast target instant or sorcery card with mana value less than or equal to this " +
                 "creature's power from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.", "1", "3"),
+            Card("Dreadhorde Invasion", "{1}{B}", "Enchantment",
+                "At the beginning of your upkeep, you lose 1 life and amass Zombies 1. (Put a +1/+1 counter on an Army you control. It's also a Zombie. If " +
+                "you don't control an Army, create a 0/0 black Zombie Army creature token first.)\nWhenever a Zombie token you control with power 6 or " +
+                "greater attacks, it gains lifelink until end of turn."),
             Card("Dreadhound", "{4}{B}{B}", "Creature — Demon Dog",
                 "When this creature enters, mill three cards. (Put the top three cards of your library into your graveyard.)\nWhenever a creature dies or a " +
                 "creature card is put into a graveyard from a library, each opponent loses 1 life.", "6", "6"),
@@ -6037,6 +6045,9 @@ namespace Commander.Tests
             Card("Eye of Ugin", "", "Legendary Land",
                 "Colorless Eldrazi spells you cast cost {2} less to cast.\n{7}, {T}: Search your library for a colorless creature card, reveal it, put it into " +
                 "your hand, then shuffle."),
+            Card("Eyetwitch", "{B}", "Creature — Eye Bat",
+                "Flying\nWhen this creature dies, learn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard " +
+                "a card to draw a card.)", "1", "1"),
             Card("Ezio Auditore da Firenze", "{1}{B}", "Legendary Creature — Human Assassin",
                 "Menace\nAssassin spells you cast have freerunning {B}{B}. (You may cast a spell for its freerunning cost if you dealt combat damage to a " +
                 "player this turn with an Assassin or commander.)\nWhenever Ezio deals combat damage to a player, you may pay {W}{U}{B}{R}{G} if that " +
@@ -6660,6 +6671,9 @@ namespace Commander.Tests
                 "Whenever you cast an artifact spell, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a " +
                 "card.\")\nActivated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one " +
                 "mana.", "2", "3"),
+            Card("Forensic Researcher", "{2}{U}", "Creature — Merfolk Detective",
+                "{T}: Untap another target permanent you control.\n{T}, Collect evidence 3: Tap target creature you don't control. (To collect evidence 3, " +
+                "exile cards with total mana value 3 or greater from your graveyard.)", "1", "3"),
             Card("Forest", "", "Basic Land — Forest",
                 "({T}: Add {G}.)"),
             Card("Forever Young", "{1}{B}", "Sorcery",
@@ -10296,6 +10310,8 @@ namespace Commander.Tests
                 "Sliver creatures you control have afflict 2. (Whenever a creature with afflict 2 becomes blocked, defending player loses 2 life.)\nWhenever a " +
                 "nontoken Sliver you control dies, amass Slivers 2. (Put two +1/+1 counters on an Army you control. It's also a Sliver. If you don't control an " +
                 "Army, create a 0/0 black Sliver Army creature token first.)", "4", "4"),
+            Card("Lead by Example", "{1}{G}", "Instant",
+                "Support 2. (Put a +1/+1 counter on each of up to two target creatures.)"),
             Card("Leader's Talent", "{1}{W}", "Enchantment — Class",
                 "(Gain the next level as a sorcery to add its ability.)\nWhenever you attack, put a +1/+1 counter on target attacking creature.\n{2}{W}: Level " +
                 "2\nWhenever a creature you control leaves the battlefield, if it had a counter on it, you gain 2 life.\n{3}{W}: Level 3\nWhenever you cast a " +
@@ -14157,6 +14173,10 @@ namespace Commander.Tests
                 "control.", "1", "2"),
             Card("Spy Kit", "{2}", "Artifact — Equipment",
                 "Equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its name.\nEquip {2}"),
+            Card("Spymaster's Vault", "", "Land",
+                "This land enters tapped unless you control a Swamp.\n{T}: Add {B}.\n{B}, {T}: Target creature you control connives X, where X is the " +
+                "number of creatures that died this turn. (Draw X cards, then discard X cards. Put a +1/+1 counter on that creature for each nonland card " +
+                "discarded this way.)"),
             Card("Squad Commander", "{3}{W}", "Creature — Kor Warrior",
                 "When this creature enters, create a 1/1 white Kor Warrior creature token for each creature in your party. (Your party consists of up to one " +
                 "each of Cleric, Rogue, Warrior, and Wizard.)\nAt the beginning of combat on your turn, if you have a full party, creatures you control get " +
@@ -14768,6 +14788,9 @@ namespace Commander.Tests
             Card("Tippy-Toe, Terrific Partner", "{3}{G}", "Legendary Creature — Squirrel Hero",
                 "If you would create one or more tokens, instead create those tokens plus an additional Food token. (It's an artifact with \"{2}, {T}, " +
                 "Sacrifice this token: You gain 3 life.\")\nAt the beginning of your end step, if you gained life this turn, draw a card.", "2", "4"),
+            Card("Tireless Tracker", "{2}{G}", "Creature — Human Scout",
+                "Landfall — Whenever a land you control enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw " +
+                "a card.\")\nWhenever you sacrifice a Clue, put a +1/+1 counter on this creature.", "3", "2"),
             Card("Titans' Vanguard", "{3}{R}{G}", "Creature — Eldrazi",
                 "Devoid (This card has no color.)\nWhen you cast this spell and whenever this creature attacks, put a +1/+1 counter on each colorless creature " +
                 "you control.\nTrample", "5", "5"),
@@ -14899,6 +14922,8 @@ namespace Commander.Tests
                 "your end step, each player gains control of all creatures they own.", "1", "4"),
             Card("Trudge Garden", "{2}{G}", "Enchantment",
                 "Whenever you gain life, you may pay {2}. If you do, create a 4/4 green Fungus Beast creature token with trample."),
+            Card("Trumpeting Carnosaur", "{4}{R}{R}", "Creature — Dinosaur",
+                "Trample\nWhen this creature enters, discover 5.\n{2}{R}, Discard this card: It deals 3 damage to target creature or planeswalker.", "7", "6"),
             Card("Trystan's Command", "{4}{B}{G}", "Kindred Sorcery — Elf",
                 "Choose two —\n• Create a token that's a copy of target Elf you control.\n• Return one or two target permanent cards from your graveyard to " +
                 "your hand.\n• Destroy target creature or enchantment.\n• Creatures target player controls get +3/+3 until end of turn. Untap them."),
@@ -14949,6 +14974,8 @@ namespace Commander.Tests
                 "long as at least one has \"bands with other legendary creatures.\" Bands are blocked as a group. If at least two legendary creatures you " +
                 "control, one of which has \"bands with other legendary creatures,\" are blocking or being blocked by the same creature, you divide that " +
                 "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
+            Card("Universal Automaton", "{1}", "Artifact Creature — Shapeshifter",
+                "Changeling (This card is every creature type.)", "1", "1"),
             Card("Urza's Avenger", "{6}", "Artifact Creature — Shapeshifter",
                 "{0}: This creature gets -1/-1 and gains your choice of banding, flying, first strike, or trample until end of turn. (Any creatures with " +
                 "banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are " +
@@ -15395,6 +15422,9 @@ namespace Commander.Tests
                 "green Wolf creature token. Activate only during your turn."),
             Card("Wolverine Pack", "{2}{G}{G}", "Creature — Wolverine",
                 "Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)", "2", "4"),
+            Card("Wolverine, Fierce Fighter", "{2}{R}{G}", "Legendary Creature — Mutant Berserker Hero",
+                "Haste\nWhen Wolverine enters, he fights up to one other target creature.\nIf damage would be dealt to Wolverine, instead that damage is " +
+                "dealt, but all other damage already dealt to him is healed.", "3", "5"),
             Card("Wonder Man, Hollywood Hero", "{3}{R}{R}", "Legendary Creature — Human Performer Hero",
                 "Flying\nEach power-up ability of permanents you control can be activated an additional time.\nPower-up — {5}{R}{R}: Put two +1/+1 " +
                 "counters on Wonder Man. (Activate each power-up ability only . . . once? Reduce the cost by his mana cost if he entered this turn.)", "4", "4"),

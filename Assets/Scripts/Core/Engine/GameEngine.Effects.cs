@@ -200,7 +200,7 @@ namespace Commander.Core.Engine
 
         private bool CannotGetCounters(CardInstance card, string type) => CannotGetCounters(State, card, type);
 
-        private static bool CannotGetCounters(GameState state, CardInstance card, string type) => state.FindRules(RuleType.CannotGetCounters).Any(r =>
+        internal static bool CannotGetCounters(GameState state, CardInstance card, string type) => state.FindRules(RuleType.CannotGetCounters).Any(r =>
             r.Ability.Rule.Cards != null && r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.CounterType == null || r.Ability.Rule.CounterType == type));
 
         private bool CannotLoseCounters(CardInstance card, string type) => State.FindRules(RuleType.KeepsCounters).Any(r =>

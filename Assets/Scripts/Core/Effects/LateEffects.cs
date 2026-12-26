@@ -295,14 +295,17 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Each opponent blights 1": they put a -1/-1 counter on a creature of their own.</summary>
-        public static bool CanBlight(EffectContext c, PlayerSet who) => who.Find(c).Any(p => p.Battlefield.Any(o => o.IsCreature));
+        /// <summary>Nobody can choose to blight who has no creature that can get the counters (701.68b).</summary>
+        public static bool CanBlight(EffectContext c, PlayerSet who) => who.Find(c).Any(p => FindForBlight(c, p).Any());
+
+        internal static IEnumerable<CardInstance> FindForBlight(EffectContext c, PlayerState player) => player.Battlefield.Where(o => o.IsCreature && c.Game.CanGetCounters(o.InstanceId, CounterType.MinusOneMinusOne));
 
         public static IEnumerable<ChoiceRequest> Blight(EffectContext c, PlayerSet who, int count)
         {
             var hurt = new List<(int CardId, int PlayerId)>();
             foreach (var player in who.Find(c).ToList())
             {
-                var options = player.Battlefield.Where(o => o.IsCreature).ToList();
+                var options = FindForBlight(c, player).ToList();
                 if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: blight {count}. Which creature gets {Wording.Count(count, "-1/-1 counter")}?", options, "{0}");
                 yield return ask;

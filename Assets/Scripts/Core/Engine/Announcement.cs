@@ -562,7 +562,7 @@ namespace Commander.Core.Engine
                 case CostKind.Tap: return Player.Battlefield.Where(c => IsFree(c, true) && !c.IsTapped && !(cost.TapsSource && c == Card) && cost.Tap.Matches(c, Context));
                 case CostKind.ExilePermanent: return Player.Battlefield.Where(c => IsFree(c) && !(cost.ExilesSource && c == Card) && (!IsOnlyPayment || c.CanBeExiled) && cost.PermanentExile.Matches(c, Context));
                 case CostKind.Untap: return Player.Battlefield.Where(c => IsFree(c) && c.IsTapped && cost.Untap.Matches(c, Context));
-                case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature);
+                case CostKind.Blight: return Player.Battlefield.Where(c => c.IsCreature && !GameEngine.CannotGetCounters(State, c, CounterType.MinusOneMinusOne));
                 case CostKind.Reveal: return Player.Hand.Concat(cost.IsBeheld ? Player.Battlefield : Enumerable.Empty<CardInstance>()).Where(c => c != Card && IsFree(c) && cost.Reveal.Matches(c, Context) && (!cost.SharesCreatureType || SharesType(cost, c)));
                 case CostKind.FromExile: return State.LivingPlayers.SelectMany(p => p.Exile).Where(c => IsFree(c) && cost.FromExile.Matches(c, Context));
                 case CostKind.ToLibrary: return Player.Hand.Where(c => c != Card && IsFree(c));

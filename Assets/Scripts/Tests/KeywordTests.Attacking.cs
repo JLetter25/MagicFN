@@ -27,7 +27,7 @@ namespace Commander.Tests
         private static void ResolveOne(TestGame game)
         {
             var count = game.State.Stack.Count;
-            for (var i = 0; i < 8 && game.State.Stack.Count >= count; i++) game.Pass();
+            for (var i = 0; i < 8 && game.State.PendingChoice == null && game.State.Stack.Count >= count; i++) game.Pass();
         }
 
         // ---------------------------------------------------------------- Battle cry (702.91)

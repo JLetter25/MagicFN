@@ -257,6 +257,8 @@ namespace Commander.Core.Cards
                 var symbols = new Amount("the symbols in its mana cost", c => CountSymbols(c.Affected?.Face, color));
                 return new[] { new StaticAbility(m.Value) { AppliesTo = TriggerSubject.Matching, Cards = cards, Change = new Modification { Power = symbols, Toughness = symbols } } };
             }),
+            new StaticRule("If damage would be dealt to ~, instead that damage is dealt, but all other damage already dealt to (?:him|her|it|them|~) is healed",
+                (p, m) => Only(m, new RuleChange(RuleType.HealsFirst) { Cards = p.ParseRuleCards("~") })),
             new StaticRule(@"boast abilities you activate cost \{(?<n>\d+)\} less to activate(?: for each (?<each>[^.]+))?", (p, m) =>
             {
                 var times = m.Groups["each"].Success ? p.ParseCount(m.Groups["each"].Value) : 1;

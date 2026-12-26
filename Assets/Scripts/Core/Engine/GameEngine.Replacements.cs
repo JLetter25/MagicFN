@@ -144,8 +144,10 @@ namespace Commander.Core.Engine
             if (open.Count == 0) return null;
             var player = State.TurnOrderFrom(State.ActivePlayerId).First(p => open.Any(c => c.Card.ControllerId == p.PlayerId));
             var (card, substitutes) = open.First(c => c.Card.ControllerId == player.PlayerId);
-            string Describe(Substitute s) => s == Substitute.Regeneration ? "Regenerate it. It becomes tapped and leaves combat" : s == Substitute.ShieldCounter ? "Remove a shield counter from it" : $"Destroy {s.Umbra.Name} instead";
-            return new HeldQuestion(ChoiceType.InsteadOfDestruction, player, $"{card.Name} would be destroyed. What happens instead?", substitutes.Select((s, i) => new ChoiceOption(Describe(s), s.Umbra?.InstanceId, i)),
+            // An Aura of somebody else can have the same name.
+            string Describe(Substitute s) => s == Substitute.Regeneration ? "Regenerate it. It becomes tapped and leaves combat" : s == Substitute.ShieldCounter ? "Remove a shield counter from it"
+                : $"Destroy {(s.Umbra.ControllerId == player.PlayerId ? s.Umbra.Name : $"{State.GetPlayer(s.Umbra.ControllerId).Name}'s {s.Umbra.Name}")} instead";
+            return new HeldQuestion(ChoiceType.InsteadOfDestruction, player, $"{card.Name} would be destroyed. What happens instead?", substitutes.Select((s, i) => new ChoiceOption(Describe(s), value: i)),
                 answer => chosen[card] = substitutes[answer.Value], card.InstanceId);
         }
 

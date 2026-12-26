@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Rules that were missing or shortened are now as they are in the official rules:**
+  - Exert and enlist are chosen while you declare attackers, and nobody can respond in between (Glorybringer, Combat Celebrant).
+  - You can divide the combat damage of a creature as you like with "Divide It Yourself", also with trample over one blocker.
+  - Copies have everything of what they copy. A token copy of a double-faced card can also transform when it is a copy "except ...", a copy of a flip card can flip,
+    and a copy of a Room starts with both doors locked. A copy is shown with the picture of what it copies.
+  - A split card has both names, all colors and types, and the whole mana cost, except while it is a spell. So Roaring Furnace // Steaming Sauna is also a blue card for Force of Will. Only the
+    half that you cast counts for what casting it costs and whether it is allowed.
+  - Cards without a name, such as face-down creatures and Rooms with two locked doors, have the same name as nothing else, and each half or side of a card can be named.
+
 ## 0.15.0 - 2026-12-26
 
 This version cannot play online with 0.14.0 or older ones, so everybody in a game needs it.

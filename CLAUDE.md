@@ -347,7 +347,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
-- **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
+- **Table:** the stack shows only its top ability,
   a token without a printed one that looks the same has no picture (`TokenPictures`), and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
 - **Rules screen:** a creature that can block several attackers can only be given one there. The card table can do it.
 - **Menus:** saved decks cannot be sorted, and you have no name of your own. Saved decks are the files in the

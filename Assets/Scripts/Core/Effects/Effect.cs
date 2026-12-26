@@ -107,6 +107,30 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"If it's a land card, create a Treasure token. If it's a nonland card, ...": the second part is still about that card, and not about the token.</summary>
+    internal sealed class AboutTheSame : Effect
+    {
+        private readonly Effect _first;
+        private readonly Effect _second;
+
+        public AboutTheSame(Effect first, Effect second)
+        {
+            _first = first;
+            _second = second;
+        }
+
+        internal override bool IsPossible(EffectContext context) => _first.IsPossible(context) || _second.IsPossible(context);
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            var selected = context.Selected.ToList();
+            foreach (var request in _first.Run(context)) yield return request;
+            context.Selected.Clear();
+            context.Selected.AddRange(selected);
+            foreach (var request in _second.Run(context)) yield return request;
+        }
+    }
+
     /// <summary>
     /// "... If you do, ..." and "... When you do, ...": the first part is a cost, so it has to be possible, but what other effects make of
     /// it does not matter (118.12).

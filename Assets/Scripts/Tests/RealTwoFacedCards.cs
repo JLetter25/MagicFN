@@ -745,6 +745,11 @@ namespace Commander.Tests
                     "Trample\nWhenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 " +
                     "damage to up to one target creature that player or that planeswalker's controller controls.\nAt the beginning of each upkeep, if a " +
                     "player cast two or more spells last turn, transform this creature.", "4", "4")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Hydroelectric Specimen", "{2}{U}", "Creature — Weird",
+                    "Flash\nWhen this creature enters, you may change the target of target instant or sorcery spell with a single target to this creature.", "1", "4"),
+                Card("Hydroelectric Laboratory", "", "Land",
+                    "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {U}.")),
             TestCards.TwoFaced("transform",
                 Card("Ill-Tempered Loner", "{2}{R}{R}", "Creature — Human Werewolf",
                     "Whenever this creature is dealt damage, it deals that much damage to any target.\n{1}{R}: This creature gets +2/+0 until end of " +

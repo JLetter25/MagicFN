@@ -217,13 +217,20 @@ namespace Commander.Core.Cards
         /// <summary>What "becomes" something or "gains" something does so only after it has entered (611.2e).</summary>
         private static readonly Regex IsSo = new Regex("^(?:If X is [^,]+, )?(?:(?:It|They) (?:is|are|has|have)|It's|They're|(?:That|This|Those) [a-z]+ (?:is|are|has|have)) (?!goaded)", Options);
 
+        /// <summary>"If it's a land card, create a Treasure token. If it's a nonland card, ...": both ask about the same card, and the token is none.</summary>
+        private static readonly Regex IfItIsCard = new Regex(@"^If it's an? [^,.]*\bcard\b[^,.]*, ", Options);
+
         /// <summary>One sentence after the other. When that does not work, the rest may be a passage of its own.</summary>
         private Effect ParseSteps(IReadOnlyList<string> sentences, int start) => Try(() =>
         {
+            var (it, that) = (_scope.It, _scope.That);
             var step = ParseSentence(sentences[start]);
             if (step == null || start == sentences.Count - 1) return step;
+            var isAboutTheSame = IfItIsCard.IsMatch(sentences[start]) && IfItIsCard.IsMatch(sentences[start + 1]);
+            if (isAboutTheSame) (_scope.It, _scope.That) = (it, that);
             var rest = ParseSteps(sentences, start + 1);
             if (rest == null) return null;
+            if (isAboutTheSame) return new AboutTheSame(step, rest);
             if (!Enters.IsMatch(sentences[start]) || !IsSo.IsMatch(sentences[start + 1])) return new Sequence(step, rest) { IsBySentence = true };
             if (start + 1 == sentences.Count - 1) return EnterAs.Create(step, rest);
             return rest is Sequence both && both.IsBySentence ? new Sequence(EnterAs.Create(step, both.Steps[0]), both.Steps[1]) { IsBySentence = true } : new Sequence(step, rest);

@@ -67,6 +67,25 @@ namespace Commander.Table3D
         public float LabelHeight { get; }
     }
 
+    /// <summary>Where the play mat of a player lies.</summary>
+    public readonly struct MatPlacement
+    {
+        public MatPlacement(int playerId, float left, float right, float bottom, float top)
+        {
+            PlayerId = playerId;
+            Left = left;
+            Right = right;
+            Bottom = bottom;
+            Top = top;
+        }
+
+        public int PlayerId { get; }
+        public float Left { get; }
+        public float Right { get; }
+        public float Bottom { get; }
+        public float Top { get; }
+    }
+
     /// <summary>What a marked place on the play mat is for.</summary>
     public enum MatArea { Seat, Creatures, Lands, Support, CommandZone, Library, Graveyard, Exile, Hand }
 
@@ -208,6 +227,7 @@ namespace Commander.Table3D
         private readonly List<CardPlacement> _cards = new List<CardPlacement>();
         private readonly List<SeatPlacement> _seats = new List<SeatPlacement>();
         private readonly List<AreaPlacement> _areas = new List<AreaPlacement>();
+        private readonly List<MatPlacement> _mats = new List<MatPlacement>();
         private readonly int _nearSeat;
 
         /// <param name="view">What to show.</param>
@@ -269,9 +289,16 @@ namespace Commander.Table3D
         /// <summary>The marked places. Each seat comes before the places in it.</summary>
         public IReadOnlyList<AreaPlacement> Areas => _areas;
 
+        /// <summary>The play mats. They do not overlap, and everything of a player lies on theirs. In the close view the others have none.</summary>
+        public IReadOnlyList<MatPlacement> Mats => _mats;
+
+        private void AddMat(SeatView seat, float left, float right, float bottom, Row creatures) =>
+            _mats.Add(new MatPlacement(seat.PlayerId, left - Gap, right + Gap, bottom, creatures.Z + CardDepth * creatures.Scale / 2 + Gap));
+
         private void AddYourSeat(SeatView seat, float left, float right, Row creatures, float creaturesRight)
         {
             _seats.Add(new SeatPlacement(seat.PlayerId, left, right, left + LabelWidth, Lands.Z, CardDepth * Lands.Scale));
+            AddMat(seat, left, right, -TableDepth / 2, creatures);
             AddCreatures(seat, left, right, creaturesRight, creatures);
             AddLands(seat, left + LabelWidth + Gap, right, Lands, SmallestLand, 0);
         }
@@ -280,6 +307,7 @@ namespace Commander.Table3D
         private void AddCloseSeat(SeatView seat, bool isYours, float left, float right, float labelRight)
         {
             _seats.Add(new SeatPlacement(seat.PlayerId, left, right, labelRight, CloseStack.Z, CloseLabelHeight));
+            AddMat(seat, left, right, seat.PlayerId == _nearSeat ? -TableDepth / 2 : CloseLands.Z - CardDepth * CloseLands.Scale / 2 - Gap, CloseCreatures);
             AddCreatures(seat, left, right, right, CloseCreatures);
             AddLands(seat, isYours ? left : AddCommandZone(seat, left, CloseLands), right, CloseLands, SmallestCloseLand, LeastOfYours);
         }
@@ -328,7 +356,9 @@ namespace Commander.Table3D
         {
             _seats.Add(new SeatPlacement(seat.PlayerId, left, right, right, OpponentLabel, OpponentLabelHeight));
             var (creatures, lands) = (rows.OpponentCreatures, rows.OpponentLands);
-            _areas.Add(new AreaPlacement(MatArea.Seat, seat.PlayerId, left - Gap, right + Gap, creatures.Z - CardDepth * creatures.Scale / 2 - Gap, TableDepth / 2, false));
+            var bottom = creatures.Z - CardDepth * creatures.Scale / 2 - Gap;
+            _areas.Add(new AreaPlacement(MatArea.Seat, seat.PlayerId, left - Gap, right + Gap, bottom, TableDepth / 2, false));
+            _mats.Add(new MatPlacement(seat.PlayerId, left - Gap, right + Gap, bottom, TableDepth / 2));
             AddCreatureRows(seat.FrontRow, left, AddOpponentSupport(seat, left, right, creatures), creatures, SmallestOpponentCreature, 1);
             var landsLeft = AddCommandZone(seat, left, lands);
             // Their deck is only a number, unless you may look at its top card and perhaps play it.

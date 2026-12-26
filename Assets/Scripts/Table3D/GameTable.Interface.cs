@@ -25,6 +25,7 @@ namespace Commander.Table3D
         private const float StatsWidth = 0.2f;
 
         /// <summary>Opponents' cards are too small for these. Pointing at the card still shows them.</summary>
+        private const string FaceDownNote = "face down for others";
         private static readonly string[] MinorNotes = { "summoning sick", "token" };
 
         /// <summary>How the note of an attacking creature begins. On small cards an arrow takes its place.</summary>
@@ -341,7 +342,9 @@ namespace Commander.Table3D
             var card = label.Card;
             var pick = _game.DescribePick(card);
             var isOnBattlefield = card.Zone == ZoneType.Battlefield;
-            label.Name.text = _images.Get(card) == null ? card.Name : ""; // The image has the name on it.
+            // The image has the name on it, and on the back only you may read what is under it.
+            label.Name.text = card.IsTurned ? card.NameUnderBack : _images.Get(card) == null ? card.Name : "";
+            label.Root.EnableInClassList("table-card--back", card.IsTurned);
             var isAcross = _view.Mode != TableCameraMode.Free && card.SeatId != _shownView.NearSeat && card.SeatId != _view.Seat && card.Zone != ZoneType.Stack;
             var place = _layout.Cards.FirstOrDefault(c => c.Card == card);
             // A card on its way has no place yet.
@@ -354,10 +357,11 @@ namespace Commander.Table3D
             var isShort = isAttacking && (isSmall || (isPlaced && place.VisibleWidth * _pixelsPerUnit < AttackNoteWidth));
             // Only its left edge can be seen, and what it is on lies right next to it.
             if (card.IsTucked) notes = pick ?? "";
+            if (card.IsTurned && notes == FaceDownNote) notes = ""; // Its back says that already.
             ShowTag(label.Notes, isShort ? "\u00BB " + (pick ?? card.Notes[0]).Substring(AttackNote.Length) : notes);
             label.Notes.EnableInClassList("table-card-notes--attack", isAttacking);
             // Before it is on the battlefield, the numbers on the image are right.
-            ShowTag(label.Stats, isOnBattlefield || _images.Get(card) == null ? card.Stats : "");
+            ShowTag(label.Stats, isOnBattlefield || card.IsTurned || _images.Get(card) == null ? card.Stats : "");
             ShowStatsTrend(label);
             ShowTag(label.Count, card.Count > 1 && !isFlying ? isOnBattlefield ? "x" + card.Count : GetPileName(card) + card.Count : "");
             var isCombatTarget = _game.FindCombatTarget(card)?.CardId != null;
@@ -401,7 +405,7 @@ namespace Commander.Table3D
                 var bounds = isRaised ? GetFullBounds(place.Card.IsTapped, moving.Shown) : GetBounds(place, now);
                 var (width, height) = (bounds.width, bounds.height);
                 if (float.IsNaN(height)) continue;
-                PlaceFace(_cardLabels[i], bounds, isRaised, isRaised ? moving.Shown : now, isRaised ? _images.Get(place.Card) : null, GetFullBounds(place.Card.IsTapped, now).width);
+                PlaceFace(_cardLabels[i], bounds, isRaised, isRaised ? moving.Shown : now, isRaised ? place.Card.ShowsBack ? FindBack(place.Card.OwnerId) : _images.Get(place.Card) : null, GetFullBounds(place.Card.IsTapped, now).width);
                 // The lower edge of a tapped card is on the left.
                 var isTapped = place.Card.IsTapped;
                 _cardLabels[i].Text.style.left = isTapped ? height * TableLayout.CardDepth / TableLayout.CardWidth * CreditLines : 0;
@@ -766,12 +770,12 @@ namespace Commander.Table3D
             _mainButton = side.Add(new Button(PressMainButton) { name = "main-button" }, "primary-button");
             _mainButton.AddToClassList("main-button");
 
-            _match = new MatchMenu(_services, _setup, _local, KeepLobbySettings, _online, _art, StartGame, () => CanContinue, ShowTable, OpenSettings, OpenMainMenu);
+            _match = new MatchMenu(_services, _setup, _local, KeepLobbySettings, _online, _art, StartGame, () => CanContinue, ShowTable, OpenSettings, OpenStyles, OpenMainMenu);
             root.Add(_match);
             _menu = new MainMenu(_match, _online, _art, () => CanContinue, new MainMenu.Actions
             {
                 Continue = ShowTable, Play = () => OpenMatch(), Online = () => _onlinePanel.Open(), Decks = () => OpenMatch(isForDecks: true),
-                Settings = OpenSettings, Help = () => _help.Open(), LookForUpdate = _updater == null ? (Action)null : AskForUpdate
+                Settings = OpenSettings, Styles = OpenStyles, Help = () => _help.Open(), LookForUpdate = _updater == null ? (Action)null : AskForUpdate
             }, CreateUpdateBar());
             root.Add(_menu);
             AddEndPanel(root);

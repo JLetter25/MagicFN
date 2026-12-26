@@ -61,7 +61,7 @@ namespace Commander.Table3D
         /// <summary>Goes on top of everything else, so it is added last.</summary>
         private void AddSettingsPanel(VisualElement root)
         {
-            _settings = new SettingsPanel(_setup, _local, ApplyLocalSettings, ApplyDisplay, _audio.Play, () =>
+            _settings = new SettingsPanel(_setup, _local, _ownPictures, _stylePictures, FindFitting, ApplyLocalSettings, ApplyDisplay, _audio.Play, () =>
             {
                 SaveSettings();
                 _match.ShowSetup(); // Another limit or list of banned cards can decide whether a game may start.
@@ -93,6 +93,7 @@ namespace Commander.Table3D
             if (_pace != null) (_pace.Response, _pace.StopsEverywhere) = (_setup.Match.ResponseSeconds, _local.StopsEverywhere);
             _online?.SetStopsEverywhere(_local.StopsEverywhere);
             ShowEveryStep();
+            ApplyStyle();
         }
 
         /// <summary>The monitor that was chosen, if the game is on another one now. Null when it is there already or not connected.</summary>

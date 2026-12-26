@@ -15,6 +15,9 @@ namespace Commander.Table3D
         /// <summary>For the shapes that are added next. Less than 0 is under the others.</summary>
         public float Height { get; set; }
 
+        /// <summary>Which part of its picture the next shapes show. All of it, if nothing else is said.</summary>
+        public Rect ImagePart { get; set; } = new Rect(0, 0, 1, 1);
+
         private readonly List<Vector3> _points = new List<Vector3>();
         private readonly List<Vector2> _imagePoints = new List<Vector2>();
         private readonly List<Color> _colors = new List<Color>();
@@ -133,7 +136,7 @@ namespace Commander.Table3D
         private int AddPoint(Vector2 place, Rect imageArea, Color color)
         {
             _points.Add(new Vector3(place.x, Height, place.y));
-            _imagePoints.Add(Rect.PointToNormalized(imageArea, place));
+            _imagePoints.Add(ImagePart.min + Vector2.Scale(ImagePart.size, Rect.PointToNormalized(imageArea, place)));
             // Unlike the colors of a material, those of a mesh are not converted by Unity.
             _colors.Add(QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color);
             return _points.Count - 1;

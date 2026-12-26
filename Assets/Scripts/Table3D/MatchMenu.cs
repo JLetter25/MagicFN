@@ -92,9 +92,10 @@ namespace Commander.Table3D
         /// <param name="canContinue">Tells whether a game is waiting at the table.</param>
         /// <param name="onContinue">Goes back to that game.</param>
         /// <param name="onSettings">Opens the settings.</param>
+        /// <param name="onStyles">Opens the choice of a mat and a card back.</param>
         /// <param name="onBack">Goes back to the main menu.</param>
         public MatchMenu(DeckServices services, GameSetup setup, LocalSettings local, Action onSettingsChange, OnlinePlay online, CardArt art, Action<IReadOnlyDictionary<string, CardDefinition>, string> onStart,
-            Func<bool> canContinue, Action onContinue, Action onSettings, Action onBack)
+            Func<bool> canContinue, Action onContinue, Action onSettings, Action onStyles, Action onBack)
         {
             _services = services;
             _setup = setup;
@@ -111,6 +112,7 @@ namespace Commander.Table3D
             var top = this.Add(new VisualElement(), "menu-top");
             top.Add(new Button(onBack) { text = "Main Menu", name = "open-main-menu" }, "plain-button");
             _title = top.Add(new Label { name = "menu-title" }, "title");
+            top.Add(new Button(onStyles) { text = "Mats & Backs", name = "match-styles" }, "plain-button");
             top.Add(new Button(onSettings) { text = "Settings", name = "match-settings" }, "plain-button");
             _continueButton = top.Add(new Button(onContinue) { text = "Continue Game", name = "continue-game" }, "primary-button");
 

@@ -29,6 +29,7 @@ namespace Commander.Table3D
             public Action Online;
             public Action Decks;
             public Action Settings;
+            public Action Styles;
             public Action Help;
 
             /// <summary>Null when this app does not update itself.</summary>
@@ -90,6 +91,7 @@ namespace Commander.Table3D
             _playOnline = AddEntry(left, "play-online", "Play Online", "Host a game, or join a friend with a code", actions.Online);
             AddEntry(left, "open-decks", "Decks", "Look through your decks, or add one from Archidekt", actions.Decks);
             var small = left.Add(new VisualElement(), "home-small");
+            small.Add(new Button(actions.Styles) { text = "Mats & Backs", name = "open-styles" }, "plain-button");
             small.Add(new Button(actions.Settings) { text = "Settings", name = "open-settings" }, "plain-button");
             small.Add(new Button(actions.Help) { text = "How to Play", name = "how-to-play" }, "plain-button");
             if (!Application.isEditor) small.Add(new Button(Application.Quit) { text = "Quit", name = "quit" }, "plain-button");

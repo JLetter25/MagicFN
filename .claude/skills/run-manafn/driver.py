@@ -156,6 +156,7 @@ def build():
     for file in built:
         shutil.copy(file, MANAGED)
     add_bridge()
+    add_pictures()
     print(f"The code of {REPO} is in the app.")
     warn_about_assets()
 
@@ -169,6 +170,16 @@ def add_bridge():
                                 "methodName": "Begin", "loadTypes": 0, "isUnityClass": False})
         with open(path, "w") as file:
             json.dump(methods, file)
+
+
+def add_pictures():
+    """The pictures that the code loads by name. Bridge.cs finds them here when the app does not have them."""
+    place = f"{APP}/ManaFN_Data/BridgePictures"
+    shutil.rmtree(place, ignore_errors=True)
+    for file in glob.glob(f"{REPO}/Assets/**/Resources/**/*.jpg", recursive=True) + glob.glob(f"{REPO}/Assets/**/Resources/**/*.png", recursive=True):
+        copy = f"{place}/{file.split('/Resources/')[-1]}"
+        os.makedirs(os.path.dirname(copy), exist_ok=True)
+        shutil.copy(file, copy)
 
 
 def warn_about_assets():

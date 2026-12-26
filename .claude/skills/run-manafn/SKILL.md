@@ -15,7 +15,8 @@ All paths are relative to the root of the repository.
 | --- | --- |
 | `Core`: rules, cards, the parser, bots | [Without the app](#without-the-app-cards-and-rules), which takes seconds |
 | `Client`, `Table3D`, `Relay`, `Network`, `Services` | The driver. `build` alone already shows whether it compiles, which `dotnet test` does not for most of these. |
-| `.uss`, scenes, prefabs, pictures, `Packages`, `ProjectSettings` | Only Unity can put them into an app. `build` warns when they differ from the published ones. |
+| Pictures in a `Resources` folder | The driver. `build` copies them, and `Bridge.cs` lets the code find those that the published app does not have. |
+| `.uss`, scenes, prefabs, other pictures, `Packages`, `ProjectSettings` | Only Unity can put them into an app. `build` warns when they differ from the published ones. |
 
 ## Prerequisites
 

@@ -40,6 +40,9 @@ Changes are first listed under Unreleased. To make a version:
   - Pack tactics looks at the power that the attackers had when they attacked.
   - Michiko Konda makes the player sacrifice whose source dealt the damage. Breath of Fury needs a creature that it can move to.
   - Tokens have their right names (Ajani's Pridemate from Ajani Resolute, Marit Lage from Marit Lage's Slumber).
+
+## 0.14.0 - 2026-12-25
+
 - **260 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,774.
   Among them are Najeela, Kefka, Yuffie, Tymna, Alesha, Kalitas, Orvar, Rakdos the Muscle, Trinisphere, Static Orb, Metalworker, Angel of Jubilation, and
   many planeswalkers and Backgrounds. Each one has a test from its official text and rulings.

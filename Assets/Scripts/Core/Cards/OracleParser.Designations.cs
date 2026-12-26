@@ -108,7 +108,7 @@ namespace Commander.Core.Cards
             if (match.Success && (text[0] == '~' || _scope.It == null || _scope.It.Text == CardSet.Source.Text))
             {
                 var what = match.Groups["what"].Value.ToLowerInvariant();
-                var found = new Condition(text, c => what == "monstrous" ? c.Source.IsMonstrous : what == "saddled" ? c.Source.IsSaddled : c.Source.PreparedCopyId != null);
+                var found = new Condition(text, c => what == "monstrous" ? c.IsSourceMonstrous : what == "saddled" ? c.IsSourceSaddled : c.Source.PreparedCopyId != null);
                 return match.Groups["not"].Success ? found.Not : found;
             }
             switch (text.ToLowerInvariant())

@@ -34,6 +34,9 @@ namespace Commander.Core.Engine
         /// <summary>Called for every card that an effect puts onto the battlefield, before anything looks at it there. Null most of the time.</summary>
         Action<CardInstance> AsItEnters { get; set; }
 
+        /// <summary>While something enters that "has no abilities": they do not change how it enters (614.12). False most of the time.</summary>
+        bool IsEnteringWithoutAbilities { get; set; }
+
         GameState State { get; }
 
         void DealDamage(int sourceCardId, GameTarget target, int amount);
@@ -238,7 +241,7 @@ namespace Commander.Core.Engine
         void CounterInto(int cardId, ZoneType zone);
 
         /// <summary>For "whenever an opponent searches their library".</summary>
-        void ReportSearch(int playerId);
+        void ReportSearch(int playerId, int? libraryOwnerId = null);
 
         /// <summary>For things that only abilities take notice of, such as scrying.</summary>
         void Report(TriggerEvent happened);

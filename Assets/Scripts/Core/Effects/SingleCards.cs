@@ -50,7 +50,7 @@ namespace Commander.Core.Effects
                 found.Add(c.State.GetCard(ask.CardId.Value));
             }
             Searching.GiveAway(c, who, library, found);
-            c.Game.ReportSearch(who.PlayerId);
+            c.Game.ReportSearch(who.PlayerId, library.PlayerId);
         }
 
         internal static List<CardInstance> ExileUntil(EffectContext c, PlayerState player, Func<CardInstance, bool> isIt)

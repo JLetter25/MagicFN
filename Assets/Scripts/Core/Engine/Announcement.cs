@@ -165,7 +165,7 @@ namespace Commander.Core.Engine
         /// <summary>Whether there is enough mana for all of these targets.</summary>
         internal bool CanPayStrive(IReadOnlyList<GameTarget> targets)
         {
-            if (!CostsByNumber) return true;
+            if (!CostsByNumber && _targetReductions.Count == 0) return true;
             var before = Targets;
             Targets = targets.ToList();
             var canPay = GetPhyrexianChoices(X).Any();

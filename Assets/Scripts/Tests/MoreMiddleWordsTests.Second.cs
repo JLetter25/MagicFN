@@ -584,6 +584,29 @@ namespace Commander.Tests
         }
 
         [Test]
+        public void RakdosTheMuscleInTheTurnOfAnother()
+        {
+            var game = Start();
+            var rakdos = game.Put(0, Real("Rakdos, the Muscle"));
+            game.Put(0, Creature("Offering", "{G}", 1, 1));
+            game.AdvanceTo(TurnStep.PrecombatMain, 3);
+            var elf = game.PutOnTop(1, Creature("Their Elf", "{G}", 1, 1));
+            while (game.State.PriorityPlayerId != 0) game.Pass();
+            game.Use(0, rakdos, "Sacrifice another creature");
+            game.Choose(0);
+            while (game.State.PendingChoice == null) game.Pass();
+            game.Choose(game.Options.FindIndex(o => o.Contains(game.Player(1).Name)));
+            Finish(game);
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.GiveMana(0, "G");
+            Assert.That(CanPlay(game, 0, elf), Is.True, "until your next end step");
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.GiveMana(0, "G");
+            Assert.That(CanPlay(game, 0, elf), Is.False);
+        }
+
+        [Test]
         public void OliviasGuestLeavesWithTheVampires()
         {
             var game = Start();

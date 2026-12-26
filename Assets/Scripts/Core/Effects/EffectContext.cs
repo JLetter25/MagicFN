@@ -35,6 +35,8 @@ namespace Commander.Core.Effects
             NotedNumber = card.NotedNumber;
             NotedCard = card.NotedCard;
             Attacks = card.AttackTarget;
+            IsSaddled = card.IsSaddled;
+            IsMonstrous = card.IsMonstrous;
             Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
         }
@@ -56,6 +58,8 @@ namespace Commander.Core.Effects
         internal int NotedNumber { get; }
         internal (int CardId, int ZoneChanges)? NotedCard { get; }
         internal bool WasCast { get; }
+        internal bool IsSaddled { get; }
+        internal bool IsMonstrous { get; }
         internal int? EnchantedPlayerId { get; }
         internal ZoneType? CastFrom { get; }
         internal IReadOnlyList<ManaType> ManaSpent { get; }
@@ -306,6 +310,10 @@ namespace Commander.Core.Effects
 
         /// <summary>False when the source has changed zones since the ability was put on the stack.</summary>
         internal bool IsSourceStillThere => Item?.SourceSnapshot == null || Item.SourceSnapshot.ZoneChangeCount == Source.ZoneChangeCount || IsAuraThatFellOff;
+
+        /// <summary>Whether the source is saddled, or was when it left the battlefield.</summary>
+        internal bool IsSourceSaddled => IsSourceStillThere ? Source.IsSaddled : Remember(Source).IsSaddled;
+        internal bool IsSourceMonstrous => IsSourceStillThere ? Source.IsMonstrous : Remember(Source).IsMonstrous;
 
         /// <summary>
         /// "When enchanted creature dies, return this card to its owner's hand": the Aura goes to the graveyard because of that

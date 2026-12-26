@@ -400,7 +400,7 @@ namespace Commander.Core.Engine
             (WhenYouDo Then, int CardId)? whenCopied = null;
             if (hasOwnRules && face.Behavior.EntersAsCopy is CopyRule copy)
             {
-                var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, controllerId)).Where(c => c != card).ToList();
+                var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, controllerId)).Where(c => c != card && entered?.Contains(c) != true).ToList();
                 if (originals.Count > 0)
                 {
                     var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose what it copies.", originals, "Copy {0}", "Copy nothing");
@@ -487,9 +487,9 @@ namespace Commander.Core.Engine
                     notedNumber = ask.Value;
                     if (notedNumber > 0) ((IGameEffects)this).ChangeLife(controllerId, -notedNumber);
                 }
-                else if (player.Battlefield.Any(c => c.IsCreature && c != card))
+                else if (player.Battlefield.Where(c => c.IsCreature && c != card && entered?.Contains(c) != true).ToList() is var others && others.Count > 0)
                 {
-                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose another creature you control.", player.Battlefield.Where(c => c.IsCreature && c != card), "Choose {0}");
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: choose another creature you control.", others, "Choose {0}");
                     yield return ask;
                     notedCard = (ask.CardId.Value, State.GetCard(ask.CardId.Value).ZoneChangeCount);
                 }
@@ -714,6 +714,7 @@ namespace Commander.Core.Engine
         /// <summary>Whether something that is there already takes away the abilities of this card once it is a permanent. It is tried out.</summary>
         private bool LosesAbilitiesOnEntering(CardInstance card, int controllerId, int faceIndex, CardCharacteristics copiedFace)
         {
+            if (((IGameEffects)this).IsEnteringWithoutAbilities && !card.IsToken) return true;
             if (State.FindStatics(s => s.Change != null && (s.Change.RemovesAbilities || s.Change.SetsLandTypes)).Count == 0) return false;
             var before = (card.Zone, card.ControllerId, card.CurrentFaceIndex, card.CopiedFace, card.Timestamp);
             var battlefield = State.GetPlayer(controllerId).MutableZone(ZoneType.Battlefield);

@@ -295,6 +295,7 @@ namespace Commander.Tests
             var arbiter = game.Put(isYours ? 0 : 1, Real("Leonin Arbiter"));
             game.GiveMana(0, "CC");
             if (youPay) game.Use(0, arbiter, "ignore");
+            game.PutOnTop(0, TestGame.Bear);
             var library = game.Player(0).Library.Count;
             game.Resolve(0, Tutor, "B");
             Assert.That(game.State.PendingChoice != null, Is.EqualTo(youPay));

@@ -130,7 +130,11 @@ namespace Commander.Core.Cards
             var (it, that) = (_scope.It, _scope.That);
             var then = condition == null ? null : ParseSentence(m.Groups["then"].Value);
             (_scope.It, _scope.That) = (it, that);
-            var otherwise = then == null ? null : ParseSentence(m.Groups["else"].Value);
+            // "You lose life equal to its mana value if ... Otherwise, each opponent loses that much life": nothing has been lost then.
+            var amount = Regex.Match(m.Groups["then"].Value, @"\blife equal to (?<n>[^.]+)$", Options);
+            var last = m.Groups["else"].Value;
+            if (amount.Success) last = Regex.Replace(last, @"\bthat much life$", amount.Value, Options);
+            var otherwise = then == null ? null : ParseSentence(last);
             if (otherwise == null || _scope.Targets.Count != targets) return null;
             _scope.Mention(null);
             return new Sequence(first, new Conditional(condition, then, otherwise));
@@ -297,7 +301,7 @@ namespace Commander.Core.Cards
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
                 var (after, those) = (_scope.It, _scope.That);
-                if (before != null && Regex.IsMatch(where.Groups["rest"].Value, "^(?:create |(?:look at|reveal|exile) the top X cards of your library$)", Options)) (_scope.It, _scope.That) = (before, that);
+                if (Regex.IsMatch(where.Groups["rest"].Value, "^(?:(?:you )?create |(?:look at|reveal|exile) the top X cards of your library$)", Options)) (_scope.It, _scope.That) = (before, that);
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
                 if (before != null && _scope.It != before && where.Groups["what"].Value.StartsWith("its ", StringComparison.OrdinalIgnoreCase)) return null;
                 if (_scope.TargetsNeedX && !IsKnownBeforeTargets(where.Groups["what"].Value)) return null;
@@ -581,10 +585,10 @@ namespace Commander.Core.Cards
                 var isOther = m.Groups["n"].Value == "another";
                 var filter = p.ParsePermanents((isOther ? "another " : "") + m.Groups["what"].Value);
                 var count = isOther ? 1 : p.ParseNumber(m.Groups["n"].Value);
-                // Nothing keeps track of what was sacrificed, so "that creature" would be understood wrongly.
+                // "That creature" is only clear when one player sacrifices one.
                 p._scope.Mention(null);
                 var isOne = isOther || Regex.IsMatch(m.Groups["n"].Value, "^(?:an?|one)$", Options);
-                if (isOne && p.IsYou && p._scope.Sacrificed == null) p._scope.Sacrificed = p._scope.Mention(CardSet.Sacrificed);
+                if (isOne && !p._who.Text.StartsWith("each ", StringComparison.Ordinal) && p._scope.Sacrificed == null) p._scope.Sacrificed = p._scope.Mention(CardSet.Sacrificed);
                 return filter == null || count == null ? null : new Sacrifice(p._who, count, filter);
             }),
             new Rule("look at the top (?<n>#) cards of your library, then put them back in any order", (p, m) => p.IsYou ? p.With(m, n => new ArrangeTop(n)) : null),
@@ -658,7 +662,10 @@ namespace Commander.Core.Cards
             var zone = to.Contains("hand") ? ZoneType.Hand : to.Contains("battlefield") ? ZoneType.Battlefield : to.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library;
             var destinations = second == null ? Enumerable.Repeat(zone, count).ToArray() : new[] { zone, second.Value };
             _scope.Mention(CardSet.Selected);
-            return new SearchLibrary(filter, destinations) { Who = _who, IsTapped = m.Groups["tapped"].Success };
+            return new SearchLibrary(filter, destinations)
+            {
+                Who = _who, IsTapped = m.Groups["tapped"].Success, IsUpTo = m.Groups["what"].Value.StartsWith("up to", StringComparison.OrdinalIgnoreCase)
+            };
         }
 
         private static readonly Regex TokenText = new Regex($@"^(?<tapped>tapped )?(?<power>\d+|X)/(?<toughness>\d+|X) (?<colors>(?:white|blue|black|red|green|colorless)(?:(?:,| and|, and) (?:white|blue|black|red|green))*) " +
@@ -697,8 +704,7 @@ namespace Commander.Core.Cards
             var title = Regex.Match(text, "^(?<name>[A-Z~][A-Za-z', \\-]*), a (?<rest>legendary [^\"]*?tokens?)(?<more> with .+)?$", RegexOptions.CultureInvariant);
             if (title.Success)
             {
-                var owner = _name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name;
-                return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value.Replace("~", owner)}{title.Groups["more"].Value}");
+                return ParseToken($"a {title.Groups["rest"].Value} named {title.Groups["name"].Value.Replace("~", _nameInTokens)}{title.Groups["more"].Value}");
             }
 
             // "A Food token or a Treasure token" and "a 3/3 token with deathtouch and a 3/3 token with lifelink"
@@ -762,8 +768,7 @@ namespace Commander.Core.Cards
             if (ParseOtherToken(what) is Func<EffectContext, CardDefinition> other) return other;
             var quoted = Regex.Match(what, "^(?<rest>[^\"]+?),? (?:with|and) \"(?<quote>[^\"]+)\"$", RegexOptions.CultureInvariant);
             if (quoted.Success) what = quoted.Groups["rest"].Value;
-            // "Koma's Coil" is not "Koma, Cosmos Serpent's Coil".
-            what = Regex.Replace(what, "(?<= named [^\"]*)~'s", (_name.Contains(",") ? _name.Substring(0, _name.IndexOf(',')) : _name) + "'s");
+            what = Regex.Replace(what, "(?<= named [^\"]*)~'s", _nameInTokens + "'s");
             what = Regex.Replace(what, "(?<= named [^\"]*)~", _name);
             var named = Regex.Match(what, @"^(?<rest>.+?) named (?<name>[A-Z][A-Za-z', \-]*?)(?<with> with .+)?$", RegexOptions.CultureInvariant);
             if (named.Success) what = named.Groups["rest"].Value + named.Groups["with"].Value;
@@ -830,7 +835,13 @@ namespace Commander.Core.Cards
             }),
             new Rule("exile (?<cards>.+) until ~ leaves the battlefield", (p, m) => p._isSpell ? null : p.On(m, c => new ExilePermanent(c) { UntilSourceLeaves = true })),
             new Rule("exile that card from your graveyard", (p, m) => p._scope.That == null ? null : new ExilePermanent(p._scope.That)),
-            new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c => new ExilePermanent(c))),
+            new Rule("exile (?<cards>.+)", (p, m) => p.On(m, c =>
+            {
+                if (!c.Text.StartsWith("all ", StringComparison.Ordinal)) return new ExilePermanent(c);
+                // "Exile all creatures you control. Return those cards ...": what was exiled, and not what is there by then.
+                p._scope.Mention(CardSet.Selected);
+                return new ExilePermanent(c) { SelectsCards = true };
+            })),
             new Rule("return (?<cards>.+) to (?:its owner's hand|their owner's hand|their owners' hands|your hand|its owner's hands)", (p, m) => p.On(m, c => new ReturnToHand(c))),
             new Rule("return (?<cards>.+) to the battlefield(?<tapped> tapped)?(?: under (?:(?<your>your)|its owner's|their owner's|their owners') control)?(?<tapped2> tapped)?", (p, m) => p.OntoBattlefield(m)),
             new Rule("put (?<cards>.+) onto the battlefield(?<tapped> tapped)?(?: under (?<your>your) control)?", (p, m) => p.OntoBattlefield(m)),

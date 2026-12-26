@@ -393,7 +393,7 @@ namespace Commander.Core.Cards
             if (match.Groups["n"].Success) maximum = ParseNumber(match.Groups["n"].Value);
             else if (match.Groups["amount"].Success) maximum = ParseExpression(match.Groups["amount"].Value);
             if (match.Groups["value"].Success && maximum == null) return null;
-            return _scope.FreeCast = new CastNow(cards, filter) { IsAnyNumber = match.Groups["any"].Success, MaximumManaValue = maximum };
+            return _scope.FreeCast = new CastNow(cards, filter) { IsAnyNumber = match.Groups["any"].Success || match.Groups["noun"].Value.EndsWith("spells", StringComparison.OrdinalIgnoreCase), MaximumManaValue = maximum };
         }
 
         // ---------------------------------------------------------------- Spells and abilities on the stack

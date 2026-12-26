@@ -234,7 +234,7 @@ These situations can come up with cards that count as Full, and the engine then 
 | 701.19 | Regenerating | Tested | `RealKeywordTests.RegenerationSavesACreatureOnce` |
 | 701.21 | Sacrificing | Tested | `RulesObjectTests.SacrificingIgnoresIndestructible` |
 | 701.22, 701.25 | Scry and surveil | Partly: see "Known differences" | `StapleCardTests.TemplesEnterTappedAndScry`, `RulesReplacementTests.ScryShowsAllCardsAndTheKeptOnesCanBeOrdered` |
-| 701.23, 701.24 | Searching and shuffling | Tested, for one player | `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing` |
+| 701.23, 701.24 | Searching and shuffling | Tested, for one player | `StapleCardTests.CultivateFindsTwoLandsAndShuffles`, `StapleCardTests.SearchingMayFindNothing`, `RulesGapTests.SearchingForAnyCardHasToFindOne` |
 | 701.27 | Transforming | Tested | `PermanentTests.DoubleFacedCardsTransform`, `RulesInteractionTests.AnAbilityDoesNotTurnItsPermanentBackOver` |
 | 701.34, 701.36 | Proliferate and populate | Tested | `PermanentTests.ProliferateAddsOneCounterOfEachKind`, `CopyTests.PopulateCopiesATokenOfYourChoice` |
 | 701.38 | Voting, also for a player or a creature, and secret votes | Tested | `RareRulesTests.MobVerdictHurtsWhoGetsVotes`, `RareRulesTests.CirdanGivesCardsToWhoGetsVotesAndPermanentsToOthers`, `RareRulesTests.TrespassersGetAStunCounterForEachVote`, `VoteTests.EverybodyVotesInTurnOrderFromTheController`, `VoteTests.ATieGoesToTheSecondChoice`, `VoteTests.TivitVotesTwiceAndEachVoteCounts`, `VoteTests.CouncilsJudgmentExilesEverythingTiedForTheMost` |
@@ -412,10 +412,13 @@ These situations can come up with cards that count as Full, and the engine then 
 
 ## Official rulings
 
-Scryfall has the rulings of each card. Those of the 3,500 most played Commander cards were read and compared with what the engine does. About 690 checks
+Scryfall has the rulings of each card. Those of the 7,000 most played Commander cards were read and compared with what the engine does. About 1,420 checks
 of the ones that looked most likely to go wrong are in `RulingTests`, `WiderRulingTests`, `LaterRulingTests`, `FurtherRulingTests`, `LongTailRulingTests` and
-`DeepRulingTests` for the first 2,000, in `RulingTests2001To2500`, `RulingTests2501To3000` and `RulingTests3001To3500` for the next, and in `LastCardRulingTests` for
-the cards that were finished in version 0.13.0. The rulings of cards after place 3,500 were not read.
+`DeepRulingTests` for the first 2,000, in `RulingTests2001To2500`, `RulingTests2501To3000` and `RulingTests3001To3500` for the next, in `LastCardRulingTests` for
+the cards that were finished in version 0.13.0, and in `RulingTests3501To4500`, `RulingTests4501To5750` and `RulingTests5751To7000` for the rest. The rulings of cards
+after place 7,000 were not read.
+
+`QuietTriggerTests` sets off triggered abilities of cards after place 3,500 that nothing sets off in the usual test games.
 
 ## Keeping this up to date
 

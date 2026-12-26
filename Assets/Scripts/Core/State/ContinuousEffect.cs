@@ -43,6 +43,17 @@ namespace Commander.Core.State
 
         /// <summary>For "for as long as you control this creature". Once this is true the effect ends, and it never comes back.</summary>
         internal Func<bool> IsOver { get; set; }
+
+        /// <summary>
+        /// What some of the permanents could not have when this began, as with Archetype of Courage. The effect was never made for those, so they do not
+        /// get it later either.
+        /// </summary>
+        private HashSet<(int CardId, string Keyword)> _neverGiven;
+
+        internal bool NeverGives(CardInstance card, string keyword) => _neverGiven?.Contains((card.InstanceId, keyword)) == true;
+
+        internal void LeaveOut(CardInstance card, string keyword) => (_neverGiven = _neverGiven ?? new HashSet<(int, string)>()).Add((card.InstanceId, keyword));
+
         internal bool IsEmpty => _affected.Count == 0 && AlsoLater == null;
 
         /// <summary>For effects such as "creatures your opponents control attack this turn if able", which also count for those that come later.</summary>

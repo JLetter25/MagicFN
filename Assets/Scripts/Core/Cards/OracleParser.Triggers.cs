@@ -42,32 +42,36 @@ namespace Commander.Core.Cards
         {
             Condition condition = null;
             _manaSaved = null;
-            var (isAlsoInCommandZone, isInExile) = (false, false);
+            var isAlsoInCommandZone = false;
+            ZoneType? onlyIn = null;
             _scope.EventCard = _scope.That;
+            _scope.EventTypes = conditions.Count == 1 && conditions[0].Cards != null ? conditions[0].Cards.AllOf : Array.Empty<string>();
             var intervening = Intervening.Match(text);
             if (intervening.Success)
             {
                 condition = ParseCondition(intervening.Groups["condition"].Value);
                 if (condition == null) return false;
                 isAlsoInCommandZone = AlsoInCommandZone.IsMatch(intervening.Groups["condition"].Value);
-                isInExile = OnlyInExile.IsMatch(intervening.Groups["condition"].Value);
+                onlyIn = OnlyInExile.IsMatch(intervening.Groups["condition"].Value) ? ZoneType.Exile : OnlyInGraveyard.IsMatch(intervening.Groups["condition"].Value) ? ZoneType.Graveyard : (ZoneType?)null;
                 text = intervening.Groups["rest"].Value;
                 RememberFromCondition(intervening.Groups["condition"].Value);
-                if ((_scope.It == null || isInExile) && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
+                if ((_scope.It == null || onlyIn != null) && Regex.IsMatch(intervening.Groups["condition"].Value, "^~ (?:is|has)\\b")) _scope.It = _scope.This;
             }
             if (_scope.X == null && conditions.All(c => c.Type == TriggerType.CastSpell && (_hasX && c.Subject == TriggerSubject.Source || SpellWithX.IsMatch(line)))) _scope.X = XOfTheSpell;
             var modes = ParseModes(text, out var minimum, out var maximum);
             // Only "when this enters" knows the X that was paid.
             var knowsX = _hasX && conditions.All(c => c.Type == TriggerType.EntersBattlefield && c.Subject == TriggerSubject.Source);
             if (modes == null || (_scope.UsesX && _scope.X == null && !knowsX)) return false;
+            var limit = isOnce && conditions.Count > 1 ? new object() : null;
             foreach (var when in conditions)
             {
                 var ability = WithModes(new TriggeredAbility(line, when, modes.ToArray())
                 {
                     IsOncePerTurn = isOnce,
+                    SharedLimit = limit,
                     Condition = condition,
                     IsAlsoInCommandZone = isAlsoInCommandZone,
-                    Zone = isInExile ? ZoneType.Exile : (FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield
+                    Zone = onlyIn ?? ((FindZoneOfEffect(text) == ZoneType.Graveyard || (_isSeldom && ExilesItself.IsMatch(text))) && when.Subject != TriggerSubject.Source ? ZoneType.Graveyard : ZoneType.Battlefield)
                 }, minimum, maximum);
                 _behavior.Triggers.Add(ability);
                 _scope.KeepsThisAbility?.Abilities.Triggers.Add(ability);

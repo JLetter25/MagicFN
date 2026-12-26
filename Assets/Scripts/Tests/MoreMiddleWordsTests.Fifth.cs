@@ -35,6 +35,7 @@ namespace Commander.Tests
             var nemesis = game.Resolve(0, Real("Sewer Nemesis"), "CCCB");
             game.Say("P1");
             Assert.That(game.State.PendingChoice, Is.Null);
+            Assert.That(nemesis.Zone, Is.EqualTo(ZoneType.Battlefield));
             Assert.That(nemesis.Power, Is.EqualTo(1));
             game.AdvanceTo(TurnStep.PrecombatMain, 1);
             game.Cast(1, Healing, "W");

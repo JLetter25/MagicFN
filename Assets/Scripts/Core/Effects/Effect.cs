@@ -80,6 +80,7 @@ namespace Commander.Core.Effects
                 context.Selected.Clear();
                 context.Selected.AddRange(before);
             };
+            context.Game.IsEnteringWithoutAbilities = _change is ChangeUntilEot change && change.RemovesAbilities(context);
             try
             {
                 foreach (var request in _enter.Run(context)) yield return request;
@@ -87,6 +88,7 @@ namespace Commander.Core.Effects
             finally
             {
                 context.Game.AsItEnters = null;
+                context.Game.IsEnteringWithoutAbilities = false;
             }
             if (hasChanged) yield break;
             foreach (var request in _change.Run(context)) yield return request;
@@ -143,10 +145,23 @@ namespace Commander.Core.Effects
             var question = _question.Replace("~", context.Source.Name);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();
-            foreach (var player in Who.Find(context).ToList())
+            var players = Who.Find(context).ToList();
+            // Everybody decides before anybody does it (101.4).
+            var answers = new Dictionary<int, bool>();
+            foreach (var player in Cost == null && players.Count > 1 ? players : new List<PlayerState>())
+            {
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
+                yield return ask;
+                answers[player.PlayerId] = ask.IsYes;
+            }
+            foreach (var player in players)
             {
                 did[player.PlayerId] = 0;
-                if (Cost != null)
+                if (answers.TryGetValue(player.PlayerId, out var isYes))
+                {
+                    if (!isYes) continue;
+                }
+                else if (Cost != null)
                 {
                     var payment = new Outcome();
                     foreach (var request in context.Game.Pay(player.PlayerId, Cost.For(context), question, context.Source, payment)) yield return request;

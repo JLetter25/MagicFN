@@ -134,9 +134,13 @@ namespace Commander.Core.State
 
         internal List<CommanderMove> CommanderMoves { get; } = new List<CommanderMove>();
         internal List<HeldMove> HeldMoves { get; } = new List<HeldMove>();
+        internal List<OpenOrder> OpenOrders { get; } = new List<OpenOrder>();
 
-        /// <summary>Whether somebody still has to decide where a card goes.</summary>
-        internal bool IsMoveOpen => CommanderMoves.Count > 0 || HeldMoves.Count > 0;
+        /// <summary>Of several legendary permanents with the same name, those that their controllers keep. The others go once all of that is decided.</summary>
+        internal List<CardInstance> KeptLegends { get; } = new List<CardInstance>();
+
+        /// <summary>Whether somebody still has to decide where a card goes, or in which order several cards lie there.</summary>
+        internal bool IsMoveOpen => CommanderMoves.Count > 0 || HeldMoves.Count > 0 || OpenOrders.Count > 0;
 
         /// <summary>
         /// Cards that have just been drawn and have an ability for being revealed: their own, which is miracle, or one of a permanent.
@@ -272,14 +276,25 @@ namespace Commander.Core.State
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
             {
-                _stack, CommanderMoves, HeldMoves, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, CopiesForAWhile,
+                _stack, CommanderMoves, HeldMoves, OpenOrders, KeptLegends, _orderWatchers, Miracles, MutableContinuousEffects, MutableExtraTurns, LinkedExiles, LinkedPhases, BlocksChosenBy, CardsToReturn, PendingTriggers, SpellsCast, CopiesForAWhile,
                 DelayedTriggers, History, PastTurns, Moves, ExtraPhases, RuleEffects, PlayPermissions, StrayTokens
             }) list.Clear();
             CombatDamageThisGame.Clear();
             Touch();
         }
 
-        internal void AddCard(CardInstance card) => _cards.Add(card.InstanceId, card);
+        internal void AddCard(CardInstance card)
+        {
+            _cards.Add(card.InstanceId, card);
+            foreach (var zone in new[] { ZoneType.Graveyard, ZoneType.Library }) if (CardOrders.IsAboutOrder(card.Definition, zone)) _orderWatchers.Add((card, zone));
+        }
+
+        /// <summary>The cards for which it matters in which order others lie in a graveyard, or on the bottom of a library.</summary>
+        private readonly List<(CardInstance Card, ZoneType Zone)> _orderWatchers = new List<(CardInstance, ZoneType)>();
+
+        /// <summary>Whether a player knows of a card that looks at the order in this zone: one of their own, or an open one.</summary>
+        internal bool IsOrderNoticed(int playerId, ZoneType zone) => _orderWatchers.Any(w => w.Zone == zone && !w.Card.HasLeftGame &&
+            (w.Card.OwnerId == playerId || (w.Card.Zone != ZoneType.Hand && w.Card.Zone != ZoneType.Library && !w.Card.IsHidden && !w.Card.IsFaceDown)));
 
         internal void Touch() => Version++;
 
@@ -445,7 +460,9 @@ namespace Commander.Core.State
         }
 
         /// <summary>Players whose top card is not hidden, and who sees it. Null means everybody.</summary>
-        public IEnumerable<(int PlayerId, int? ViewerId)> TopCardViews => FindRules(RuleType.SeesTopOfLibrary)
+        public IEnumerable<(int PlayerId, int? ViewerId)> TopCardViews => FindTopCardViews().Where(v => !OpenOrders.Any(o => o.OwnerId == v.PlayerId && o.Zone == ZoneType.Library && !o.IsBottom));
+
+        private IEnumerable<(int PlayerId, int? ViewerId)> FindTopCardViews() => FindRules(RuleType.SeesTopOfLibrary)
             .SelectMany(r => (r.Ability.Rule.ZoneOf is int owner ? new[] { owner } : LivingPlayers.Where(r.IsAbout).Select(p => p.PlayerId))
                 .Select(id => (id, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId)));
 
@@ -553,6 +570,50 @@ namespace Commander.Core.State
 
         /// <summary>What goes on top of a library, the topmost card last.</summary>
         public List<CardInstance> ToLibrary { get; } = new List<CardInstance>();
+    }
+
+    /// <summary>
+    /// Cards that went to the same place at the same moment. Their owner may arrange them (401.4 and 404.3) before anything else happens.
+    /// Until then they lie there in the order in which they came.
+    /// </summary>
+    internal sealed class OpenOrder
+    {
+        public OpenOrder(int ownerId, ZoneType zone, bool isBottom, string cause)
+        {
+            OwnerId = ownerId;
+            Zone = zone;
+            IsBottom = isBottom;
+            Cause = cause;
+        }
+
+        public int OwnerId { get; }
+
+        /// <summary>The library or the graveyard.</summary>
+        public ZoneType Zone { get; }
+
+        /// <summary>For a library. In a graveyard new cards always lie on top.</summary>
+        public bool IsBottom { get; }
+
+        /// <summary>The name of what moved them, or null for the rules of the game.</summary>
+        public string Cause { get; }
+
+        private readonly List<(CardInstance Card, int ZoneChangeCount)> _cards = new List<(CardInstance, int)>();
+
+        /// <summary>Those whose place the player has chosen so far, from the highest to the lowest.</summary>
+        public List<CardInstance> Chosen { get; } = new List<CardInstance>();
+
+        /// <summary>The player does not care about the others.</summary>
+        public bool IsDone { get; set; }
+
+        public void Add(CardInstance card) => _cards.Add((card, card.ZoneChangeCount));
+
+        /// <summary>The cards without a place of their own yet, in the order in which they lie there now, from the highest to the lowest.</summary>
+        public List<CardInstance> FindLeft(GameState state)
+        {
+            var left = state.GetPlayer(OwnerId).GetZone(Zone).Where(c => _cards.Contains((c, c.ZoneChangeCount)) && !Chosen.Contains(c)).ToList();
+            if (Zone == ZoneType.Graveyard) left.Reverse();
+            return left;
+        }
     }
 
     /// <summary>For a spell: "exile it instead of putting it into its owner's graveyard" and what else is said so.</summary>

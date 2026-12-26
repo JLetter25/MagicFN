@@ -65,7 +65,8 @@ namespace Commander.Core.Engine
         void AddMana(int playerId, ManaType[] mana, bool isKept = false, ManaRestriction restriction = null);
 
         /// <summary>A negative amount removes counters.</summary>
-        void AddCounters(int cardId, string counterType, int amount);
+        /// <param name="byPlayerId">Who puts them there, when that is not the player whose spell or ability resolves.</param>
+        void AddCounters(int cardId, string counterType, int amount, int? byPlayerId = null);
 
         /// <summary>False while something says that it cannot get counters of this kind.</summary>
         bool CanGetCounters(int cardId, string counterType);
@@ -104,8 +105,14 @@ namespace Commander.Core.Engine
         /// </summary>
         void MoveCard(int cardId, ZoneType destination, bool toLibraryBottom = false);
 
-        /// <summary>Moves several cards at the same time, so that their abilities see each other leave.</summary>
-        void MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom = false);
+        /// <summary>
+        /// Moves several cards at the same time, so that their abilities see each other leave. Owners are asked how cards lie that go to the same
+        /// place of a library together, unless the order is settled already (<paramref name="isInOrder"/>), such as at random.
+        /// </summary>
+        void MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom = false, bool isInOrder = false);
+
+        /// <summary>The same for cards of which some go on top of their owners' libraries, and others on the bottom.</summary>
+        void PutIntoLibraries(IReadOnlyList<int> onTop, IReadOnlyList<int> onBottom);
 
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
@@ -122,6 +129,9 @@ namespace Commander.Core.Engine
         /// <summary>Manifests or cloaks a card: it enters face down, whatever kind of card it is.</summary>
         IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked, bool isTapped = false);
 
+        /// <summary>The same for several cards that enter at the same moment.</summary>
+        IEnumerable<ChoiceRequest> PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked);
+
         /// <summary>Puts a card onto the battlefield face down as a Forest land without other types or abilities.</summary>
         IEnumerable<ChoiceRequest> PutFaceDownAsForest(int cardId, int controllerId);
 
@@ -135,6 +145,11 @@ namespace Commander.Core.Engine
         void CounterStackItem(int stackItemId);
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
 
+        /// <summary>Creates tokens of several kinds or for several players. All of them enter at the same moment.</summary>
+        /// <param name="tokens">Who creates how many of which.</param>
+        /// <param name="counters">How many +1/+1 counters each of them enters with.</param>
+        IReadOnlyList<int> CreateTokens(IReadOnlyList<(int PlayerId, CardDefinition Token, int Count, bool IsTapped)> tokens, int counters = 0);
+
         /// <summary>Creates tokens that are copies of permanents. They enter together, but may have to ask something.</summary>
         /// <param name="playerId">Who gets them.</param>
         /// <param name="originals">What to copy.</param>
@@ -143,6 +158,9 @@ namespace Commander.Core.Engine
         /// <param name="changes">What is different about the copies, or null.</param>
         /// <param name="created">Gets the new tokens.</param>
         IEnumerable<ChoiceRequest> CreateTokenCopies(int playerId, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created);
+
+        /// <summary>The same for several players. The tokens of all of them enter at the same moment.</summary>
+        IEnumerable<ChoiceRequest> CreateTokenCopies(IReadOnlyList<PlayerState> players, IReadOnlyList<CardSnapshot> originals, int count, bool isTapped, CopyChanges changes, List<int> created);
 
         /// <summary>Remembers which cards an ability of a permanent has exiled, and whether they come back when it leaves.</summary>
         /// <param name="isOver">For "until an opponent becomes the monarch": looked at again and again, and the cards return as soon as it is true.</param>
@@ -197,6 +215,9 @@ namespace Commander.Core.Engine
 
         /// <summary>The permanent stays tapped in its controller's next untap step.</summary>
         void SkipNextUntap(int cardId);
+
+        /// <summary>The permanent does not untap in the next untap step of the player who exerts it (701.43).</summary>
+        void Exert(int cardId, int playerId);
 
         /// <summary>For "creatures target player controls don't untap during that player's next untap step", whichever they are by then.</summary>
         void SkipNextUntap(int playerId, Func<CardInstance, bool> which);
@@ -328,17 +349,17 @@ namespace Commander.Core.Engine
         /// </summary>
         IEnumerable<ChoiceRequest> Pay(int playerId, Cost cost, string question, CardInstance source, Outcome outcome);
 
-        /// <summary>
-        /// Each of these players decides in turn order which of the costs to pay, or none, and then all of them pay at the same time (101.4).
-        /// The next ones know what was decided, but not which card somebody will discard.
-        /// </summary>
-        /// <param name="playerIds">Who decides, in turn order.</param>
-        /// <param name="ways">The costs with their names. None of them may contain mana.</param>
-        /// <param name="times">How often everybody decides before anything is paid.</param>
-        /// <param name="refusal">What it says for a player to pay nothing, when there are several ways.</param>
+        /// <summary>The same with several costs, of which the player pays one or none.</summary>
+        /// <param name="playerId">Who pays.</param>
+        /// <param name="ways">The costs with their names.</param>
+        /// <param name="note">What is added to the question, such as how often it is asked. It can be empty.</param>
+        /// <param name="refusal">What it says for a player to pay none of them, if there are several.</param>
         /// <param name="source">What asks for it.</param>
-        /// <param name="refused">Gets a player once for each time that they pay nothing.</param>
-        IEnumerable<ChoiceRequest> PayTogether(IReadOnlyList<int> playerIds, IReadOnlyList<(string Text, Cost Cost)> ways, int times, Func<int, string> refusal, CardInstance source, ICollection<int> refused);
+        /// <param name="outcome">Whether it was paid.</param>
+        IEnumerable<ChoiceRequest> Pay(int playerId, IReadOnlyList<(string Text, Cost Cost)> ways, string note, string refusal, CardInstance source, Outcome outcome);
+
+        /// <summary>Pays at the same moment what several players have chosen. See <see cref="Outcome.IsHeld"/>.</summary>
+        void PayTogether(IReadOnlyCollection<Outcome> payments);
 
         /// <summary>Whether <see cref="Pay"/> would ask the player, because the cost looks payable.</summary>
         bool CouldPay(int playerId, Cost cost, CardInstance source);

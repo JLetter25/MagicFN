@@ -262,6 +262,10 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - After 0.15.0, pull request 85 compares the finished cards ranked 8,201 to 9,300 with their official rulings (`RulingTests8201To9300`). When several players choose, all of them do it before
   anything happens (`Effect.ForAll`, `IGameEffects.PayTogether`, `EachUnless`). It changes only `Core`, tests and one line of `WordHelp`. The questions are of the kinds that old apps know, so
   `Protocol.Version` stays 11. Not compiled in Unity yet.
+- Pull request 86 builds rules that `RULES.md` listed as missing, shortened or different: exert and enlist while attackers are declared, combat damage divided freely (`CombatChoiceTests`),
+  copies with all faces (`CopiedFacesTests`, `FaceSet`), split cards and names (`SplitCardTests`, `CardNames`), the order of cards that go somewhere together (`CardOrderTests`,
+  `CardOrders`), and several players who do something at once (`TogetherTests`). Every search goes through `Searching`, and tokens that are made together through `GameEngine.CreateTokens`.
+  New questions are sent as text like all others, so `Protocol.Version` stays 11. The new questions were looked at with the skill `run-magicfn`. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -350,7 +354,7 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
 - **Roaming Throne** does not double abilities that "trigger only once each turn". No official ruling was found for this.
 - **Bots** respond only to a spell on top of the stack, in a fight, when attacked, and at the end of the turn before their own.
   They do not sacrifice anything of value for an ability. Token Parade wins most often and Sparks and Spells least.
-- **Table:** combat damage can only be divided in the usual way or all to one blocker, the stack shows only its top ability,
+- **Table:** the stack shows only its top ability,
   a token without a printed one that looks the same has no picture (`TokenPictures`), and the monarch, city's blessing, energy, speed and the Ring are only words in the player's details.
 - **Rules screen:** a creature that can block several attackers can only be given one there. The card table can do it.
 - **Menus:** saved decks cannot be sorted, and you have no name of your own. Saved decks are the files in the

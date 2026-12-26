@@ -62,13 +62,7 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var count = Math.Max(0, _count.Evaluate(context));
-            foreach (var player in Who.Find(context).ToList())
-            {
-                foreach (var id in context.Game.CreateTokens(player.PlayerId, Tokens.Incubator, 1, false).ToList())
-                {
-                    if (count > 0) context.Game.AddCounters(id, CounterType.PlusOnePlusOne, count);
-                }
-            }
+            context.Game.CreateTokens(Who.Find(context).Select(player => (player.PlayerId, Tokens.Incubator, 1, false)).ToList(), count);
         }
     }
 

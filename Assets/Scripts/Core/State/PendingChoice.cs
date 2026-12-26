@@ -43,7 +43,13 @@ namespace Commander.Core.State
         /// <summary>Whether to reveal a card with miracle as it is drawn.</summary>
         Miracle,
         /// <summary>Whether a permanent goes on top of its owner's library instead of into the graveyard.</summary>
-        LibraryInstead
+        LibraryInstead,
+
+        /// <summary>How much of its combat damage a creature deals to one of those that it fights.</summary>
+        CombatDamage,
+
+        /// <summary>Which of several cards that go to the same place of a library or to the same graveyard lies above the others.</summary>
+        CardOrder
     }
 
     public sealed class ChoiceOption

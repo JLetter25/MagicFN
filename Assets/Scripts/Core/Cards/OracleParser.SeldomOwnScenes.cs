@@ -88,7 +88,7 @@ namespace Commander.Core.Cards
                 return search;
             }),
             new Rule(@"Restart the game, leaving in exile all non-Aura permanent cards exiled with ~\. Then put those cards onto the battlefield under your control\.", (p, m) => p._isSpell ? null :
-                new Act(c => c.Game.RestartGame(c.ControllerId, CardSet.ExiledWithSource.Find(c).Where(o => o.GetFace(0).IsPermanent && !o.GetFace(0).HasType("Aura")).Select(o => o.InstanceId).ToList()))),
+                new Act(c => c.Game.RestartGame(c.ControllerId, CardSet.ExiledWithSource.Find(c).Where(o => o.Face.IsPermanent && !o.Face.HasType("Aura")).Select(o => o.InstanceId).ToList()))),
             new Rule(@"Copy the next loyalty ability you activate this turn when you activate it\. You may choose new targets for the copy\.", (p, m) =>
                 CopyNextOfBoth(1, new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, _) => IsLoyaltyAbility(e) })),
             new Rule(@"Shuffle it into your library from your graveyard\. If you've cycled a card named ~ (?<n>[a-z]+) or more times this game, put it onto the battlefield from your graveyard instead\.", (p, m) =>

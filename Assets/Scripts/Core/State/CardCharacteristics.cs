@@ -32,6 +32,12 @@ namespace Commander.Core.State
         /// <summary>For "return it to the battlefield face down. It's a Forest land."</summary>
         public const int FaceDownForest = First + 5;
         public const int Count = 6;
+
+        public static bool IsFaceDown(int faceIndex) => faceIndex == FaceDown || faceIndex == FaceDownWithWard || faceIndex == FaceDownForest;
+
+        /// <summary>What a Room is on the battlefield. A locked half has no name, mana cost or rules text (709.5).</summary>
+        public static int OfRoom(UnlockedHalves unlocked) =>
+            unlocked == UnlockedHalves.Both ? RoomWithBothDoors : unlocked == UnlockedHalves.None ? RoomWithoutDoors : unlocked == UnlockedHalves.Left ? 0 : 1;
     }
 
     /// <summary>
@@ -46,11 +52,12 @@ namespace Commander.Core.State
             string power, string toughness, string loyalty, string defense, CardBehavior behavior)
         {
             Name = name;
+            Names = FaceDown.IsName(name) ? Array.Empty<string>() : new[] { name };
             ManaCost = ManaCost.Parse(manaCost);
             TypeLine = typeLine;
             OracleText = oracleText;
-            // "Token" is written there as well, but it is not a type.
-            _types = typeLine.Replace(Subtypes.TimeLord, "").Split(new[] { ' ', '—' }, StringSplitOptions.RemoveEmptyEntries).Where(t => t != "Token")
+            // "Token" is written there as well, but it is not a type. The halves of a split card can have different ones: "Instant // Sorcery".
+            _types = typeLine.Replace(Subtypes.TimeLord, "").Split(new[] { ' ', '—', '/' }, StringSplitOptions.RemoveEmptyEntries).Where(t => t != "Token")
                 .Concat(typeLine.Contains(Subtypes.TimeLord) ? new[] { Subtypes.TimeLord } : Array.Empty<string>()).ToArray();
             Behavior = behavior;
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
@@ -69,8 +76,10 @@ namespace Commander.Core.State
         private CardCharacteristics(CardCharacteristics original, CopyChanges changes, CardCharacteristics self)
         {
             var size = changes.KeepsSize ? self : null;
-            Name = changes.KeepsName ? self?.Name ?? original.Name : original.Name;
+            var named = changes.KeepsName && self != null ? self : original;
+            (Name, Names) = (named.Name, named.Names);
             ManaCost = changes.HasNoManaCost ? null : original.ManaCost;
+            _costOfHalves = changes.HasNoManaCost ? null : original._costOfHalves;
             OracleText = changes.MoreText == null ? original.OracleText : original.OracleText + "\n" + changes.MoreText;
             Colors = changes.Colors == null ? original.Colors : changes.AddsColors ? original.Colors.Union(changes.Colors).ToArray() : changes.Colors;
             Power = changes.Power ?? size?.Power ?? original.Power;
@@ -94,17 +103,43 @@ namespace Commander.Core.State
         /// <summary>The same card with the text box of another one (612.5). Its name in that text is this card.</summary>
         private CardCharacteristics(CardCharacteristics original, CardCharacteristics text)
         {
-            (Name, ManaCost, TypeLine, Colors, _types) = (original.Name, original.ManaCost, original.TypeLine, original.Colors, original._types);
+            (Name, Names, ManaCost, _costOfHalves, TypeLine, Colors, _types) = (original.Name, original.Names, original.ManaCost, original._costOfHalves, original.TypeLine, original.Colors, original._types);
             (Power, Toughness, Loyalty, Defense) = (original.Power, original.Toughness, original.Loyalty, original.Defense);
             HasLoyaltyX = original.HasLoyaltyX;
             (OracleText, Behavior, HasVariableToughness) = (text.OracleText, text.Behavior, text.Behavior.Toughness != null);
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 
+        /// <summary>
+        /// All faces of the card that has this one. Null for what a card is while it is face down, and for a card with an exchanged text box.
+        /// </summary>
+        internal FaceSet Faces { get; private set; }
+
+        /// <summary>Its number among <see cref="Faces"/>.</summary>
+        internal int Index { get; private set; }
+
+        internal CardCharacteristics PutInto(FaceSet faces, int index)
+        {
+            (Faces, Index) = (faces, index);
+            return this;
+        }
+
+        /// <summary>What players read. A card without a name is described here.</summary>
         public string Name { get; }
+
+        /// <summary>
+        /// The names that count for the rules (201.2). A split card has two of them, and so has a Room with both doors unlocked. A face-down
+        /// card and a Room with both doors locked have none.
+        /// </summary>
+        internal IReadOnlyList<string> Names { get; private set; }
 
         /// <summary>Null for lands and other cards that cannot be cast for a mana cost.</summary>
         public ManaCost ManaCost { get; }
+
+        /// <summary>The mana cost as players read it: the two halves of a split card have one each.</summary>
+        public string CostText => _costOfHalves ?? ManaCost?.Text ?? "";
+        private string _costOfHalves;
+
         public string TypeLine { get; }
         public string OracleText { get; }
         public IReadOnlyList<ManaType> Colors { get; }
@@ -157,13 +192,7 @@ namespace Commander.Core.State
 
         /// <param name="card">The card.</param>
         /// <param name="faceIndex">A face, the number of faces for both halves of a split card with fuse, or one of <see cref="SpecialFace"/>.</param>
-        public static CardCharacteristics Of(CardDefinition card, int faceIndex)
-        {
-            // All copies of a card share their definition, so this work is done once per card.
-            var cache = card.Characteristics ?? (card.Characteristics = new CardCharacteristics[card.CardFaces.Length + 1 + SpecialFace.Count]);
-            var place = faceIndex >= SpecialFace.First ? card.CardFaces.Length + 1 + faceIndex - SpecialFace.First : faceIndex;
-            return cache[place] ?? (cache[place] = faceIndex >= SpecialFace.First ? CreateSpecial(card, faceIndex) : Create(card, faceIndex));
-        }
+        public static CardCharacteristics Of(CardDefinition card, int faceIndex) => FaceSet.Of(card)[faceIndex];
 
         /// <summary>What a card looks like while it is face down.</summary>
         /// <param name="up">What it is when it is turned face up: the printed card, or what it is a copy of.</param>
@@ -175,8 +204,8 @@ namespace Commander.Core.State
             return Build(FaceDown.Name, "", "Creature", hasWard ? "Ward {2}" : "", Array.Empty<string>(), FaceDown.Create(up, hasWard), "2", "2");
         }
 
-        private static CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string power = null, string toughness = null) =>
-            new CardCharacteristics(name, mana, typeLine, text, colors, power, toughness, null, null, behavior);
+        private static CardCharacteristics Build(string name, string mana, string typeLine, string text, IReadOnlyList<string> colors, CardBehavior behavior, string power = null, string toughness = null, params string[] names) =>
+            new CardCharacteristics(name, mana, typeLine, text, colors, power, toughness, null, null, behavior) { Names = names };
 
         private static CardCharacteristics CreateSpecial(CardDefinition card, int faceIndex)
         {
@@ -185,35 +214,36 @@ namespace Commander.Core.State
             {
                 // What a locked door says does not exist, but the ways to open it do.
                 case SpecialFace.RoomWithBothDoors:
-                    return Build(card.Name, left.ManaCost.Plus(right.ManaCost).Text, left.TypeLine, left.OracleText + "\n" + right.OracleText, Array.Empty<string>(),
-                        Doors.WithoutDoors(left.Behavior).With(Doors.WithoutDoors(right.Behavior)));
+                    return JoinHalves(card, left, right, Doors.WithoutDoors(left.Behavior).With(Doors.WithoutDoors(right.Behavior)));
                 case SpecialFace.RoomWithoutDoors:
-                    return Build("", "", left.TypeLine, "", Array.Empty<string>(), Doors.CreateLocked(left, right));
-                case SpecialFace.FaceDown:
-                case SpecialFace.FaceDownWithWard:
-                case SpecialFace.FaceDownForest:
-                    return OfFaceDown(left, faceIndex);
+                    return Build(card.Name + " (locked)", "", left.TypeLine, "", Array.Empty<string>(), Doors.CreateLocked(left, right));
                 case SpecialFace.Alternate:
                     var alternate = left.Behavior.Alternate;
                     return Build(left.Name, alternate.ManaCost ?? left.ManaCost.Text, alternate.FindTypeLine(left), alternate.Text ?? left.OracleText, Array.Empty<string>(),
-                        alternate.CreateBehavior(left), alternate.Power, alternate.Toughness);
+                        alternate.CreateBehavior(left), alternate.Power, alternate.Toughness, left.Name);
                 default: throw new ArgumentOutOfRangeException(nameof(faceIndex));
             }
         }
 
-        private static CardCharacteristics Create(CardDefinition card, int faceIndex)
+        /// <summary>What both halves of a split card are together (709.4).</summary>
+        private static CardCharacteristics JoinHalves(CardDefinition card, CardCharacteristics left, CardCharacteristics right, CardBehavior behavior)
         {
+            var both = Build(card.Name, left.ManaCost.Plus(right.ManaCost).Text, left.TypeLine == right.TypeLine ? left.TypeLine : $"{left.TypeLine} // {right.TypeLine}",
+                left.OracleText + "\n" + right.OracleText, Array.Empty<string>(), behavior, names: new[] { left.Name, right.Name });
+            both._costOfHalves = $"{left.ManaCost.Text} // {right.ManaCost.Text}";
+            return both;
+        }
+
+        /// <summary>For <see cref="FaceSet"/>, which keeps them.</summary>
+        internal static CardCharacteristics Create(CardDefinition card, int faceIndex)
+        {
+            if (faceIndex >= SpecialFace.First) return CreateSpecial(card, faceIndex);
             if (card.CardFaces.Length == 0)
             {
                 return new CardCharacteristics(card.Name, card.ManaCost, card.TypeLine, card.OracleText, card.Colors,
                     card.Power, card.Toughness, card.Loyalty, card.Defense, CardRegistry.GetBehavior(card, 0));
             }
-            if (faceIndex == card.CardFaces.Length)
-            {
-                var (left, right) = (Of(card, 0), Of(card, 1));
-                return new CardCharacteristics(card.Name, left.ManaCost.Plus(right.ManaCost).Text, left.TypeLine, left.OracleText + "\n" + right.OracleText,
-                    Array.Empty<string>(), null, null, null, null, CardBehavior.Fuse(left.Behavior, right.Behavior));
-            }
+            if (faceIndex == card.CardFaces.Length) return JoinHalves(card, Of(card, 0), Of(card, 1), CardBehavior.Fuse(Of(card, 0).Behavior, Of(card, 1).Behavior));
             var face = card.CardFaces[faceIndex];
             // The mana cost and the color of a flip card stay when it is flipped (710.1c).
             if (faceIndex == 1 && card.Layout == "flip")
@@ -227,7 +257,28 @@ namespace Commander.Core.State
 
         /// <param name="changes">Null for no changes.</param>
         /// <param name="self">What becomes the copy, for changes that keep something of it.</param>
-        internal CardCharacteristics With(CopyChanges changes, CardCharacteristics self = null) => changes == null ? this : new CardCharacteristics(this, changes, self);
+        internal CardCharacteristics With(CopyChanges changes, CardCharacteristics self = null) => changes == null ? this : Faces == null ? Change(changes, self) : Faces.With(changes, self)[Index];
+
+        /// <summary>For a merged permanent: the faces of all its cards from top to bottom, and which of them can turn over. Null for all others.</summary>
+        internal IReadOnlyList<(CardCharacteristics Face, bool IsDoubleFaced)> Parts { get; private set; }
+
+        /// <summary>What a copy of a merged permanent becomes, which is only one card.</summary>
+        internal CardCharacteristics WithoutParts => Parts == null ? this : _withoutParts ?? (_withoutParts = Change(new CopyChanges(), null));
+        private CardCharacteristics _withoutParts;
+
+        /// <summary>One permanent made from several cards. The one on top gives everything but the abilities, which all of them have (702.140e).</summary>
+        internal static CardCharacteristics Merge(IReadOnlyList<(CardCharacteristics Face, bool IsDoubleFaced)> parts)
+        {
+            var below = parts.Skip(1).Select(p => p.Face).ToList();
+            var changes = new CopyChanges { MoreText = string.Join("\n", below.Select(f => f.OracleText)) };
+            foreach (var face in below) changes.Abilities.Include(face.Behavior);
+            var merged = parts[0].Face.Change(changes, null);
+            merged.Parts = parts;
+            return merged;
+        }
+
+        /// <summary>The same for this face alone.</summary>
+        internal CardCharacteristics Change(CopyChanges changes, CardCharacteristics self) => new CardCharacteristics(this, changes, self);
 
         internal CardCharacteristics WithTextOf(CardCharacteristics other) => new CardCharacteristics(this, other);
 

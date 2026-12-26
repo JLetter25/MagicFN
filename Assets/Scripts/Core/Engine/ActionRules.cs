@@ -377,8 +377,34 @@ namespace Commander.Core.Engine
         /// </summary>
         internal static bool CanDivideDamage(GameState state, AttackingCreature attack)
         {
-            if (attack.BlockerIds.Count > 1 || !TramplesOverPlaneswalker(state, attack) || DamagesAsUnblocked(state, attack)) return true;
-            return LegalActionGenerator.GetDefaultAssignment(state, attack) is var usual && usual.Count(p => p.Amount > 0) > 1 && usual.Any(p => p.Target.PlayerId != null && p.Amount > 0);
+            if (attack.BlockerIds.Count > 1 || DamagesAsUnblocked(state, attack)) return true;
+            var usual = LegalActionGenerator.GetDefaultAssignment(state, attack);
+            if (TramplesOverPlaneswalker(state, attack)) return usual.Count(p => p.Amount > 0) > 1 && usual.Any(p => p.Target.PlayerId != null && p.Amount > 0);
+            // With trample, the only blocker can get more than it needs. When it needs everything, there is nothing to choose.
+            return attack.BlockerIds.Count == 1 && usual.Any(p => p.Target == attack.Target && p.Amount > 0);
+        }
+
+        /// <summary>
+        /// Who can get damage of a creature that fights, and how much each needs before any may go to those on a higher level. The blockers are
+        /// level 0, what is attacked level 1, and for trample over planeswalkers the player is level 2.
+        /// </summary>
+        internal static List<(GameTarget Target, int Needs, int Level)> GetDamageShares(GameState state, int creatureId)
+        {
+            var attack = state.Combat.Attackers.FirstOrDefault(a => a.CardId == creatureId);
+            if (attack == null)
+            {
+                return state.Combat.FindBlockedBy(creatureId).Select(a => (GameTarget.Card(a.CardId), GetLethalDamage(state.GetCard(creatureId), state.GetCard(a.CardId)), 0)).ToList();
+            }
+            var isOverPlaneswalker = TramplesOverPlaneswalker(state, attack);
+            var before = isOverPlaneswalker ? GetDamageBeforePlayer(state, attack) : 0;
+            // A planeswalker that is a creature as well can block what attacks it. It needs the greater of both.
+            var shares = attack.BlockerIds.Select(id => (Target: GameTarget.Card(id), Needs: Math.Max(GetDamageBeforeTrample(state, attack, state.GetCard(id)), attack.Target.CardId == id ? before : 0), Level: 0)).ToList();
+            if (isOverPlaneswalker || state.GetCard(creatureId).HasKeyword(Keyword.Trample))
+            {
+                if (CanDamageTarget(state, attack) && shares.All(s => s.Target != attack.Target)) shares.Add((attack.Target, before, 1));
+                if (isOverPlaneswalker) shares.Add((GameTarget.Player(attack.DefendingPlayerId), 0, 2));
+            }
+            return shares;
         }
 
         internal static string GetBlockError(GameState state, DeclareBlockers action)
@@ -499,6 +525,7 @@ namespace Commander.Core.Engine
         private static string GetAssignmentError(GameState state, AssignDamage action)
         {
             if (action.CreatureId != state.AssigningCardId) return "That creature's damage is not being assigned.";
+            if (action.Parts.Count == 0) return null; // The game asks for each of them.
             var attacker = state.GetCard(action.CreatureId);
             var attack = state.Combat.Attackers.FirstOrDefault(a => a.CardId == action.CreatureId);
             if (action.Parts.Any(p => p.Amount < 0) || action.Parts.Sum(p => p.Amount) != GetCombatDamage(state, attacker)) return $"Assign exactly {GetCombatDamage(state, attacker)} damage.";

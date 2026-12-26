@@ -47,8 +47,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 (ask.IsYes ? top : bottom).Add(card.InstanceId);
             }
-            if (top.Count > 0) c.Game.MoveCards(top, ZoneType.Library);
-            if (bottom.Count > 0) c.Game.MoveCards(bottom, ZoneType.Library, toLibraryBottom: true);
+            c.Game.PutIntoLibraries(top, bottom);
         }
 
         /// <summary>"Sacrifice any number of artifacts, enchantments, and/or tokens. Return that many creature cards from your graveyard to the battlefield."</summary>

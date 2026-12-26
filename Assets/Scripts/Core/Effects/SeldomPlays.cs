@@ -169,20 +169,12 @@ namespace Commander.Core.Effects
         public enum FoundCards { Enter, LoseTwo, CastOthers }
 
         /// <summary>"Search your library for up to three artifact cards with different names."</summary>
-        public static IEnumerable<ChoiceRequest> SearchDifferent(EffectContext c, CardFilter filter, Amount count, Func<CardInstance, object> by, FoundCards then)
+        public static IEnumerable<ChoiceRequest> SearchDifferent(EffectContext c, CardFilter filter, Amount count, Func<CardInstance, CardInstance, bool> differ, FoundCards then)
         {
             var you = c.Controller;
             c.Selected.Clear();
-            if (!Searching.IsPossible(c, you))
-            {
-                c.Game.Shuffle(you.PlayerId);
-                yield break;
-            }
             var found = new List<CardInstance>();
-            foreach (var request in PickAny(c, Searching.FindChooser(c, you, you), "which cards do you find", "Find {0}", before => Searching.FindCards(c, you, you).Where(o => filter.Matches(o, c) && before.All(b => !Equals(by(b), by(o)))).GroupBy(o => o.Name).Select(g => g.First()),
-                found, count.Evaluate(c))) yield return request;
-            Searching.GiveAway(c, you, you, found);
-            c.Game.ReportSearch(you.PlayerId);
+            foreach (var request in Searching.Run(c, you, you, Wording.One(filter.Text), o => filter.Matches(o, c) && found.All(b => differ(o, b)), count.Evaluate(c), found)) yield return request;
             if (then == FoundCards.Enter)
             {
                 foreach (var request in c.Game.PutOntoBattlefieldTogether(found.Select(o => o.InstanceId).ToList(), _ => c.ControllerId, false)) yield return request;
@@ -219,11 +211,11 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Return any number of cards with different mana values from your graveyard", or with a limited sum.</summary>
-        public static IEnumerable<ChoiceRequest> ReturnSome(EffectContext c, CardFilter filter, Func<CardInstance, object> by, Func<CardInstance, int> worth, int most, bool toBattlefield)
+        public static IEnumerable<ChoiceRequest> ReturnSome(EffectContext c, CardFilter filter, Func<CardInstance, CardInstance, bool> differ, Func<CardInstance, int> worth, int most, bool toBattlefield)
         {
             var chosen = new List<CardInstance>();
             foreach (var request in PickAny(c, c.ControllerId, "which cards do you return", "Return {0}", before => c.Controller.Graveyard.Where(o => filter.Matches(o, c) &&
-                (by == null || before.All(b => !Equals(by(b), by(o)))) && (worth == null || before.Sum(worth) + worth(o) <= most)), chosen)) yield return request;
+                (differ == null || before.All(b => differ(o, b))) && (worth == null || before.Sum(worth) + worth(o) <= most)), chosen)) yield return request;
             var ids = chosen.Select(o => o.InstanceId).ToList();
             if (toBattlefield) foreach (var request in c.Game.PutOntoBattlefieldTogether(ids, _ => c.ControllerId, false)) yield return request;
             else c.Game.MoveCards(ids, ZoneType.Hand);
@@ -269,10 +261,11 @@ namespace Commander.Core.Effects
         public static void CreateGrown(EffectContext c, CardDefinition token)
         {
             var exiled = c.MovedCards.Where(m => m.From == ZoneType.Battlefield && m.To == ZoneType.Exile && m.Card.Looks.HasType("Creature")).Select(m => m.Card).ToList();
-            foreach (var player in PlayerSet.Everyone.Find(c))
+            // The counters are only for these tokens, and not for others that something adds to them.
+            foreach (var made in c.Game.CreateTokens(PlayerSet.Everyone.Find(c).Select(p => (p.PlayerId, token, 1, false)).ToList()).Select(c.State.GetCard).Where(o => o.IsNamed(token.Name)).ToList())
             {
-                var power = Math.Max(0, exiled.Where(o => o.ControllerId == player.PlayerId).Sum(o => o.Power));
-                foreach (var id in c.Game.CreateTokens(player.PlayerId, token, 1, false).ToList()) if (power > 0) c.Game.AddCounters(id, CounterType.PlusOnePlusOne, power);
+                var power = exiled.Where(o => o.ControllerId == made.ControllerId).Sum(o => o.Power);
+                if (power > 0) c.Game.AddCounters(made.InstanceId, CounterType.PlusOnePlusOne, power);
             }
         }
 
@@ -392,9 +385,8 @@ namespace Commander.Core.Effects
                 }
                 if (seen.Count > 0) c.Game.Write($"{player.Name} reveals {string.Join(", ", seen.Select(o => o.Name))}.");
                 if (found != null) foreach (var request in c.Game.PutOntoBattlefield(found.InstanceId, player.PlayerId, false)) yield return request;
-                var rest = seen.Where(o => o.Zone == ZoneType.Library).OrderBy(_ => c.State.Random.Next(int.MaxValue)).ToList();
                 if (shuffles) c.Game.Shuffle(player.PlayerId);
-                else foreach (var card in rest) c.Game.MoveCard(card.InstanceId, ZoneType.Library, toLibraryBottom: true);
+                else CardOrders.PutOnBottomAtRandom(c, seen.Where(o => o.Zone == ZoneType.Library));
             }
         }
 

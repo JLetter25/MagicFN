@@ -627,6 +627,22 @@ namespace Commander.Core.Cards
                 _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
                 return One(new TriggerCondition(TriggerType.Transforms, subject, cards));
             }
+            match = Regex.Match(text, "^you exert (?<who>.+)$", Options);
+            if (match.Success)
+            {
+                var (subject, cards) = ParseSubject(match.Groups["who"].Value);
+                if (subject == TriggerSubject.Anything) return null;
+                _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
+                return One(new TriggerCondition(TriggerType.Exerts, subject, cards) { Player = Side.You });
+            }
+            match = Regex.Match(text, "^(?<who>.+?) enlists a creature$", Options);
+            if (match.Success)
+            {
+                var (subject, cards) = ParseSubject(match.Groups["who"].Value);
+                if (subject == TriggerSubject.Anything) return null;
+                _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard);
+                return One(new TriggerCondition(TriggerType.Enlists, subject, cards));
+            }
             match = Regex.Match(text, "^an? (?<who>.+?) is championed with ~$", Options);
             if (match.Success)
             {

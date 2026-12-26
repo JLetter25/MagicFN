@@ -393,7 +393,8 @@ namespace Commander.Core.Cards
                 if (p._leastRoll == null) return null;
                 var (one, two) = (p.ParseEffect(m.Groups["one"].Value), p.ParseSentence("create " + m.Groups["two"].Value));
                 var more = int.Parse(m.Groups["n"].Value);
-                return one == null || two == null ? null : new Sequence(one, new Conditional(new Condition($"it was {more} or higher", c => c.Trigger?.Die?.Result >= more), two));
+                if (!(one is CreateToken) || !(two is CreateToken other) || !(p.ParseEffect(m.Groups["one"].Value) is CreateToken again)) return null;
+                return new Conditional(new Condition($"it was {more} or higher", c => c.Trigger?.Die?.Result >= more), again.And(other), one);
             }),
             new Rule(@"Choose a kind of counter at random that ~ doesn't have on it from among (?<kinds>[^.]+)\. Put a counter of that kind on ~\.", (p, m) =>
             {

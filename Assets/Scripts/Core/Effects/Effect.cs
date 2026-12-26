@@ -27,10 +27,10 @@ namespace Commander.Core.Effects
         internal virtual bool IsPossible(EffectContext context) => true;
 
         /// <summary>
-        /// The same for several players at once, instead of <see cref="PlayerSet.Deciding"/>, so that all of them choose before anything happens
-        /// (608.2e). Null when each of them has to do it alone.
+        /// Whether this can be done by all of <see cref="PlayerSet.Deciding"/> at once: everybody chooses first, and then it happens at the
+        /// same time (101.4 and 608.2e). Otherwise one player does all of it before the next one.
         /// </summary>
-        internal virtual Effect ForAll(PlayerSet who) => null;
+        internal virtual bool IsForGroup => false;
 
         /// <summary>What it does to <see cref="PlayerSet.Deciding"/>, in words for a button. Null when it does something else.</summary>
         internal virtual string DescribeForDeciding(EffectContext context) => null;
@@ -43,6 +43,26 @@ namespace Commander.Core.Effects
         {
             if (game.State.IsMoveOpen) yield return null;
             foreach (var request in game.ReturnExiledCards()) yield return request;
+        }
+
+        /// <summary>Lets several players do this, together if it can be done together. The active player is the first (101.4).</summary>
+        internal static IEnumerable<ChoiceRequest> RunFor(IReadOnlyCollection<PlayerState> all, Effect effect, EffectContext context)
+        {
+            var before = context.DecidingPlayerId;
+            var players = context.State.TurnOrderFrom(context.State.ActivePlayerId).Where(all.Contains).ToList();
+            if (effect.IsForGroup && players.Count > 1)
+            {
+                context.DecidingPlayers = players.Select(p => p.PlayerId).ToList();
+                foreach (var request in effect.Run(context)) yield return request;
+                context.DecidingPlayers = null;
+                yield break;
+            }
+            foreach (var player in players)
+            {
+                context.DecidingPlayerId = player.PlayerId;
+                foreach (var request in effect.Run(context)) yield return request;
+            }
+            context.DecidingPlayerId = before;
         }
     }
 
@@ -75,11 +95,7 @@ namespace Commander.Core.Effects
         internal override bool IsPossible(EffectContext context) =>
             Steps.Count == 0 || Steps[0].IsPossible(context) || (Steps[0] is SimpleEffect && Steps.Skip(1).Any(step => step.IsPossible(context)));
 
-        internal override Effect ForAll(PlayerSet who)
-        {
-            var steps = Steps.Select(step => step.ForAll(who)).ToArray();
-            return steps.Contains(null) ? null : new Sequence(steps) { IsBySentence = IsBySentence };
-        }
+        internal override bool IsForGroup => Steps.All(step => step.IsForGroup);
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
@@ -226,54 +242,36 @@ namespace Commander.Core.Effects
             var did = new Dictionary<int, int>();
             var players = Who.Find(context).ToList();
             // Everybody decides before anybody does it (101.4).
-            var answers = new Dictionary<int, bool>();
-            foreach (var player in Cost == null && players.Count > 1 ? players : new List<PlayerState>())
-            {
-                if (!IsPossibleFor(player, context))
-                {
-                    answers[player.PlayerId] = false;
-                    continue;
-                }
-                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
-                yield return ask;
-                answers[player.PlayerId] = ask.IsYes;
-            }
-            var willing = players.Where(p => answers.TryGetValue(p.PlayerId, out var isYes) && isYes).ToList();
-            if (willing.Count > 1 && !IsOncePerTurn && _effect.ForAll(new PlayerSet("those who do it", _ => willing)) is Effect together)
-            {
-                context.AmountByPlayer.Clear();
-                foreach (var request in together.Run(context)) yield return request;
-                foreach (var player in players) did[player.PlayerId] = !willing.Contains(player) ? 0 : context.AmountByPlayer.TryGetValue(player.PlayerId, out var amount) ? amount : 1;
-                players.Clear();
-            }
+            var doing = new List<(PlayerState Player, Outcome Payment)>();
             foreach (var player in players)
             {
                 did[player.PlayerId] = 0;
-                if (answers.TryGetValue(player.PlayerId, out var isYes))
-                {
-                    if (!isYes) continue;
-                }
-                else if (Cost != null)
-                {
-                    // What has left cannot be given any more, even if the card has come back (400.7).
-                    if ((Cost.SacrificesSource || Cost.ExilesSource) && !context.IsSourceStillThere) continue;
-                    var payment = new Outcome();
-                    foreach (var request in context.Game.Pay(player.PlayerId, Cost.For(context), question, context.Source, payment)) yield return request;
-                    if (!payment.IsSuccess) continue;
-                    context.Pay(payment.PaidCards);
-                }
-                else
+                if (Cost == null)
                 {
                     if (!IsPossibleFor(player, context)) continue;
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
                     yield return ask;
-                    if (!ask.IsYes) continue;
+                    if (players.Count > 1) context.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {context.Source.Name}.");
+                    if (ask.IsYes) doing.Add((player, null));
+                    continue;
                 }
-                if (IsOncePerTurn) context.NoteDone(this);
-                context.DecidingPlayerId = player.PlayerId;
+                // What has left cannot be given any more, even if the card has come back (400.7).
+                if ((Cost.SacrificesSource || Cost.ExilesSource) && !context.IsSourceStillThere) continue;
+                var payment = new Outcome { IsHeld = players.Count > 1 };
+                foreach (var request in context.Game.Pay(player.PlayerId, Cost.For(context), question, context.Source, payment)) yield return request;
+                if (payment.IsSuccess) doing.Add((player, payment));
+            }
+            if (Cost != null && players.Count > 1) context.Game.PayTogether(doing.Select(d => d.Payment).ToList());
+            if (IsOncePerTurn && doing.Count > 0) context.NoteDone(this);
+
+            foreach (var together in _effect.IsForGroup ? new[] { doing } : doing.Select(d => new List<(PlayerState Player, Outcome Payment)> { d }))
+            {
+                if (together.Count == 0) continue;
+                foreach (var (_, payment) in together.Where(d => d.Payment != null)) context.Pay(payment.PaidCards);
                 context.AmountByPlayer.Clear();
-                foreach (var request in _effect.Run(context)) yield return request;
-                did[player.PlayerId] = context.AmountByPlayer.TryGetValue(player.PlayerId, out var amount) ? amount : 1;
+                foreach (var request in RunFor(together.Select(d => d.Player).ToList(), _effect, context)) yield return request;
+                foreach (var (player, _) in together) did[player.PlayerId] = context.AmountByPlayer.TryGetValue(player.PlayerId, out var amount) ? amount : 1;
+                context.DecidingPlayerId = together[together.Count - 1].Player.PlayerId;
             }
             if (did.Count < 2 && Who.Text == PlayerSet.You.Text) yield break;
             context.AmountByPlayer.Clear();
@@ -370,6 +368,18 @@ namespace Commander.Core.Effects
 
         /// <summary>For a payment: what was sacrificed, discarded and so on, as it was before that.</summary>
         internal IReadOnlyList<(Cards.CostKind Kind, CardSnapshot Card)> PaidCards { get; set; } = Array.Empty<(Cards.CostKind, CardSnapshot)>();
+
+        /// <summary>For players who pay at the same time: each only chooses what to pay with, until <see cref="IGameEffects.PayTogether"/>.</summary>
+        internal bool IsHeld { get; set; }
+
+        /// <summary>The cards that were chosen for this payment, and before that those that another one already needs.</summary>
+        internal List<int> Chosen { get; set; } = new List<int>();
+
+        /// <summary>What was chosen and is not paid yet, except for mana, which is spent already. Null when nothing is held.</summary>
+        internal Announcement Held { get; set; }
+
+        /// <summary>Whether the player has already said yes to this cost, so that only the cards for it are left to choose.</summary>
+        internal bool IsAgreed { get; set; }
     }
 
     /// <summary>

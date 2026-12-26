@@ -147,7 +147,7 @@ namespace Commander.Core.Cards
                     new StaticAbility(m.Value)
                     {
                         AppliesTo = subject, Cards = cards,
-                        Change = new Modification { ActivatedOf = c => find(c).Where(o => o != c.Affected && (!differs || o.Name != c.Source.Name)), OnlyLoyaltyOf = isLoyalty }
+                        Change = new Modification { ActivatedOf = c => find(c).Where(o => o != c.Affected && (!differs || o.HasOtherNameThan(c.Source))), OnlyLoyaltyOf = isLoyalty }
                     }
                 };
             })

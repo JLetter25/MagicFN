@@ -20,9 +20,9 @@ namespace Commander.Core.Cards
         private static readonly (Regex From, string To)[] WiderMeanings = new[]
         {
             ("^(?:he|she) (?<rest>(?:connives|gains|gets|deals|fights|becomes|has|explores|endures) ?.*)$", "it ${rest}"),
-            ("^you and target opponent each (?<verb>create|draw|gain|lose|mill|discard) (?<what>.+)$", "${verb} ${what}. Target opponent ${verb}s ${what}"),
+            ("^you and target opponent each (?<verb>draw|gain|lose) (?<what>.+)$", "${verb} ${what}. Target opponent ${verb}s ${what}"),
             ("^you and (?<who>the attacking player|that player) each (?<one>draw) (?<n>a card|[a-z]+ cards) and (?<two>lose) (?<m>[0-9]+ life)$", "you draw ${n} and lose ${m}. ${who} draws ${n} and loses ${m}"),
-            ("^(?<verb>target creature(?: you control)?|~|it|that creature) (?<gets>gets [+-][0-9X]+/[+-][0-9X]+) until end of turn and (?<then>can't be blocked this turn|gains .+ until end of turn)$", "${verb} ${gets} until end of turn. It ${then}"),
+            ("^(?<verb>target creature(?: you control)?|~|it|that creature) (?<gets>gets [+-][0-9X]+/[+-][0-9X]+) until end of turn and (?<then>can't be blocked (?:by [^.]+ )?this turn|gains .+ until end of turn)$", "${verb} ${gets} until end of turn. It ${then}"),
             ("^each creature deals damage to itself equal to its power$", "each creature damages itself"),
             // What happened to a target, or to each creature with overload, is all that it can mean.
             (@"^(?<do>.+? )each (?<kind>creature|artifact) that had an? [^.]+? counter put on it this way$", "${do}those ${kind}s"),
@@ -95,7 +95,7 @@ namespace Commander.Core.Cards
             {
                 var other = match.Groups["as"].Value == "~" ? CardSet.Source : _scope.That ?? _scope.It;
                 if (other == null) return false;
-                conditions.Add((card, c) => !card.IsFaceDown && other.Recall(c).Any(o => c.Remember(o).Name == card.Name));
+                conditions.Add((card, c) => other.Recall(c).Any(o => card.HasNameOf(c.Remember(o).Names)));
                 text = match.Groups["rest"].Value;
                 return true;
             }

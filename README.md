@@ -58,7 +58,8 @@ At the table, **B** shows the full board, **1** to **4** one player, and **F** a
 **L** shows the full log, **H** how to play, and **Escape** opens the settings. **Space** presses the large button.
 
 When somebody does something that you can answer, your cards glow for a moment. **W** stops the time. For full control, **E** makes
-the game stop at every step in which you can do something, also after your own spells.
+the game stop at every step in which you can do something, also after your own spells. It then also asks what hardly ever matters: how a creature
+with trample divides its damage, and in which order cards go to the bottom of a large library.
 
 To attack, click a creature and then the player it should attack, or click the player first and then your creatures. Blocks
 work the same way. Arrows show who goes where, and nothing happens before you press the large button.

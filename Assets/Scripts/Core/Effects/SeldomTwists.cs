@@ -126,33 +126,28 @@ namespace Commander.Core.Effects
         /// <summary>For Rootweaver Druid: everybody searches, and one card of each is yours.</summary>
         public static IEnumerable<ChoiceRequest> ShareLands(EffectContext c, CardFilter filter, int most)
         {
-            var (searched, yours, theirs) = (new List<int>(), new List<int>(), new List<int>());
-            foreach (var player in PlayerSet.Opponents.Find(c))
+            var (searches, yours, theirs) = (new List<(PlayerState Player, List<CardInstance> Found)>(), new List<int>(), new List<int>());
+            foreach (var player in PlayerSet.Opponents.Find(c).Where(p => Searching.IsPossible(c, p)))
             {
-                if (c.State.FindRules(RuleType.CannotSearchLibraries, player).Any()) continue;
                 var may = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: search your library for up to {most} {filter.Text}? One of them goes to {c.Controller.Name}.", c.Source.InstanceId);
                 yield return may;
                 if (!may.IsYes) continue;
-                searched.Add(player.PlayerId);
-                c.Game.ReportSearch(player.PlayerId);
                 var found = new List<CardInstance>();
-                while (found.Count < most)
-                {
-                    var options = player.Library.Where(o => filter.Matches(o, c) && !found.Contains(o)).ToList();
-                    if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card do you take ({found.Count} so far)?", options, "Take {0}", "Done");
-                    yield return ask;
-                    if (!(ask.CardId is int id)) break;
-                    found.Add(c.State.GetCard(id));
-                }
-                if (found.Count == 0) continue;
-                var give = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which one goes to {c.Controller.Name}?", found, "Give {0}");
-                yield return give;
-                yours.Add(give.CardId.Value);
-                theirs.AddRange(found.Select(o => o.InstanceId).Where(id => id != give.CardId.Value));
+                foreach (var request in Searching.Choose(c, player, player, _ => Wording.One(filter.Text), o => filter.Matches(o, c), most, found)) yield return request;
+                searches.Add((player, found));
+            }
+            foreach (var (player, found) in searches) Searching.Finish(c, player, player, found);
+            foreach (var (player, found) in searches.Where(s => s.Found.Count > 0))
+            {
+                var kinds = found.GroupBy(o => o.Name).Select(g => g.First()).ToList();
+                var give = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which one goes to {c.Controller.Name}?", kinds, "Give {0}");
+                if (kinds.Count > 1) yield return give;
+                var gift = kinds.Count > 1 ? give.CardId.Value : kinds[0].InstanceId;
+                yours.Add(gift);
+                theirs.AddRange(found.Select(o => o.InstanceId).Where(id => id != gift));
             }
             foreach (var request in c.Game.PutOntoBattlefieldTogether(yours.Concat(theirs).ToList(), o => yours.Contains(o.InstanceId) ? c.ControllerId : o.OwnerId, true)) yield return request;
-            foreach (var id in searched) c.Game.Shuffle(id);
+            foreach (var (player, _) in searches) c.Game.Shuffle(player.PlayerId);
         }
 
         /// <summary>For Mythos of Snapdax. One permanent can be kept for two of its types.</summary>
@@ -188,7 +183,7 @@ namespace Commander.Core.Effects
             foreach (var request in c.Game.PutOntoBattlefieldTogether(first, o => o.OwnerId, false)) yield return request;
             var second = revealed.Where(o => o.Zone == ZoneType.Library && o.Face.HasType("Enchantment") && !first.Contains(o.InstanceId)).Select(o => o.InstanceId).ToList();
             foreach (var request in c.Game.PutOntoBattlefieldTogether(second, o => o.OwnerId, false)) yield return request;
-            foreach (var card in revealed.Where(o => o.Zone == ZoneType.Library).ToList()) c.Game.MoveCard(card.InstanceId, ZoneType.Library, toLibraryBottom: true);
+            c.Game.MoveCards(revealed.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
         }
 
         /// <summary>For Master of the Wild Hunt.</summary>

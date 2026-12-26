@@ -334,7 +334,7 @@ namespace Commander.Core.Cards
             {
                 // The name that is printed there, also when the card has another one by now.
                 var name = _name;
-                conditions.Add((card, _) => card.Name != name);
+                conditions.Add((card, _) => !card.IsNamed(name));
             }
             else
             {

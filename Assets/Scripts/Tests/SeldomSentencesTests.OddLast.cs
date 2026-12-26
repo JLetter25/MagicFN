@@ -386,7 +386,7 @@ namespace Commander.Tests
         private static AssignDamage Give(CardInstance attacker, params (GameTarget Target, int Amount)[] parts) =>
             new AssignDamage(attacker.ControllerId, attacker.InstanceId, parts.Select(p => new DamageAssignment(p.Target, p.Amount)).ToArray());
 
-        private static string Offers(TestGame game) => string.Join(" or ", LegalActionGenerator.GetLegalActions(game.State, game.State.DecisionPlayerId).OfType<AssignDamage>()
+        private static string Offers(TestGame game) => string.Join(" or ", LegalActionGenerator.GetLegalActions(game.State, game.State.DecisionPlayerId).OfType<AssignDamage>().Where(a => a.Parts.Count > 0)
             .Select(a => string.Join("+", a.Parts.Where(p => p.Amount > 0).Select(p => $"{p.Amount} {game.State.NameOf(p.Target)}"))).Distinct());
 
         [Test]

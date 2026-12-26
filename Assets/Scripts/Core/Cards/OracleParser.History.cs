@@ -141,6 +141,10 @@ namespace Commander.Core.Cards
             if (match.Success) return ParseWord(match.Groups["n"].Value.ToLowerInvariant()) is var number && number > 0 ? CountAttackers(number) : null;
             if (Regex.IsMatch(text, "^you haven't cast (?:a|another) spell this turn$", Options)) return ParseHistoryCondition(text.Replace("haven't cast", "have cast"))?.Not;
             if (Regex.IsMatch(text, "^it's the first combat phase of the turn$", Options)) return new Condition(text, c => c.State.CombatsThisTurn <= 1);
+            if (Regex.IsMatch(text, "^it enlisted a creature this combat$", Options) && _scope.It is CardSet enlisting)
+            {
+                return new Condition(text, c => enlisting.Recall(c).Any(card => c.State.History.Any(e => e.Type == TriggerType.Enlists && e.Amount == c.State.CombatsThisTurn && e.Card == card)));
+            }
             if (!text.EndsWith(" this turn", StringComparison.OrdinalIgnoreCase)) return null;
 
             // "Two or more" says how much is enough. Without it, once is.

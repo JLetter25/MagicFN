@@ -74,7 +74,7 @@ namespace Commander.Core.Cards
             {
                 if (cost.Sacrifice != null) return false;
                 var name = match.Groups["name"].Value;
-                cost.Sacrifice = new CardFilter($"the attached {name}") { Side = Side.You, Where = (card, context) => card.Name == name && card.AttachedToId == context.Source?.InstanceId };
+                cost.Sacrifice = new CardFilter($"the attached {name}") { Side = Side.You, Where = (card, context) => card.IsNamed(name) && card.AttachedToId == context.Source?.InstanceId };
                 return true;
             }
 
@@ -478,10 +478,9 @@ namespace Commander.Core.Cards
             var sources = isAnySource ? null : ParsePermanents(Regex.Replace(Regex.Replace(match.Groups["source"].Value, "^an? ", "", Options), @"\bsources?$", "permanents", Options));
             if (!isAnySource && sources == null) return ParsePurposes(text);
             var isInAnyZone = isAnySource || IsAboutSources(match.Groups["source"].Value);
-            // The filters only look at the card itself, so it does not matter whose point of view it is.
             return new ManaRestriction("only " + text, p =>
-                (spells != null && p.Spell != null && spells.Value.Filter?.MatchesFace(p.Spell, p.SpellCard) != false) ||
-                (hasAbilities && p.AbilitySource != null && (isInAnyZone || p.AbilitySource.Zone == ZoneType.Battlefield) && sources?.MatchesFace(p.AbilitySource.Face, p.AbilitySource) != false));
+                (spells != null && p.Spell != null && (spells.Value.Filter == null || p.IsSpellThat(spells.Value.Filter))) ||
+                (hasAbilities && p.AbilitySource != null && (isInAnyZone || p.AbilitySource.Zone == ZoneType.Battlefield) && (sources == null || p.IsAbilityOf(sources))));
         }
     }
 }

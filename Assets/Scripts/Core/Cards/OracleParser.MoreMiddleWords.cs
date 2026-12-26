@@ -492,7 +492,7 @@ namespace Commander.Core.Cards
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) named ~", (p, m) =>
             {
                 var name = p._name;
-                return (card, _) => card.Name == name;
+                return (card, _) => card.IsNamed(name);
             }),
         };
 

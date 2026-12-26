@@ -22,7 +22,6 @@ namespace Commander.Core.Cards
             (@"^Bloodthirst X$", "~ enters with X +1/+1 counters on it, where X is the total amount of damage dealt to your opponents this turn."),
             (@"^Bloodthirst (\d+)$", "If an opponent was dealt damage this turn, ~ enters with $1 +1/+1 counters on it."),
             (@"^Gravestorm$", "When you cast ~, copy it for each permanent put into a graveyard from the battlefield this turn. You may choose new targets for the copies."),
-            (@"^Enlist$", "Whenever ~ attacks, you may tap an untapped nonattacking creature you control without summoning sickness. When you do, ~ gets +X/+0 until end of turn, where X is the tapped creature's power."),
             (@"^(~ can't be blocked) if (an? .+ this turn)\.$", "$1 as long as $2."),
             (@"^You have no maximum hand size and don't lose the game for having 0 or less life\.$", "You have no maximum hand size. You don't lose the game for having 0 or less life."),
             (@"^You can't lose the game\.$", "You can't lose the game and your opponents can't win the game."),
@@ -51,6 +50,13 @@ namespace Commander.Core.Cards
             foreach (var (from, to) in SeldomLines)
             {
                 if (from.IsMatch(line)) return from.Replace(line, to).Split('\n').All(TryLine);
+            }
+            if (string.Equals(line, "Enlist", StringComparison.OrdinalIgnoreCase))
+            {
+                _scope.Mention(CardSet.Source);
+                var tapping = ParseEffect("you may tap an untapped nonattacking creature you control without summoning sickness. When you do, ~ gets +X/+0 until end of turn, where X is the tapped creature's power.");
+                if (tapping != null) _behavior.Statics.Add(new StaticAbility(line) { AsItAttacks = new Enlist(tapping) });
+                return tapping != null;
             }
             var match = NotesSomething.Match(line);
             if (match.Success)
@@ -348,7 +354,7 @@ namespace Commander.Core.Cards
             }),
             new StaticRule(@"spells you cast cost \{(?<n>\d+)\} less to cast for each card with the same name as that spell in your graveyard", (p, m) => new[]
             {
-                new StaticAbility(m.Value) { CostChange = new CostChange(new CardFilter("spells"), Side.You, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) { TimesFor = (c, card) => c.Controller.Graveyard.Count(o => o != card && o.Name == card.Name) } }
+                new StaticAbility(m.Value) { CostChange = new CostChange(new CardFilter("spells"), Side.You, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) { TimesFor = (c, card) => c.Controller.Graveyard.Count(o => o != card && o.HasNameOf(card)) } }
             }),
             new StaticRule(@"your commander costs \{(?<n>\d+)\} less to cast for each time it's been cast from the command zone this game", (p, m) => new[]
             {
@@ -415,7 +421,7 @@ namespace Commander.Core.Cards
             })),
             new StaticRule(@"your opponents can't cast spells with the same name as a card exiled with ~", (p, m) => Only(m, new RuleChange(RuleType.CannotCast)
             {
-                Player = Side.Opponent, Cards = new CardFilter("spells with such a name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.Name == card.Name) }
+                Player = Side.Opponent, Cards = new CardFilter("spells with such a name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.HasNameOf(card)) }
             })),
             new StaticRule(@"players can't cast spells from graveyards or activate abilities of cards in graveyards", (p, m) => new[]
             {

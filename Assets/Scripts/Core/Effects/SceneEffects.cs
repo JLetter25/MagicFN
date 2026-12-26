@@ -56,19 +56,11 @@ namespace Commander.Core.Effects
             var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: search your library for an Aura with mana value {most} or less?", c.Source.InstanceId, "Search", "Don't search");
             yield return ask;
             if (!ask.IsYes) yield break;
-            var names = new HashSet<string>(c.Controller.Battlefield.Where(o => o.IsAura).Select(o => o.Name));
-            var options = Searching.FindCards(c, c.Controller, c.Controller).Where(o => o.Face.HasType("Aura") && o.ManaValue <= most && !names.Contains(o.Name) && c.IsSourceStillThere && CanBeAttached(o, c.Source, c))
-                .GroupBy(o => o.Name).Select(g => g.First()).ToList();
-            if (options.Count > 0)
-            {
-                var pick = ChoiceRequest.ForCards(Searching.FindChooser(c, c.Controller, c.Controller), $"{c.Source.Name}: which Aura do you put onto the battlefield?", options, "Find {0}", "Find nothing");
-                yield return pick;
-                if (pick.CardId is int id)
-                {
-                    foreach (var request in PutAttached(c, new[] { c.State.GetCard(id) }, CardSet.Source)) yield return request;
-                }
-            }
-            c.Game.ReportSearch(c.ControllerId);
+            var names = c.Controller.Battlefield.Where(o => o.IsAura).SelectMany(o => o.Names).ToList();
+            var found = new List<CardInstance>();
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, "an Aura to put onto the battlefield",
+                o => o.Face.HasType("Aura") && o.ManaValue <= most && !o.HasNameOf(names) && c.IsSourceStillThere && CanBeAttached(o, c.Source, c), 1, found)) yield return request;
+            foreach (var request in PutAttached(c, found, CardSet.Source)) yield return request;
             c.Game.Shuffle(c.ControllerId);
         }
 
@@ -208,26 +200,20 @@ namespace Commander.Core.Effects
 
         public static IEnumerable<ChoiceRequest> FindForEither(EffectContext c, CardFilter filter, Condition mayEnter)
         {
-            if (Searching.IsPossible(c, c.Controller))
+            var found = new List<CardInstance>();
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, Wording.One(filter.Text), o => filter.Matches(o, c), 1, found)) yield return request;
+            foreach (var card in found)
             {
-                var options = Searching.FindCards(c, c.Controller, c.Controller).Where(o => filter.Matches(o, c)).GroupBy(o => o.Name).Select(g => g.First()).ToList();
-                var pick = options.Count == 0 ? null : ChoiceRequest.ForCards(Searching.FindChooser(c, c.Controller, c.Controller), $"{c.Source.Name}: search for {Wording.One(filter.Text)}.", options, "Find {0}", "Find nothing");
-                if (pick != null) yield return pick;
-                if (pick?.CardId is int id)
+                c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
+                var enters = false;
+                if (mayEnter.IsMet(c))
                 {
-                    var card = c.State.GetCard(id);
-                    c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
-                    var enters = false;
-                    if (mayEnter.IsMet(c))
-                    {
-                        var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: where does {card.Name} go?", id, "Onto the battlefield tapped", "Into your hand");
-                        yield return ask;
-                        enters = ask.IsYes;
-                    }
-                    if (enters) foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, true)) yield return request;
-                    else c.Game.MoveCard(id, ZoneType.Hand);
+                    var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: where does {card.Name} go?", card.InstanceId, "Onto the battlefield tapped", "Into your hand");
+                    yield return ask;
+                    enters = ask.IsYes;
                 }
-                c.Game.ReportSearch(c.ControllerId);
+                if (enters) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, true)) yield return request;
+                else c.Game.MoveCard(card.InstanceId, ZoneType.Hand);
             }
             c.Game.Shuffle(c.ControllerId);
         }
@@ -261,22 +247,12 @@ namespace Commander.Core.Effects
                 if (!ask.IsYes) break;
                 c.Game.ChangeLife(player.PlayerId, -1);
                 c.Game.MoveCards(player.Library.Take(5).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
+                if (c.State.IsMoveOpen) yield return null;
             }
             var last = player.Library.Take(5).ToList();
             c.Game.Shuffle(player.PlayerId);
             var order = new List<int>();
-            while (order.Count < last.Count)
-            {
-                var left = last.Where(o => !order.Contains(o.InstanceId)).ToList();
-                var next = left[0].InstanceId;
-                if (left.Count > 1)
-                {
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card is number {order.Count + 1} from the top?", left, "{0}");
-                    yield return ask;
-                    next = ask.CardId.Value;
-                }
-                order.Add(next);
-            }
+            foreach (var request in CardOrders.Arrange(c, player, last, order)) yield return request;
             c.Game.ArrangeLibraryTop(player.PlayerId, order);
         }
 
@@ -348,14 +324,12 @@ namespace Commander.Core.Effects
                 chosen.Add((player.PlayerId, ask.Value));
                 c.Game.Write($"{player.Name} chooses {words[ask.Value].ToLowerInvariant()}.");
             }
-            foreach (var (playerId, choice) in chosen.OrderBy(o => o.Choice))
+            // Each choice is one instruction, which counts for everybody who made it at once.
+            foreach (var choice in chosen.GroupBy(o => o.Choice).OrderBy(g => g.Key))
             {
-                foreach (var id in new[] { c.ControllerId, playerId })
-                {
-                    if (choice == 0) c.Game.CreateTokens(id, Tokens.FindArtifact("Treasure"), 1, false);
-                    else if (choice == 1) c.Game.CreateTokens(id, Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" }), 1, false);
-                    else foreach (var request in Draws.Take(c, id, 1)) yield return request;
-                }
+                var players = choice.SelectMany(o => new[] { c.ControllerId, o.PlayerId }).ToList();
+                if (choice.Key == 2) foreach (var id in players) foreach (var request in Draws.Take(c, id, 1)) yield return request;
+                else c.Game.CreateTokens(players.GroupBy(id => id).Select(g => (g.Key, choice.Key == 0 ? Tokens.FindArtifact("Treasure") : Tokens.Creature("Citizen", 1, 1, new[] { "G", "W" }), g.Count(), false)).ToList());
             }
         }
 
@@ -374,17 +348,11 @@ namespace Commander.Core.Effects
         /// <summary>For Orzhov Advokist.</summary>
         public static IEnumerable<ChoiceRequest> Advocate(EffectContext c)
         {
-            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).ToList())
+            var takers = new List<PlayerState>();
+            foreach (var request in MiddleScripts.OfferCounters(c, PlayerSet.Everyone, 2, $"Your creatures then can't attack {c.Controller.Name} until their next turn.", takers)) yield return request;
+            foreach (var player in takers.Where(p => p != c.Controller))
             {
-                var creatures = player.Battlefield.Where(o => o.IsCreature).ToList();
-                if (creatures.Count == 0) continue;
-                var question = player == c.Controller ? "which creature gets two +1/+1 counters?" : $"which creature gets two +1/+1 counters? Your creatures then can't attack {c.Controller.Name} until their next turn.";
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: {question}", creatures, "Choose {0}", "No counters");
-                yield return ask;
-                if (ask.CardId == null) continue;
-                c.Game.AddCounters(ask.CardId.Value, CounterType.PlusOnePlusOne, 2);
                 var id = player.PlayerId;
-                if (player == c.Controller) continue;
                 c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"Creatures {player.Name} controls can't attack you or planeswalkers you control.")
                 {
                     Rule = new RuleChange(RuleType.AttackLimit) { Player = Side.You, IncludesPlaneswalkers = true, Cards = new CardFilter($"creatures {player.Name} controls") { Where = (card, _) => card.IsCreature && card.ControllerId == id } }

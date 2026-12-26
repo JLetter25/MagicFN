@@ -18,15 +18,15 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Ripple(EffectContext c, int count)
         {
             if (c.Trigger?.Card == null || c.Controller.Library.Count == 0) yield break;
-            var name = c.Trigger.Snapshot?.Name ?? c.Trigger.Card.Name;
+            var (name, names) = (c.Trigger.Snapshot?.Name ?? c.Trigger.Card.Name, c.Trigger.Snapshot?.Names ?? c.Trigger.Card.Names);
             var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: reveal the top {count} cards of your library and cast those named {name}?", c.Source.InstanceId, "Reveal them", "Don't reveal them");
             yield return ask;
             if (!ask.IsYes) yield break;
             var revealed = c.Controller.Library.Take(count).ToList();
             c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", revealed.Select(o => o.Name))}.");
-            var same = new CardSet("the revealed cards", _ => revealed.Where(o => o.Zone == ZoneType.Library && o.Name == name).ToList());
+            var same = new CardSet("the revealed cards", _ => revealed.Where(o => o.Zone == ZoneType.Library && o.HasNameOf(names)).ToList());
             foreach (var request in new CastNow(same) { IsAnyNumber = true }.Run(c)) yield return request;
-            foreach (var card in revealed.Where(o => o.Zone == ZoneType.Library)) c.Game.MoveCard(card.InstanceId, ZoneType.Library, toLibraryBottom: true);
+            c.Game.MoveCards(revealed.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
         }
 
         /// <summary>"Cumulative upkeep—Add {R}": does it once for each age counter, or sacrifices the permanent.</summary>
@@ -97,19 +97,12 @@ namespace Commander.Core.Effects
         /// <summary>Doomsday: five cards from library and graveyard stay as the library, in the order in which they are chosen.</summary>
         public static IEnumerable<ChoiceRequest> KeepFive(EffectContext c)
         {
-            var player = c.Controller;
-            c.Game.ReportSearch(player.PlayerId);
-            var kept = new List<CardInstance>();
-            var all = player.Library.Concat(player.Graveyard).ToList();
-            while (kept.Count < 5 && kept.Count < all.Count)
-            {
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: choose five cards to keep. The first one is drawn first ({kept.Count} so far).", all.Except(kept), "Keep {0}");
-                yield return ask;
-                kept.Add(c.State.GetCard(ask.CardId.Value));
-            }
-            c.Game.MoveCards(all.Except(kept).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
+            var (player, kept) = (c.Controller, new List<CardInstance>());
+            var graveyard = player.Graveyard.ToList();
+            foreach (var request in Searching.Run(c, player, player, "five cards to keep. The first one is drawn first", _ => true, 5, kept, mustFind: true, others: graveyard)) yield return request;
+            c.Game.MoveCards(player.Library.Concat(player.Graveyard).Except(kept).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             var fromGraveyard = kept.Where(o => o.Zone == ZoneType.Graveyard).Select(o => o.InstanceId).ToList();
-            if (fromGraveyard.Count > 0) c.Game.MoveCards(fromGraveyard, ZoneType.Library);
+            if (fromGraveyard.Count > 0) c.Game.MoveCards(fromGraveyard, ZoneType.Library, isInOrder: true);
             c.Game.ArrangeLibraryTop(player.PlayerId, kept.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList());
         }
 

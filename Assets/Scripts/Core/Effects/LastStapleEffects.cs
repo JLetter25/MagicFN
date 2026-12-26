@@ -29,7 +29,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> SearchAndCast(EffectContext c, CardFilter what)
         {
             var found = new List<CardInstance>();
-            foreach (var request in SingleCards.Search(c, c.Controller, c.Controller, what.Text, o => what.Matches(o, c), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, c.Controller, c.Controller, what.Text, o => what.Matches(o, c), 1, found)) yield return request;
             if (found.Count > 0) foreach (var request in new CastNow(These(found)).Run(c)) yield return request;
             c.Game.Shuffle(c.ControllerId);
         }

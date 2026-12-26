@@ -160,7 +160,7 @@ namespace Commander.Core.Cards
                 if (p.Spell == null) return false;
                 if (from != null && (p.SpellCard == null || (p.SpellCard.Zone == from) == isOtherZone)) return false;
                 if (devoid) return p.Spell.Behavior.Keywords.Contains("Devoid");
-                return types != null ? types.Any(p.IsSpellOf) : filter?.MatchesFace(p.Spell, p.SpellCard) != false;
+                return types != null ? types.Any(p.IsSpellOf) : filter == null || p.IsSpellThat(filter);
             };
         }
 

@@ -147,7 +147,7 @@ namespace Commander.Core.Effects
 
         private bool GoesWith(GameTarget target, IEnumerable<GameTarget> before, GameState state) => (!IsDistinct || !before.Skip(DistinctFrom).Contains(target)) &&
             (!HasOwnManaValue || !(target.CardId is int id) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ManaValue != state.GetCard(id).ManaValue)) &&
-            (!HasOwnName || !(target.CardId is int own) || before.All(b => !(b.CardId is int other) || state.GetCard(other).Name != state.GetCard(own).Name)) &&
+            (!HasOwnName || !(target.CardId is int own) || CardNames.IsNew(state.GetCard(own), before.Where(b => b.CardId != null).Select(b => state.GetCard(b.CardId.Value)))) &&
             (!HasOwnController || !(target.CardId is int mine) || before.All(b => !(b.CardId is int other) || state.GetCard(other).ControllerId != state.GetCard(mine).ControllerId)) &&
             (!SharesCardType || !(target.CardId is int one) || before.All(b => !(b.CardId is int other) || CardTypesOf(state.GetCard(other)).Intersect(CardTypesOf(state.GetCard(one))).Any())) &&
             (!SharesCreatureType || !(target.CardId is int first) || before.All(b => !(b.CardId is int other) || LibraryPiles.Share(state.GetCard(first).Effective, state.GetCard(other).Effective, "creature type"))) &&

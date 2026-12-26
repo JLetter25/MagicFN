@@ -115,22 +115,9 @@ namespace Commander.Core.Effects
         /// <summary>Teferi's Puzzle Box: the hand goes to the bottom in an order of the player's choice, and as many cards come back.</summary>
         public static IEnumerable<ChoiceRequest> HandToBottom(EffectContext c, PlayerSet who)
         {
-            foreach (var player in who.Find(c).ToList())
-            {
-                var left = player.Hand.ToList();
-                var order = new List<int>();
-                while (left.Count > 1)
-                {
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card goes to the bottom next?", left, "{0}", order.Count == 0 ? "Any order" : null);
-                    yield return ask;
-                    if (ask.CardId == null) break;
-                    order.Add(ask.CardId.Value);
-                    left.RemoveAll(o => o.InstanceId == ask.CardId);
-                }
-                order.AddRange(Ids(left));
-                c.Game.MoveCards(order, ZoneType.Library, toLibraryBottom: true);
-                foreach (var request in Draws.Take(c, player.PlayerId, order.Count)) yield return request;
-            }
+            var hands = who.Find(c).Select(player => (player.PlayerId, Cards: Ids(player.Hand).ToList())).ToList();
+            c.Game.MoveCards(hands.SelectMany(h => h.Cards).ToList(), ZoneType.Library, toLibraryBottom: true);
+            foreach (var (playerId, cards) in hands) foreach (var request in Draws.Take(c, playerId, cards.Count)) yield return request;
         }
 
         public static IEnumerable<ChoiceRequest> SearchAndExile(EffectContext c, CardFilter filter, bool isHidden)
@@ -138,7 +125,7 @@ namespace Commander.Core.Effects
             c.Selected.Clear();
             var you = c.Controller;
             var found = new List<CardInstance>();
-            foreach (var request in SingleCards.Search(c, you, you, Wording.One(filter.Text), o => filter.Matches(o, c), 1, found)) yield return request;
+            foreach (var request in Searching.Run(c, you, you, Wording.One(filter.Text), o => filter.Matches(o, c), 1, found)) yield return request;
             if (found.Count > 0)
             {
                 if (isHidden) c.Game.ExileFaceDown(Ids(found), you.PlayerId);
@@ -155,14 +142,14 @@ namespace Commander.Core.Effects
             c.Selected.Clear();
             var you = c.Controller;
             var found = new List<CardInstance>();
-            foreach (var request in SingleCards.Search(c, you, you, filter.Text, o => filter.Matches(o, c) && o.Name != leftOut, count, found, isDifferent)) yield return request;
+            foreach (var request in Searching.Run(c, you, you, filter.Text, o => filter.Matches(o, c) && (leftOut == null || !o.IsNamed(leftOut)), count, found, isDifferent)) yield return request;
             if (found.Count > 0) c.Game.Write($"{you.Name} reveals {string.Join(", ", found.Select(o => o.Name))}.");
             if (!toTop) c.Game.MoveCards(Ids(found), ZoneType.Hand);
             c.Game.Shuffle(you.PlayerId);
             if (toTop)
             {
                 var order = new List<int>();
-                foreach (var request in ArrangeTop.Arrange(c, you, found, order)) yield return request;
+                foreach (var request in CardOrders.Arrange(c, you, found, order)) yield return request;
                 c.Game.ArrangeLibraryTop(you.PlayerId, order);
             }
             c.Selected.AddRange(Ids(found));

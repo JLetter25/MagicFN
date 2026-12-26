@@ -41,7 +41,7 @@ namespace Commander.Core.Engine
         /// are found while everything is still in place, and see each other.
         /// </summary>
         private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null,
-            IReadOnlyList<CardInstance> toLibrary = null)
+            IReadOnlyList<CardInstance> toLibrary = null, IReadOnlyList<CardInstance> onBottom = null)
         {
             moment = moment ?? new object();
             if (toLibrary == null && destination == ZoneType.Graveyard && cards.Any(MayGoToLibrary))
@@ -69,7 +69,9 @@ namespace Commander.Core.Engine
             // "Instead exile it with a void counter on it": found while whatever says so is still there.
             var marks = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, Type: FindExileInstead(m.Card).Select(r => r.CounterType).FirstOrDefault(t => t != null))).Where(m => m.Type != null).ToList();
             var causes = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, By: FindExileSource(m.Card), Was: new CardSnapshot(m.Card))).Where(m => m.By.Source != null).ToList();
-            foreach (var (card, to) in moves) Relocate(card, to, toBottom || under.Contains(card), faceIndex, controllerId ?? card.OwnerId, moment: moment);
+            var intoGraveyards = destination == ZoneType.Graveyard && moves.Sum(m => 1 + m.Card.MergedCards.Count) > 1 ? moves.SelectMany(m => m.Card.MergedCards.Append(m.Card)).ToList() : null;
+            foreach (var (card, to) in moves) Relocate(card, to, toBottom || under.Contains(card) || onBottom?.Contains(card) == true, faceIndex, controllerId ?? card.OwnerId, moment: moment);
+            if (intoGraveyards != null) LetOwnersArrange(intoGraveyards, ZoneType.Graveyard, false);
             foreach (var (card, type) in marks.Where(m => m.Card.Zone == ZoneType.Exile && !m.Card.IsToken)) card.AddCounters(type, 1);
             foreach (var (card, by, was) in causes)
             {
@@ -148,6 +150,8 @@ namespace Commander.Core.Engine
                 State.GetPlayer(card.OwnerId).MutableZone(ZoneType.PhasedOut).Remove(card);
                 State.GetPlayer(card.ControllerId).MutableZone(ZoneType.Battlefield).Add(card);
                 card.Zone = ZoneType.Battlefield;
+                // The copy of its spell was gone in the meantime (723.3c).
+                if (card.IsPrepared) AddPreparedCopy(card);
             }
             if (returning.Count == 0) return;
             State.Touch();
@@ -334,7 +338,7 @@ namespace Commander.Core.Engine
         /// because more is what they want almost always, and adding before multiplying gives the most.
         /// </summary>
         private int ReplaceAmount(ReplacementType type, int playerId, CardInstance card, int amount, string counterType = null,
-            IReadOnlyCollection<CardInstance> except = null, CardDefinition token = null, int? doneBy = null, bool isByEffect = true)
+            IReadOnlyCollection<CardInstance> except = null, CardCharacteristics token = null, int? doneBy = null, bool isByEffect = true)
         {
             // Who puts counters on something can be another player than the one who controls it.
             var all = type != ReplacementType.PlaceCounters ? FindReplacements(type, playerId, card, except)
@@ -429,7 +433,7 @@ namespace Commander.Core.Engine
         /// <param name="faceIndex">The face that is up.</param>
         /// <param name="spell">The spell that resolves, or null when an effect does this.</param>
         /// <param name="text">A line for the log.</param>
-        /// <param name="copiedFace">For tokens that are copies with exceptions.</param>
+        /// <param name="copiedFace">For melded cards, and for tokens that copy what was a copy itself, merged or face down.</param>
         /// <param name="entered">
         /// For permanents that enter together: gets the card, and the caller announces all of them afterwards.
         /// </param>
@@ -688,6 +692,9 @@ namespace Commander.Core.Engine
 
             if (text != null) WriteLog(text);
             Relocate(card, ZoneType.Battlefield, false, faceIndex, controllerId, copiedFace);
+            // The half that was cast is unlocked. On a copy of a Room, and on one that was not cast, both are locked (709.5d).
+            var door = spell != null && copiedFace == null && card.IsRoom ? faceIndex : (int?)null;
+            if (door != null) card.UnlockedHalves = FindHalf(door.Value);
             card.EnchantGiven = enchantGiven;
             if (!card.IsToken) ((IGameEffects)this).AsItEnters?.Invoke(card);
             card.ChosenType = chosenType;
@@ -802,7 +809,7 @@ namespace Commander.Core.Engine
                 else chapter = CountOnEntering(card, CounterType.Lore, 1, entered);
                 ChangeCounters(card, CounterType.Lore, chapter, controllerId);
             }
-            if (spell != null && faceIndex < 2 && copiedFace == null && card.IsRoom) AnnounceDoor(card, faceIndex, isFull: false);
+            if (door != null) AnnounceDoor(card, door.Value);
             if (rule?.IsPrepared == true) ((IGameEffects)this).SetPrepared(card.InstanceId, true);
             if (rule?.StartsDay == true && State.IsNight == null) ((IGameEffects)this).SetNight(false);
             StartDayOrNight(card);
@@ -886,92 +893,6 @@ namespace Commander.Core.Engine
             Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
         }
 
-        private IReadOnlyList<CardInstance> CreateTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
-        {
-            if (player.HasLost || count <= 0) return Array.Empty<CardInstance>();
-            // First other tokens join in or take the place of these, and then the numbers go up, which is the best order for the player.
-            var replacements = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
-            var kinds = new List<(CardDefinition Token, int Count)> { (definition, count) };
-            foreach (var each in replacements.Where(r => r.OneOfEach != null))
-            {
-                kinds = kinds.SelectMany(k => each.OneOfEach.Contains(k.Token.Name) ? each.OneOfEach.Select(name => (Tokens.FindArtifact(name), k.Count)) : new[] { k }).ToList();
-            }
-            foreach (var instead in replacements.Where(r => r.InsteadToken != null)) kinds = kinds.Select(k => (instead.OnlyTokenName == null ? k.Token.TypeLine.Contains("Creature") : k.Token.Name == instead.OnlyTokenName) ? (instead.InsteadToken, k.Count) : k).ToList();
-            foreach (var more in replacements.Where(r => r.ExtraToken != null && (r.OnlyWithTokensOf == null || definition.TypeLine.Contains(r.OnlyWithTokensOf))).ToList()) kinds.Add((more.ExtraToken, more.IsExtraForEach ? count : 1));
-            return kinds.GroupBy(k => k.Token.Name).SelectMany(g => CreateSameTokens(player, g.First().Token, g.Sum(k => k.Count), isTapped)).ToList();
-        }
-
-        /// <summary>For cards that no deck has. The picture is all of a definition that is ever filled in later, and says nothing about the rules.</summary>
-        private void AddPicture(CardDefinition definition)
-        {
-            if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
-        }
-
-        private IReadOnlyList<CardInstance> CreateSameTokens(PlayerState player, CardDefinition definition, int count, bool isTapped)
-        {
-            count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, count, token: definition);
-            LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
-
-            AddPicture(definition);
-
-            var tokens = new List<CardInstance>();
-            for (var i = 0; i < count; i++)
-            {
-                var token = CreateCard(player.PlayerId, definition, ZoneType.Battlefield, isToken: true);
-                token.IsTapped = (isTapped || FindReplacements(ReplacementType.EntersTapped, player.PlayerId, token).Any()) && !FindReplacements(ReplacementType.EntersUntapped, player.PlayerId, token).Any();
-                Raise(new TokenCreated(token.InstanceId, player.PlayerId));
-                GiveOnEntering(token, FindPrintedCounters(token).Concat(FindCountersForEntering(token, tokens)), tokens);
-                tokens.Add(token);
-            }
-            if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");
-            foreach (var token in tokens) AnnounceEntering(token, tokens);
-            foreach (var token in tokens) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = tokens });
-            return tokens;
-        }
-
-        private IEnumerable<ChoiceRequest> CreateTokenCopies(PlayerState player, IReadOnlyList<CardSnapshot> originals, int each, bool isTapped, CopyChanges changes, List<int> created)
-        {
-            if (player.HasLost) yield break;
-            var entered = new List<CardInstance>();
-            var others = FindReplacements(ReplacementType.CreateTokens, player.PlayerId, null).ToList();
-            var instead = others.LastOrDefault(r => r.InsteadToken != null)?.InsteadToken;
-            var joining = new List<(CardDefinition Token, int Count)>();
-            foreach (var original in originals)
-            {
-                var typeLine = original.Face.With(changes).TypeLine;
-                foreach (var name in others.Where(r => r.OneOfEach?.Contains(original.Name) == true).SelectMany(r => r.OneOfEach).Where(n => n != original.Name).Distinct()) joining.Add((Tokens.FindArtifact(name), each));
-                foreach (var more in others.Where(r => r.ExtraToken != null && (r.OnlyWithTokensOf == null || typeLine.Contains(r.OnlyWithTokensOf)))) joining.Add((more.ExtraToken, more.IsExtraForEach ? each : 1));
-                if (instead != null && typeLine.Contains("Creature"))
-                {
-                    joining.Add((instead, each));
-                    continue;
-                }
-
-                // A plain copy is a token of the same card, so that one of a double-faced card can still transform. One of a face-down card must not tell what it is.
-                var definition = original.IsFaceDown ? FaceDown.GetPublicDefinition(original.Face) : State.GetCard(original.CardId).Definition;
-                var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, each, token: definition);
-                LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
-                var face = original.Face.With(changes);
-                var faceIndex = Enumerable.Range(0, Math.Max(1, definition.CardFaces.Length)).Where(i => CardCharacteristics.Of(definition, i) == face)
-                    .Select(i => (int?)i).FirstOrDefault();
-
-                if (count > 0) WriteLog($"{player.Name} creates {count} token{(count == 1 ? "" : "s")} copying {original.Name}.");
-                for (var i = 0; i < count; i++)
-                {
-                    var token = new CardInstance(State, State.NextId++, definition, player.PlayerId, isCommander: false, isToken: true);
-                    State.AddCard(token);
-                    foreach (var request in EnterBattlefield(token, player.PlayerId, isTapped, faceIndex ?? 0, copiedFace: faceIndex == null ? face : null, entered: entered, changes: changes)) yield return request;
-                    // An Aura with nothing to enchant is not created at all.
-                    if (token.Zone != ZoneType.Battlefield) token.HasLeftGame = true;
-                }
-            }
-            // All of them enter at the same moment, for "whenever one or more tokens enter".
-            created.AddRange(entered.Select(c => c.InstanceId));
-            foreach (var token in entered) AnnounceEntering(token, entered);
-            foreach (var token in entered) Trigger(new TriggerEvent(TriggerType.TokenCreated) { Card = token, PlayerId = player.PlayerId, Moment = entered });
-            foreach (var kind in joining.GroupBy(j => j.Token.Name)) created.AddRange(CreateSameTokens(player, kind.First().Token, kind.Sum(j => j.Count), isTapped).Select(c => c.InstanceId));
-        }
-
         // What an Aura that was not cast can enter attached to. Nothing is targeted, so hexproof does not matter, but protection does (303.4f).
 
         private List<CardInstance> FindCardsToEnchant(CardInstance aura, TargetSpec enchant, int controllerId, ICollection<CardInstance> entered) =>
@@ -1017,20 +938,74 @@ namespace Commander.Core.Engine
         /// Moves cards, but lets a commander's owner choose the command zone over a hand or library. The
         /// commander stays where it is until that is answered, which happens before anything else.
         /// </summary>
-        private void MoveOrAsk(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom)
+        /// <param name="cards">What moves, at the same time.</param>
+        /// <param name="destination">A zone of their owners.</param>
+        /// <param name="toBottom">For libraries: all of them go to the bottom.</param>
+        /// <param name="isInOrder">For libraries: nobody may arrange them.</param>
+        /// <param name="under">For libraries: these go to the bottom, and the others on top.</param>
+        private void MoveOrAsk(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom, bool isInOrder = false, IReadOnlyList<CardInstance> under = null)
         {
             var isAsked = destination == ZoneType.Hand || destination == ZoneType.Library;
+            var arranged = destination == ZoneType.Library && !isInOrder ? cards.SelectMany(c => c.MergedCards.Append(c)).ToLookup(c => toBottom || under?.Contains(c) == true) : null;
             foreach (var card in cards.Where(c => isAsked && c.IsCommander && c.MergedCards.Count == 0 && !c.HasLeftGame && !IsAwaitingMove(c)))
             {
-                State.CommanderMoves.Add(new CommanderMove(card.InstanceId, destination, toBottom));
+                State.CommanderMoves.Add(new CommanderMove(card.InstanceId, destination, toBottom || under?.Contains(card) == true));
             }
             var others = cards.Where(c => !IsAwaitingMove(c)).ToList();
             // Cards that go on top of a library are put there from the last to the first, so that they keep their order.
             if (destination == ZoneType.Library && !toBottom) others.Reverse();
             // The cards of a merged permanent move together. The question is only about the commander among them.
             var commanders = others.Where(c => isAsked && c.MergedCards.Count > 0 && c.IsCommander).Select(c => c.CommanderPart).ToList();
-            MoveTogether(others, destination, toBottom);
-            State.CommanderMoves.AddRange(commanders.Where(c => c.Zone == destination).Select(c => new CommanderMove(c.InstanceId, destination, toBottom)));
+            MoveTogether(others, destination, toBottom, onBottom: under);
+            State.CommanderMoves.AddRange(commanders.Where(c => c.Zone == destination).Select(c => new CommanderMove(c.InstanceId, destination, toBottom || under?.Contains(c) == true)));
+            if (arranged != null) foreach (var place in arranged) LetOwnersArrange(place.ToList(), ZoneType.Library, place.Key);
+        }
+
+        /// <summary>
+        /// For cards that went to the same place of their owner's library or to the same graveyard at the same time (401.4 and 404.3). It hardly
+        /// ever matters how cards lie in a graveyard, so that is only asked when a player knows of a card that looks at it.
+        /// </summary>
+        private void LetOwnersArrange(IReadOnlyList<CardInstance> cards, ZoneType zone, bool isBottom)
+        {
+            foreach (var player in State.TurnOrderFrom(State.ActivePlayerId))
+            {
+                // A commander whose owner is still being asked may join the others.
+                var own = cards.Where(c => c.OwnerId == player.PlayerId && !c.IsToken && !c.HasLeftGame && (c.Zone == zone || IsAwaitingMove(c))).ToList();
+                if (CardOrders.CountNames(own) < 2 || (zone == ZoneType.Graveyard && !State.IsOrderNoticed(player.PlayerId, zone))) continue;
+                var order = new OpenOrder(player.PlayerId, zone, isBottom, _resolving?.Name);
+                foreach (var card in own.Where(c => !IsAwaitingMove(c))) order.Add(card);
+                State.OpenOrders.Add(order);
+            }
+        }
+
+        private void AskAboutOrder()
+        {
+            var open = State.OpenOrders[0];
+            var owner = State.GetPlayer(open.OwnerId);
+            var left = owner.HasLost ? new List<CardInstance>() : open.FindLeft(State);
+            // The same card twice can lie either way.
+            if (open.IsDone || CardOrders.CountNames(left) < 2)
+            {
+                State.OpenOrders.RemoveAt(0);
+                if (open.Chosen.Count > 0 && !owner.HasLost) Arrange(owner.MutableZone(open.Zone), open.Chosen.Concat(left).ToList(), isUpwards: open.Zone == ZoneType.Graveyard);
+                return;
+            }
+            var place = open.Zone == ZoneType.Graveyard ? "in your graveyard" : open.IsBottom ? "on the bottom of your library" : "on top of your library";
+            var question = open.Chosen.Count == 0 ? $"which of these cards lies highest {place}?" : $"which one lies below {open.Chosen.Last().Name} {place}?";
+            var options = left.Select(c => new ChoiceOption(c.Name, c.InstanceId)).ToList();
+            if (open.Chosen.Count == 0 || left.Count > 2) options.Add(new ChoiceOption(open.Chosen.Count == 0 ? "Any order" : "The rest in any order"));
+            Ask(ChoiceType.CardOrder, owner, open.Cause == null ? Wording.Capitalize(question) : $"{open.Cause}: {question}", options);
+        }
+
+        /// <summary>Exchanges the places of cards in a library or graveyard, whatever lies between them.</summary>
+        /// <param name="zone">Where they are.</param>
+        /// <param name="cards">From the highest to the lowest.</param>
+        /// <param name="isUpwards">The highest card is the last one of the zone and not the first.</param>
+        private void Arrange(List<CardInstance> zone, List<CardInstance> cards, bool isUpwards)
+        {
+            var places = cards.Select(c => zone.IndexOf(c)).OrderBy(i => isUpwards ? -i : i).ToList();
+            for (var i = 0; i < cards.Count; i++) zone[places[i]] = cards[i];
+            State.Touch();
         }
 
         private bool IsAwaitingMove(CardInstance card) => State.CommanderMoves.Any(m => m.CardId == card.InstanceId);
@@ -1051,6 +1026,7 @@ namespace Commander.Core.Engine
         private void Shuffle(PlayerState player)
         {
             State.Random.Shuffle(player.MutableZone(ZoneType.Library));
+            State.OpenOrders.RemoveAll(o => o.OwnerId == player.PlayerId && o.Zone == ZoneType.Library);
             State.Touch();
             WriteLog($"{player.Name} shuffles their library.");
         }

@@ -90,12 +90,13 @@ namespace Commander.Table3D
             if (Commander.Core.Cards.FaceDown.Is(card.Face) && !(card.IsFaceDown && card.IsKnownTo(viewerId))) return FaceDownCreature(state, seatId, card, viewerId);
             // Whoever controls it may look at it, but it is still a 2/2 without abilities.
             var isTurned = card.IsFaceDown;
+            var (picture, side) = card.Picture;
             return new TableCard(seatId, card.Zone, Math.Max(count, cards.Count), cards.Select(c => c.InstanceId).ToList())
             {
                 Name = isTurned ? $"{card.GetFace(0).Name} (face down)" : card.Name,
                 TypeLine = card.Face.TypeLine,
                 Text = isTurned ? $"{(card.Face.HasType("Land") ? "A Forest" : "A 2/2 creature")} for the others. Under it: {card.GetFace(0).OracleText}" : card.Face.OracleText,
-                ManaCost = card.Face.ManaCost?.Text ?? "",
+                ManaCost = card.Face.CostText,
                 Stats = CardNotes.GetStats(card),
                 Notes = CardNotes.Get(state, card, viewerId),
                 Reasons = CardReasons.Get(state, card, viewerId),
@@ -103,8 +104,8 @@ namespace Commander.Table3D
                 Colors = GetColors(card),
                 IsTapped = card.IsTapped,
                 IsCommander = card.IsCommander,
-                Definition = card.MeldedAs ?? card.TopPart.Definition,
-                ImageIndex = card.MeldedAs != null || card.TopPart != card ? 0 : card.CurrentFaceIndex < card.Definition.ImageCount ? card.CurrentFaceIndex : 0
+                Definition = picture,
+                ImageIndex = side < picture.ImageCount ? side : 0
             };
         }
 

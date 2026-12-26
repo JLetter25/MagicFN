@@ -46,13 +46,14 @@ namespace Commander.Core.Cards
         private static readonly Regex SacrificesOthers = new Regex(@"\b(?:sacrifice|discard|exile) an?\b", Options);
 
         /// <summary>A card from a pile or library, "with different names" and the like: what may not be the same twice.</summary>
-        private static Func<CardInstance, object> FindDifference(string what)
+        /// <summary>Says of two cards whether they differ in this.</summary>
+        private static Func<CardInstance, CardInstance, bool> FindDifference(string what)
         {
             switch (what.ToLowerInvariant())
             {
-                case "names": return o => o.Name;
-                case "powers": return o => o.Power;
-                case "mana values": return o => o.ManaValue;
+                case "names": return (one, other) => one.HasOtherNameThan(other);
+                case "powers": return (one, other) => one.Power != other.Power;
+                case "mana values": return (one, other) => one.ManaValue != other.ManaValue;
                 default: return null;
             }
         }
@@ -264,29 +265,29 @@ namespace Commander.Core.Cards
 
             new Rule(@"Search your library for up to (?<n>#) (?<what>[a-z ]+? cards) with different (?<by>names|powers|mana values)(?: and (?:reveal|exile) them|, (?<put>put them onto the battlefield), then shuffle)\.(?<rest>.*)", (p, m) =>
             {
-                var (filter, by) = (p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "cards$", "card", Options)), FindDifference(m.Groups["by"].Value));
+                var (filter, differ) = (p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "cards$", "card", Options)), FindDifference(m.Groups["by"].Value));
                 if (filter == null) return null;
                 var rest = m.Groups["rest"].Value.Trim();
                 if (m.Groups["put"].Success)
                 {
                     p._scope.Mention(CardSet.Selected);
-                    return p.With(m, n => p.Then(m, new Script(c => SeldomPlays.SearchDifferent(c, filter, n, by, SeldomPlays.FoundCards.Enter))));
+                    return p.With(m, n => p.Then(m, new Script(c => SeldomPlays.SearchDifferent(c, filter, n, differ, SeldomPlays.FoundCards.Enter))));
                 }
                 if (Regex.IsMatch(rest, @"^An opponent chooses two of those cards\. Shuffle the chosen cards into your library and put the rest into your hand\.$", Options))
-                    return p.With(m, n => new Script(c => SeldomPlays.SearchDifferent(c, filter, n, by, SeldomPlays.FoundCards.LoseTwo)));
+                    return p.With(m, n => new Script(c => SeldomPlays.SearchDifferent(c, filter, n, differ, SeldomPlays.FoundCards.LoseTwo)));
                 if (Regex.IsMatch(rest, @"^An opponent chooses one of those cards\. Shuffle that card into your library\. You may cast the other cards without paying their mana costs\. Exile ~\.$", Options))
-                    return p.With(m, n => new Sequence(new Script(c => SeldomPlays.SearchDifferent(c, filter, n, by, SeldomPlays.FoundCards.CastOthers)), new ExilePermanent(CardSet.Source)));
+                    return p.With(m, n => new Sequence(new Script(c => SeldomPlays.SearchDifferent(c, filter, n, differ, SeldomPlays.FoundCards.CastOthers)), new ExilePermanent(CardSet.Source)));
                 return null;
             }),
             new Rule(@"Return any number of (?<what>[a-z ]*?cards) with (?:different (?<by>names|powers|mana values)|total (?<stat>mana value|power) (?<most>\d+) or less) from your graveyard to (?<to>your hand|the battlefield)\.(?<rest>.*)", (p, m) =>
             {
                 var filter = p.ParsePileCards(Regex.Replace(m.Groups["what"].Value, "cards$", "card", Options));
                 if (filter == null) return null;
-                var by = m.Groups["by"].Success ? FindDifference(m.Groups["by"].Value) : null;
+                var differ = m.Groups["by"].Success ? FindDifference(m.Groups["by"].Value) : null;
                 var worth = m.Groups["stat"].Success ? m.Groups["stat"].Value.Equals("power", StringComparison.OrdinalIgnoreCase) ? (Func<CardInstance, int>)(o => o.Power) : o => o.ManaValue : null;
                 var most = m.Groups["most"].Success ? int.Parse(m.Groups["most"].Value) : 0;
                 p._scope.Mention(CardSet.Selected);
-                return p.Then(m, new Script(c => SeldomPlays.ReturnSome(c, filter, by, worth, most, m.Groups["to"].Value.StartsWith("the", StringComparison.OrdinalIgnoreCase))));
+                return p.Then(m, new Script(c => SeldomPlays.ReturnSome(c, filter, differ, worth, most, m.Groups["to"].Value.StartsWith("the", StringComparison.OrdinalIgnoreCase))));
             }),
 
             // ------------------------------------------------------------ Everybody

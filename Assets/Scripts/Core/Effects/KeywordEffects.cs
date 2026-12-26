@@ -56,9 +56,7 @@ namespace Commander.Core.Effects
                 foreach (var request in new CastNow(CardSet.Selected) { MaximumManaValue = maximum, Who = Who }.Run(context)) yield return request;
                 if (_isDiscover && exiled.Any(e => e.Card == found && e.Count == found.ZoneChangeCount)) context.Game.MoveCard(found.InstanceId, ZoneType.Hand);
             }
-            var rest = exiled.Where(e => e.Card.Zone == ZoneType.Exile && e.Card.ZoneChangeCount == e.Count).Select(e => e.Card.InstanceId).ToList();
-            context.State.Random.Shuffle(rest);
-            context.Game.MoveCards(rest, ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(context, exiled.Where(e => e.Card.Zone == ZoneType.Exile && e.Card.ZoneChangeCount == e.Count).Select(e => e.Card));
         }
     }
 
@@ -76,9 +74,7 @@ namespace Commander.Core.Effects
             yield return ask;
             context.Game.ExileFaceDown(new[] { ask.CardId.Value }, context.ControllerId);
             context.Game.LinkExiledCards(context.Item, new[] { ask.CardId.Value }, false);
-            var rest = cards.Where(c => c.InstanceId != ask.CardId).Select(c => c.InstanceId).ToList();
-            context.State.Random.Shuffle(rest);
-            context.Game.MoveCards(rest, ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(context, cards.Where(c => c.InstanceId != ask.CardId));
         }
     }
 

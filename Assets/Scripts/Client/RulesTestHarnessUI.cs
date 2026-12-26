@@ -329,7 +329,7 @@ namespace Commander.Client
             panel.Cards.Clear();
             ShowZone(panel.Cards, "Command zone", player.CommandZone, card => DescribeCommander(player, card));
             ShowZone(panel.Cards, "Battlefield", player.Battlefield.OrderBy(c => c.Effective.HasType("Land") && !c.IsCreature), DescribePermanent);
-            ShowZone(panel.Cards, "Hand", player.Hand, card => card.Name + " " + card.Face.ManaCost?.Text);
+            ShowZone(panel.Cards, "Hand", player.Hand, card => card.Name + " " + card.Face.CostText);
             ShowZone(panel.Cards, "Graveyard", player.Graveyard, card => card.Name);
             ShowZone(panel.Cards, "Exile", player.Exile, card => card.Name);
         }
@@ -351,7 +351,7 @@ namespace Commander.Client
         }
 
         private static string DescribeCommander(PlayerState player, CardInstance card) =>
-            $"{card.Name} {card.Face.ManaCost?.Text}" + (player.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? $" + {{{tax}}} tax" : "");
+            $"{card.Name} {card.Face.CostText}" + (player.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? $" + {{{tax}}} tax" : "");
 
         private string DescribePermanent(CardInstance card)
         {

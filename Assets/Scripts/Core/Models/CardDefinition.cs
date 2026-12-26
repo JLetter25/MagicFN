@@ -95,7 +95,7 @@ namespace Commander.Core.Models
         }
 
         /// <summary>What the rules engine has worked out about each face, so that it does so only once.</summary>
-        internal CardCharacteristics[] Characteristics { get; set; }
+        internal FaceSet Faces { get; set; }
 
         public override string ToString() => $"{Name} [{SetCode} {CollectorNumber}]";
     }

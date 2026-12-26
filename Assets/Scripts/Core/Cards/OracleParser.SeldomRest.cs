@@ -165,7 +165,7 @@ namespace Commander.Core.Cards
             new Rule(@"search your library for a card named (?<name>.+?) or an? (?<what>[A-Za-z ]+? card), reveal it, put it into your hand, then shuffle", (p, m) =>
             {
                 var (name, filter) = (m.Groups["name"].Value, p.ParsePileCards(m.Groups["what"].Value));
-                return filter == null ? null : new SearchLibrary(new CardFilter($"{filter.Text} or {name}") { Where = (card, c) => card.Face.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || filter.Matches(card, c) }, ZoneType.Hand);
+                return filter == null ? null : new SearchLibrary(new CardFilter($"{filter.Text} or {name}") { Where = (card, c) => card.IsNamed(name) || filter.Matches(card, c) }, ZoneType.Hand);
             }),
             new Rule(@"the next spell you cast this turn has affinity for (?<what>[a-z]+)", (p, m) =>
             {

@@ -20,6 +20,13 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Creatures that have to attack or block do as much of it as the rules ask for, all of them together** (508.1d, 509.1c). When only two creatures can attack somebody (Crawlspace), two of your
+  goaded creatures have to, and you choose which. Before, none had to. What has to attack goes before what only wants to, also with Silent Arbiter, Dueling Grounds, The Eternal Wanderer and
+  Master of Cruelties, and a creature that can't attack alone takes another one along. The same goes for blocks: with several "must be blocked" attackers, menace, and creatures that block two.
+- **The limit of creatures that can block counts for each player alone** (802.4b), so a block of another player no longer takes the only place away.
+- The game says why an attack or block is not enough: "Goaded Bear has to attack Anna instead of Elf, because it is goaded."
+- A creature with Lure no longer makes the game stop for a minute when there are 30 creatures that can block.
+
 ## 0.16.0 - 2026-12-26
 
 - **All but one of the 10,500 most played cards are Full now** (10,426 before). What is left is _____ Goblin, which needs a sheet of stickers.

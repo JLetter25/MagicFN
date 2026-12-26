@@ -110,11 +110,12 @@ namespace Commander.Core.Engine
         /// What is required of a creature, as one demand for each effect (508.1d): that it attacks, that it attacks a certain player, or anybody but a
         /// certain player. A goaded creature has two of them for each player who goaded it, and nothing more when that player goads it again (701.15).
         /// </summary>
-        /// <param name="isAll">For "all creatures that opponent controls attack if able".</param>
-        private static List<Func<GameTarget, bool>> FindAttackDuties(CardInstance card, bool isAll = false)
+        /// <param name="together">How many effects say "all creatures that opponent controls attack if able", when anything attacks.</param>
+        internal static List<Func<GameTarget, bool>> FindAttackDuties(CardInstance card, int together = 0)
         {
             var duties = new List<Func<GameTarget, bool>>();
-            if (isAll || card.HasKeyword(Keyword.MustAttack) || card.Game.ChosenAttackers?.Contains(card.InstanceId) == true) duties.Add(_ => true);
+            var isChosen = card.Game.ChosenAttackers?.Contains(card.InstanceId) == true;
+            for (var i = card.Effective.Keywords.Count(k => Keyword.Is(k, Keyword.MustAttack)) + together + (isChosen ? 1 : 0); i > 0; i--) duties.Add(_ => true);
             var goaders = new HashSet<string>();
             foreach (var keyword in card.Effective.Keywords)
             {
@@ -134,9 +135,12 @@ namespace Commander.Core.Engine
             return duties;
         }
 
+        internal static bool IsGoaded(CardInstance card) => card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal));
+
         /// <summary>
         /// Whom a creature has to attack instead, because that does more of what is required of it, or null when nobody is better (508.1d). A creature
-        /// that all opponents have goaded therefore attacks one of them, and not a planeswalker.
+        /// that all opponents have goaded therefore attacks one of them, and not a planeswalker. This is only about players whom any number of
+        /// creatures can attack. <see cref="AttackDemands"/> knows the rest.
         /// </summary>
         private static string FindBetterAttack(GameState state, int playerId, AttackDeclaration attack)
         {
@@ -147,27 +151,29 @@ namespace Commander.Core.Engine
             var paid = GetAttackTax(state, new[] { attack })?.Text;
             // An attack on a planeswalker or a battle never does more than one on a player.
             var better = state.LivingPlayers.Select(p => (Player: p, Met: duties.Count(d => d(GameTarget.Player(p.PlayerId)))))
-                .Where(b => b.Met > met && CanBeRequired(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(b.Player.PlayerId)), paid)).ToList();
+                .Where(b => b.Met > met && GetAttackLimit(state, GameTarget.Player(b.Player.PlayerId)) == int.MaxValue &&
+                    CanBeRequired(state, playerId, new AttackDeclaration(card.InstanceId, GameTarget.Player(b.Player.PlayerId)), paid)).ToList();
             if (better.Count == 0) return null;
             var names = better.Where(b => b.Met == better.Max(o => o.Met)).Select(b => b.Player.Name);
-            var isGoaded = card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal));
-            return $"{card.Name} has to attack {string.Join(" or ", names)}{(isGoaded ? ", because it is goaded" : "")}.";
+            return $"{card.Name} has to attack {string.Join(" or ", names)}{(IsGoaded(card) ? ", because it is goaded" : "")}.";
         }
 
         /// <summary>Whether an attack is possible and does not cost anything that the player would not pay anyway. Nobody has to pay for what is required (508.1d).</summary>
         /// <param name="paid">What the player pays for another attack with the same creature, or null for nothing.</param>
-        private static bool CanBeRequired(GameState state, int playerId, AttackDeclaration attack, string paid = null)
+        internal static bool CanBeRequired(GameState state, int playerId, AttackDeclaration attack, string paid)
         {
-            // When only so many creatures can attack somebody, others may take these places.
-            if (FindAttackRestriction(state, playerId, attack) != null || IsAttackLimited(state, attack.Target)) return false;
+            if (FindAttackRestriction(state, playerId, attack) != null) return false;
             var tax = GetAttackTax(state, new[] { attack });
             return tax == null || tax.Text == paid;
         }
 
-        /// <summary>Whether no more than so many creatures can attack a player, or a certain planeswalker, in one combat.</summary>
-        private static bool IsAttackLimited(GameState state, GameTarget target) => target.PlayerId is int player
-            ? state.FindRules(RuleType.AttackLimit, state.GetPlayer(player)).Any(r => r.Ability.Rule.Number > 0)
-            : state.FindRules(RuleType.AttackBan).Any(r => r.Ability.Rule.Number > 0 && r.Fits(r.Ability.Rule.OtherCards, state.GetCard(target.CardId.Value)));
+        /// <summary>How many creatures can attack a player, or a certain planeswalker, in one combat.</summary>
+        internal static int GetAttackLimit(GameState state, GameTarget target)
+        {
+            var limits = target.PlayerId is int player ? state.FindRules(RuleType.AttackLimit, state.GetPlayer(player)).Where(r => r.Ability.Rule.Cards == null)
+                : state.FindRules(RuleType.AttackBan).Where(r => r.Ability.Rule.Number > 0 && r.Fits(r.Ability.Rule.OtherCards, state.GetCard(target.CardId.Value)));
+            return limits.Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
+        }
 
         /// <summary>The opponents, and their planeswalkers and battles.</summary>
         internal static List<GameTarget> FindAttackTargets(GameState state, int playerId) => state.LivingPlayers.Where(p => p.PlayerId != playerId).Select(p => GameTarget.Player(p.PlayerId))
@@ -255,26 +261,33 @@ namespace Commander.Core.Engine
             if (error != null) return error;
             if (FindLonely(state, action.Attacks.Select(a => a.AttackerId).ToList()) is string lonely) return lonely;
             var most = GetCombatLimit(state, "attack");
-            if (action.Attacks.Count > most) return $"No more than {most} creature(s) can attack.";
+            if (action.Attacks.Count > most) return $"No more than {Wording.Count(most, "creature")} can attack.";
 
-            foreach (var group in action.Attacks.Where(a => a.Target.PlayerId != null).GroupBy(a => state.GetPlayer(a.Target.PlayerId.Value)))
+            foreach (var group in action.Attacks.GroupBy(a => a.Target))
             {
-                var limit = state.FindRules(RuleType.AttackLimit, group.Key).Where(r => r.Ability.Rule.Cards == null).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
-                if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {group.Key.Name}.";
-            }
-            foreach (var group in action.Attacks.Where(a => a.Target.CardId != null).GroupBy(a => state.GetCard(a.Target.CardId.Value)))
-            {
-                var limit = state.FindRules(RuleType.AttackBan).Where(r => r.Ability.Rule.Number > 0 && r.Fits(r.Ability.Rule.OtherCards, group.Key)).Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
-                if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {group.Key.Name}.";
+                var limit = GetAttackLimit(state, group.Key);
+                if (group.Count() > limit) return $"Only {Wording.Count(limit, "creature")} can attack {state.NameOf(group.Key)}.";
             }
             var tax = GetAttackTax(state, action.Attacks);
             if (tax != null && CreateAttackPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {tax.Text} for these attacks.";
 
-            var forced = GetForcedAttackers(state, action.PlayerId, action.Attacks.Count > 0).Select(c => c.InstanceId).ToList();
-            var missing = forced.Except(action.Attacks.Select(a => a.AttackerId)).ToList();
-            // When no more creatures can attack, it is enough that all of them have to.
-            return missing.Count == 0 || (action.Attacks.Count == most && action.Attacks.All(a => forced.Contains(a.AttackerId))) ? null : $"{state.GetCard(missing[0]).Name} has to attack.";
+            var demands = new AttackDemands(state, action.PlayerId, action.Attacks, action.Attacks.Count > 0);
+            return demands.FindBetter() is IReadOnlyList<AttackDeclaration> better ? demands.Explain(better) : null;
         }
+
+        /// <summary>Adds the attacks that have to be made, such as those of goaded creatures, and leaves out others when there is no place for all.</summary>
+        /// <param name="known">What was found out at this moment of the game, when it is used several times.</param>
+        internal static AttackDeclaration[] CompleteAttacks(GameState state, int playerId, IReadOnlyList<AttackDeclaration> attacks, Dictionary<(int AttackerId, GameTarget Target), bool> known = null)
+        {
+            // Each round meets more demands than the one before. The second is for those that only have to attack because others do.
+            while (new AttackDemands(state, playerId, attacks, attacks.Count > 0, known).FindBetter() is IReadOnlyList<AttackDeclaration> better) attacks = better;
+            return attacks.ToArray();
+        }
+
+        /// <summary>Creatures that have to attack, such as goaded ones. When only some of several can, these are the ones for which it counts most.</summary>
+        /// <param name="isAttacking">Whether any creature attacks, for "If a creature an opponent controls attacks, all creatures that opponent controls attack if able."</param>
+        public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId, bool isAttacking = false) =>
+            (new AttackDemands(state, playerId, Array.Empty<AttackDeclaration>(), isAttacking).FindBetter() ?? Array.Empty<AttackDeclaration>()).Select(a => state.GetCard(a.AttackerId));
 
         /// <summary>For "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you." Null when nothing has to be paid.</summary>
         public static Cost GetAttackTax(GameState state, IEnumerable<AttackDeclaration> attacks)
@@ -323,20 +336,6 @@ namespace Commander.Core.Engine
 
         /// <summary>Whether something requires this creature itself to attack.</summary>
         internal static bool HasToAttack(CardInstance card) => FindAttackDuties(card).Count > 0;
-
-        /// <summary>Creatures that attack each combat if able, and are able to. Nobody has to pay for that, and one that has to attack a certain player does not have to attack others.</summary>
-        /// <param name="isAttacking">Whether any creature attacks, for "If a creature an opponent controls attacks, all creatures that opponent controls attack if able."</param>
-        public static IEnumerable<CardInstance> GetForcedAttackers(GameState state, int playerId, bool isAttacking = false)
-        {
-            var isAll = isAttacking && state.FindRules(RuleType.AttacksTogether, state.GetPlayer(playerId)).Any();
-            var targets = FindAttackTargets(state, playerId);
-            bool CanAttackFor(CardInstance card, Func<GameTarget, bool> isWanted) => targets.Any(t => isWanted(t) && CanBeRequired(state, playerId, new AttackDeclaration(card.InstanceId, t)));
-            var forced = state.GetPlayer(playerId).Battlefield.Where(card => FindAttackDuties(card, isAll) is var duties && duties.Count > 0 && CanAttackFor(card, t => duties.Any(d => d(t)))).ToList();
-            // What a creature is not allowed to do counts more than what it has to do (508.1d).
-            if (forced.Count > 1 && forced.Any(c => c.HasKeyword(Keyword.OnlyAttacksAlone))) forced.RemoveAll(c => c.HasKeyword(Keyword.OnlyAttacksAlone));
-            if (forced.Count == 1 && forced[0].HasKeyword(Keyword.CannotAttackAlone) && !state.GetPlayer(playerId).Battlefield.Any(c => c != forced[0] && CanAttackFor(c, _ => true))) forced.Clear();
-            return forced;
-        }
 
         /// <summary>How much combat damage a creature deals: its power, or its toughness with cards such as Doran.</summary>
         public static int GetCombatDamage(GameState state, CardInstance creature) => creature.HasKeyword(Keyword.NoCombatDamage) ? 0 :
@@ -420,72 +419,24 @@ namespace Commander.Core.Engine
         {
             if (GetBlockProblem(state, action) is string problem) return problem;
             var tax = GetBlockTax(state, action.Blocks);
-            if (tax != null) return CreateBlockPayment(state, action, tax).FindProblem() != null ? $"You cannot pay {tax.Text} for these blocks." : null;
-            var better = FindBetterBlocks(state, action.PlayerId, action.Blocks);
-            if (better == null) return null;
-            var missing = better.First(b => !action.Blocks.Any(o => o.BlockerId == b.BlockerId && o.AttackerId == b.AttackerId));
-            return $"{state.GetCard(missing.BlockerId).Name} has to block {state.GetCard(missing.AttackerId).Name}.";
+            if (tax != null && CreateBlockPayment(state, action, tax).FindProblem() != null) return $"You cannot pay {tax.Text} for these blocks.";
+            var demands = new BlockDemands(state, action.PlayerId, action.Blocks);
+            return demands.FindBetter() is IReadOnlyList<BlockDeclaration> better ? demands.Explain(better) : null;
         }
 
         /// <summary>Adds the blocks that have to be made, such as those of a creature with Lure, and changes others for them.</summary>
-        public static BlockDeclaration[] CompleteBlocks(GameState state, int playerId, IReadOnlyList<BlockDeclaration> blocks)
+        /// <param name="known">What was found out at this moment of the game, when it is used several times.</param>
+        public static BlockDeclaration[] CompleteBlocks(GameState state, int playerId, IReadOnlyList<BlockDeclaration> blocks, Dictionary<(int BlockerId, int AttackerId), bool> known = null)
         {
-            // Every round follows more of the requirements than the one before, so this comes to an end.
-            while (FindBetterBlocks(state, playerId, blocks) is IReadOnlyList<BlockDeclaration> better) blocks = better;
+            // One round is enough, unless there are too many attackers with menace to try everything.
+            while (new BlockDemands(state, playerId, blocks, known).FindBetter() is IReadOnlyList<BlockDeclaration> better) blocks = better;
             return blocks.ToArray();
         }
 
-        /// <summary>
-        /// Blocks that follow more requirements than these, or null when there are none. As many requirements as possible have to be
-        /// followed, but no more than the restrictions allow (509.1c). It tries every creature with another attacker, and all of them
-        /// together with one, which menace needs.
-        /// </summary>
-        private static IReadOnlyList<BlockDeclaration> FindBetterBlocks(GameState state, int playerId, IReadOnlyList<BlockDeclaration> blocks)
-        {
-            var attackers = state.Combat.Attackers.Where(a => a.DefendingPlayerId == playerId).Select(a => state.GetCard(a.CardId)).ToList();
-            var wantAll = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlockedByAll)).Select(c => c.InstanceId).ToList();
-            var wantOne = attackers.Where(c => c.HasKeyword(Keyword.MustBeBlocked)).Select(c => c.InstanceId).ToList();
-            var eager = state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature && c.HasKeyword(Keyword.MustBlock)).Select(c => c.InstanceId).ToList();
-            // Creatures that have to block a certain attacker.
-            var bound = new HashSet<(int BlockerId, int AttackerId)>(state.GetPlayer(playerId).Battlefield.Where(c => c.IsCreature)
-                .SelectMany(c => attackers.Where(a => c.HasKeyword(Keyword.MustBlockCard + a.InstanceId)).Select(a => (c.InstanceId, a.InstanceId))));
-            // Nobody has to pay for a block that would otherwise be required.
-            var asked = state.Combat.RequiredBlocks;
-            if (wantAll.Count + wantOne.Count + eager.Count + asked.Count + bound.Count == 0 || state.FindRules(RuleType.BlockTax).Any()) return null;
-
-            int Count(IReadOnlyCollection<BlockDeclaration> tried) => tried.Count(b => wantAll.Contains(b.AttackerId)) + tried.Select(b => b.BlockerId).Distinct().Count(eager.Contains) +
-                wantOne.Count(id => tried.Any(b => b.AttackerId == id)) + tried.Count(asked.Contains) + tried.Count(b => bound.Contains((b.BlockerId, b.AttackerId)));
-            var possible = LegalActionGenerator.GetPossibleBlocks(state, playerId);
-            var now = Count(blocks);
-
-            // A creature that can block no more attackers gives up others, but the ones that it has to block last.
-            List<BlockDeclaration> Add(IReadOnlyCollection<BlockDeclaration> chosen)
-            {
-                var attackerByBlocker = chosen.ToDictionary(b => b.BlockerId, b => b.AttackerId);
-                var kept = blocks.GroupBy(b => b.BlockerId).SelectMany(own => !attackerByBlocker.TryGetValue(own.Key, out var added) ? own
-                    : own.Where(b => b.AttackerId != added).OrderBy(b => wantAll.Contains(b.AttackerId) || wantOne.Contains(b.AttackerId) ? 0 : 1)
-                        .Take(GetMostBlocks(state.GetCard(own.Key)) - 1));
-                return kept.Concat(chosen).ToList();
-            }
-
-            bool IsBetter(List<BlockDeclaration> tried) => Count(tried) > now && GetBlockProblem(state, new DeclareBlockers(playerId, tried.ToArray())) == null;
-
-            foreach (var block in possible)
-            {
-                var tried = Add(new[] { block });
-                if (IsBetter(tried)) return tried;
-            }
-            foreach (var group in possible.GroupBy(b => b.AttackerId))
-            {
-                for (var count = 2; count <= group.Count(); count++)
-                {
-                    // Those that can still do it without giving up another block go first.
-                    var tried = Add(group.OrderBy(b => blocks.Count(o => o.BlockerId == b.BlockerId) < GetMostBlocks(state.GetCard(b.BlockerId)) ? 0 : 1).Take(count).ToList());
-                    if (IsBetter(tried)) return tried;
-                }
-            }
-            return null;
-        }
+        /// <summary>How many creatures of a player can block. For "No more than one creature can block each combat", those of other players do not count (802.4b).</summary>
+        internal static int GetBlockLimit(GameState state, int playerId) => Math.Min(GetCombatLimit(state, "block"),
+            // "Each opponent can't block with more than one creature."
+            state.FindRules(RuleType.CombatLimit, state.GetPlayer(playerId)).Where(r => r.Ability.Rule.Keyword == "block each").Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min());
 
         /// <summary>How many attackers a creature can block at once. That is one, unless a card says otherwise.</summary>
         public static int GetMostBlocks(CardInstance creature)
@@ -505,15 +456,10 @@ namespace Commander.Core.Engine
             }
             var error = action.Blocks.Select(b => GetBlockerError(state, action.PlayerId, b)).FirstOrDefault(e => e != null);
             if (error != null) return error;
-            var most = GetCombatLimit(state, "block") - state.Combat.Attackers.SelectMany(a => a.BlockerIds).Distinct().Count();
-            if (action.Blocks.Select(b => b.BlockerId).Distinct().Count() > most) return $"No more than {GetCombatLimit(state, "block")} creature(s) can block.";
-
-            // "Each opponent can't block with more than one creature."
-            var each = state.FindRules(RuleType.CombatLimit, state.GetPlayer(action.PlayerId)).Where(r => r.Ability.Rule.Keyword == "block each").Select(r => r.Ability.Rule.Number).DefaultIfEmpty(int.MaxValue).Min();
-            if (action.Blocks.Select(b => b.BlockerId).Distinct().Count() > each) return $"You can block with no more than {each} creature(s).";
-
-            if (action.Blocks.Count > 0 && action.Blocks.Select(b => b.BlockerId).Concat(state.Combat.Attackers.SelectMany(a => a.BlockerIds)).Distinct().Count() == 1 &&
-                state.GetCard(action.Blocks[0].BlockerId) is CardInstance lonely && lonely.HasKeyword(Keyword.CannotBlockAlone)) return $"{lonely.Name} can't block alone.";
+            var most = GetBlockLimit(state, action.PlayerId);
+            var blockers = action.Blocks.Select(b => b.BlockerId).Distinct().ToList();
+            if (blockers.Count > most) return $"No more than {Wording.Count(most, "creature")} can block.";
+            if (blockers.Count == 1 && state.GetCard(blockers[0]) is CardInstance lonely && lonely.HasKeyword(Keyword.CannotBlockAlone)) return $"{lonely.Name} can't block alone.";
 
             foreach (var group in action.Blocks.GroupBy(b => b.AttackerId))
             {

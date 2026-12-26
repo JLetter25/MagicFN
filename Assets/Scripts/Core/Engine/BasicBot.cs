@@ -86,7 +86,7 @@ namespace Commander.Core.Engine
             switch (state.Decision)
             {
                 case DecisionType.Priority: return new PassPriority(player);
-                case DecisionType.DeclareAttackers: return LegalActionGenerator.GetLegalActions(state, player).OfType<DeclareAttackers>().First();
+                case DecisionType.DeclareAttackers: return LegalActionGenerator.GetSmallestAttack(state, player);
                 case DecisionType.DeclareBlockers: return LegalActionGenerator.GetSmallestBlock(state, player);
                 // Options for doing nothing always come last.
                 case DecisionType.Choice: return new ResolveChoice(player, state.PendingChoice.Id, state.PendingChoice.Options.Count - 1);
@@ -266,9 +266,8 @@ namespace Commander.Core.Engine
         private GameAction Attack(GameState state)
         {
             var player = state.GetPlayer(_playerId);
-            var all = LegalActionGenerator.GetPossibleAttacks(state, _playerId);
-            var possible = all.Where(a => a.Target.PlayerId != null).ToList();
-            if (possible.Count == 0) return LegalActionGenerator.GetLegalActions(state, _playerId).First();
+            var possible = LegalActionGenerator.GetPossibleAttacks(state, _playerId).Where(a => a.Target.PlayerId != null).ToList();
+            if (possible.Count == 0) return LegalActionGenerator.GetSmallestAttack(state, _playerId);
             var attackers = possible.Select(a => a.AttackerId).Distinct().Select(state.GetCard).ToList();
             // Whoever has the most life comes first, and then the next in turn order, so that the bots do not gang up on one player.
             // An attack that costs mana or life comes last.
@@ -314,16 +313,13 @@ namespace Commander.Core.Engine
                 var list = chosen.OrderByDescending(a => forced.Contains(a.Attacker)).ThenByDescending(a => a.Attacker.Power)
                     .Select(a => new AttackDeclaration(a.Attacker.InstanceId, GameTarget.Player(a.Defender.PlayerId))).ToList();
                 if (!isFinal) AttackPlaneswalkers(state, list);
-                // What has to attack but can attack no player goes at a planeswalker or a battle.
-                var left = forced.Where(c => list.All(a => a.AttackerId != c.InstanceId)).Select(c => c.InstanceId).ToList();
-                if (left.Count > 0) list.InsertRange(0, LegalActionGenerator.FindForcedAttacks(state, all.Where(a => left.Contains(a.AttackerId))));
                 for (; list.Count > 0; list.RemoveAt(list.Count - 1))
                 {
-                    // Too many of them may cost more than there is mana.
-                    var action = new DeclareAttackers(_playerId, list.ToArray());
+                    // Too many of them may cost more than there is mana. What has to attack but can attack no player goes at a planeswalker or a battle.
+                    var action = new DeclareAttackers(_playerId, ActionRules.CompleteAttacks(state, _playerId, list));
                     if (ActionRules.GetError(state, action) == null) return action;
                 }
-                return LegalActionGenerator.GetLegalActions(state, _playerId).First();
+                return LegalActionGenerator.GetSmallestAttack(state, _playerId);
             }
         }
 

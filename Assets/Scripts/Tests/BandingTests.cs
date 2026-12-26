@@ -272,7 +272,7 @@ namespace Commander.Tests
             AttackPlayer(game, ox);
             Block(game, (shield, ox), (bear, ox));
             game.PassAround();
-            Assert.That((game.State.Decision, game.State.DecisionPlayerId, game.State.AssigningCardId), Is.EqualTo((DecisionType.AssignDamage, (int?)1, (int?)ox.InstanceId)));
+            Assert.That((game.State.Decision, game.State.DecisionPlayerId, game.State.AssigningCardId), Is.EqualTo((DecisionType.AssignDamage, 1, (int?)ox.InstanceId)));
             game.AssertRejected(Give(0, ox, (On(bear), 5)), "");
             game.AssertRejected(Give(1, ox, (On(shield), 3), (At(1), 2)), "");
             game.Submit(Give(1, ox, (On(shield), 5)));
@@ -319,7 +319,7 @@ namespace Commander.Tests
             game.Say("Bear");
             Block(game, (guard, hero));
             game.PassAround();
-            Assert.That((game.State.DecisionPlayerId, game.State.AssigningCardId), Is.EqualTo(((int?)0, (int?)guard.InstanceId)));
+            Assert.That((game.State.DecisionPlayerId, game.State.AssigningCardId), Is.EqualTo((0, (int?)guard.InstanceId)));
             game.AssertRejected(Give(1, guard, (On(bear), 3)), "");
             game.Submit(Give(0, guard, (On(hero), 3)));
             Assert.That((hero.Zone, bear.Zone, guard.DamageMarked), Is.EqualTo((ZoneType.Graveyard, ZoneType.Battlefield, 3)));
@@ -362,7 +362,7 @@ namespace Commander.Tests
             AttackPlayer(game, elemental);
             Block(game, (hero, elemental));
             game.PassAround();
-            Assert.That((game.State.Decision, game.State.DecisionPlayerId), Is.EqualTo((DecisionType.AssignDamage, (int?)1)));
+            Assert.That((game.State.Decision, game.State.DecisionPlayerId), Is.EqualTo((DecisionType.AssignDamage, 1)));
             game.Submit(Give(1, elemental, (On(hero), 7)));
             Assert.That((hero.Zone, game.Player(1).Life), Is.EqualTo((ZoneType.Graveyard, 40)));
         }

@@ -82,7 +82,7 @@ namespace Commander.Core.State
         public string Name { get; }
 
         /// <summary>What it does. Null for permanent spells and for cards the engine does not know.</summary>
-        public Ability Ability { get; }
+        public Ability Ability { get; private set; }
 
         /// <summary>For an ability that its source only has because of another card: that card.</summary>
         internal (int CardId, int ZoneChanges)? Origin => Memory?.Origin ?? SourceSnapshot?.Looks.FindOrigin(Ability);
@@ -171,6 +171,13 @@ namespace Commander.Core.State
 
         /// <summary>For compleated: for how many Phyrexian symbols life was paid.</summary>
         internal int PhyrexianPaidWithLife { get; set; }
+
+        /// <summary>After its text has changed, a spell does and targets what is written now. What was chosen for it stays.</summary>
+        internal void ReadAgain(Cards.CardBehavior before, Cards.CardBehavior after)
+        {
+            if (Ability == null) TargetSpecs = after.Enchant == null ? TargetSpecs : new[] { after.Enchant };
+            else if (Ability == before.Spell && after.Spell?.Modes.Count == before.Spell.Modes.Count) (Ability, TargetSpecs) = (after.Spell, after.Spell.FindTargets(Modes));
+        }
 
         /// <summary>What the stack shows: the card's name, and the text of an ability.</summary>
         public string Describe() => Kind == StackItemKind.Spell || Ability == null

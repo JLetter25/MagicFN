@@ -295,7 +295,10 @@ namespace Commander.Core.Cards
         CannotPayWith,
 
         /// <summary>"If an opponent would draw two or more cards, instead you and that player each draw a card."</summary>
-        SharesDraws
+        SharesDraws,
+
+        /// <summary>"~ can't have more than seven dream counters on it": the rest is removed as a state-based action (704.5r).</summary>
+        CounterLimit
     }
 
     /// <summary>Something that a card changes about the rules of the game, for a player or for certain cards.</summary>

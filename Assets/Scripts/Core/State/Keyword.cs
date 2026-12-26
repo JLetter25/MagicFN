@@ -95,6 +95,9 @@ namespace Commander.Core.State
         public const string Paradigm = "Paradigm";
         public const string StartYourEngines = "Start your engines!";
 
+        /// <summary>Creatures belong to one of three sectors (702.158).</summary>
+        public const string SpaceSculptor = "Space sculptor";
+
         /// <summary>Can't block, and is sacrificed at end of combat when it attacks.</summary>
         public const string Decayed = "Decayed";
 
@@ -113,7 +116,7 @@ namespace Commander.Core.State
         {
             Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, TrampleOverPlaneswalkers, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
-            NonbasicLandwalk, SplitSecond, Rebound, Riot, Phasing, UmbraArmor, Ascend, Paradigm, Decayed, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk"
+            NonbasicLandwalk, SplitSecond, Rebound, Riot, Phasing, UmbraArmor, Ascend, Paradigm, Decayed, SpaceSculptor, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk"
         };
 
         /// <summary>

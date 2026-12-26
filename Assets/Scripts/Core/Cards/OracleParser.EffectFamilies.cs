@@ -227,7 +227,9 @@ namespace Commander.Core.Cards
             // Without one of these it stops being what it was, and only for creatures is it clear what that means (205.1).
             var saysKeeps = match.Groups["keeps"].Success || _scope.StaysWhatItWas;
             var keeps = saysKeeps || (types.Contains("Artifact") && (addsCreature || hasCreatureType));
-            if (types.Count > 0 && !keeps && (!isCreature || types.Any(t => t != "Creature" && !Subtypes.IsCreatureType(t)))) return false;
+            // An enchantment that "becomes a 4/4 Ape creature" is no enchantment any more.
+            var isNew = _isSeldom && addsCreature && hasCreatureType && hasStats;
+            if (types.Count > 0 && !keeps && !isNew && (!isCreature || types.Any(t => t != "Creature" && !Subtypes.IsCreatureType(t)))) return false;
             if (hasCreatureType && !addsCreature && !isCreature && !Regex.IsMatch(who, "^(?:it|that token|those tokens|they|that creature)$", Options)) return false;
             var keepsColors = match.Groups["which"].Value.StartsWith("colors", StringComparison.OrdinalIgnoreCase);
             changes.Add((c, card, change) =>

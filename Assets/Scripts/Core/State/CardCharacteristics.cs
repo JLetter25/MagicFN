@@ -117,21 +117,22 @@ namespace Commander.Core.State
             IsEveryCreatureType = HasKeyword(Keyword.Changeling);
         }
 
-        /// <summary>The same card after "change the text by replacing all instances of one creature type" (612.2). Its name stays.</summary>
-        private CardCharacteristics(CardCharacteristics original, string from, string to)
+        /// <summary>The same card after "change the text by replacing all instances of one creature type", or of another kind of word (612.2). Its name stays.</summary>
+        private CardCharacteristics(CardCharacteristics original, WordKind kind, string from, string to)
         {
             (Name, Names, ManaCost, _costOfHalves, Colors) = (original.Name, original.Names, original.ManaCost, original._costOfHalves, original.Colors);
             (Power, Toughness, Loyalty, Defense) = (original.Power, original.Toughness, original.Loyalty, original.Defense);
             (HasLoyaltyX, HasVariableToughness, IsEveryCreatureType) = (original.HasLoyaltyX, original.HasVariableToughness, original.IsEveryCreatureType);
             _types = original._types.Select(t => t == from ? to : t).Distinct().ToArray();
-            (TypeLine, OracleText, Behavior) = (WriteTypeLine(_types), OracleParser.ReplaceType(original.OracleText, original.Name, from, to), original.Behavior);
-            if (OracleText == original.OracleText) return;
+            (TypeLine, OracleText, Behavior) = (WriteTypeLine(_types), OracleParser.ReplaceWord(kind, original.OracleText, original.Name, from, to), original.Behavior);
+            // A land also makes other mana by another type, without a word in its text (305.6).
+            if (OracleText == original.OracleText && (kind != WordKind.BasicLandType || _types.SequenceEqual(original._types))) return;
             var behavior = OracleParser.Parse(Name, ManaCost?.Text, TypeLine, OracleText);
             // The new word is one of the same kind, so what could be read before can be read now.
             if (behavior.UnimplementedLines.Count <= original.Behavior.UnimplementedLines.Count) Behavior = behavior;
         }
 
-        internal CardCharacteristics WithType(string from, string to) => new CardCharacteristics(this, from, to);
+        internal CardCharacteristics WithWord(WordKind kind, string from, string to) => new CardCharacteristics(this, kind, from, to);
 
         /// <summary>
         /// All faces of the card that has this one. Null for what a card is while it is face down, and for a card with an exchanged text box.

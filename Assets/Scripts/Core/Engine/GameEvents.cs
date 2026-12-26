@@ -361,6 +361,8 @@ namespace Commander.Core.Engine
         IllegalEquipment,
         /// <summary>+1/+1 and -1/-1 counters remove each other in pairs.</summary>
         CounterCancellation,
+        /// <summary>A permanent that can't have more than a number of counters loses the others.</summary>
+        CounterLimit,
         /// <summary>A token outside the battlefield ceases to exist.</summary>
         TokenCeased,
         /// <summary>A Saga is sacrificed after its last chapter.</summary>

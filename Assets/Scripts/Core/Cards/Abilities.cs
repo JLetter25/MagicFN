@@ -98,6 +98,18 @@ namespace Commander.Core.Cards
 
         public bool IsModal => Modes.Count > 1;
 
+        /// <summary>The targets of these modes, one after the other.</summary>
+        internal List<TargetSpec> FindTargets(IEnumerable<int> modes)
+        {
+            var specs = new List<TargetSpec>();
+            foreach (var mode in modes)
+            {
+                var start = specs.Count;
+                specs.AddRange(start == 0 || HasOwnPlayerForEachMode ? Modes[mode].Targets : Modes[mode].Targets.Select(t => t.StartingAt(start)));
+            }
+            return specs;
+        }
+
         public override string ToString() => Text;
     }
 

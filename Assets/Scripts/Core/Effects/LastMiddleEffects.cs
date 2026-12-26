@@ -161,20 +161,6 @@ namespace Commander.Core.Effects
             c.Game.AddContinuousEffect(new ContinuousEffect(new[] { c.Source }, new Modification(), Duration.Permanent, c.ControllerId) { NewControllerId = ask.Value });
         }
 
-        /// <summary>"Change the text of that creature by replacing all instances of one creature type with Vampire."</summary>
-        public static IEnumerable<ChoiceRequest> ReplaceType(EffectContext c, CardSet cards, string to)
-        {
-            foreach (var card in cards.Find(c).Where(o => o.Zone == ZoneType.Battlefield))
-            {
-                // Those that it has or names come first. Any other can be chosen too, but changes nothing.
-                var types = Subtypes.CreatureTypes.Where(t => t != to).OrderBy(t => card.Face.HasType(t) ? 0 : OracleParser.ReplaceType(card.Face.OracleText, card.Face.Name, t, to) != card.Face.OracleText ? 1 : 2).ToList();
-                var ask = new ChoiceRequest(ChoiceType.CreatureType, c.ControllerId, $"{c.Source.Name}: which creature type becomes {to} in the text of {card.Name}?", types.Select(t => new ChoiceOption(t)), card.InstanceId);
-                yield return ask;
-                card.ReplaceType(ask.Answer.Label, to);
-                c.Game.Write($"{card.Name} says {to} instead of {ask.Answer.Label}.");
-            }
-        }
-
         /// <summary>"Put up to three lore counters on it."</summary>
         public static IEnumerable<ChoiceRequest> PutUpTo(EffectContext c, CardSet cards, string type, int most)
         {

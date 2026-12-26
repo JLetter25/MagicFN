@@ -102,13 +102,15 @@ namespace Commander.Core.Engine
                     return false;
                 }
             }
+            if (AskAboutSectors()) return false;
             State.KeptLegends.Clear();
             // Deathtouch only matters for damage since the last check.
             foreach (var card in permanents) card.HasDeathtouchDamage = false;
             var detached = permanents.Where(IsOnIllegalHost).ToList();
             // A creature that dies now still has all of its counters when "when it dies" looks at them.
             var cancelling = permanents.Where(c => c.GetCounters(CounterType.PlusOnePlusOne) > 0 && c.GetCounters(CounterType.MinusOneMinusOne) > 0 && leaving.All(l => l.Card != c)).ToList();
-            if (losers.Count + leaving.Count + detached.Count + cancelling.Count + State.StrayTokens.Count == 0) return false;
+            var overfull = State.FindRules(RuleType.CounterLimit).Where(r => r.Source.GetCounters(r.Ability.Rule.CounterType) > r.Ability.Rule.Number && leaving.All(l => l.Card != r.Source)).ToList();
+            if (losers.Count + leaving.Count + detached.Count + cancelling.Count + overfull.Count + State.StrayTokens.Count == 0) return false;
 
             foreach (var card in cancelling)
             {
@@ -116,6 +118,11 @@ namespace Commander.Core.Engine
                 ReportStateBasedAction(StateBasedAction.CounterCancellation, State.GetPlayer(card.ControllerId), card, null);
                 ChangeCounters(card, CounterType.PlusOnePlusOne, -pairs);
                 ChangeCounters(card, CounterType.MinusOneMinusOne, -pairs);
+            }
+            foreach (var (card, limit) in overfull)
+            {
+                ReportStateBasedAction(StateBasedAction.CounterLimit, State.GetPlayer(card.ControllerId), card, $"{card.Name} can't have more than {limit.Rule.Number} {limit.Rule.CounterType} counters.");
+                ChangeCounters(card, limit.Rule.CounterType, limit.Rule.Number - card.GetCounters(limit.Rule.CounterType));
             }
             foreach (var card in detached)
             {

@@ -10,6 +10,8 @@ namespace Commander.Core.State
         DiscardToHandSize,
         /// <summary>Which of several legendary permanents with the same name to keep.</summary>
         LegendRule,
+        /// <summary>To which sector a creature belongs, for Space Beleren (702.158).</summary>
+        Sector,
         /// <summary>A commander went to the graveyard or exile and may move on to the command zone.</summary>
         CommanderReturn,
         /// <summary>A commander is about to go to its owner's hand or library and may go to the command zone instead.</summary>

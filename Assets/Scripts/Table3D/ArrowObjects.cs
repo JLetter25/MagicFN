@@ -5,26 +5,31 @@ using UnityEngine;
 namespace Commander.Table3D
 {
     /// <summary>
-    /// The arrows between cards and players. They are solid, rise over the table in an arc with a shadow below, and light
-    /// runs along them to their target.
+    /// The arrows between cards and players. They grow straight out of a socket at the edge of a card, rise over the table in
+    /// an arc with a shadow below, and come down straight on their target. A block ends in a shield instead of a point.
     /// </summary>
     internal sealed class ArrowObjects : IDisposable
     {
-        private const int Steps = 26;
+        private const int Steps = 32;
 
         /// <summary>Half of the width of the body, and the size of the head, in parts of the table's depth of 10.</summary>
-        private const float BodyWidth = 0.062f;
-        private const float HeadWidth = 0.17f;
-        private const float HeadLength = 0.36f;
-        private const float Outline = 0.022f;
+        private const float BodyWidth = 0.068f;
+        private const float HeadWidth = 0.2f;
+        private const float HeadLength = 0.42f;
+        private const float Outline = 0.024f;
 
-        /// <summary>The body is thinner where it begins.</summary>
-        private const float TailShare = 0.45f;
+        /// <summary>The body is a little thinner where it begins, but widens where it grows out of its socket.</summary>
+        private const float TailShare = 0.7f;
+        private const float RootShare = 1.1f;
+        private const float RootLength = 0.13f;
+        private const float SocketSize = 0.17f;
+        private const float ShieldSize = 0.3f;
 
-        /// <summary>How far an arrow bends to the side, as a part of its length, so that arrows across cards are easy to follow.</summary>
-        private const float Bend = 0.08f;
-        private const float UpperTable = 2;
-        private const float UpperBend = 0.2f;
+        /// <summary>How far it goes straight out of the card, and straight onto its target, as a part of its length.</summary>
+        private const float StraightOut = 0.38f;
+        private const float StraightIn = 0.34f;
+        private const float LongestStraight = 1.7f;
+        private const float LeastStraight = 0.25f;
         private const float Shortest = 0.3f;
 
         /// <summary>From this number on they get thinner.</summary>
@@ -44,11 +49,18 @@ namespace Commander.Table3D
         private List<Arrow> _arrows = new List<Arrow>();
         private readonly Vector3[] _points = new Vector3[Steps + 1];
         private readonly Vector3[] _sides = new Vector3[Steps + 1];
+        private readonly float[] _lengths = new float[Steps + 1];
+        private readonly List<(Vector3 Start, Vector3 Tip, Color Color, float Size, float Shield)> _ends = new List<(Vector3, Vector3, Color, float, float)>();
 
         public readonly struct Arrow
         {
-            public Arrow(TableArrow source, Vector2 from, Vector2 to, Color color)
+            /// <param name="outwards">Which way it leaves its card, or zero for straight to its target.</param>
+            /// <param name="onwards">Which way it goes when it arrives, or zero.</param>
+            public Arrow(TableArrow source, Vector2 from, Vector2 outwards, Vector2 to, Vector2 onwards, Color color)
             {
+                IsBlock = source.Kind == TableArrowKind.Block && source.ToCardId != null;
+                Outwards = outwards;
+                Onwards = onwards;
                 Key = (source.Kind, source.FromCardId, source.ToCardId, source.ToPlayerId);
                 From = from;
                 To = to;
@@ -60,6 +72,9 @@ namespace Commander.Table3D
             /// <summary>On the table, with Y towards the top of the screen.</summary>
             public Vector2 From { get; }
             public Vector2 To { get; }
+            public Vector2 Outwards { get; }
+            public Vector2 Onwards { get; }
+            public bool IsBlock { get; }
             public Color Color { get; }
         }
 
@@ -102,10 +117,17 @@ namespace Commander.Table3D
         private void Draw()
         {
             _mesh.Clear();
+            _ends.Clear();
             foreach (var arrow in _arrows)
             {
                 var part = Mathf.Clamp01(_ages[arrow.Key] / GrowTime);
                 Draw(arrow, 1 - (1 - part) * (1 - part), _arrows.Count > ManyArrows ? 0.75f : 1);
+            }
+            // Over all arrows, and always solid, so that nothing shows through them.
+            foreach (var (start, _, color, size, _) in _ends) _mesh.Add(EffectShape.Socket | EffectShape.Solid, start, SocketSize * size, SocketSize * size, 0, color);
+            foreach (var (_, tip, color, _, shield) in _ends)
+            {
+                if (shield > 0) _mesh.Add(EffectShape.Shield | EffectShape.Solid, tip + Vector3.up * 0.1f, ShieldSize * shield, ShieldSize * shield, 0, color);
             }
             _mesh.Apply();
         }
@@ -116,20 +138,30 @@ namespace Commander.Table3D
             var length = way.magnitude;
             if (length < Shortest) return;
             size *= Mathf.Clamp(length / 1.3f, 0.5f, 1);
-            var center = (arrow.From + arrow.To) / 2;
-            var aside = new Vector2(-way.y, way.x);
-            // At the top of the table it would go up behind the labels of the players.
-            var middle = center + (center.y > UpperTable && aside.y > 0 ? -aside * UpperBend : aside * Bend);
-            var top = Mathf.Min(1.5f, 0.12f + length * 0.17f);
+            var straight = Mathf.Min(length, LongestStraight / StraightOut);
+            // Between two rows that lie close together it must not swing over the cards of both.
+            var room = Mathf.Abs(way.y) * 0.8f + LeastStraight;
+            var leave = arrow.From + (arrow.Outwards == Vector2.zero ? way / 3 : arrow.Outwards * Mathf.Min(straight * StraightOut, room));
+            var onwards = arrow.Onwards;
+            if (!arrow.IsBlock)
+            {
+                // A point needs room to turn, or it would be bent. So what comes from far to the side arrives at a slant.
+                onwards = (onwards + way / length * 1.6f * Mathf.Clamp01(1 - Mathf.Abs(way.y) / (Mathf.Abs(way.x) * 0.5f + 0.01f))).normalized;
+                room = Mathf.Max(room, HeadLength * 2);
+            }
+            var arrive = arrow.To - (arrow.Onwards == Vector2.zero ? way / 3 : onwards * Mathf.Min(straight * StraightIn, room));
+            var top = Mathf.Min(1.2f, 0.1f + length * 0.13f);
 
             Vector3 Find(float t)
             {
-                var place = Vector2.Lerp(Vector2.Lerp(arrow.From, middle, t), Vector2.Lerp(middle, arrow.To, t), t);
+                var u = 1 - t;
+                var place = u * u * u * arrow.From + 3 * u * u * t * leave + 3 * u * t * t * arrive + t * t * t * arrow.To;
                 return new Vector3(place.x, 0.05f + 4 * top * t * (1 - t), place.y);
             }
 
             // The head takes the last part, and the body ends under it.
-            var neck = Mathf.Max(0.02f, part - HeadLength * size / length);
+            var headLength = arrow.IsBlock ? 0.05f : HeadLength;
+            var neck = Mathf.Max(0.02f, part - headLength * size / length);
             for (var i = 0; i <= Steps; i++) _points[i] = Find(neck * i / Steps);
             var tip = Find(part);
             for (var i = 0; i <= Steps; i++)
@@ -142,18 +174,17 @@ namespace Commander.Table3D
             AddBand(0.11f * size, new Color(0, 0, 0, 0.55f * color.a), EffectShape.Band | EffectShape.Solid, tip, isShadow: true);
             if (_mesh.HasShapes) AddBand(0.30f * size, new Color(color.r, color.g, color.b, 0.5f * color.a), EffectShape.Band, tip, isShadow: false);
 
-            var along = 0f;
-            for (var i = 0; i < Steps; i++) AddOutline(i);
-            AddHead(tip, size, Outline, OutlineColor);
-            for (var i = 0; i < Steps; i++)
-            {
-                var step = (_points[i + 1] - _points[i]).magnitude;
-                AddBody(i, along, along + step);
-                along += step;
-            }
-            AddHead(tip, size, 0, color);
+            // Where it lands, light spreads again and again.
+            if (_mesh.HasShapes && part >= 1 && !arrow.IsBlock) _mesh.Add(EffectShape.Pulse, tip, 0.42f * size, 0.42f * size, 0, new Color(color.r, color.g, color.b, 0.8f * color.a));
 
-            float Width(int i) => BodyWidth * size * Mathf.Lerp(TailShare, 1, (float)i / Steps);
+            for (var i = 0; i < Steps; i++) _lengths[i + 1] = _lengths[i] + (_points[i + 1] - _points[i]).magnitude;
+            for (var i = 0; i < Steps; i++) AddOutline(i);
+            if (!arrow.IsBlock) AddHead(tip, size, Outline, new Color(OutlineColor.r, OutlineColor.g, OutlineColor.b, OutlineColor.a * color.a));
+            for (var i = 0; i < Steps; i++) AddBody(i, _lengths[i], _lengths[i + 1]);
+            if (!arrow.IsBlock) AddHead(tip, size, 0, color);
+            if (_mesh.HasShapes) _ends.Add((_points[0], tip, new Color(color.r, color.g, color.b), size, arrow.IsBlock ? part : 0));
+
+            float Width(int i) => BodyWidth * size * (Mathf.Lerp(TailShare, 1, (float)i / Steps) + RootShare * Mathf.Exp(-_lengths[i] / (RootLength * size)));
 
             void AddOutline(int i)
             {
@@ -168,7 +199,7 @@ namespace Commander.Table3D
                 var (up, upNext) = (Vector3.up * Width(i), Vector3.up * Width(i + 1));
                 for (var side = -1; side <= 1; side += 2)
                 {
-                    var shade = Shade(color, new Vector3(_sides[i].x * side, 1, _sides[i].z * side));
+                    var shade = Shade(color, new Vector3(_sides[i].x * side, 1, _sides[i].z * side), Mathf.Lerp(0.72f, 1.05f, (float)i / Steps));
                     _mesh.Add(EffectShape.ArrowBody | EffectShape.Solid, _points[i] + a * side, _points[i + 1] + b * side, _points[i + 1] + upNext, _points[i] + up,
                         new Vector2(from, side), new Vector2(to, side), new Vector2(to, 0), new Vector2(from, 0), shade, 1);
                 }
@@ -219,7 +250,7 @@ namespace Commander.Table3D
         private static Color Shade(Color color, Vector3 up, float strength = 1)
         {
             var light = (0.42f + 0.75f * Mathf.Max(0, Vector3.Dot(up.normalized, LightWay))) * strength;
-            var white = Mathf.Max(0, light - 1) * 0.7f;
+            var white = Mathf.Clamp01(light - 1) * 0.4f;
             return new Color(Mathf.Lerp(color.r * light, 1, white), Mathf.Lerp(color.g * light, 1, white), Mathf.Lerp(color.b * light, 1, white), color.a);
         }
 

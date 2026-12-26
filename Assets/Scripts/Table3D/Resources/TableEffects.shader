@@ -122,12 +122,38 @@ Shader "ManaFN/Table Effects"
                     float inside = 1 - max(abs(q.x) * 1.5 + q.y * 0.6, -q.y);
                     light = smoothstep(0.35, 0.42, inside) * (0.55 + 0.45 * smoothstep(0.7, 0.4, inside));
                 }
-                else if (shape < 10.5) // The body of an arrow: x is the way along it, and light runs over it
+                else if (shape < 9.5) // Rings that spread
                 {
-                    float run = frac(p.x * 0.55 - _Time.y * 0.85);
-                    float shine = exp(-pow((run - 0.5) * 7, 2)) * number;
+                    float time = frac(_Time.y * 0.7);
+                    light = thinLine(far - 0.25 - 0.65 * time, 0.05) * (1 - time) * edge;
+                }
+                else if (shape < 10.5) // The body of an arrow: x is the way along it, and points of light run over it
+                {
+                    float run = frac(p.x * 0.55 + abs(p.y) * 0.12 - _Time.y * 0.85);
+                    float shine = smoothstep(0.35, 0.9, run) * smoothstep(1, 0.93, run) * number;
                     light = 1;
-                    color = color * (1 + 0.7 * shine) + shine * 0.22;
+                    color = color * (1 + 0.9 * shine) + shine * 0.16;
+                }
+                else if (shape > 16.5) // The socket where an arrow begins
+                {
+                    float soft = fwidth(p.x) * 1.2;
+                    light = 1 - smoothstep(0.95 - soft, 0.95, far);
+                    float ring = smoothstep(0.42, 0.42 + soft, far) * (1 - smoothstep(0.76, 0.76 + soft, far));
+                    float core = saturate(1 - far / 0.42);
+                    color = ring * color * (0.75 + 0.35 * p.y) + core * lerp(color, float3(1, 1, 1), 0.6) * (0.85 + 0.15 * sin(_Time.y * 4)) + float3(0.02, 0.02, 0.04);
+                }
+                else if (shape > 15.5) // A shield, upright
+                {
+                    float wide = p.y > 0.15 ? 0.74 + 0.05 * p.y : 0.75 * sqrt(saturate(1 - pow((0.15 - p.y) / 1.08, 2)));
+                    float inside = min(wide - abs(p.x), 0.78 - 0.16 * abs(p.x) - p.y);
+                    float soft = fwidth(p.x) * 1.2;
+                    light = smoothstep(0, soft, inside);
+                    float rim = 1 - smoothstep(0.15, 0.15 + soft, inside);
+                    float dark = 1 - smoothstep(0.06, 0.06 + soft, inside);
+                    float3 plate = color * (p.x < 0 ? 0.80 : 0.50) * (0.85 + 0.25 * p.y);
+                    float glint = exp(-pow((p.x + p.y * 0.6 + 1.6 - frac(_Time.y * 0.35) * 5) * 4, 2));
+                    color = lerp(plate + glint * 0.35, lerp(color, float3(1, 1, 1), 0.55), rim);
+                    color = lerp(color, float3(0.02, 0.02, 0.04), dark);
                 }
                 else // A soft band
                 {

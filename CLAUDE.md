@@ -365,7 +365,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - On 2026-12-26 everything up to pull request 109 compiled in Unity 6000.7.1f1 on the Mac, and all 18,840 tests passed there. Nobody has played it by hand yet.
 - Version 0.18.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
 - Pull request 110 builds assist, banding and effects that change blocks (`AssistTests`, `BandingTests`). New on the screen are only questions, the note "in a band with" and lines of `WordHelp`, and guests are sent
-  nothing of a new kind, so `Protocol.Version` stays 14. Bands were looked at with the skill `run-manafn`. Not compiled in Unity yet.
+  nothing of a new kind, so `Protocol.Version` stays 14. Bands were looked at with the skill `run-manafn`.
+- The arrows were made new after that (`ArrowObjects`, `GameTable.Combat.cs`): a socket at the card, a shield for a block, and ends next to each other. Only `Table3D` changed, so `Protocol.Version` stays 14. They were
+  looked at in Unity in scripted games: several attackers and blockers, the target of a spell, the free view, and without special effects. This also compiled pull request 110 in Unity. Not tried by hand.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

@@ -20,6 +20,8 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Better arrows for attacks and blocks.** An arrow grows straight out of a socket in the middle of the edge of its card, instead of beginning somewhere beside it, and comes down on its target, where light spreads.
+  A block ends in a shield before the attacker, and an attack that is blocked steps back. Arrows to the same target end next to each other in the order of their cards.
 - **Assist** (702.132): another player can help to pay for a spell, such as The Crowd Goes Wild or Game Plan. You choose whom you ask, and they decide how much of the generic mana they pay. All 17 cards with
   it work, also Yume, Chronicler of Valor, who gives assist to your first spell each turn. The game offers it with "Click it to ask another player to help pay for it", and asks only people and no bots.
 - **Banding and "bands with other"** (702.22), the last old combat keyword that was missing. While you attack, you are asked who attacks in a band. Whoever blocks one of them blocks all, and you divide the damage of

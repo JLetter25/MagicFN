@@ -139,7 +139,7 @@ namespace Commander.Core.Effects
         {
             var (creature, last) = (to.Find(c).FirstOrDefault(), c.Source.LastKnown);
             if (creature == null || last == null) yield break;
-            foreach (var counter in last.Counters.Where(o => o.Value > 0).OrderBy(o => o.Key, StringComparer.Ordinal)) c.Game.AddCounters(creature.InstanceId, counter.Key, counter.Value);
+            c.PutCounters(new[] { creature }, last.Counters);
             var equipment = last.AttachedIds.Select(id => c.State.GetCard(id)).Where(o => o.Zone == ZoneType.Battlefield && o.Effective.HasType("Equipment") && SceneScripts.CanBeAttached(o, creature, c)).ToList();
             if (equipment.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which Equipment does {creature.Name} get?", equipment, "Attach {0}");

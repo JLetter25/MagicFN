@@ -307,10 +307,7 @@ namespace Commander.Core.Effects
 
         protected override void Apply(EffectContext context)
         {
-            foreach (var card in _cards.Find(context))
-            {
-                foreach (var counter in card.Counters.Where(c => c.Value > 0 && (_type == null || c.Key == _type)).ToList()) context.Game.AddCounters(card.InstanceId, counter.Key, counter.Value);
-            }
+            foreach (var card in _cards.Find(context)) context.PutCounters(new[] { card }, card.Counters.Where(c => _type == null || c.Key == _type));
         }
     }
 
@@ -662,7 +659,7 @@ namespace Commander.Core.Effects
                     yield return ask;
                     if (ask.IsYes)
                     {
-                        context.Game.ChangeLife(player.PlayerId, -4);
+                        context.Game.PayLife(player.PlayerId, 4);
                         continue;
                     }
                 }

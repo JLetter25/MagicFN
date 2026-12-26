@@ -124,7 +124,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var n = ParseWord(match.Groups["n"].Value.Equals("first", StringComparison.OrdinalIgnoreCase) ? "one" : match.Groups["n"].Value.Equals("second", StringComparison.OrdinalIgnoreCase) ? "two" : "three");
-                return new Condition(text, c => c.Item?.Ability != null && c.Source.GetResolutions(c.Item.Ability) == n);
+                return new Condition(text, c => c.CountResolutions() == n);
             }
             match = HasEveryColor.Match(text);
             if (match.Success)

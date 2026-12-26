@@ -391,10 +391,10 @@ namespace Commander.Core.Effects
             if (card.Zone == ZoneType.Exile) c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = id, ZoneChanges = card.ZoneChangeCount, ForLands = false });
         }
 
-        /// <summary>For Call the Spirit Dragons. One permanent may get counters for several colors, but counts once.</summary>
+        /// <summary>For Call the Spirit Dragons. One permanent may be chosen for several colors, but counts once. All counters are put at the same time.</summary>
         public static IEnumerable<ChoiceRequest> CallSpirits(EffectContext c, string type)
         {
-            var given = new HashSet<int>();
+            var given = new Dictionary<int, int>();
             var names = new[] { (ManaType.W, "white"), (ManaType.U, "blue"), (ManaType.B, "black"), (ManaType.R, "red"), (ManaType.G, "green") };
             foreach (var (color, name) in names)
             {
@@ -402,10 +402,12 @@ namespace Commander.Core.Effects
                 if (options.Count == 0) continue;
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which {name} {type} gets a +1/+1 counter?", options, "{0}");
                 yield return ask;
-                given.Add(ask.CardId.Value);
-                c.Game.AddCounters(ask.CardId.Value, CounterType.PlusOnePlusOne, 1);
+                given[ask.CardId.Value] = (given.TryGetValue(ask.CardId.Value, out var before) ? before : 0) + 1;
             }
-            if (given.Count >= 5) c.Game.WinGame(c.ControllerId, c.Source.Name);
+            // One that gets none, because something else happens instead, does not count.
+            var had = given.Keys.ToDictionary(id => id, id => c.State.GetCard(id).GetCounters(CounterType.PlusOnePlusOne));
+            foreach (var pair in given) c.Game.AddCounters(pair.Key, CounterType.PlusOnePlusOne, pair.Value);
+            if (had.Count(o => c.State.GetCard(o.Key).GetCounters(CounterType.PlusOnePlusOne) > o.Value) >= 5) c.Game.WinGame(c.ControllerId, c.Source.Name);
         }
 
         /// <summary>For Snort.</summary>
@@ -419,6 +421,7 @@ namespace Commander.Core.Effects
                 if (ask.IsYes) willing.Add(player);
             }
             foreach (var player in willing) foreach (var request in c.Game.DiscardByEffect(player.PlayerId, player.Hand.Select(o => o.InstanceId).ToList())) yield return request;
+            if (c.State.IsMoveOpen) yield return null;
             foreach (var player in willing) foreach (var request in Draws.Take(c, player.PlayerId, count)) yield return request;
             var hurt = willing.Where(o => o.PlayerId != c.ControllerId).Select(o => GameTarget.Player(o.PlayerId)).ToList();
             if (hurt.Count > 0) c.Game.DealDamage(c.Source.InstanceId, hurt, damage);
@@ -516,8 +519,7 @@ namespace Commander.Core.Effects
             if (card == null) yield break;
             var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which counter besides the +1/+1 counter?", kinds.Select((k, i) => new ChoiceOption($"A {k} counter", value: i)), card.InstanceId);
             yield return ask;
-            c.Game.AddCounters(card.InstanceId, CounterType.PlusOnePlusOne, 1);
-            c.Game.AddCounters(card.InstanceId, kinds[ask.Value], 1);
+            c.PutCounters(new[] { card }, new Dictionary<string, int> { [CounterType.PlusOnePlusOne] = 1, [kinds[ask.Value]] = 1 });
         }
 
         /// <summary>For Cataclysmic Gearhulk. One permanent may be chosen for two of its types.</summary>
@@ -678,23 +680,24 @@ namespace Commander.Core.Effects
             foreach (var request in new JoinAttack(new CardSet("the token", x => created.Select(x.State.GetCard))).Run(c)) yield return request;
         }
 
-        /// <summary>For Vastwood Hydra: which creatures, and then how many for each.</summary>
+        /// <summary>For Vastwood Hydra: which creatures, and then how many for each. All of them get their counters at the same time.</summary>
         public static IEnumerable<ChoiceRequest> SpreadCounters(EffectContext c, Amount count, CardFilter filter)
         {
-            var left = count.Evaluate(c);
+            var (left, given) = (count.Evaluate(c), new Dictionary<int, int>());
             while (left > 0)
             {
                 var options = filter.FindIn(ZoneType.Battlefield, c).ToList();
                 if (options.Count == 0) yield break;
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: who gets a +1/+1 counter? {left} left.", options, "{0}", left == count.Evaluate(c) ? "Nobody" : null);
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: who gets a +1/+1 counter? {left} left.", options, "{0}", given.Count == 0 ? "Nobody" : null);
                 yield return ask;
                 if (!(ask.CardId is int id)) yield break;
                 var number = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how many counters for {c.State.GetCard(id).Name}?", Enumerable.Range(1, left).Reverse().Select(n => new ChoiceOption($"{n}", value: n)), id);
                 if (left > 1) yield return number;
-                var given = left > 1 ? number.Value : 1;
-                c.Game.AddCounters(id, CounterType.PlusOnePlusOne, given);
-                left -= given;
+                var more = left > 1 ? number.Value : 1;
+                given[id] = (given.TryGetValue(id, out var before) ? before : 0) + more;
+                left -= more;
             }
+            foreach (var pair in given) c.Game.AddCounters(pair.Key, CounterType.PlusOnePlusOne, pair.Value);
         }
 
         /// <summary>For Descendants' Fury: one of the creatures that dealt damage together.</summary>

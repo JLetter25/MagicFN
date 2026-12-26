@@ -253,7 +253,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 110 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 111 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -367,8 +367,11 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Version 0.18.0 is the last version. What came after it is in `main`, and listed under Unreleased in `CHANGELOG.md`:
 - Pull request 110 builds assist, banding and effects that change blocks (`AssistTests`, `BandingTests`). New on the screen are only questions, the note "in a band with" and lines of `WordHelp`, and guests are sent
   nothing of a new kind, so `Protocol.Version` stays 14. Bands were looked at with the skill `run-manafn`. Not compiled in Unity yet.
-- The default mat blends the mats of all colors of a deck (`MatBlend`, `MatBlender`, `TableStyleTests`). It is worked out on every computer from the commanders, and guests are sent nothing new, so `Protocol.Version` stays
+- Pull request 112: the default mat blends the mats of all colors of a deck (`MatBlend`, `MatBlender`, `TableStyleTests`). It is worked out on every computer from the commanders, and guests are sent nothing new, so `Protocol.Version` stays
   14. Looked at with the skill `run-manafn` with one to five colors and without any, in the settings and with four players. Not compiled in Unity yet.
+- Pull request 111 gives a test to every part of a finished card that no test had run at all, and to many decisions that had always gone the same way (about 170 tests in `QuietPartTests.Third.cs`). A throwaway
+  build that noted for each condition in `Core` whether it was ever true and ever false found those. Counters that are put somewhere together are one event now, and "the life lost this way" is what was really
+  lost. It changes only `Core` and tests, and guests are sent nothing of a new kind, so `Protocol.Version` stays 14. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -453,6 +456,10 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   lets every move wait and shows where that is missing.
 - **Effects create tokens through `EffectContext.CreateTokens`,** which asks what is created instead (Jinnie Fay, Moonlit Meditation). Where nobody can be asked, such as in the middle of damage that is
   prevented, `IGameEffects.DoAtOnce` starts an effect, and from its first question on it waits until there is time for it.
+- **Counters that are put somewhere at the same time are one event,** also of several kinds: use `EffectContext.PutCounters`, or `IGameEffects.PutTogether` around several `AddCounters`. "One or more
+  counters are put on" is `IsOncePerMoment`, and its "that many" is `OracleParser.CountersPlaced`.
+- **Count what really happened.** "The life lost this way", "that many" and the like are about what became of it after everything that changes it, so an effect sets `EffectContext.LastAmount` afterwards.
+  Whoever *pays* life while something resolves does it with `IGameEffects.PayLife`, and not with `ChangeLife`.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
 - **A question names what it is about:** "Copy Lightning Bolt?" and not "Copy it?". `OracleParser.Questions.cs` makes it from the sentence on the card (`AskWhether`, `WithNames`), and `Question` fills in the

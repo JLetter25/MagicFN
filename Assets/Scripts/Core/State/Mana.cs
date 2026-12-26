@@ -37,6 +37,9 @@ namespace Commander.Core.State
 
         /// <summary>How the spell is cast, such as "Kicker", or null.</summary>
         internal string Option { get; set; }
+
+        /// <summary>Who casts the spell. Until it is on the stack, its card still belongs to whoever owns it.</summary>
+        internal int? CasterId { get; set; }
         internal CardInstance SpellCard { get; }
 
         /// <summary>The colors of the spell, with what effects do to them.</summary>

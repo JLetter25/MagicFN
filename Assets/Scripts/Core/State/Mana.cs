@@ -481,6 +481,22 @@ namespace Commander.Core.State
             return symbols.Where((_, i) => !taken.ContainsKey(i)).ToList();
         }
 
+        /// <summary>
+        /// The mana to pay with everything that changes it, such as "{5}{R}" for {8}{R} that costs {3} less. A Phyrexian symbol is either left out, because life is
+        /// paid for it, or an ordinary one.
+        /// </summary>
+        internal string Describe(PaymentTerms terms)
+        {
+            var (symbols, paidWithLife) = (new List<string>(), terms.PhyrexianPaidWithLife);
+            foreach (var symbol in SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _) && !IsX(s)))
+            {
+                var isPhyrexian = symbol.EndsWith("/P", StringComparison.OrdinalIgnoreCase);
+                if (isPhyrexian && paidWithLife-- > 0) continue;
+                symbols.Add(isPhyrexian ? symbol.Substring(0, symbol.Length - 2) : symbol);
+            }
+            return Create(FindGeneric(terms).Generic, symbols).Text;
+        }
+
         /// <summary>Works out which mana to spend.</summary>
         /// <param name="pool">The mana that is available.</param>
         /// <param name="extraGeneric">Added to the cost, for example commander tax.</param>

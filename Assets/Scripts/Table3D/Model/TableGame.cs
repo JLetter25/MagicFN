@@ -733,8 +733,8 @@ namespace Commander.Table3D
         protected internal override IEnumerable<TableArrow> GameArrows => TableArrow.Find(State);
 
         private ActionResult ConfirmPicks() => Submit(Picks.IsAttack
-            ? new DeclareAttackers(Actor, Picks.Pairs.Select(p => new AttackDeclaration(p.CreatureId, p.Target)).ToArray())
-            : (GameAction)new DeclareBlockers(Actor, Picks.Pairs.Select(p => new BlockDeclaration(p.CreatureId, p.Target.CardId.Value)).ToArray()));
+            ? new DeclareAttackers(Actor, Picks.Pairs.Select(p => new AttackDeclaration(p.CreatureId, p.Target)).ToArray()) { PaysByHand = true }
+            : (GameAction)new DeclareBlockers(Actor, Picks.Pairs.Select(p => new BlockDeclaration(p.CreatureId, p.Target.CardId.Value)).ToArray()) { PaysByHand = true });
 
         private CombatChoice CreateCombatChoice()
         {

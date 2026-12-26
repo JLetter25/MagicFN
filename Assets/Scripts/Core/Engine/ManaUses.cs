@@ -10,10 +10,11 @@ namespace Commander.Core.Engine
 {
     /// <summary>Finds everything that a player could make mana with now, and what each of it brings and costs.</summary>
     /// <remarks>
-    /// Only abilities that ask the player for nothing: no other card is sacrificed or discarded for them. A permanent can be tapped or sacrificed once.
-    /// Besides that it can do what works once each turn, or give up one counter after the other.
+    /// The automatic payment uses only abilities that ask the player for nothing: no other card is sacrificed or discarded for them. A permanent can be
+    /// tapped or sacrificed once. Besides that it can do what works once each turn, give up one counter after the other, or change mana into other mana.
+    /// What players do by hand is in ManaUses.ByHand.cs.
     /// </remarks>
-    internal sealed class ManaUses
+    internal sealed partial class ManaUses
     {
         /// <summary>So many cards at most are sacrificed for the price of an ability that counts them.</summary>
         private const int MostLeavingFirst = 2;
@@ -23,6 +24,9 @@ namespace Commander.Core.Engine
 
         /// <summary>So many counters of one permanent at most are looked at one by one.</summary>
         private const int MostCounters = 100;
+
+        /// <summary>So often at most something is used that nothing limits but its price, such as Energy Refractor.</summary>
+        private const int MostTimes = 10;
 
         private readonly GameState _state;
         private readonly PlayerState _player;
@@ -46,10 +50,13 @@ namespace Commander.Core.Engine
         /// <param name="state">The game.</param>
         /// <param name="player">Whose mana it is.</param>
         /// <param name="begun">The card whose ability is paid for, or null.</param>
-        public static IReadOnlyList<ManaSupply> FindSupplies(GameState state, PlayerState player, CardInstance begun = null)
+        /// <param name="isByHand">Whether to count what the player could do by hand, too. That is only good for finding out what is possible.</param>
+        public static IReadOnlyList<ManaSupply> FindSupplies(GameState state, PlayerState player, CardInstance begun = null, bool isByHand = false)
         {
             var isFirstCheaper = Announcement.IsFirstCheaper(state, player, begun);
-            return state.Recall((typeof(ManaSupply), player.PlayerId, isFirstCheaper), () => new ManaUses(state, player, begun).FindSupplies(isFirstCheaper));
+            // What is needed for something else that is being paid cannot be used.
+            return state.Recall((typeof(ManaSupply), player.PlayerId, isFirstCheaper, isByHand, state.Paying), () => isByHand ? AddByHand(state, player, FindSupplies(state, player, begun), begun)
+                : new ManaUses(state, player, begun).FindSupplies(isFirstCheaper));
         }
 
         private IReadOnlyList<ManaSupply> FindSupplies(bool isFirstCheaper)
@@ -65,10 +72,11 @@ namespace Commander.Core.Engine
         /// </summary>
         private IEnumerable<ManaSupply> FindWithDiscount(ManaSupply supply)
         {
-            foreach (var source in supply.Sources)
+            // Of what a card can do several times, it does not matter which one is the first.
+            foreach (var source in supply.Sources.Where(s => s.Uses[0].Part.Number <= 1))
             {
                 var first = source.Uses.Where(u => u.Price?.Count > 0).Select(u => u.AsFirst(Announcement.ForMana(_state, _player, u.Card, u.Option, _begun).FindPrices().First())).Where(u => u.Price.Count == 0).ToList();
-                if (first.Count > 0) yield return supply.Only(u => u.Card != source.Card).With(first);
+                if (first.Count > 0) yield return supply.Only(u => !source.IsFor(u)).With(first);
             }
         }
 
@@ -105,30 +113,38 @@ namespace Commander.Core.Engine
 
         private IEnumerable<CardUse> Find(CardInstance card)
         {
-            var options = card.Effective.ManaOptions.Where(option =>
-                option.Sacrifice == null && !option.IsForAnother && option.Zone == ZoneType.Battlefield && option.Extra?.TakesOnlyCounters != false && (option.TakesCard || FindParts(card, option).Any()) &&
-                ActionRules.GetManaError(_state, _player, card, option, ignoresMana: true) == null).ToList();
+            var options = card.Effective.ManaOptions.Where(option => IsAutomatic(card, option) && ActionRules.GetManaError(_state, _player, card, option, ignoresMana: true) == null).ToList();
             var whenTapped = options.Any(o => o.TapsSource) ? FindWatchers(card) : default;
             return options.SelectMany(option => option.TakesCard ? Find(card, option, option.TapsSource ? whenTapped : default) : FindParts(card, option).SelectMany(part => Find(card, option, default, part)));
         }
 
+        /// <summary>Whether the game uses a mana ability by itself. It leaves to the player what other cards are given up for, and what works from the hand.</summary>
+        internal static bool IsAutomatic(CardInstance card, ManaOption option) =>
+            option.Sacrifice == null && !option.IsForAnother && option.Zone == ZoneType.Battlefield && option.Extra?.TakesOnlyCounters != false && (option.TakesCard || FindParts(card, option).Any());
+
         /// <summary>
-        /// What a mana ability uses up for which the card is neither tapped nor sacrificed: that it works once each turn, or one counter after the
-        /// other. There is nothing for what only the player can decide, such as to give up +1/+1 counters.
+        /// What a mana ability uses up for which the card is neither tapped nor sacrificed: that it works once each turn, one counter after the
+        /// other, or nothing but its price. There is nothing for what only the player can decide, such as to give up +1/+1 counters.
         /// </summary>
         private static IEnumerable<(string What, int Number)> FindParts(CardInstance card, ManaOption option)
         {
             var counter = option.Extra?.RemovesCounterType;
             if (counter == CounterType.PlusOnePlusOne) return Enumerable.Empty<(string, int)>();
             if (option.OnceFor != null) return new[] { (option.OnceFor, 1) };
-            return counter == null ? Enumerable.Empty<(string, int)>() : Enumerable.Range(1, Math.Min(MostCounters, card.GetCounters(counter) / option.Extra.RemovesCounterCount)).Select(n => (counter, n));
+            if (counter != null) return Enumerable.Range(1, Math.Min(MostCounters, card.GetCounters(counter) / option.Extra.RemovesCounterCount)).Select(n => (counter, n));
+            return option.Extra == null && option.Cost != null ? Enumerable.Range(1, MostTimes).Select(n => (option.Cost.Text, n)) : Enumerable.Empty<(string, int)>();
         }
 
         /// <summary>One mana ability as it is now. If some of its price can be paid with life, there is one use for each way to pay.</summary>
-        private IEnumerable<CardUse> Find(CardInstance card, ManaOption option, (int Damage, bool IsWatched) whenTapped, (string, int) part = default)
+        /// <param name="card">The card.</param>
+        /// <param name="option">The mana ability.</param>
+        /// <param name="whenTapped">What happens because it is tapped. See <see cref="FindWatchers"/>.</param>
+        /// <param name="part">See <see cref="CardUse.Part"/>.</param>
+        /// <param name="sacrificed">What the player sacrifices for it, or null.</param>
+        private IEnumerable<CardUse> Find(CardInstance card, ManaOption option, (int Damage, bool IsWatched) whenTapped, (string, int) part = default, CardInstance sacrificed = null)
         {
-            var changes = FindChanges(_state, _player, card, option);
-            var own = FindOwnMana(_state, _player, card, option);
+            var changes = FindChanges(_state, _player, card, option, sacrificed);
+            var own = FindOwnMana(_state, _player, card, option, sacrificed);
             if (own.Count == 0) yield break;
             var ways = option.AnyCombinationOf == null ? new[] { (Mana: Find(changes.Apply(own)), Chosen: Array.Empty<ManaType>()) }
                 : !changes.IsAny || own.Count > MostChosen ? new[] { (own.Select(u => new ComingMana(u, option.AnyCombinationOf)).ToList(), Array.Empty<ManaType>()) }

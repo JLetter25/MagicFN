@@ -136,6 +136,41 @@ namespace Commander.Tests
             Assert.That(Pay(cost), Is.EqualTo(used));
         }
 
+        // Energy Refractor and Prismite: "{2}: Add one mana of any color." Orochi Leafcaller: "{G}: Add one mana of any color." Skyshroud Elf: "{T}: Add {G}. {1}: Add {R}
+        // or {W}." Nothing is tapped for these, so they work as often as there is mana for them.
+        [TestCase("Energy Refractor; 3 Swamp", "{B}", "Swamp")]
+        [TestCase("Energy Refractor; 3 Swamp", "{U}", "Swamp, Swamp")]
+        [TestCase("Energy Refractor; 3 Swamp", "{U}{B}", "Swamp, Swamp, Swamp")]
+        [TestCase("Energy Refractor; 3 Swamp", "{U}{U}", null)]
+        [TestCase("Energy Refractor; 4 Swamp", "{U}{W}", "Swamp, Swamp, Swamp, Swamp")]
+        [TestCase("Energy Refractor; Prismite; 5 Swamp", "{G}{B}{W}", "Swamp, Swamp, Swamp, Swamp, Swamp")]
+        [TestCase("Orochi Leafcaller; 3 Forest", "{W}{U}{B}", "Forest, Forest, Forest")]
+        [TestCase("Orochi Leafcaller; 2 Forest; Swamp", "{W}{U}{B}", "Forest, Forest, Swamp")]
+        [TestCase("Orochi Leafcaller; 2 Swamp", "{W}", null)]
+        [TestCase("Energy Refractor; Orochi Leafcaller; 2 Swamp", "{W}", "Swamp, Swamp")]
+        [TestCase("Skyshroud Elf; Swamp", "{R}{W}", "Skyshroud Elf, Swamp")]
+        [TestCase("Skyshroud Elf; Swamp", "{U}", null)]
+        public void ManaIsChangedAsOftenAsNeeded(string cards, string cost, string used)
+        {
+            PutCards(cards);
+            Assert.That(Pay(cost), Is.EqualTo(used));
+            Assert.That(_game.Player(0).ManaPool.Total, Is.Zero);
+        }
+
+        // Blood Celebrant: "{B}, Pay 1 life: Add one mana of any color."
+        [TestCase("Blood Celebrant; 2 Swamp", "{B}{B}", "Swamp, Swamp", 40)]
+        [TestCase("Blood Celebrant; 2 Swamp", "{W}{B}", "Swamp, Swamp", 39)]
+        [TestCase("Blood Celebrant; 2 Swamp", "{W}{U}", "Swamp, Swamp", 38)]
+        [TestCase("Blood Celebrant; Swamp; Plains", "{W}{B}", "Plains, Swamp", 40)]
+        [TestCase("Blood Celebrant; Energy Refractor; 2 Swamp", "{W}", "Swamp, Swamp", 40)]
+        [TestCase("Blood Celebrant; Energy Refractor; 2 Swamp", "{W}{B}", "Swamp, Swamp", 39)]
+        public void LifeForAnotherColorIsOnlyPaidWhenItIsNeeded(string cards, string cost, string used, int life)
+        {
+            PutCards(cards);
+            Assert.That(Pay(cost), Is.EqualTo(used));
+            Assert.That(_game.Player(0).Life, Is.EqualTo(life));
+        }
+
         // Ramos, Dragon Engine: "Remove five +1/+1 counters from Ramos: Add {W}{W}{U}{U}{B}{B}{R}{R}{G}{G}. Activate only once each turn." That makes it smaller, so only the player decides it.
         [Test]
         public void CountersThatMakeACreatureLargerAreNotGivenUp()

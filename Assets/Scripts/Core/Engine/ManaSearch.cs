@@ -20,6 +20,9 @@ namespace Commander.Core.Engine
         /// <summary>After so many states no more abilities that cost mana are tried. It takes a lot of different ones to get there.</summary>
         private const int MostStates = 20_000;
 
+        /// <summary>For so many cards at most it is remembered that only one of several abilities can use them up. With more, there is more mana than anybody needs.</summary>
+        private const int MostShared = 8;
+
         private readonly ManaSupply _supply;
 
         /// <summary>The ways to divide the cost into needs. None if it cannot be paid anyway.</summary>
@@ -39,7 +42,7 @@ namespace Commander.Core.Engine
         private readonly Limit _life;
         private readonly Limit _energy;
 
-        /// <summary>One for each number of permanents that the rest of the cost can do without.</summary>
+        /// <summary>One for each number of permanents that the rest of the cost can do without, and for each card that several abilities could use up.</summary>
         private readonly List<Limit> _spare;
         private Use _pool;
 
@@ -200,8 +203,9 @@ namespace Commander.Core.Engine
         {
             _supply = supply;
             _life = new Limit(spareLife, supply, use => use.Life);
-            _energy = new Limit(supply.Energy, supply, use => use.Energy);
-            _spare = (rest ?? new RestOfCost()).Needs.Select(need => new Limit(need.Spare, supply, use => need.IsTakenBy(use) ? 1 : 0)).Where(limit => limit.CanRunOut).ToList();
+            _energy = new Limit(supply.Energy - (rest?.Energy ?? 0), supply, use => use.Energy);
+            _spare = (rest ?? new RestOfCost()).Needs.Select(need => new Limit(need.Spare, supply, need.CountTaken)).Where(limit => limit.CanRunOut).ToList();
+            _spare.AddRange(supply.FindShared().Select(isTaken => new Limit(1, supply, use => isTaken(use) ? 1 : 0)).Where(limit => limit.CanRunOut).Take(MostShared));
             _ways = new List<Demand>();
             if (!CanBeDivided(cost, terms) || (later != null && !CanBeDivided(later.Value.Cost, later.Value.Terms))) return;
             if (cost.CountLeast(terms) + (later?.Cost.CountLeast(later.Value.Terms) ?? 0) > supply.Most) return;

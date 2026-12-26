@@ -52,7 +52,8 @@ namespace Commander.Core.Engine
         /// <param name="mostTapped">How many of the helpers can be tapped at most, or null without a limit.</param>
         /// <param name="rest">What the cost takes besides mana.</param>
         /// <param name="begun">The card whose ability is paid for, or null.</param>
-        public ManaPlanner(GameState state, PlayerState player, Func<CardUse, bool> mayUse, IReadOnlyList<(CardInstance Card, ManaOption Option)> helpers, bool isChosen, int? mostTapped, RestOfCost rest, CardInstance begun)
+        /// <param name="isByHand">Whether to count what the player could do by hand. Then it can only tell what is possible, and there is no plan.</param>
+        public ManaPlanner(GameState state, PlayerState player, Func<CardUse, bool> mayUse, IReadOnlyList<(CardInstance Card, ManaOption Option)> helpers, bool isChosen, int? mostTapped, RestOfCost rest, CardInstance begun, bool isByHand)
         {
             _state = state;
             _player = player;
@@ -61,7 +62,7 @@ namespace Commander.Core.Engine
             _isChosen = isChosen && helpers.Count > 0;
             _mostTapped = mostTapped ?? int.MaxValue;
             // A creature can be tapped for mana or for convoke, but not for both.
-            _supplies = ManaUses.FindSupplies(state, player, begun).Select(s => (helpers.Count > 0 ? s.With(helpers.Select(h => CreateHelp(h.Card, h.Option))) : s).Only(mayUse)).ToList();
+            _supplies = ManaUses.FindSupplies(state, player, begun, isByHand).Select(s => (helpers.Count > 0 ? s.With(helpers.Select(h => CreateHelp(h.Card, h.Option))) : s).Only(mayUse)).ToList();
             _colorCounts = _supplies[0].Sources.SelectMany(s => s.Uses.SelectMany(u => u.Mana).SelectMany(m => m.Types).Distinct()).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
         }
 
@@ -69,7 +70,7 @@ namespace Commander.Core.Engine
             new CardUse(card, option, ManaUses.FindOwnMana(_state, _player, card, option).Select(u => new ComingMana(u, new[] { u.Type }, option.Help != Keyword.Delve)).ToList());
 
         /// <summary>The most mana the player could have now. No cost above this can be paid.</summary>
-        public static int CountAvailable(GameState state, PlayerState player) => ManaUses.FindSupplies(state, player).Max(s => s.Most);
+        public static int CountAvailable(GameState state, PlayerState player, bool isByHand = false) => ManaUses.FindSupplies(state, player, null, isByHand).Max(s => s.Most);
 
         /// <summary>Whether there is a way to pay this.</summary>
         /// <param name="cost">The mana cost.</param>

@@ -10,6 +10,9 @@ namespace Commander.Core.Engine
     {
         public int Life { get; set; }
 
+        /// <summary>Mana that costs energy, as from Aether Hub, can only use what is left of it.</summary>
+        public int Energy { get; set; }
+
         /// <summary>For what the player still has to choose. Nothing is chosen here, it only has to be possible.</summary>
         public List<PermanentNeed> Needs { get; } = new List<PermanentNeed>();
 
@@ -49,7 +52,7 @@ namespace Commander.Core.Engine
         /// <summary>How many of them can be used for mana.</summary>
         public int Spare { get; }
 
-        /// <summary>Whether the card cannot be used for the cost any more after that.</summary>
-        public bool IsTakenBy(CardUse use) => (_isTapped ? use.Option.TakesCard : use.Leaves) && _cards.Contains(use.Card);
+        /// <summary>How many of them cannot be used for the cost any more after that.</summary>
+        public int CountTaken(CardUse use) => ((_isTapped ? use.TakesCard : use.Leaves) && _cards.Contains(use.Card) ? 1 : 0) + (_isTapped && use.TakesBy && _cards.Contains(use.By) ? 1 : 0);
     }
 }

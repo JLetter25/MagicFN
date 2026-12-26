@@ -194,7 +194,8 @@ namespace Commander.Core.Effects
         {
             var state = context.State;
             if (target.IsNone) return spec.IsOptional && (spec.NeedsX == 0 || spec.CanStop || spec.IsBeyondX(context)) ? null : $"Choose {spec.Text}.";
-            if (spec.IsBeyondX(context) && !target.IsNone) return $"X is {spec.Number?.Evaluate(context) ?? context.X}, so there are not that many targets.";
+            // On the stack there are as many targets as were chosen, whatever became of the number since then (608.2b).
+            if (context.TargetsOf == null && spec.IsBeyondX(context)) return $"X is {spec.Number?.Evaluate(context) ?? context.X}, so there are not that many targets.";
             if (target.PlayerId is int playerId)
             {
                 if (playerId < 0 || playerId >= state.Players.Count || state.GetPlayer(playerId).HasLost) return "A target does not exist.";

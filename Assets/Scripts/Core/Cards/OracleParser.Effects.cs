@@ -1051,7 +1051,7 @@ namespace Commander.Core.Cards
             else
             {
                 // X can be 0, and then there is no target.
-                for (var i = first; i < targets.Count; i++) (targets[i].NeedsX, targets[i].IsOptional) = (i - first + 1, true);
+                for (var i = first; i < targets.Count; i++) (targets[i].NeedsX, targets[i].Number, targets[i].IsOptional) = (i - first + 1, amount, true);
             }
             ShareAmongTargets(first, new Division(amount, "damage"));
             return new DivideDamage(amount, first, targets.Count - first);

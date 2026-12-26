@@ -1509,6 +1509,14 @@ namespace Commander.Tests
                 Card("Avatar Kyoshi", "", "Legendary Creature — Avatar",
                     "Lands you control have trample and hexproof.\n{T}: Add X mana of any one color, where X is the greatest power among creatures you control.", "5", "4")),
             TestCards.TwoFaced("transform",
+                Card("The Legend of Roku", "{2}{R}{R}", "Enchantment — Saga",
+                    "(As this Saga enters and after your draw step, add a lore counter.)\nI — Exile the top three cards of your library. Until the end of your next " +
+                    "turn, you may play those cards.\nII — Add one mana of any color.\nIII — Exile this Saga, then return it to the battlefield transformed under " +
+                    "your control."),
+                Card("Avatar Roku", "", "Legendary Creature — Avatar",
+                    "Firebending 4 (Whenever this creature attacks, add {R}{R}{R}{R}. This mana lasts until end of combat.)\n{8}: Create a 4/4 red Dragon creature " +
+                    "token with flying and firebending 4.", "4", "4")),
+            TestCards.TwoFaced("transform",
                 Card("The Legend of Yangchen", "{3}{W}{W}", "Enchantment — Saga",
                     "(As this Saga enters and after your draw step, add a lore counter.)\nI — Starting with you, each player chooses up to one permanent with mana " +
                     "value 3 or greater from among permanents your opponents control. Exile those permanents.\nII — You may have target opponent draw three cards. If " +
@@ -1646,6 +1654,13 @@ namespace Commander.Tests
                     "Deathtouch\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "4", "4"),
                 Card("Bind to Life", "{4}{G}", "Instant",
                     "Mill seven cards. Then put a creature card from among them onto the battlefield.")),
+            TestCards.TwoFaced("transform",
+                Card("Venat, Heart of Hydaelyn", "{1}{W}{W}", "Legendary Creature — Elder Wizard",
+                    "Whenever you cast a legendary spell, draw a card. This ability triggers only once each turn.\nHero's Sundering — {7}, {T}: Exile target " +
+                    "nonland permanent. Transform Venat. Activate only as a sorcery.", "3", "3"),
+                Card("Hydaelyn, the Mothercrystal", "", "Legendary Creature — God",
+                    "Indestructible\nBlessing of Light — At the beginning of combat on your turn, put a +1/+1 counter on another target creature you control. Until " +
+                    "your next turn, it gains indestructible. If that creature is legendary, draw a card.", "4", "4")),
             TestCards.TwoFaced("adventure",
                 Card("Virtue of Courage", "{3}{R}{R}", "Enchantment",
                     "Whenever a source you control deals noncombat damage to an opponent, you may exile that many cards from the top of your library. You may play " +

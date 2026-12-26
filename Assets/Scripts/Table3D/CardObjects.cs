@@ -33,7 +33,18 @@ namespace Commander.Table3D
         private const float ShadowDrop = 0.035f;
         private static readonly Color ShadowColor = new Color(0, 0, 0, 0.5f);
 
-        /// <summary>Raised cards are drawn over all others.</summary>
+        /// <summary>The shadow of a card that is lifted falls farther away, and is weaker and wider.</summary>
+        internal const float ShadowRight = 0.10f;
+        internal const float ShadowDown = 0.34f;
+        private const float ShadowGrowth = 0.12f;
+        private const float ShadowFading = 0.32f;
+
+        /// <summary>How thick a card is when it is held at an angle. The prefab makes heights 100 times smaller.</summary>
+        private const float Thickness = 3;
+        private static readonly Color EdgeColor = new Color(0.02f, 0.02f, 0.03f);
+
+        /// <summary>Lifted cards are drawn over those that lie there, and raised ones over all others.</summary>
+        private const int LiftedOrder = 5000;
         private const int RaisedOrder = 10000;
         private static readonly Color MultiColor = new Color(0.72f, 0.60f, 0.28f);
         private static readonly Color ColorlessColor = new Color(0.52f, 0.52f, 0.55f);
@@ -57,7 +68,21 @@ namespace Commander.Table3D
         private readonly Mesh _shadowMesh;
         private readonly Dictionary<Color, Material> _colorMaterials = new Dictionary<Color, Material>();
         private readonly Dictionary<Texture2D, Material> _imageMaterials = new Dictionary<Texture2D, Material>();
-        private readonly List<(Transform Card, Renderer Shadow, Renderer Face)> _cards = new List<(Transform, Renderer, Renderer)>();
+        private readonly List<CardObject> _cards = new List<CardObject>();
+        private readonly MaterialPropertyBlock _shadowStrength = new MaterialPropertyBlock();
+
+        private sealed class CardObject
+        {
+            public Transform Card;
+            public Renderer Shadow;
+            public Renderer Face;
+            public MeshFilter Shape;
+
+            /// <summary>What its face looks like, for when it is not seen from the back.</summary>
+            public Mesh Mesh;
+            public Material Material;
+            public bool IsLifted;
+        }
 
         public CardObjects(GameObject prefab, Transform parent)
         {
@@ -69,10 +94,10 @@ namespace Commander.Table3D
 
             // Both stretch with the card, so they are one wide and one deep.
             var square = new Rect(-0.5f, -0.5f, 1, 1);
-            var face = new FlatShapes();
+            var face = CreateCardShape(square);
             face.AddBox(square, new Vector2(Corner, Corner * _size.x / _size.z), Color.white);
             _faceMesh = face.ToMesh();
-            var back = new FlatShapes();
+            var back = CreateCardShape(square);
             back.AddBox(square, new Vector2(Corner, Corner * _size.x / _size.z), BackColor);
             AddFrame(back, 0.42f, 0.444f, 0.012f, BackLineColor);
             back.AddBox(Center(0.40f, 0.43f), Vector2.one * Corner, BackLightColor, BackMiddleColor);
@@ -84,7 +109,7 @@ namespace Commander.Table3D
             AddCircle(back, 0.07f, tall, BackColor);
             AddCircle(back, 0.045f, tall, BackLineColor);
             _backMesh = back.ToMesh();
-            var plain = new FlatShapes();
+            var plain = CreateCardShape(square);
             plain.AddBox(square, new Vector2(Corner, Corner * _size.x / _size.z), PlainFrameColor);
             plain.AddBox(new Rect(-0.44f, 0.375f, 0.88f, 0.085f), new Vector2(0.03f, 0.02f), PlainTextColor);
             plain.AddBox(new Rect(-0.44f, -0.06f, 0.88f, 0.42f), new Vector2(0.03f, 0.02f), PlainArtBottomColor, PlainArtTopColor);
@@ -106,11 +131,11 @@ namespace Commander.Table3D
             for (var i = 0; i < _cards.Count; i++)
             {
                 if (i >= cards.Count) continue;
-                var (face, card) = (_cards[i].Face, cards[i].Card);
+                var (shown, card) = (_cards[i], cards[i].Card);
                 var image = images.Get(card);
                 if (image != null) used.Add(image);
-                face.sharedMaterial = GetFaceMaterial(card, image);
-                face.GetComponent<MeshFilter>().sharedMesh = !card.IsFaceUp ? _backMesh : image == null ? _plainMesh : _faceMesh;
+                shown.Material = GetFaceMaterial(card, image);
+                shown.Mesh = !card.IsFaceUp ? _backMesh : image == null ? _plainMesh : _faceMesh;
             }
             Place(cards);
             foreach (var old in _imageMaterials.Keys.Where(t => !used.Contains(t)).ToList())
@@ -125,23 +150,48 @@ namespace Commander.Table3D
         {
             for (var i = 0; i < _cards.Count; i++)
             {
-                var card = _cards[i].Card;
-                if (card.gameObject.activeSelf != i < cards.Count) card.gameObject.SetActive(i < cards.Count);
+                var shown = _cards[i];
+                var card = shown.Card;
+                if (card.gameObject.activeSelf != i < cards.Count)
+                {
+                    card.gameObject.SetActive(i < cards.Count);
+                    shown.Shadow.gameObject.SetActive(i < cards.Count);
+                }
                 if (i >= cards.Count) continue;
                 var pose = cards[i].Shown;
-                var order = i * 2 + (cards[i].Raised > 0 ? RaisedOrder : 0);
-                (_cards[i].Shadow.sortingOrder, _cards[i].Face.sortingOrder) = (order, order + 1);
-                card.localPosition = new Vector3(pose.X, TableLayout.CardThickness / 2, pose.Z);
-                card.localScale = new Vector3(_size.x * pose.Scale, _size.y, _size.z * pose.Scale);
-                card.localRotation = Quaternion.Euler(0, pose.Turn * 90, 0);
+                var lift = cards[i].Lift;
+                var order = i * 2 + (cards[i].Raised > 0 ? RaisedOrder : lift.Height > 0 ? LiftedOrder : 0);
+                (shown.Shadow.sortingOrder, shown.Face.sortingOrder) = (order, order + 1);
+                var size = new Vector3(_size.x * pose.Scale, _size.y, _size.z * pose.Scale);
+                var turn = Quaternion.Euler(0, pose.Turn * 90, 0);
+                var (x, z) = (pose.X + lift.X, pose.Z + lift.Z);
+                card.localPosition = new Vector3(x, TableLayout.CardThickness / 2 + lift.Height, z);
+                card.localScale = size;
+                card.localRotation = lift.IsFlat ? turn : Quaternion.Euler(lift.LeanZ, 0, -lift.LeanX) * turn * Quaternion.Euler(0, 0, 180 * lift.Flip);
+                var shadow = shown.Shadow.transform;
+                shadow.localPosition = new Vector3(x + lift.Height * ShadowRight, TableLayout.CardThickness / 2, z - lift.Height * ShadowDown);
+                shadow.localScale = size * (1 + lift.Height * ShadowGrowth);
+                shadow.localRotation = turn;
+                if (shown.IsLifted || lift.Height > 0)
+                {
+                    shown.IsLifted = lift.Height > 0;
+                    _shadowStrength.SetColor(ColorId, new Color(1, 1, 1, 1 / (1 + lift.Height * ShadowFading)));
+                    shown.Shadow.SetPropertyBlock(shown.IsLifted ? _shadowStrength : null);
+                }
+                // A card that turns over shows its back until it stands on its edge.
+                var isBack = lift.Flip > 0.5f;
+                var (mesh, material) = isBack ? (_backMesh, _backMaterial) : (shown.Mesh, shown.Material);
+                if (shown.Shape.sharedMesh != mesh) shown.Shape.sharedMesh = mesh;
+                if (shown.Face.sharedMaterial != material) shown.Face.sharedMaterial = material;
             }
         }
 
         public void Dispose()
         {
-            foreach (var (card, _, _) in _cards)
+            foreach (var card in _cards)
             {
-                if (card != null) Object.Destroy(card.gameObject);
+                if (card.Card != null) Object.Destroy(card.Card.gameObject);
+                if (card.Shadow != null) Object.Destroy(card.Shadow.gameObject);
             }
             _cards.Clear();
             foreach (var material in _colorMaterials.Values.Concat(_imageMaterials.Values).Append(_backMaterial).Append(_shadowMaterial)) Object.Destroy(material);
@@ -151,13 +201,30 @@ namespace Commander.Table3D
             Object.Destroy(_shadowMesh);
         }
 
-        private (Transform, Renderer, Renderer) CreateCard()
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+
+        /// <summary>Begins with a dark card right under the one to draw, which is seen as its edge when it is held at an angle.</summary>
+        private FlatShapes CreateCardShape(Rect square)
+        {
+            var shape = new FlatShapes { Height = -Thickness };
+            shape.AddBox(square, new Vector2(Corner, Corner * _size.x / _size.z), EdgeColor);
+            shape.Height = 0;
+            return shape;
+        }
+
+        private CardObject CreateCard()
         {
             var card = Object.Instantiate(_prefab, _parent);
             card.GetComponentInChildren<Renderer>().enabled = false;
             // Later cards lie on top of earlier ones, each on its own shadow.
             var order = _cards.Count * 2;
-            return (card.transform, FlatShapes.CreateObject("Shadow", card.transform, _shadowMesh, _shadowMaterial, order), FlatShapes.CreateObject("Face", card.transform, _faceMesh, _backMaterial, order + 1));
+            var face = FlatShapes.CreateObject("Face", card.transform, _faceMesh, _backMaterial, order + 1);
+            return new CardObject
+            {
+                Card = card.transform, Face = face, Shape = face.GetComponent<MeshFilter>(), Mesh = _faceMesh, Material = _backMaterial,
+                // It stays on the table when the card is lifted.
+                Shadow = FlatShapes.CreateObject("Shadow", _parent, _shadowMesh, _shadowMaterial, order)
+            };
         }
 
         private static Color Gray(float part) => new Color(part, part, part);

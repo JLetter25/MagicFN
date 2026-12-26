@@ -20,6 +20,13 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Cards, arrows and magic in three dimensions.** What lies on the table looks as before, and what moves has height now:
+  - Cards are lifted, lean into their flight, cast a shadow, and turn over when they come from a library or a hidden hand. Attackers draw back and then hit their target, and what is hit gives way.
+  - Arrows are solid, rise over the table, and light runs along them to their target.
+  - Spells arrive in a circle of light in their color. Damage flies as a bolt with a trail and bursts. Creatures that die, are exiled or countered, large creatures, tokens, counters and life each have
+    their own look, and a board wipe or a player who is out shakes the table a little.
+  - Nothing takes longer than before: the game waits only for the cards, as always, and never for the light. Lands and abilities stay quiet. A slow computer gets fewer sparks by itself.
+  - "Special effects" in the settings turns off the light, the sparks and the shaking. "Animations" still turns off everything.
 - **Automatic payment finds every way to pay, and loses as little as possible.** It knows what Signets, filter lands, Cabal Coffers, Cascading Cataracts and others can make together, and what
   they no longer count when something was sacrificed for them. A Treasure, a counter, energy or life is only used when nothing else is enough, and so is an artifact that stays tapped, such as Mana Vault.
   - It leaves enough for as many of the other cards in your hand as it can.

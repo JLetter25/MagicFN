@@ -49,6 +49,9 @@ namespace Commander.Table3D
         /// <summary>1 is normal, 2 is twice as fast, and 0 shows cards at their new places at once.</summary>
         public int AnimationSpeed { get => _animationSpeed; set => _animationSpeed = Math.Max(0, Math.Min(2, value)); }
 
+        /// <summary>Light, sparks, and a table that shakes. Without them cards and arrows still move.</summary>
+        public bool ShowsEffects { get; set; } = true;
+
         /// <summary>In pixels. 0 when none was chosen, see <see cref="FindSize"/>.</summary>
         public int Width { get; private set; }
         public int Height { get; private set; }
@@ -130,6 +133,7 @@ namespace Commander.Table3D
             text.Set("stops-everywhere", StopsEverywhere);
             text.Set("explains-words", ExplainsWords);
             text.Set("animation-speed", AnimationSpeed);
+            text.Set("special-effects", ShowsEffects);
             text.Set("updates", UpdatesItself);
             if (GetsBetas is bool getsBetas) text.Set("betas", getsBetas);
             text.Set("width", Width);
@@ -152,6 +156,7 @@ namespace Commander.Table3D
             settings.StopsEverywhere = text.Get("stops-everywhere", settings.StopsEverywhere);
             settings.ExplainsWords = text.Get("explains-words", settings.ExplainsWords);
             settings.AnimationSpeed = text.Get("animation-speed", settings.AnimationSpeed);
+            settings.ShowsEffects = text.Get("special-effects", settings.ShowsEffects);
             settings.UpdatesItself = text.Get("updates", settings.UpdatesItself);
             var betas = text.Get("betas", -1);
             if (betas >= 0) settings.GetsBetas = betas > 0;

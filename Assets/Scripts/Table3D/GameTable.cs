@@ -18,7 +18,12 @@ namespace Commander.Table3D
     public sealed partial class GameTable : MonoBehaviour
     {
         private const string StyleSheetResource = "GameTable";
-        private const float CameraHeight = 20;
+
+        /// <summary>
+        /// Everything that lies on the table looks as if there were no perspective. A card that is lifted comes closer, and the
+        /// lower the camera is, the more that can be seen.
+        /// </summary>
+        private const float CameraHeight = 12;
 
         /// <summary>A little room around the outermost cards.</summary>
         private const float Margin = 1.01f;
@@ -81,6 +86,8 @@ namespace Commander.Table3D
             _images = new CardImages(_services.Scryfall, () => _needsRefresh = true);
             _cardObjects = new CardObjects(cardPrefab, transform);
             _playMat = new PlayMat(transform, playMatPicture);
+            _arrowObjects = new ArrowObjects(transform);
+            _effects = new EffectLayer(transform);
             _art = new CardArt(_services.Scryfall);
             LoadSettings();
             LoadOnline();
@@ -113,6 +120,10 @@ namespace Commander.Table3D
             _services = null;
             _playMat?.Dispose();
             _playMat = null;
+            _arrowObjects?.Dispose();
+            _arrowObjects = null;
+            _effects?.Dispose();
+            _effects = null;
         }
 
         private void OnDestroy()
@@ -136,6 +147,7 @@ namespace Commander.Table3D
             ReportFault();
             if (_needsRefresh && !(IsOnlineGame && _motion.IsBusy)) Refresh();
             Animate(seconds);
+            TickEffects(seconds);
             if (_view.Tick(Time.unscaledDeltaTime)) PlaceCamera();
             ShowTime();
             ShowTurnTime();

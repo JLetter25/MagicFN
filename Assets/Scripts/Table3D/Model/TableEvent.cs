@@ -42,6 +42,9 @@ namespace Commander.Table3D
     /// </summary>
     public sealed class TableEvent
     {
+        /// <summary>The text of <see cref="TableEventKind.Stopped"/> when it was countered.</summary>
+        internal const string Countered = "is countered";
+
         public TableEvent(TableEventKind kind, int playerId)
         {
             Kind = kind;
@@ -170,7 +173,7 @@ namespace Commander.Table3D
                 case StackItemRemoved removed:
                     yield return new TableEvent(TableEventKind.Stopped, removed.Item.ControllerId)
                     {
-                        Card = Show(removed.Item.SourceCardId), Text = removed.IsCountered ? "is countered" : removed.HasLostTargets ? "has no target any more" : "no longer applies"
+                        Card = Show(removed.Item.SourceCardId), Text = removed.IsCountered ? TableEvent.Countered : removed.HasLostTargets ? "has no target any more" : "no longer applies"
                     };
                     break;
                 case AttackersDeclared attack:

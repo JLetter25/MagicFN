@@ -49,6 +49,7 @@ namespace Commander.Table3D
             var place = Array.IndexOf(arguments, "-bridge-port");
             if (place < 0) return;
             Application.runInBackground = true;
+            ResourcesAPI.overrideAPI = new PicturesOfTree();
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             var bridge = new GameObject("Bridge").AddComponent<Bridge>();
             DontDestroyOnLoad(bridge.gameObject);
@@ -227,6 +228,24 @@ namespace Commander.Table3D
                 case BaseField<float> number: number.value = float.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
                 default: throw new Exception($"'{field.name}' is a {field.GetType().Name}, which has no value");
             }
+        }
+    }
+
+    /// <summary>Finds pictures of the working tree that are not in the published app. driver.py puts them next to its data.</summary>
+    internal sealed class PicturesOfTree : ResourcesAPI
+    {
+        private readonly Dictionary<string, Texture2D> _loaded = new Dictionary<string, Texture2D>();
+
+        protected override UnityEngine.Object Load(string path, Type type)
+        {
+            var found = base.Load(path, type);
+            if (found != null || type != typeof(Texture2D)) return found;
+            if (_loaded.TryGetValue(path, out var known) && known != null) return known;
+            var file = new[] { ".jpg", ".png" }.Select(e => Path.Combine(Application.dataPath, "BridgePictures", path + e)).FirstOrDefault(File.Exists);
+            if (file == null) return null;
+            var picture = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = path, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            picture.LoadImage(File.ReadAllBytes(file), true);
+            return _loaded[path] = picture;
         }
     }
 

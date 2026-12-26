@@ -6928,7 +6928,7 @@ namespace Commander.Tests
         }
 
         [TestCase(true, "Reveal", 1)]
-        [TestCase(true, "Don't", 0)]
+        [TestCase(true, "Leave", 0)]
         [TestCase(false, "Reveal", 0)]
         public void QuestForUlasTempleMayLeaveTheCardHidden(bool isCreature, string answer, int counters)
         {

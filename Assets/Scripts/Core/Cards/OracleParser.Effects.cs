@@ -44,6 +44,8 @@ namespace Commander.Core.Cards
         /// <summary>Wordings that reach over several sentences. They are tried at the beginning of the text.</summary>
         private static readonly Rule[] Passages =
         {
+            // All that may happen to the card is one question, so this comes before single sentences.
+            new Rule(@"(?<how>Reveal|Look at|You may look at) the top card of your library\. (?<cases>If it's .+)", (p, m) => p.ParseSortTopCard(m)),
             new Rule(@"Choose a creature type(?: other than (?<except>[A-Z][a-z]+))?\.(?<rest> .+)", (p, m) =>
             {
                 p._scope.ChoosesType = true;

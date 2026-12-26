@@ -267,7 +267,7 @@ namespace Commander.Core.Effects
                 var names = string.Join(", ", player.Library.Take(5).Select(o => o.Name));
                 var options = new List<ChoiceOption> { new ChoiceOption("Keep these cards") };
                 if (player.CanPayLife(1) && player.Library.Count > 0) options.Add(new ChoiceOption("Pay 1 life for the next five", value: 1));
-                var ask = new ChoiceRequest(ChoiceType.YesOrNo, player.PlayerId, $"{c.Source.Name}: the top cards are {(names.Length == 0 ? "none" : names)}.", options, c.Source.InstanceId) { IsAlwaysAsked = true };
+                var ask = new ChoiceRequest(ChoiceType.YesOrNo, player.PlayerId, $"{c.Source.Name}: the top cards are {(names.Length == 0 ? "none" : names)}.", options, c.Source.InstanceId) { IsAlwaysAsked = true }.Showing(player.Library.Take(5));
                 yield return ask;
                 if (!ask.IsYes) break;
                 c.Game.ChangeLife(player.PlayerId, -1);

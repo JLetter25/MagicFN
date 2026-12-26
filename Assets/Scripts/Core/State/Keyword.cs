@@ -59,7 +59,7 @@ namespace Commander.Core.State
         public const string Buyback = "Buyback";
 
         /// <summary>Followed by the number of the player who did it, because goaded creatures avoid that player.</summary>
-        internal const string GoadedBy = "Goaded by player ";
+        public const string GoadedBy = "Goaded by player ";
 
         /// <summary>"This card is every creature type", in every zone.</summary>
         public const string Changeling = "Changeling";

@@ -534,13 +534,15 @@ namespace Commander.Core.Effects
             var first = new List<CardInstance>();
             foreach (var card in cards)
             {
-                var ask = ChoiceRequest.YesOrNo(who.Value, $"{context.Source.Name}: where does {card.Name} go?", card.InstanceId, "Into the first pile", "Into the second pile").OrSomebodyElse();
+                var ask = ChoiceRequest.YesOrNo(who.Value, $"{context.Source.Name}: where does {card.Name} go?", card.InstanceId, "Into the first pile", "Into the second pile")
+                    .Showing(cards, c => cards.IndexOf(c) >= cards.IndexOf(card) ? null : first.Contains(c) ? "first pile" : "second pile").OrSomebodyElse();
                 yield return ask;
                 if (ask.IsYes) first.Add(card);
             }
             string Describe(IEnumerable<CardInstance> pile) => pile.Any() ? string.Join(", ", pile.Select(c => c.Name)) : "nothing";
             var second = cards.Except(first).ToList();
-            var choose = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: which pile goes into your hand?", context.Source.InstanceId, Describe(first), Describe(second));
+            var choose = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: which pile goes into your hand?", context.Source.InstanceId, Describe(first), Describe(second))
+                .Showing(first.Concat(second), c => first.Contains(c) ? "first pile" : "second pile");
             yield return choose;
             context.Game.MoveCards((choose.IsYes ? first : second).Select(c => c.InstanceId).ToList(), ZoneType.Hand);
             context.Game.MoveCards((choose.IsYes ? second : first).Select(c => c.InstanceId).ToList(), IsRestOnBottom ? ZoneType.Library : ZoneType.Graveyard, toLibraryBottom: IsRestOnBottom);

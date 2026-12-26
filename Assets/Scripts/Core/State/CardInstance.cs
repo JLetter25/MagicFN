@@ -179,6 +179,9 @@ namespace Commander.Core.State
         public bool SummoningSickness { get; internal set; }
         public int DamageMarked { get; internal set; }
 
+        /// <summary>The toughness without the damage of this turn. An indestructible creature can have none left.</summary>
+        public int ToughnessLeft => DamageMarked == 0 ? Toughness : Math.Max(Math.Min(0, Toughness), Toughness - DamageMarked);
+
         /// <summary>Whether it is exiled face down. Only somebody it is known to may be shown which card it is.</summary>
         public bool IsHidden
         {

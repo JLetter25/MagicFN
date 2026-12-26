@@ -16,7 +16,7 @@ namespace Commander.Tests
     /// <summary>How the app finds, checks and installs a new version, in a folder of its own and without a connection.</summary>
     public sealed class UpdateTests
     {
-        private const string Files = "https://github.com/JLetter25/MagicFN/releases/download/";
+        private const string Files = "https://github.com/JLetter25/ManaFN/releases/download/";
 
         /// <summary>No system gives a process this number.</summary>
         private const int NoProcess = 99999999;
@@ -29,7 +29,7 @@ namespace Commander.Tests
         public void MakeFolder()
         {
             // The letters mean something to shells, and folders of people have such names.
-            _folder = Path.Combine(Path.GetTempPath(), "MagicFN test $HOME & 'é' " + Guid.NewGuid().ToString("N"));
+            _folder = Path.Combine(Path.GetTempPath(), "ManaFN test $HOME & 'é' " + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_folder);
         }
 
@@ -59,6 +59,25 @@ namespace Commander.Tests
 
         [Test]
         public void AFileFromAnotherPlaceIsNoUpdate() => Assert.That(Find(Describe("v0.8.0", new byte[] { 1 }).Replace(Files, "https://example.com/")), Is.Null);
+
+        // The page got its new name after the game did, and older versions have only files with the old one.
+        [TestCase("ManaFN", "ManaFN")]
+        [TestCase("MagicFN", "ManaFN")]
+        [TestCase("ManaFN", "MagicFN")]
+        public void BothNamesOfTheGameAreKnown(string page, string file)
+        {
+            var update = Find(Describe("v0.8.0", new byte[] { 1 }).Replace(Files, $"https://github.com/JLetter25/{page}/releases/download/").Replace("ManaFN-", file + "-"));
+            Assert.That(update.Url, Is.EqualTo($"https://github.com/JLetter25/{page}/releases/download/v0.8.0/{file}-0.8.0-Windows.zip"));
+        }
+
+        [Test]
+        public void TheFileWithTheNewNameIsTakenWhenThereAreBoth()
+        {
+            var release = Describe("v0.8.0", new byte[] { 1 });
+            var file = release.Substring(release.IndexOf("[{") + 1).TrimEnd('}', ']') + "}";
+            var update = Find(release.Replace("[{", "[" + file.Replace("ManaFN-", "MagicFN-") + ",{"));
+            Assert.That(update.Url, Does.EndWith("/ManaFN-0.8.0-Windows.zip"));
+        }
 
         [Test]
         public void BeforeTheFirstReleaseThereIsNoUpdate() => Assert.That(Find(null), Is.Null);
@@ -92,9 +111,9 @@ namespace Commander.Tests
         public void ABetaThatIsReadyIsDroppedWhenItIsNoLongerWanted()
         {
             MakeWindowsApp();
-            var zip = MakeZip(("MagicFN/MagicFN.exe", "new"));
+            var zip = MakeZip(("ManaFN/ManaFN.exe", "new"));
             var page = CreatePage(Describe("v0.7.0", zip), new MemoryStream(zip), "[" + Describe("v0.8.0", zip, isBeta: true) + "]");
-            var updater = new Updater(page, AppPlace.Find(Path.Combine(_folder, "MagicFN_Data"), isMac: false), Current, _log.Add);
+            var updater = new Updater(page, AppPlace.Find(Path.Combine(_folder, "ManaFN_Data"), isMac: false), Current, _log.Add);
             Task.Run(() => updater.LookAsync(true, CancellationToken.None)).GetAwaiter().GetResult();
             Assert.That(updater.State, Is.EqualTo(UpdateState.Ready), string.Join("\n", _log));
             Task.Run(() => updater.LookAsync(false, CancellationToken.None)).GetAwaiter().GetResult();
@@ -106,9 +125,9 @@ namespace Commander.Tests
         public void ABetaThatIsReadyIsDroppedWithoutAConnection()
         {
             MakeWindowsApp();
-            var zip = MakeZip(("MagicFN/MagicFN.exe", "new"));
+            var zip = MakeZip(("ManaFN/ManaFN.exe", "new"));
             var github = new TestPage(Describe("v0.7.0", zip), new MemoryStream(zip), "[" + Describe("v0.8.0", zip, isBeta: true) + "]");
-            var updater = new Updater(new ReleasePage(new HttpClient(github)), AppPlace.Find(Path.Combine(_folder, "MagicFN_Data"), isMac: false), Current, _log.Add);
+            var updater = new Updater(new ReleasePage(new HttpClient(github)), AppPlace.Find(Path.Combine(_folder, "ManaFN_Data"), isMac: false), Current, _log.Add);
             Task.Run(() => updater.LookAsync(true, CancellationToken.None)).GetAwaiter().GetResult();
             Assert.That(updater.State, Is.EqualTo(UpdateState.Ready), string.Join("\n", _log));
             github.IsDown = true;
@@ -123,7 +142,7 @@ namespace Commander.Tests
         {
             MakeWindowsApp();
             var github = new TestPage(Describe("v0.7.0", new byte[] { 1 }), null, "[]") { IsDown = true };
-            var updater = new Updater(new ReleasePage(new HttpClient(github)), AppPlace.Find(Path.Combine(_folder, "MagicFN_Data"), isMac: false), Current, _log.Add);
+            var updater = new Updater(new ReleasePage(new HttpClient(github)), AppPlace.Find(Path.Combine(_folder, "ManaFN_Data"), isMac: false), Current, _log.Add);
             Task.Run(() => updater.LookAsync(false, CancellationToken.None)).GetAwaiter().GetResult();
             Assert.That(updater.HasFailed, Is.True);
             github.IsDown = false;
@@ -138,20 +157,36 @@ namespace Commander.Tests
         public void ANewVersionIsDownloadedAndUnpackedNextToTheApp()
         {
             MakeWindowsApp();
-            var updater = CreateUpdater(MakeZip(("MagicFN/MagicFN.exe", "new"), ("MagicFN/MagicFN_Data/level0", "new")));
+            var updater = CreateUpdater(MakeZip(("ManaFN/ManaFN.exe", "new"), ("ManaFN/ManaFN_Data/level0", "new")));
             Look(updater);
             Assert.That(updater.State, Is.EqualTo(UpdateState.Ready), string.Join("\n", _log));
             Assert.That(updater.Version, Is.EqualTo(new Version("0.8.0")));
             Assert.That(updater.Progress, Is.EqualTo(1));
-            Assert.That(Read("Update/new/MagicFN/MagicFN_Data/level0"), Is.EqualTo("new"));
-            Assert.That(Read("MagicFN.exe"), Is.EqualTo("old"), "The running app must not be touched.");
+            Assert.That(Read("Update/new/ManaFN/ManaFN_Data/level0"), Is.EqualTo("new"));
+            Assert.That(Read("ManaFN.exe"), Is.EqualTo("old"), "The running app must not be touched.");
+        }
+
+        // Shortcuts lead to the program, so it keeps the name that it has on this computer. Its data has to be called like it.
+        [TestCase("MagicFN", "ManaFN")]
+        [TestCase("ManaFN", "MagicFN")]
+        public void AWindowsAppKeepsItsFileName(string installed, string published)
+        {
+            Write(installed + ".exe", "old");
+            Write(installed + "_Data/level0", "old");
+            var zip = MakeZip(($"{published}/{published}.exe", "new"), ($"{published}/{published}_Data/level0", "new"));
+            var updater = new Updater(CreatePage(Describe("v0.8.0", zip), new MemoryStream(zip)), AppPlace.Find(Path.Combine(_folder, installed + "_Data"), isMac: false), Current, _log.Add);
+            Look(updater);
+            Assert.That(updater.State, Is.EqualTo(UpdateState.Ready), string.Join("\n", _log));
+            Assert.That(Read($"Update/new/{published}/{installed}.exe"), Is.EqualTo("new"));
+            Assert.That(Read($"Update/new/{published}/{installed}_Data/level0"), Is.EqualTo("new"));
+            Assert.That(File.Exists(Path.Combine(_folder, "Update", "new", published, published + ".exe")), Is.False);
         }
 
         [Test]
         public void AChangedDownloadIsNotUsed()
         {
             MakeWindowsApp();
-            var zip = MakeZip(("MagicFN/MagicFN.exe", "new"));
+            var zip = MakeZip(("ManaFN/ManaFN.exe", "new"));
             var changed = (byte[])zip.Clone();
             changed[changed.Length / 2] ^= 1;
             var updater = CreateUpdater(zip, changed);
@@ -164,7 +199,7 @@ namespace Commander.Tests
         public void ADownloadThatStandsStillIsGivenUp()
         {
             MakeWindowsApp();
-            var zip = MakeZip(("MagicFN/MagicFN.exe", "new"));
+            var zip = MakeZip(("ManaFN/ManaFN.exe", "new"));
             var updater = CreateUpdater(zip, new StuckStream());
             Look(updater);
             Assert.That(updater.State, Is.EqualTo(UpdateState.None));
@@ -175,7 +210,7 @@ namespace Commander.Tests
         public void FilesOutsideOfTheFolderAreNotUnpacked()
         {
             MakeWindowsApp();
-            var updater = CreateUpdater(MakeZip(("MagicFN/MagicFN.exe", "new"), ("../../../stray.txt", "new")));
+            var updater = CreateUpdater(MakeZip(("ManaFN/ManaFN.exe", "new"), ("../../../stray.txt", "new")));
             Look(updater);
             Assert.That(updater.State, Is.EqualTo(UpdateState.None));
             Assert.That(File.Exists(Path.Combine(Path.GetDirectoryName(_folder), "stray.txt")), Is.False);
@@ -186,7 +221,7 @@ namespace Commander.Tests
         {
             MakeWindowsApp();
             Write("Update/failed.txt", "0.8.0\r\n");
-            var updater = CreateUpdater(MakeZip(("MagicFN/MagicFN.exe", "new")));
+            var updater = CreateUpdater(MakeZip(("ManaFN/ManaFN.exe", "new")));
             Look(updater);
             Assert.That(updater.State, Is.EqualTo(UpdateState.ByHand));
         }
@@ -195,9 +230,9 @@ namespace Commander.Tests
         public void WhatIsLeftOfTheLastUpdateIsRemoved()
         {
             MakeWindowsApp();
-            Write("Update/old/MagicFN.exe", "older");
+            Write("Update/old/ManaFN.exe", "older");
             Write("Update/install.cmd", "");
-            var place = AppPlace.Find(Path.Combine(_folder, "MagicFN_Data"), isMac: false);
+            var place = AppPlace.Find(Path.Combine(_folder, "ManaFN_Data"), isMac: false);
             Look(new Updater(CreatePage(null, null), place, Current, _log.Add));
             Assert.That(Directory.Exists(Path.Combine(_folder, "Update")), Is.False);
         }
@@ -205,14 +240,14 @@ namespace Commander.Tests
         [Test]
         public void AnAppThatTheMacRunsFromAHiddenPlaceIsReplacedWhereItReallyIs()
         {
-            const string hidden = "/private/var/folders/x/AppTranslocation/1/d/MagicFN.app/Contents";
-            var known = AppPlace.Find(hidden, isMac: true, app => app.EndsWith("/d/MagicFN.app") ? "/Users/me/Downloads/MagicFN/MagicFN.app" : null);
+            const string hidden = "/private/var/folders/x/AppTranslocation/1/d/ManaFN.app/Contents";
+            var known = AppPlace.Find(hidden, isMac: true, app => app.EndsWith("/d/ManaFN.app") ? "/Users/me/Downloads/ManaFN/ManaFN.app" : null);
             Assert.That(known.CanBeReplaced, Is.True);
-            Assert.That(known.ZipFile, Does.StartWith("/Users/me/Downloads/MagicFN/.MagicFN update"));
+            Assert.That(known.ZipFile, Does.StartWith("/Users/me/Downloads/ManaFN/.ManaFN update"));
             var unknown = AppPlace.Find(hidden, isMac: true, _ => null);
             Assert.That(unknown.CanBeReplaced, Is.False);
             Assert.That(unknown.ShouldMove, Is.True);
-            var usual = AppPlace.Find("/Applications/MagicFN.app/Contents", isMac: true);
+            var usual = AppPlace.Find("/Applications/ManaFN.app/Contents", isMac: true);
             Assert.That(usual.CanBeReplaced, Is.True);
             Assert.That(usual.ShouldMove, Is.False);
         }
@@ -220,8 +255,8 @@ namespace Commander.Tests
         [Test]
         public void TheEditorHasNoAppToUpdate()
         {
-            Assert.That(AppPlace.Find("/Users/me/MagicFN/Assets", isMac: true), Is.Null);
-            Assert.That(AppPlace.Find("/Users/me/MagicFN/Assets", isMac: false), Is.Null);
+            Assert.That(AppPlace.Find("/Users/me/ManaFN/Assets", isMac: true), Is.Null);
+            Assert.That(AppPlace.Find("/Users/me/ManaFN/Assets", isMac: false), Is.Null);
         }
 
         // ---------------------------------------------------------------- Installing on a Mac
@@ -233,22 +268,33 @@ namespace Commander.Tests
             using (var app = Process.Start(new ProcessStartInfo("/bin/sleep", "1") { UseShellExecute = false }))
             using (var installing = place.StartInstalling(new Version("0.8.0"), restarts: false, app.Id))
             {
-                Assert.That(Read("MagicFN.app/Contents/version"), Is.EqualTo("old"));
+                Assert.That(Read("ManaFN.app/Contents/version"), Is.EqualTo("old"));
                 app.WaitForExit();
                 Assert.That(installing.WaitForExit(20000), Is.True);
             }
-            Assert.That(Read("MagicFN.app/Contents/version"), Is.EqualTo("new"));
-            Assert.That(Directory.Exists(Path.Combine(_folder, ".MagicFN update", "old")), Is.False);
+            Assert.That(Read("ManaFN.app/Contents/version"), Is.EqualTo("new"));
+            Assert.That(Directory.Exists(Path.Combine(_folder, ".ManaFN update", "old")), Is.False);
             Assert.That(place.FindFailed(), Is.Null);
+        }
+
+        [Test]
+        public void AMacAppWithTheOldNameIsExchangedToo()
+        {
+            if (!File.Exists("/bin/sh")) Assert.Ignore("This needs the shell of a Mac or of Linux.");
+            Write("MagicFN.app/Contents/version", "old");
+            Write(".ManaFN update/new/ManaFN/ManaFN.app/Contents/version", "new");
+            var place = AppPlace.Find(Path.Combine(_folder, "MagicFN.app", "Contents"), isMac: true);
+            using (var installing = place.StartInstalling(new Version("0.8.0"), restarts: false, NoProcess)) Assert.That(installing.WaitForExit(20000), Is.True);
+            Assert.That(Read("MagicFN.app/Contents/version"), Is.EqualTo("new"));
         }
 
         [Test]
         public void TheOldMacAppStaysWhenTheNewOneIsMissing()
         {
             var place = MakeMacApp();
-            Directory.Delete(Path.Combine(_folder, ".MagicFN update", "new"), recursive: true);
+            Directory.Delete(Path.Combine(_folder, ".ManaFN update", "new"), recursive: true);
             using (var installing = place.StartInstalling(new Version("0.8.0"), restarts: false, NoProcess)) Assert.That(installing.WaitForExit(20000), Is.True);
-            Assert.That(Read("MagicFN.app/Contents/version"), Is.EqualTo("old"));
+            Assert.That(Read("ManaFN.app/Contents/version"), Is.EqualTo("old"));
             Assert.That(place.FindFailed(), Is.EqualTo("0.8.0"));
         }
 
@@ -263,7 +309,7 @@ namespace Commander.Tests
         private Updater CreateUpdater(byte[] published, byte[] received = null) => CreateUpdater(published, new MemoryStream(received ?? published));
 
         private Updater CreateUpdater(byte[] published, Stream received) =>
-            new Updater(CreatePage(Describe("v0.8.0", published), received), AppPlace.Find(Path.Combine(_folder, "MagicFN_Data"), isMac: false), Current, _log.Add);
+            new Updater(CreatePage(Describe("v0.8.0", published), received), AppPlace.Find(Path.Combine(_folder, "ManaFN_Data"), isMac: false), Current, _log.Add);
 
         private static ReleasePage CreatePage(string release, Stream file, string list = "[]") => new ReleasePage(new HttpClient(new TestPage(release, file, list)), TimeSpan.FromSeconds(1));
 
@@ -272,7 +318,7 @@ namespace Commander.Tests
         {
             string checksum;
             using (var hash = SHA256.Create()) checksum = BitConverter.ToString(hash.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
-            var name = $"MagicFN-{tag.TrimStart('v')}-{system}.zip";
+            var name = $"ManaFN-{tag.TrimStart('v')}-{system}.zip";
             return $"{{\"tag_name\":\"{tag}\",\"draft\":false,\"prerelease\":{(isBeta ? "true" : "false")},\"assets\":[{{\"name\":\"{name}\",\"size\":{file.Length},\"digest\":\"sha256:{checksum}\",\"browser_download_url\":\"{Files}{tag}/{name}\"}}]}}";
         }
 
@@ -293,17 +339,17 @@ namespace Commander.Tests
 
         private void MakeWindowsApp()
         {
-            Write("MagicFN.exe", "old");
-            Write("MagicFN_Data/level0", "old");
+            Write("ManaFN.exe", "old");
+            Write("ManaFN_Data/level0", "old");
         }
 
         /// <summary>With a new version that is unpacked already.</summary>
         private AppPlace MakeMacApp()
         {
             if (!File.Exists("/bin/sh")) Assert.Ignore("This needs the shell of a Mac or of Linux.");
-            Write("MagicFN.app/Contents/version", "old");
-            Write(".MagicFN update/new/MagicFN/MagicFN.app/Contents/version", "new");
-            return AppPlace.Find(Path.Combine(_folder, "MagicFN.app", "Contents"), isMac: true);
+            Write("ManaFN.app/Contents/version", "old");
+            Write(".ManaFN update/new/ManaFN/ManaFN.app/Contents/version", "new");
+            return AppPlace.Find(Path.Combine(_folder, "ManaFN.app", "Contents"), isMac: true);
         }
 
         private string Read(string file) => File.ReadAllText(Path.Combine(_folder, file));

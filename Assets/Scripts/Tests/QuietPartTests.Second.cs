@@ -3853,5 +3853,186 @@ namespace Commander.Tests
             Assert.That(bears.Select(Counters), Is.EqualTo(new[] { 2, 2, 2 }));
             Assert.That(game.State.Players.Select(p => p.Life), Is.EqualTo(new[] { 41, 40, 40, 40 }));
         }
+        // ---------------------------------------------------------------- The top card
+
+        private static string Question(TestGame game) => game.State.PendingChoice is PendingChoice ask ? $"{ask.Prompt} [{string.Join(" | ", ask.Options.Select(o => o.Label))}]" : "";
+
+        /// <summary>One question says which card it is, and all that can happen to it.</summary>
+        [Test]
+        public void RisenReefSaysWhatHappensToTheTopCard()
+        {
+            var game = new TestGame().Main();
+            game.PutOnTop(0, Forest);
+            Play(game, 0, Real("Risen Reef"), "CGU");
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Risen Reef: Forest is on top of your library. [Put it onto the battlefield tapped | Put it into your hand]"));
+            game.Choose(0);
+            game.PutOnTop(0, Bear);
+            Play(game, 0, Named("Spark", 1, 1, "Elemental"), "G");
+            game.ResolveStack();
+            Assert.That((Question(game), game.Named(0, "Forest").Single().IsTapped, game.Player(0).Hand.Last().Name), Is.EqualTo(("", true, "Bear")));
+        }
+
+        /// <summary>Whoever looks at the top card gets to see it, also when nothing happens to it.</summary>
+        [Test]
+        public void ExplorersScopeShowsACardThatStaysThere()
+        {
+            var game = new TestGame().Main();
+            var bear = game.Put(0, Bear);
+            Equip(game, 0, Real("Explorer's Scope"), bear);
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.PutOnTop(0, Artifact("Relic"));
+            game.PutOnTop(0, Bear);
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.Attack((bear, GameTarget.Player(1)));
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Explorer's Scope: Relic is on top of your library. [Leave it on top]"));
+            game.Choose(0);
+            Assert.That((Question(game), game.Player(0).Library[0].Name), Is.EqualTo(("", "Relic")));
+        }
+
+        /// <summary>Two things that you may do with the card are one question. What you take is revealed to everybody.</summary>
+        [TestCase("Reveal it and put it into your hand", ZoneType.Hand, true)]
+        [TestCase("Put it into your graveyard", ZoneType.Graveyard, false)]
+        [TestCase("Leave it on top", ZoneType.Library, false)]
+        public void GatheringStoneAsksOnceWhatHappensToTheCard(string answer, ZoneType zone, bool isRevealed)
+        {
+            var game = new TestGame().Main();
+            var scout = game.PutOnTop(0, Named("Scout", 1, 1, "Elf"));
+            Play(game, 0, Real("Gathering Stone"), "CCCC");
+            game.ResolveStack();
+            game.Say("Elf");
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Gathering Stone: Scout is on top of your library. [Reveal it and put it into your hand | Put it into your graveyard | Leave it on top]"));
+            game.Say(answer);
+            Assert.That((scout.Zone, game.Engine.Log.Any(l => l.Contains("reveals Scout")), Question(game)), Is.EqualTo((zone, isRevealed, "")));
+        }
+
+        [Test]
+        public void GatheringStoneMayAlsoBuryAnyOtherCard()
+        {
+            var game = new TestGame().Main();
+            var relic = game.PutOnTop(0, Artifact("Relic"));
+            Play(game, 0, Real("Gathering Stone"), "CCCC");
+            game.ResolveStack();
+            game.Say("Elf");
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Gathering Stone: Relic is on top of your library. [Put it into your graveyard | Leave it on top]"));
+            game.Choose(0);
+            Assert.That(relic.Zone, Is.EqualTo(ZoneType.Graveyard));
+        }
+
+        /// <summary>A land may also go into the hand, and another card has to (ruling of 2024-07-26).</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void FecundGreenshellPutsALandWhereYouWant(bool ontoBattlefield)
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Fecund Greenshell"));
+            var (relic, forest) = (game.PutOnTop(0, Artifact("Relic")), game.PutOnTop(0, Forest));
+            foreach (var name in new[] { "First", "Second" })
+            {
+                game.Resolve(0, Named(name, 1, 3), "G");
+                Finish(game, ontoBattlefield ? "onto the battlefield" : "into your hand");
+            }
+            Assert.That((forest.Zone, relic.Zone), Is.EqualTo((ontoBattlefield ? ZoneType.Battlefield : ZoneType.Hand, ZoneType.Hand)));
+        }
+
+        /// <summary>What does not fit can go to the bottom, and that is not more than one question either.</summary>
+        [Test]
+        public void LurkingPredatorsAsksWhetherTheCardGoesToTheBottom()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Lurking Predators"));
+            var (bear, relic) = (game.PutOnTop(0, Bear), game.PutOnTop(0, Artifact("Relic")));
+            HandOver(game, 1);
+            for (var i = 0; i < 2; i++)
+            {
+                game.Cast(1, Instant("You gain 1 life."), "G");
+                game.ResolveStack();
+                if (i > 0) break;
+                Assert.That(Question(game), Is.EqualTo("Lurking Predators: Relic is on top of your library. [Put that card on the bottom of your library | Leave it on top]"));
+                game.Choose(0);
+                game.ResolveStack();
+                HandOver(game, 1);
+            }
+            Assert.That((bear.Zone, game.Player(0).Library.Last().InstanceId), Is.EqualTo((ZoneType.Battlefield, relic.InstanceId)));
+        }
+
+        /// <summary>Kinds in a list are kinds like others, and looking is no question of its own.</summary>
+        [Test]
+        public void KenessosAndTheQuestAskTheSameWay()
+        {
+            var game = new TestGame().Main();
+            var kraken = game.PutOnTop(0, Named("Deep One", 8, 8, "Kraken"));
+            game.GiveMana(0, "CCCG");
+            game.Use(0, game.Put(0, Real("Kenessos, Priest of Thassa")), "Look at the top card");
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Kenessos, Priest of Thassa: Deep One is on top of your library. [Put it onto the battlefield | Put it on the bottom of your library | Leave it on top]"));
+            game.Choose(1);
+            Assert.That(game.Player(0).Library.Last(), Is.SameAs(kraken));
+
+            game = new TestGame().Main();
+            var quest = game.Put(0, Real("Quest for Ula's Temple"));
+            game.AdvanceTo(TurnStep.PrecombatMain, 3);
+            game.PutOnTop(0, Bear);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Quest for Ula's Temple: Bear is on top of your library. [Reveal it and put a quest counter on Quest for Ula's Temple | Leave it on top]"));
+            game.Choose(0);
+            Assert.That((quest.GetCounters("quest"), game.Player(0).Library[0].Name), Is.EqualTo((1, "Bear")));
+        }
+
+        /// <summary>A bot takes what is good, and does not bury its cards.</summary>
+        [Test]
+        public void ABotTakesTheTopCardAndBuriesNothing()
+        {
+            var game = new TestGame().Main();
+            game.PutOnTop(0, Named("Scout", 1, 1, "Elf"));
+            game.PutOnTop(0, Artifact("Relic"));
+            var forest = game.PutOnTop(0, Forest);
+            var bot = new BasicBot(0);
+            Play(game, 0, Real("Sarinth Steelseeker"), "CG");
+            game.ResolveStack();
+            for (var i = 0; i < 2; i++)
+            {
+                game.Resolve(0, Artifact("Rock " + i), "C");
+                game.ResolveStack();
+                game.Submit(bot.Choose(game.State));
+            }
+            Assert.That((forest.Zone, game.Player(0).Library[0].Name, game.Player(0).Graveyard.Count), Is.EqualTo((ZoneType.Hand, "Relic", 0)));
+        }
+        /// <summary>"Up to two" may also be fewer, for whoever wants something to die.</summary>
+        [Test]
+        public void ArchfiendOfDepravityLetsYouKeepFewer()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Archfiend of Depravity"));
+            var bears = Enumerable.Range(0, 3).Select(i => game.Put(1, Named("Bear " + i, 2, 2))).ToList();
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Archfiend of Depravity: which do you keep? [Keep Bear 0 | Keep Bear 1 | Keep Bear 2 | Keep no more]"));
+            game.Choose(1);
+            Assert.That(game.Options.Last(), Is.EqualTo("Keep no more"));
+            game.Say("Keep Bear 2");
+            Assert.That(bears.Select(b => b.Zone == ZoneType.Battlefield), Is.EqualTo(new[] { false, true, true }));
+
+            var wall = game.Put(2, Named("Wall", 0, 4));
+            game.AdvanceTo(TurnStep.EndStep, 2);
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Archfiend of Depravity: you may keep Wall. [Keep it | Sacrifice it]"));
+            game.Choose(1);
+            Assert.That((wall.Zone, Question(game)), Is.EqualTo((ZoneType.Graveyard, "")));
+
+            game.AdvanceTo(TurnStep.EndStep, 3);
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo(""), "Whoever has no creature is not asked.");
+
+            game.AdvanceTo(TurnStep.EndStep, 1);
+            game.ResolveStack();
+            Assert.That(Question(game), Is.EqualTo("Archfiend of Depravity: you may keep Bear 1 and Bear 2. [Keep them all | Sacrifice some]"));
+            game.Choose(0);
+            Assert.That((game.Named(1, "Bear 1").Count, game.Named(1, "Bear 2").Count), Is.EqualTo((1, 1)));
+        }
     }
 }

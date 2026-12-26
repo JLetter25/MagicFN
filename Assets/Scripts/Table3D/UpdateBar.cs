@@ -57,7 +57,7 @@ namespace Commander.Table3D
             else
             {
                 _title.text = _updater.GoesBack ? $"Version {version} is the stable one" : $"Version {version} is out";
-                _note.text = _updater.ShouldMove ? "Quit MagicFN, drag it to your Applications folder and open it there. Then it can update itself."
+                _note.text = _updater.ShouldMove ? "Quit the game, drag its app to your Applications folder and open it there. Then it can update itself."
                     : "It could not be installed by itself here. Download it, and replace your old copy with it.";
                 _button.text = "Open Download Page";
             }

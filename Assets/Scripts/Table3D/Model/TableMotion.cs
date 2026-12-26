@@ -23,6 +23,9 @@ namespace Commander.Table3D
         /// <summary>The same with a card of your hand raised while it is pointed at. Only the drawing of the card follows this.</summary>
         public CardPose Shown { get; internal set; }
 
+        /// <summary>How it is held over the table at this moment. Only what is drawn follows this.</summary>
+        public CardLift Lift { get; internal set; }
+
         /// <summary>From 0 in its place to 1 when it is raised.</summary>
         public float Raised { get; internal set; }
 
@@ -45,10 +48,49 @@ namespace Commander.Table3D
         internal (float X, float Z)? Hits { get; set; }
         internal float HitStart { get; set; }
 
+        /// <summary>True when its target hits back. They meet halfway.</summary>
+        internal bool IsMet { get; set; }
+
+        /// <summary>For a card that is hit: how far it is pushed, and when.</summary>
+        internal (float X, float Z)? Push { get; set; }
+        internal float PushStart { get; set; }
+
+        /// <summary>True for a card that comes from where nobody could see its face, or goes there. It turns over on its way.</summary>
+        internal bool IsTurning { get; set; }
+
         internal void Follow(MovingCard old)
         {
-            (From, Start, Hits, HitStart, IsFlying) = (old.From, old.Start, old.Hits, old.HitStart, old.IsFlying);
+            (From, Start, Hits, HitStart, IsMet, IsFlying, IsTurning) = (old.From, old.Start, old.Hits, old.HitStart, old.IsMet, old.IsFlying, old.IsTurning);
         }
+    }
+
+    /// <summary>How a card is held over the table while it moves. All of it is 0 for a card that lies there.</summary>
+    public readonly struct CardLift
+    {
+        public CardLift(float x, float z, float height, float leanX, float leanZ, float flip)
+        {
+            X = x;
+            Z = z;
+            Height = height;
+            LeanX = leanX;
+            LeanZ = leanZ;
+            Flip = flip;
+        }
+
+        /// <summary>How far it is pushed from its place.</summary>
+        public float X { get; }
+        public float Z { get; }
+
+        /// <summary>Over the table, in the same measure as its width and depth.</summary>
+        public float Height { get; }
+
+        /// <summary>How much its right and its upper edge are lower than the other side, in degrees.</summary>
+        public float LeanX { get; }
+        public float LeanZ { get; }
+
+        /// <summary>From 0 with its face up to 1 with its back up.</summary>
+        public float Flip { get; }
+        public bool IsFlat => X == 0 && Z == 0 && Height == 0 && LeanX == 0 && LeanZ == 0 && Flip == 0;
     }
 
     /// <summary>The middle of a card, its size, and how far it is turned: 0 is upright and 1 tapped.</summary>
@@ -105,7 +147,7 @@ namespace Commander.Table3D
     /// before and after, together with what happened in between. So it cannot change the game, and also works for a game that
     /// runs elsewhere.
     /// </summary>
-    public sealed class TableMotion
+    public sealed partial class TableMotion
     {
         /// <summary>How long a card is on its way, in seconds.</summary>
         private const float FlightTime = 0.38f;
@@ -114,8 +156,25 @@ namespace Commander.Table3D
         private const float HitTime = 0.22f;
         private const float LungeTime = 0.5f;
 
-        /// <summary>How much of the way to its target an attacker goes.</summary>
-        private const float LungeWay = 0.45f;
+        /// <summary>How much of the way to its target an attacker goes: until they touch, but not less or more than this.</summary>
+        private const float ShortestLunge = 0.45f;
+        private const float LongestLunge = 0.88f;
+
+        /// <summary>First it draws back, for this part of the time until the hit, and by this part of the way.</summary>
+        private const float DrawBackTime = 0.4f;
+        private const float DrawBack = 0.05f;
+        private const float LungeHeight = 0.9f;
+
+        /// <summary>Several that attack the same player stay next to each other, this much closer than before.</summary>
+        private const float Formation = 0.5f;
+
+        /// <summary>A card that flies far goes higher, up to this.</summary>
+        private const float FlightHeight = 1.9f;
+        private const float FlightLean = 24;
+
+        /// <summary>How far a hit pushes a card, and for how long.</summary>
+        private const float PushWay = 0.16f;
+        private const float PushTime = 0.32f;
         private const float ShotTime = 0.3f;
         private const float NumberTime = 1.1f;
 
@@ -158,6 +217,7 @@ namespace Commander.Table3D
         {
             _cards = new List<MovingCard>();
             _flashes.Clear();
+            _effects.Clear();
             DrawOrder = Array.Empty<MovingCard>();
             _layout = null;
             _raised = null;
@@ -176,6 +236,7 @@ namespace Commander.Table3D
                 var start = _time + AddFlashes(events);
                 _hitTime = Math.Max(_hitTime, start);
                 leaving = Connect(next, layout, events, start);
+                FindEffects(next, layout, events, start - _time);
                 foreach (var card in next.Concat(leaving)) _busyTime = Math.Max(_busyTime, FindEnd(card));
             }
             else
@@ -235,24 +296,34 @@ namespace Commander.Table3D
         }
 
         private static float FindEnd(MovingCard card) => Math.Max(card.Hits == null ? 0 : card.HitStart + LungeTime,
-            card.IsLeaving || !card.From.IsNear(card.To) ? card.Start + FlightTime : 0);
+            card.IsLeaving || card.IsFlying || !card.From.IsNear(card.To) ? card.Start + FlightTime : 0);
 
         private void Place()
         {
             foreach (var card in DrawOrder)
             {
-                var part = Speed <= 0 ? 1 : Math.Max(0, Math.Min(1, (_time - card.Start) / FlightTime));
+                // When nothing is on its way any more, everything lies in its place, however the times were rounded.
+                var part = Speed <= 0 || !IsBusy ? 1 : Math.Max(0, Math.Min(1, (_time - card.Start) / FlightTime));
                 part = 1 - (1 - part) * (1 - part) * (1 - part);
                 var pose = CardPose.Between(card.From, card.To, part);
-                if (card.Hits is (float _, float _) target && _time < card.HitStart + LungeTime)
+                var lift = part > 0 && part < 1 ? FindFlight(card, part) : new CardLift(0, 0, 0, 0, 0, part <= 0 && card.IsTurning && !card.IsLeaving ? 1 : 0);
+                if (card.Hits is (float _, float _) target && IsBusy && _time < card.HitStart + LungeTime)
                 {
-                    // Quickly there, and more slowly back.
-                    var time = _time - card.HitStart;
-                    var way = time < HitTime ? time / HitTime : 1 - (time - HitTime) / (LungeTime - HitTime);
-                    way = way * way * LungeWay;
-                    pose = new CardPose(pose.X + (target.X - pose.X) * way, pose.Z + (target.Z - pose.Z) * way, pose.Scale, pose.Turn);
+                    var (way, height, lean) = FindLunge(_time - card.HitStart);
+                    var (x, z) = (target.X - pose.X, target.Z - pose.Z);
+                    var length = Math.Max(0.001f, (float)Math.Sqrt(x * x + z * z));
+                    way *= card.IsMet ? ShortestLunge : Math.Max(ShortestLunge, Math.Min(LongestLunge, 1 - TableLayout.CardDepth * pose.Scale / 2 / length));
+                    pose = new CardPose(pose.X + x * way, pose.Z + z * way, pose.Scale, pose.Turn);
+                    lift = new CardLift(0, 0, height, lean * x / length, lean * z / length, lift.Flip);
+                }
+                if (card.Push is (float _, float _) push && _time >= card.PushStart && _time < card.PushStart + PushTime)
+                {
+                    var time = (_time - card.PushStart) / PushTime;
+                    var way = (float)Math.Sin(Math.PI * Math.Sqrt(time));
+                    lift = new CardLift(lift.X + push.X * way, lift.Z + push.Z * way, lift.Height, lift.LeanX - push.X * way * 90, lift.LeanZ - push.Z * way * 90, lift.Flip);
                 }
                 card.Now = pose;
+                card.Lift = lift;
                 card.Shown = GetRaised(card);
             }
             foreach (var flash in _flashes)
@@ -260,6 +331,40 @@ namespace Commander.Table3D
                 var part = (_time - flash.Start) / flash.Time;
                 flash.Part = part >= 0 && part <= 1 ? part : (float?)null;
             }
+        }
+
+        /// <summary>A card that changes its place on the table only slides. Any other is taken up and put down again.</summary>
+        private static CardLift FindFlight(MovingCard card, float part)
+        {
+            if (!card.IsFlying) return default;
+            var (x, z) = (card.To.X - card.From.X, card.To.Z - card.From.Z);
+            var length = (float)Math.Sqrt(x * x + z * z);
+            var arc = (float)Math.Sin(Math.PI * part);
+            var lean = length < 0.01f ? 0 : FlightLean * arc * Math.Min(1, length / 2) / length;
+            // It has turned over by the time that it comes down.
+            var turned = Math.Min(1, part * 1.25f);
+            turned = turned * turned * (3 - 2 * turned);
+            return new CardLift(0, 0, arc * Math.Min(FlightHeight, 0.35f + length * 0.3f), lean * x, lean * z, !card.IsTurning ? 0 : card.IsLeaving ? turned : 1 - turned);
+        }
+
+        /// <returns>The part of the way, the height, and how far the front is down.</returns>
+        private static (float Way, float Height, float Lean) FindLunge(float time)
+        {
+            if (time < 0) return default;
+            if (time < HitTime)
+            {
+                var part = time / HitTime;
+                if (part < DrawBackTime)
+                {
+                    var back = (float)Math.Sin(part / DrawBackTime * Math.PI / 2);
+                    return (-DrawBack * back, LungeHeight * back, -20 * back);
+                }
+                part = (part - DrawBackTime) / (1 - DrawBackTime);
+                return (-DrawBack + (1 + DrawBack) * part * part, LungeHeight * (1 - 0.75f * part * part), -20 + 45 * part);
+            }
+            var home = Math.Min(1, (time - HitTime) / (LungeTime - HitTime));
+            var left = 1 - home * home * (3 - 2 * home);
+            return (left, LungeHeight * 0.25f * left + 0.35f * (float)Math.Sin(Math.PI * home), 25 * left * (1 - home));
         }
 
         /// <summary>Finds out where the cards of the new layout come from, and which cards have gone.</summary>
@@ -273,9 +378,11 @@ namespace Commander.Table3D
             var firstMoves = new Dictionary<int, TableEvent>();
             foreach (var e in events.Reverse().Where(e => e.Kind == TableEventKind.CardMoved && e.Card != null)) firstMoves[e.Card.CardIds[0]] = e;
 
+            var pushes = FindPushes(events);
             foreach (var card in next)
             {
                 card.Start = start;
+                if (card.Card.IsFaceUp) Push(card, card.Card.CardIds[0]);
                 if (!card.Card.IsFaceUp) continue;
                 var id = card.Card.CardIds[0];
                 if (before.TryGetValue(id, out var old) && (old.Card.CardIds[0] == id || old.Card.Zone == card.Card.Zone))
@@ -288,18 +395,27 @@ namespace Commander.Table3D
                     }
                     card.From = old.Now;
                     card.IsFlying = old.Card.Zone != card.Card.Zone;
+                    card.IsTurning = card.IsFlying && old.Card.IsFaceUp && old.Card.Zone == ZoneType.Library;
                 }
                 else if (firstMoves.TryGetValue(id, out var move))
                 {
                     card.From = FindPlace(layout, move.FromZone, move.PlayerId) ?? Shrink(card.To, 0.6f);
                     card.IsFlying = true;
+                    card.IsTurning = move.FromZone == ZoneType.Library || move.FromZone == ZoneType.Hand;
                 }
                 else if (old == null && card.Card.Zone == ZoneType.Battlefield) card.From = Shrink(card.To, 0.6f);
             }
             foreach (var hit in events.Where(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card != null))
             {
                 var attacker = next.FirstOrDefault(c => c.Card.IsFaceUp && c.Card.CardIds[0] == hit.Card.CardIds[0] && c.Card.Zone == ZoneType.Battlefield);
-                if (attacker != null) (attacker.Hits, attacker.HitStart) = (FindTarget(hit), _time);
+                if (attacker != null) (attacker.Hits, attacker.HitStart, attacker.IsMet) = (FindAim(hit, events), _time, IsMutual(hit, events));
+            }
+            // What is attached to a card lies right before it in the layout, and goes along.
+            for (var i = next.Count - 2; i >= 0; i--)
+            {
+                var (card, host) = (next[i], next[i + 1]);
+                if (!card.Card.IsTucked || !(host.Hits is (float _, float _) aim) || host.HitStart != _time) continue;
+                (card.Hits, card.HitStart, card.IsMet) = ((aim.X + card.To.X - host.To.X, aim.Z + card.To.Z - host.To.Z), _time, host.IsMet);
             }
 
             var shown = new Dictionary<int, MovingCard>();
@@ -316,14 +432,52 @@ namespace Commander.Table3D
                 to = to ?? Shrink(old.Now, 0.3f);
                 // A pile that gets a new top card stays visible until that one has arrived.
                 var isPile = old.Card.Zone == ZoneType.Graveyard || old.Card.Zone == ZoneType.Exile;
-                leaving.Add(new MovingCard(old.Card, to.Value, old.VisibleWidth)
+                var gone = new MovingCard(old.Card, to.Value, old.VisibleWidth)
                 {
                     From = old.Now, Start = start, HitStart = _time, IsLeaving = true, IsFlying = !isPile || !old.Now.IsNear(to.Value),
-                    Hits = events.Where(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card != null && e.Card.CardIds[0] == id).Select(FindTarget).FirstOrDefault()
-                });
+                    Hits = events.Where(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card != null && e.Card.CardIds[0] == id).Select(e => FindAim(e, events)).FirstOrDefault(),
+                    IsMet = events.Any(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card?.CardIds[0] == id && IsMutual(e, events)),
+                    IsTurning = moves.TryGetValue(id, out var last) && (last.ToZone == ZoneType.Library || last.ToZone == ZoneType.Hand)
+                };
+                Push(gone, id);
+                leaving.Add(gone);
             }
             leaving.AddRange(DrawOrder.Where(c => c.IsLeaving && FindEnd(c) > _time && !shown.ContainsKey(c.Card.CardIds[0])));
             return leaving;
+
+            void Push(MovingCard card, int id)
+            {
+                if (pushes.TryGetValue(id, out var push)) (card.Push, card.PushStart) = push;
+                else if (before.TryGetValue(id, out var old) && old.Push != null && old.Card.CardIds[0] == id && _time < old.PushStart + PushTime) (card.Push, card.PushStart) = (old.Push, old.PushStart);
+            }
+        }
+
+        /// <summary>Where an attacker goes.</summary>
+        private (float X, float Z)? FindAim(TableEvent hit, IReadOnlyList<TableEvent> events)
+        {
+            if (!(FindTarget(hit) is (float _, float _) target) || hit.TargetPlayerId == null || !(FindSource(hit) is (float _, float _) source)) return FindTarget(hit);
+            var middle = events.Where(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card != null && e.TargetPlayerId == hit.TargetPlayerId).Average(e => FindSource(e)?.X ?? source.X);
+            return (target.X + (source.X - middle) * Formation, target.Z);
+        }
+
+        /// <summary>True when two creatures hit each other in the same fight.</summary>
+        private static bool IsMutual(TableEvent hit, IReadOnlyList<TableEvent> events) => hit.IsCombat && hit.Card != null && hit.TargetCard != null &&
+            events.Any(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card?.CardIds[0] == hit.TargetCard.CardIds[0] && e.TargetCard?.CardIds[0] == hit.Card.CardIds[0]);
+
+        /// <summary>Cards that are hit give way, away from what has hit them.</summary>
+        private Dictionary<int, ((float X, float Z), float Start)> FindPushes(IReadOnlyList<TableEvent> events)
+        {
+            var pushes = new Dictionary<int, ((float X, float Z), float Start)>();
+            foreach (var hit in events.Where(e => e.Kind == TableEventKind.Damage && e.Card != null && e.TargetCard != null && e.Amount > 0))
+            {
+                if (!(FindSource(hit) is (float _, float _) source) || !(FindTarget(hit) is (float _, float _) target)) continue;
+                var (x, z) = (target.X - source.X, target.Z - source.Z);
+                var length = (float)Math.Sqrt(x * x + z * z);
+                if (length < 0.01f) continue;
+                var way = PushWay * Math.Min(1.6f, 0.6f + hit.Amount * 0.12f) / length;
+                pushes[hit.TargetCard.CardIds[0]] = ((x * way, z * way), _time + (hit.IsCombat ? HitTime : ShotTime));
+            }
+            return pushes;
         }
 
         /// <summary>Damage comes before what follows from it, such as creatures that die.</summary>

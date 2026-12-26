@@ -37,11 +37,29 @@
     translate: 0 0;
 }
 
-.home-title {
+/* The name of the game, with its crown of crystals. */
+.wordmark {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+}
+
+.wordmark-crown {
+    flex-shrink: 0;
+    width: 104px;
+    height: 104px;
+    margin: 0 8px 0 -8px;
+}
+
+.wordmark > .unity-label {
     margin: 0;
     padding: 0;
-    font-size: 100px;
+    font-size: 96px;
     -unity-font-definition: resource("Fonts/Titling-Regular");
+}
+
+.wordmark > .wordmark-end {
+    color: var(--accent);
 }
 
 .home-format {

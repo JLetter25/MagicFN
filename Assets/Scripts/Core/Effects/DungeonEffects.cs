@@ -73,7 +73,7 @@ namespace Commander.Core.Effects
             var creatures = cards.Where(o => o.Face.IsCreature).ToList();
             if (creatures.Count > 0)
             {
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creature do you put onto the battlefield?", creatures, "{0}");
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creature do you put onto the battlefield?", creatures, "{0}").Showing(cards);
                 yield return ask;
                 var card = c.State.GetCard(ask.CardId.Value);
                 foreach (var request in EnterWith.Create(new Script(_ => c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)), CounterType.PlusOnePlusOne, 3).Run(c)) yield return request;

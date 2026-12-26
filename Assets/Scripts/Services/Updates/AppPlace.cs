@@ -12,10 +12,13 @@ namespace Commander.Services
     /// <remarks>
     /// The new version is unpacked next to the old one. So both are on the same disk, where moving is quick and works as a
     /// whole or not at all. When something fails, the script puts the old version back.
+    /// The app keeps the file name that it has on this computer, so that shortcuts to it go on working. Apps from before
+    /// version 0.17.0 are therefore still called MagicFN there.
     /// </remarks>
     public sealed class AppPlace
     {
         private const string FailedName = "failed.txt";
+        private const string DataEnding = "_Data";
 
         private readonly bool _isMac;
 
@@ -32,7 +35,7 @@ namespace Commander.Services
             _work = work;
         }
 
-        /// <param name="dataPath">Unity's Application.dataPath: MagicFN.app/Contents, or the folder MagicFN_Data.</param>
+        /// <param name="dataPath">Unity's Application.dataPath: ManaFN.app/Contents, or the folder ManaFN_Data.</param>
         /// <param name="findOriginal">For tests. Finds where an app really lies that a Mac runs from a hidden place.</param>
         /// <returns>Null when this is not an app of the expected kind, such as in the editor.</returns>
         public static AppPlace Find(string dataPath, bool isMac, Func<string, string> findOriginal = null)
@@ -44,12 +47,11 @@ namespace Commander.Services
             {
                 if (Path.GetFileName(data) != "Contents" || !parent.EndsWith(".app", StringComparison.Ordinal)) return null;
                 if (MacPlace.IsHidden(parent)) parent = (findOriginal ?? MacPlace.FindOriginal)(parent) ?? parent;
-                return new AppPlace(true, parent, null, Path.Combine(Path.GetDirectoryName(parent), ".MagicFN update"));
+                return new AppPlace(true, parent, null, Path.Combine(Path.GetDirectoryName(parent), ".ManaFN update"));
             }
-            const string ending = "_Data";
             var name = Path.GetFileName(data);
-            if (!name.EndsWith(ending, StringComparison.Ordinal)) return null;
-            return new AppPlace(false, parent, name.Substring(0, name.Length - ending.Length) + ".exe", Path.Combine(parent, "Update"));
+            if (!name.EndsWith(DataEnding, StringComparison.Ordinal)) return null;
+            return new AppPlace(false, parent, name.Substring(0, name.Length - DataEnding.Length) + ".exe", Path.Combine(parent, "Update"));
         }
 
         /// <summary>As in the names of the zip files.</summary>
@@ -108,12 +110,25 @@ namespace Commander.Services
             {
                 Extract();
             }
-            if (_isMac ? !Directory.Exists(Path.Combine(NewApp, "Contents")) : !File.Exists(Path.Combine(NewApp, "MagicFN.exe"))) throw new ServiceException("The new version has no app in it.");
+            var name = NewName;
+            if (_isMac ? !Directory.Exists(Path.Combine(NewApp, "Contents")) : !File.Exists(Path.Combine(NewApp, name + ".exe"))) throw new ServiceException("The new version has no app in it.");
+            if (!_isMac) UseProgramName(name);
             File.Delete(ZipFile);
         }
 
-        /// <summary>The zip file has one folder with everything in it.</summary>
-        private string NewApp => _isMac ? Path.Combine(NewFolder, "MagicFN", "MagicFN.app") : Path.Combine(NewFolder, "MagicFN");
+        /// <summary>On Windows. The program finds its data by its own name, so both change together.</summary>
+        private void UseProgramName(string name)
+        {
+            var wanted = Path.GetFileNameWithoutExtension(_program);
+            if (string.Equals(wanted, name, StringComparison.OrdinalIgnoreCase)) return;
+            File.Move(Path.Combine(NewApp, name + ".exe"), Path.Combine(NewApp, _program));
+            Directory.Move(Path.Combine(NewApp, name + DataEnding), Path.Combine(NewApp, wanted + DataEnding));
+        }
+
+        /// <summary>The zip file has one folder with everything in it, called like the app.</summary>
+        private string NewName => Directory.Exists(Path.Combine(NewFolder, ReleasePage.OldName)) ? ReleasePage.OldName : ReleasePage.AppName;
+
+        private string NewApp => _isMac ? Path.Combine(NewFolder, NewName, NewName + ".app") : Path.Combine(NewFolder, NewName);
 
         private void Extract()
         {
@@ -146,14 +161,14 @@ namespace Commander.Services
             start.UseShellExecute = false;
             start.CreateNoWindow = true;
             start.WorkingDirectory = _work;
-            using (var current = Process.GetCurrentProcess()) start.EnvironmentVariables["MAGICFN_PROCESS"] = (processId ?? current.Id).ToString();
-            start.EnvironmentVariables["MAGICFN_APP"] = _app;
-            start.EnvironmentVariables["MAGICFN_PROGRAM"] = _program ?? "";
-            start.EnvironmentVariables["MAGICFN_NEW"] = NewApp;
-            start.EnvironmentVariables["MAGICFN_OLD"] = OldFolder;
-            start.EnvironmentVariables["MAGICFN_FAILED"] = FailedFile;
-            start.EnvironmentVariables["MAGICFN_VERSION"] = version.ToString();
-            start.EnvironmentVariables["MAGICFN_RESTARTS"] = restarts ? "yes" : "no";
+            using (var current = Process.GetCurrentProcess()) start.EnvironmentVariables["MANAFN_PROCESS"] = (processId ?? current.Id).ToString();
+            start.EnvironmentVariables["MANAFN_APP"] = _app;
+            start.EnvironmentVariables["MANAFN_PROGRAM"] = _program ?? "";
+            start.EnvironmentVariables["MANAFN_NEW"] = NewApp;
+            start.EnvironmentVariables["MANAFN_OLD"] = OldFolder;
+            start.EnvironmentVariables["MANAFN_FAILED"] = FailedFile;
+            start.EnvironmentVariables["MANAFN_VERSION"] = version.ToString();
+            start.EnvironmentVariables["MANAFN_RESTARTS"] = restarts ? "yes" : "no";
             return Process.Start(start);
         }
     }

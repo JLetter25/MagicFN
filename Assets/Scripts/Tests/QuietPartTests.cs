@@ -3148,14 +3148,14 @@ namespace Commander.Tests
                 Assert.That((top.Zone, top.IsTapped), Is.EqualTo((isLand ? ZoneType.Battlefield : ZoneType.Hand, false)));
 
                 // Risen Reef
-                foreach (var answer in new[] { "Yes", "No" })
+                foreach (var answer in new[] { "onto the battlefield", "into your hand" })
                 {
                     game = new TestGame(2).Main();
                     game.Put(0, Real("Risen Reef"));
                     top = game.PutOnTop(0, isLand ? Forest : Artifact("Ring"));
                     Play(game, 0, Named("Elemental", 1, 1, "Elemental"), "G");
                     Finish(game, answer);
-                    Assert.That((top.Zone, top.IsTapped), Is.EqualTo(isLand && answer == "Yes" ? (ZoneType.Battlefield, true) : (ZoneType.Hand, false)), answer);
+                    Assert.That((top.Zone, top.IsTapped), Is.EqualTo(isLand && answer == "onto the battlefield" ? (ZoneType.Battlefield, true) : (ZoneType.Hand, false)), answer);
                 }
 
                 // Explorer's Scope
@@ -3164,7 +3164,7 @@ namespace Commander.Tests
                 Equip(game, 0, Real("Explorer's Scope"), bear);
                 top = game.PutOnTop(0, isLand ? Forest : Artifact("Ring"));
                 game.Attack((bear, At(1)));
-                Finish(game, "Yes");
+                Finish(game, "onto the battlefield");
                 Assert.That((top.Zone, top.IsTapped), Is.EqualTo(isLand ? (ZoneType.Battlefield, true) : (ZoneType.Library, false)));
             }
         }
@@ -9326,14 +9326,14 @@ namespace Commander.Tests
         public void WhatTheTopCardBecomes()
         {
             // Parcelbeast and the N'Yami-Class Mother Ship
-            foreach (var (top, answer, zone) in new[] { (Forest, "Yes", ZoneType.Battlefield), (Forest, "No", ZoneType.Hand), (Bear, "Yes", ZoneType.Hand) })
+            foreach (var (top, answer, zone) in new[] { (Forest, "onto the battlefield", ZoneType.Battlefield), (Forest, "into your hand", ZoneType.Hand), (Bear, "onto the battlefield", ZoneType.Hand) })
             {
                 var game = new TestGame(2).Main();
                 var card = game.PutOnTop(0, top);
                 Spend(game, game.Put(0, Real("Parcelbeast")), "Look at the top", "C", null, answer);
                 Assert.That(card.Zone, Is.EqualTo(zone));
             }
-            foreach (var (top, answer, zone) in new[] { (Bear, "Yes", ZoneType.Battlefield), (Bear, "No", ZoneType.Hand), (Sorcery("Draw a card."), "Yes", ZoneType.Hand) })
+            foreach (var (top, answer, zone) in new[] { (Bear, "onto the battlefield", ZoneType.Battlefield), (Bear, "into your hand", ZoneType.Hand), (Sorcery("Draw a card."), "onto the battlefield", ZoneType.Hand) })
             {
                 var game = new TestGame(2).Main();
                 var card = game.PutOnTop(0, top);
@@ -10538,7 +10538,7 @@ namespace Commander.Tests
             }
 
             // Archghoul of Thraben
-            foreach (var (isZombie, answer, zone) in new[] { (true, "Yes", ZoneType.Hand), (false, "Yes", ZoneType.Graveyard), (false, "No", ZoneType.Library) })
+            foreach (var (isZombie, answer, zone) in new[] { (true, "into your hand", ZoneType.Hand), (false, "into your graveyard", ZoneType.Graveyard), (false, "Leave", ZoneType.Library) })
             {
                 var game = new TestGame(2).Main();
                 game.Put(0, Real("Archghoul of Thraben"));

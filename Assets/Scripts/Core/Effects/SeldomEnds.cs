@@ -131,34 +131,6 @@ namespace Commander.Core.Effects
             if (ask.CardId is int id) c.Game.MoveCard(id, ZoneType.Library);
         }
 
-        /// <summary>For Kenessos: the top card enters, goes to the bottom, or stays.</summary>
-        public static IEnumerable<ChoiceRequest> EnterOrSink(EffectContext c, CardFilter filter)
-        {
-            if (!(c.Controller.Library.FirstOrDefault() is CardInstance top)) yield break;
-            if (filter.Matches(top, c))
-            {
-                var enter = Ask(c, "do you put the top card of your library onto the battlefield?", new[] { top }, "Put {0} onto the battlefield", "No");
-                yield return enter;
-                if (enter.CardId != null) foreach (var request in c.Game.PutOntoBattlefield(top.InstanceId, c.ControllerId, false)) yield return request;
-            }
-            if (top.Zone != ZoneType.Library) yield break;
-            var sink = Ask(c, "do you put the top card on the bottom of your library?", new[] { top }, "Put {0} on the bottom", "Leave it on top");
-            yield return sink;
-            if (sink.CardId != null) c.Game.MoveCards(new[] { top.InstanceId }, ZoneType.Library, toLibraryBottom: true);
-        }
-
-        /// <summary>For Quest for Ula's Temple.</summary>
-        public static IEnumerable<ChoiceRequest> RevealFor(EffectContext c, CardFilter filter, Effect then)
-        {
-            if (!(c.Controller.Library.FirstOrDefault() is CardInstance top)) yield break;
-            var fits = filter.Matches(top, c);
-            var ask = Ask(c, fits ? "do you reveal the top card of your library?" : "the top card of your library.", new[] { top }, fits ? "Reveal {0}" : "{0}", fits ? "Don't reveal it" : null);
-            yield return ask;
-            if (!fits || ask.CardId == null) yield break;
-            c.Game.Write($"{c.Controller.Name} reveals {top.Name}.");
-            foreach (var request in then.Run(c)) yield return request;
-        }
-
         /// <summary>For Shark Shredder: the creature attacks the player that was dealt damage.</summary>
         public static IEnumerable<ChoiceRequest> EnterAttacking(EffectContext c, PlayerSet whom)
         {

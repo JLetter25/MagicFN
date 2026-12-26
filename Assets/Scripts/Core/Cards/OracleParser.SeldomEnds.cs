@@ -475,13 +475,6 @@ namespace Commander.Core.Cards
                 return new Script(c => SeldomEnds.EnterAttacking(c, harmed));
             }),
             new Rule(@"(?:Until end of turn, )?whenever (?<all>.+)", (p, m) => p.ParseWheneverThisTurn(m.Groups["all"].Value, m.Value)),
-            new Rule(@"Look at the top card of your library\. If it's an? (?<what>[^.]+? card), you may put it onto the battlefield\. If you don't put the card onto the battlefield, you may put it on the bottom of your library\.", (p, m) =>
-                p.ParsePileCards(m.Groups["what"].Value) is CardFilter filter ? new Script(c => SeldomEnds.EnterOrSink(c, filter)) : null),
-            new Rule(@"You may look at the top card of your library\. If it's an? (?<what>[^.]+? card), you may reveal it(?: and|\. If you do,) (?<then>[^.]+)\.", (p, m) =>
-            {
-                var (filter, then) = (p.ParsePileCards(m.Groups["what"].Value), p.ParseSentence(m.Groups["then"].Value));
-                return filter == null || then == null ? null : new OptionalMay("Look at the top card of your library?", new Script(c => SeldomEnds.RevealFor(c, filter, then)));
-            }),
             new Rule(@"If (?<one>[a-z]+) gets more votes, (?<first>[^.]+)\. If (?<two>[a-z]+) gets more votes or the vote is tied, (?<second>copy the spell)\. You may choose new targets for the copy\.", (p, m) =>
             {
                 var words = p._scope.Votes;

@@ -178,7 +178,28 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>"Reveal the top card of your library. If it's a land card, ... Otherwise, ...", and the same for a look at it.</summary>
+    /// <summary>What can happen to the top card of a library.</summary>
+    internal sealed class TopCardWay
+    {
+        public TopCardWay(string text, Effect effect, bool isOptional)
+        {
+            Text = text;
+            Effect = effect;
+            IsOptional = isOptional;
+        }
+
+        /// <summary>For the button, such as "Put it into your hand".</summary>
+        public string Text { get; }
+        public Effect Effect { get; }
+
+        /// <summary>For "you may".</summary>
+        public bool IsOptional { get; }
+    }
+
+    /// <summary>
+    /// "Reveal the top card of your library. If it's a land card, ... Otherwise, ...", and the same for a look at it. All that the player may do
+    /// with the card is one question.
+    /// </summary>
     internal sealed class SortTopCard : Effect
     {
         private readonly bool _isRevealed;
@@ -190,11 +211,11 @@ namespace Commander.Core.Effects
             _whose = whose ?? PlayerSet.You;
         }
 
-        /// <summary>What happens to a card that fits, and what to one that does not. Each gets it as the selected card.</summary>
-        public (CardFilter Filter, Effect Then, bool IsOptional)[] Cases { get; set; } = Array.Empty<(CardFilter, Effect, bool)>();
+        /// <summary>What happens to a card that fits, which is the selected one then. The first one that fits counts.</summary>
+        public (CardFilter Filter, TopCardWay Way)[] Cases { get; set; } = Array.Empty<(CardFilter, TopCardWay)>();
 
-        /// <summary>Also when the player does not want what they may do with a card that fits.</summary>
-        public Effect Otherwise { get; set; }
+        /// <summary>What happens to all others, and also when the player does not want what they may do with a card that fits. Null for nothing.</summary>
+        public TopCardWay Otherwise { get; set; }
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
@@ -205,22 +226,19 @@ namespace Commander.Core.Effects
                 if (_isRevealed) context.Game.Write($"{player.Name} reveals {card.Name}.");
                 context.Selected.Clear();
                 context.Selected.Add(card.InstanceId);
-                var isDone = false;
-                foreach (var (filter, then, isOptional) in Cases)
+                var ways = new[] { Cases.FirstOrDefault(o => o.Filter.Matches(card, context)).Way, Otherwise }.Where(w => w != null).ToList();
+                var must = ways.FirstOrDefault(w => !w.IsOptional);
+                var choices = ways.TakeWhile(w => w.IsOptional).ToList();
+                var then = must;
+                // Whoever looks at the card gets to see it, also when there is nothing to decide.
+                if (choices.Count > 0 || (must == null && !_isRevealed))
                 {
-                    if (!filter.Matches(card, context)) continue;
-                    if (isOptional)
-                    {
-                        var ask = ChoiceRequest.YesOrNo(context.ControllerId, $"{context.Source.Name}: the top card is {card.Name}. Use it?", card.InstanceId);
-                        yield return ask;
-                        if (!ask.IsYes) break;
-                    }
-                    foreach (var request in then.Run(context)) yield return request;
-                    isDone = true;
-                    break;
+                    var options = choices.Select((w, i) => new ChoiceOption(context.FillIn(w.Text), value: i + 1)).Append(new ChoiceOption(must == null ? "Leave it on top" : context.FillIn(must.Text))).ToList();
+                    var ask = new ChoiceRequest(ChoiceType.YesOrNo, context.ControllerId, $"{context.Source.Name}: {card.Name} is on top of your library.", options, card.InstanceId) { IsAlwaysAsked = true };
+                    yield return ask;
+                    if (ask.Value > 0) then = choices[ask.Value - 1];
                 }
-                if (isDone || Otherwise == null) continue;
-                foreach (var request in Otherwise.Run(context)) yield return request;
+                if (then != null) foreach (var request in then.Effect.Run(context)) yield return request;
             }
         }
     }
@@ -369,21 +387,31 @@ namespace Commander.Core.Effects
             _filter = filter;
         }
 
+        /// <summary>For "up to two": a player may also keep fewer.</summary>
+        internal bool IsUpTo { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var sacrificed = new List<int>();
             foreach (var player in _who.Find(context))
             {
                 var left = player.Battlefield.Where(c => _filter.Matches(c, context)).ToList();
-                for (var i = _count.Evaluate(context); i > 0 && left.Count > 0; i--)
+                var count = _count.Evaluate(context);
+                if (left.Count <= count)
                 {
-                    if (left.Count <= i)
-                    {
-                        left.Clear();
-                        break;
-                    }
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which do you keep?", left, "Keep {0}");
+                    if (left.Count == 0 || !IsUpTo) continue;
+                    // One answer is enough for what nearly everybody wants.
+                    var all = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: you may keep {string.Join(" and ", left.Select(c => c.Name))}.", context.Source.InstanceId,
+                        left.Count == 1 ? "Keep it" : "Keep them all", left.Count == 1 ? "Sacrifice it" : "Sacrifice some");
+                    yield return all;
+                    if (all.IsYes) continue;
+                    if (left.Count == 1) count = 0;
+                }
+                for (; count > 0 && left.Count > 0; count--)
+                {
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: which do you keep?", left, "Keep {0}", IsUpTo ? "Keep no more" : null);
                     yield return ask;
+                    if (ask.CardId == null) break;
                     left.Remove(context.State.GetCard(ask.CardId.Value));
                 }
                 sacrificed.AddRange(left.Select(c => c.InstanceId));
@@ -536,8 +564,8 @@ namespace Commander.Core.Effects
         {
             foreach (var player in _whose.Find(context))
             {
-                var names = _find(player).Select(c => c.Name).ToList();
-                if (names.Count > 0) yield return new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: you see {string.Join(", ", names)}.", new[] { new ChoiceOption("OK") }, context.Source.InstanceId);
+                var cards = _find(player).ToList();
+                if (cards.Count > 0) yield return new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: you see {string.Join(", ", cards.Select(c => c.Name))}.", new[] { new ChoiceOption("OK") }, context.Source.InstanceId).Showing(cards);
             }
         }
     }
@@ -561,7 +589,7 @@ namespace Commander.Core.Effects
             var you = context.Controller;
             var cards = you.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
             if (cards.Count == 0) yield break;
-            var ask = ChoiceRequest.ForCards(you.PlayerId, $"{context.Source.Name}: put one onto the battlefield?", cards.Where(c => _filter.Matches(c, context)), "Put {0} onto the battlefield", "None of them");
+            var ask = ChoiceRequest.ForCards(you.PlayerId, $"{context.Source.Name}: put one onto the battlefield?", cards.Where(c => _filter.Matches(c, context)), "Put {0} onto the battlefield", "None of them").Showing(cards);
             yield return ask;
             CardInstance taken = null;
             if (ask.CardId is int id)

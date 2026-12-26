@@ -178,3 +178,17 @@
     margin: 0 6px 4px 0;
     padding: 2px 12px;
 }
+
+/* Cards that are looked at while something is decided: the one that it is about, what was decided, and those that cannot be chosen. */
+.question-card--asked {
+    border-color: var(--accent);
+    background-color: rgba(255, 184, 77, 0.12);
+}
+
+.question-card--seen {
+    opacity: 0.6;
+}
+
+.question-card-note {
+    color: var(--muted);
+}

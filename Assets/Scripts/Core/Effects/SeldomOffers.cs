@@ -117,7 +117,7 @@ namespace Commander.Core.Effects
                 PlayerId = c.ControllerId, CardId = last.InstanceId, ZoneChanges = last.ZoneChangeCount, IsFree = true, IsAnyTime = true, ForLands = false, Extra = new Cost { Energy = last.ManaValue }
             };
             if (!c.Game.CanCast(c.ControllerId, last.InstanceId, permission, null)) yield break;
-            var ask = AskWhether(c, $"cast {last.Name} for {last.ManaValue} of your {c.Controller.GetCounters(CounterType.Energy)} energy?", "Cast it", "Don't cast it");
+            var ask = AskWhether(c, $"cast {last.Name} for {last.ManaValue} of your {c.Controller.GetCounters(CounterType.Energy)} energy?", "Cast it", "Don't cast it").Showing(new[] { last });
             yield return ask;
             if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, last.InstanceId, permission, null, new Outcome())) yield return request;
         }
@@ -129,7 +129,7 @@ namespace Commander.Core.Effects
             {
                 var permission = new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, PaysLifeInstead = true, IsAnyTime = true, ForLands = false };
                 if (card.Face.IsLand || !c.Game.CanCast(c.ControllerId, card.InstanceId, permission, null)) continue;
-                var ask = AskWhether(c, $"cast {card.Name} for {card.ManaValue} life?", "Cast it", "Don't cast it");
+                var ask = AskWhether(c, $"cast {card.Name} for {card.ManaValue} life?", "Cast it", "Don't cast it").Showing(new[] { card });
                 yield return ask;
                 if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, card.InstanceId, permission, null, new Outcome())) yield return request;
             }
@@ -637,7 +637,7 @@ namespace Commander.Core.Effects
         {
             var cards = c.Controller.Library.Take(5).ToList();
             var options = cards.Where(o => o.Face.HasType("Creature") && o.ManaValue <= 3).ToList();
-            var ask = Ask(c, options.Count > 0 ? "which creature card do you reveal?" : $"you see {Names(cards)}. None of them can be revealed.", options, "Reveal {0}", "None");
+            var ask = Ask(c, options.Count > 0 ? "which creature card do you reveal?" : $"you see {Names(cards)}. None of them can be revealed.", options, "Reveal {0}", "None").Showing(cards);
             yield return ask;
             if (ask.CardId is int id)
             {
@@ -645,7 +645,7 @@ namespace Commander.Core.Effects
                 c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
                 if (c.State.ActivePlayerId == c.ControllerId)
                 {
-                    var put = AskWhether(c, $"put {card.Name} onto the battlefield, or into your hand?", "Battlefield", "Hand");
+                    var put = AskWhether(c, $"put {card.Name} onto the battlefield, or into your hand?", "Battlefield", "Hand").Showing(new[] { card });
                     yield return put;
                     if (put.IsYes) foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, false)) yield return request;
                 }

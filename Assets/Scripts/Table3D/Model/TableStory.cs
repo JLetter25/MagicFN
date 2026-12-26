@@ -123,6 +123,7 @@ namespace Commander.Table3D
             var at = aim == null || one.TargetPlayerId == one.PlayerId ? "" : $" on {aim}";
             switch (one.Kind)
             {
+                case TableEventKind.TurnEnds: return $"{(one.PlayerId == _viewerId ? "Your turn" : _nameOf(one.PlayerId) + "'s turn")} in numbers: {one.Text}";
                 case TableEventKind.SpellCast: return $"{Who(one.PlayerId, "cast")} {names}{at}";
                 case TableEventKind.AbilityUsed: return $"{Who(one.PlayerId, "use")} {names}{at}{Explain(one.Text)}";
                 case TableEventKind.AbilityTriggered: 

@@ -7511,6 +7511,9 @@ namespace Commander.Tests
                 "+1/+1 counter on this creature.", "3", "3"),
             Card("Heraldic Banner", "{3}", "Artifact",
                 "As this artifact enters, choose a color.\nCreatures you control of the chosen color get +1/+0.\n{T}: Add one mana of the chosen color."),
+            Card("Herald's Horn", "{3}", "Artifact",
+                "As this artifact enters, choose a creature type.\nCreature spells you cast of the chosen type cost {1} less to cast.\nAt the beginning of your " +
+                "upkeep, look at the top card of your library. If it's a creature card of the chosen type, you may reveal it and put it into your hand."),
             Card("Herd Baloth", "{3}{G}{G}", "Creature — Beast",
                 "Whenever one or more +1/+1 counters are put on this creature, you may create a 4/4 green Beast creature token.", "4", "4"),
             Card("Herd Heirloom", "{1}{G}", "Artifact",
@@ -9719,6 +9722,9 @@ namespace Commander.Tests
                 "Enchant creature\nAll creatures able to block enchanted creature do so."),
             Card("Lurking Jackals", "{B}", "Enchantment",
                 "When an opponent has 10 or less life, if this permanent is an enchantment, it becomes a 3/2 Jackal creature."),
+            Card("Lurking Predators", "{4}{G}{G}", "Enchantment",
+                "Whenever an opponent casts a spell, reveal the top card of your library. If it's a creature card, put it onto the battlefield. Otherwise, you " +
+                "may put that card on the bottom of your library."),
             Card("Lurrus of the Dream-Den", "{1}{W/B}{W/B}", "Legendary Creature — Cat Nightmare",
                 "Companion — Each permanent card in your starting deck has mana value 2 or less. (If this card is your chosen companion, you may put it into your " +
                 "hand from outside the game for {3} as a sorcery.)\nLifelink\nOnce during each of your turns, you may cast a permanent spell with mana value 2 or " +

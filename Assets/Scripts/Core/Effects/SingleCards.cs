@@ -353,7 +353,7 @@ namespace Commander.Core.Effects
             {
                 var options = cards.Where(o => o.Face.IsPermanent && o.ManaValue <= c.X && !chosen.Contains(o)).ToList();
                 if (options.Count == 0) break;
-                var ask = Pick(c, c.Controller, "put a permanent card onto the battlefield?", options, "Put {0} onto the battlefield", "Put nothing more");
+                var ask = Pick(c, c.Controller, "put a permanent card onto the battlefield?", options, "Put {0} onto the battlefield", "Put nothing more").Showing(cards, o => chosen.Contains(o) ? "chosen" : null);
                 yield return ask;
                 if (ask.CardId == null) break;
                 chosen.Add(c.State.GetCard(ask.CardId.Value));

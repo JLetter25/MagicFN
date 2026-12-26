@@ -574,10 +574,10 @@ namespace Commander.Core.State
             .SelectMany(r => (r.Ability.Rule.ZoneOf is int owner ? new[] { owner } : LivingPlayers.Where(r.IsAbout).Select(p => p.PlayerId))
                 .Select(id => (id, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId)));
 
-        /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
         /// <summary>False when an effect says that this player can't gain life. One that replaces it with nothing does not count (119.7, 614.17).</summary>
         internal bool CanGainLife(PlayerState player) => !FindRules(RuleType.CannotGainLife, player).Any(r => !r.Ability.Rule.IsInstead);
 
+        /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
         public bool IsHandRevealed(int playerId) => FindRules(RuleType.HandIsRevealed, GetPlayer(playerId)).Any();
 
         /// <summary>The player who is the monarch, or null as long as nobody has become it.</summary>

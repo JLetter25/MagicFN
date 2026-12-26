@@ -15,6 +15,9 @@ namespace Commander.Table3D
         /// <summary>How long the name of the next player is shown when a turn begins, in seconds.</summary>
         private const float BannerTime = 1.3f;
 
+        /// <summary>The same when the numbers of the turn before stand below it.</summary>
+        private const float SummaryTime = 3;
+
         /// <summary>How far a number rises, in parts of the table's depth of 10.</summary>
         private const float FlashRise = 0.5f;
 
@@ -27,6 +30,7 @@ namespace Commander.Table3D
         private ScrollView _storyList;
         private bool _isStoryPointedAt;
         private Label _banner;
+        private Label _turnSummary;
         private float _bannerUntil;
 
         /// <summary>Until when a number shows how much damage a player took. The label does not say the same again.</summary>
@@ -35,7 +39,11 @@ namespace Commander.Table3D
         // What the last picture of the table looked like, to tell a card that moves from a table that is looked at in another way.
         private (float Width, int? Seat) _shownLook;
 
-        private void BuildBanner() => _banner = _tableArea.Add(new Label { pickingMode = PickingMode.Ignore }, "turn-banner");
+        private void BuildBanner()
+        {
+            _banner = _tableArea.Add(new Label { pickingMode = PickingMode.Ignore }, "turn-banner");
+            _turnSummary = _banner.Add(new Label { name = "turn-summary", pickingMode = PickingMode.Ignore }, "turn-summary");
+        }
 
         private void BuildStory(VisualElement side)
         {
@@ -52,6 +60,7 @@ namespace Commander.Table3D
         private void StartStory()
         {
             _motion.Reset();
+            StartEffects();
             _story = new TableStory(TableGame.You, NameOf);
             _shownStory = -1;
             _bannerUntil = 0;
@@ -72,13 +81,18 @@ namespace Commander.Table3D
             _motion.Show(_layout, events, look == _shownLook);
             _shownLook = look;
             _cardObjects.Show(_motion.DrawOrder, _images);
+            ShowEffects();
 
             var turn = events.LastOrDefault(e => e.Kind == TableEventKind.TurnBegins);
             if (turn == null) return;
             _banner.BringToFront(); // The labels of cards are added later.
             _banner.text = turn.PlayerId == TableGame.You ? "Your turn" : $"{NameOf(turn.PlayerId)}'s turn";
             _banner.EnableInClassList("turn-banner--yours", turn.PlayerId == TableGame.You);
-            _bannerUntil = Time.unscaledTime + BannerTime;
+            // Only a look back at the turn, so nothing waits for it.
+            var summary = events.LastOrDefault(e => e.Kind == TableEventKind.TurnEnds);
+            _turnSummary.style.display = summary == null ? DisplayStyle.None : DisplayStyle.Flex;
+            _turnSummary.text = summary == null ? "" : $"{(summary.PlayerId == TableGame.You ? "Your turn" : NameOf(summary.PlayerId) + "'s turn")}: {summary.Text}";
+            _bannerUntil = Time.unscaledTime + (summary == null ? BannerTime : SummaryTime);
         }
 
         /// <summary>What changes with every picture while something moves.</summary>
@@ -104,7 +118,8 @@ namespace Commander.Table3D
             {
                 var flash = i < _motion.Flashes.Count ? _motion.Flashes[i] : null;
                 var label = _flashLabels[i];
-                label.style.display = flash?.Part == null ? DisplayStyle.None : DisplayStyle.Flex;
+                // A shot is only a dot when there is nothing better.
+                label.style.display = flash?.Part == null || (flash.Text == null && HasEffects) ? DisplayStyle.None : DisplayStyle.Flex;
                 if (!(flash?.Part is float part)) continue;
                 var isShot = flash.Text == null;
                 label.text = flash.Text ?? "";

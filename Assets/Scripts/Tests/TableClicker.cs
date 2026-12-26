@@ -19,7 +19,7 @@ namespace Commander.Tests
         public int Decisions { get; private set; }
 
         public static IEnumerable<TableCard> AllCards(TableView view) => view.Stack.Concat(view.Seats.SelectMany(s =>
-            s.CommandZone.Concat(s.Hand).Concat(s.FrontRow).Concat(s.BackRow).Concat(new[] { s.Library, s.Graveyard, s.Exile }.Where(p => p != null))));
+            s.CommandZone.Concat(s.Hand).Concat(s.Battlefield).Concat(new[] { s.Library, s.Graveyard, s.Exile }.Where(p => p != null))));
 
         /// <summary>Does something if there is anything to do.</summary>
         public void Act(Table table)

@@ -66,6 +66,10 @@ Bots take the free places, and are there to test against. They only have to play
 - **The side panel tells what everybody did** since your last turn (`TableStory`). The full log is behind L.
 - **Cards you look at are shown and not only named.** An effect that lets a player look at cards passes them to its question with `ChoiceRequest.Showing`, with a note for what was decided about each.
   `TableQuestion.Shown` has those that the viewer may see. `ShownCardTests` checks it. A new effect of this kind needs it too.
+- **Coins and dice are shown to everybody** (Javon's test game with a friend, 2026-12-26: the result and the target were not clear). `CoinFlips` asks for the call and raises `CoinFlipped`, `RollDice` raises `DiceRolled`, and
+  both say what it is for (`ChanceSubject`). `TableChance` is what the table shows of it, and `TableMotion` lets everything that follows wait until it was seen. New effects that flip or roll have to go through these two.
+- **The board of a player who has lost stays on the table** (the same test game). With one player left nothing leaves the game (104.2a). Otherwise the cards are gone for the engine, and `TableGame` keeps the last
+  `SeatView` of that player (`GameEngine.PlayersLeaving`), over which `GameTable.ShowVeils` lays gray glass. The pictures themselves are not changed.
 - **Stats do not stop the game.** `TableStats` counts from the events of the engine. One line under the turn banner and in the side panel sums up a turn, S opens `StatsPanel`, and the end screen has the
   whole game. That it does not stop is Claude's reading of the friend's wish for "a stats screen at the end of turn" (2026-12-26). Javon has not confirmed it.
 - **Cards you can play glow**, and one click plays them. Lands are tapped for mana automatically.
@@ -332,6 +336,8 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   while something resolves and for attacks and blocks (`ManaByHandTests`). Automatic payment uses Vivi Ornitier, Pentad Prism and other cards that make mana without being tapped, and Treasures next to a
   sacrifice. The plays that need this are offered by `TableGame.PlaysByHand`. They were looked at with the skill `run-manafn`, and random games play them, too. Guests answer with the same offers and questions as
   before, so `Protocol.Version` stays 12.
+- After that, coins are called and shown, dice are shown, and the board of a player who has lost stays (`CoinAndDiceTests`, `LosingTests`). `Protocol.Version` is 13, because guests are sent the coins and dice, so
+  `main` cannot play with 0.17.0. Looked at with the skill `run-manafn`, with the new styles put in by hand. The styles themselves have not been seen in Unity yet.
 - On 2026-12-26 everything up to pull request 98 compiled in Unity 6000.7.1f1 on the Mac, and all 17,121 tests passed there. Nobody has played it by hand yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.

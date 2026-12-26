@@ -109,6 +109,7 @@ namespace Commander.Table3D
                 case TableEventKind.CountersChanged: return a.Text == b.Text && a.Amount > 0 == b.Amount > 0 && IdOf(a.Card) == IdOf(b.Card);
                 case TableEventKind.ControlChanged: return true;
                 case TableEventKind.Phased: return a.Text == b.Text;
+                case TableEventKind.Chance: return TableChance.IsAlike(a, b);
                 default: return false;
             }
         }
@@ -150,6 +151,9 @@ namespace Commander.Table3D
                 case TableEventKind.ControlChanged: return $"{Who(one.PlayerId, "take")} control of {names}";
                 case TableEventKind.Phased: return $"{names} {(group.Count == 1 ? "phases" : "phase")} {one.Text}";
                 case TableEventKind.CardMoved: return one.IsRoutine ? null : TellMove(group, names);
+                case TableEventKind.Chance:
+                    var reason = TableChance.DescribeReason(group, Whom);
+                    return $"{TableChance.DescribeStart(group, Who)}{(reason.Length == 0 ? "" : " " + reason)}: {TableChance.DescribeResult(group, Who)}";
                 default: return null;
             }
         }
@@ -182,7 +186,10 @@ namespace Commander.Table3D
         }
 
         /// <summary>For example "You cast" or "Bot 1 casts".</summary>
-        private string Who(int player, string verb) => player == _viewerId ? "You " + verb : $"{_nameOf(player)} {verb}s";
+        private string Who(int player, string verb) => Say(player, verb, _viewerId, _nameOf);
+
+        /// <summary>The same for other texts about what a player does.</summary>
+        public static string Say(int player, string verb, int viewerId, Func<int, string> nameOf) => player == viewerId ? "You " + verb : $"{nameOf(player)} {verb}s";
         private string Whom(int player) => player == _viewerId ? "you" : _nameOf(player);
 
         /// <summary>"When Bear enters, draw a card" becomes "draw a card", because it is told right after Bear has entered.</summary>

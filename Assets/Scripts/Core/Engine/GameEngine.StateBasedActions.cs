@@ -339,6 +339,12 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Losing
 
+        /// <summary>
+        /// Players have lost, and the others play on. This comes right before their cards leave the game, as the last moment to see them, and
+        /// must not change anything.
+        /// </summary>
+        public event Action<IReadOnlyList<int>> PlayersLeaving;
+
         private void LosePlayers(IReadOnlyCollection<(PlayerState Player, string Reason)> losers)
         {
             // Everyone is marked first, so that players who lose together end the game in a draw.
@@ -351,16 +357,20 @@ namespace Commander.Core.Engine
             foreach (var (player, _) in losers) Trigger(new TriggerEvent(TriggerType.LosesGame) { PlayerId = player.PlayerId });
             // Abilities of what belongs to them leave the game too, even when somebody else controls it (ruling of Share the Spoils).
             State.PendingTriggers.RemoveAll(t => t.Event?.Type == TriggerType.LosesGame && losers.Any(l => l.Player.PlayerId == t.Source.OwnerId));
-            foreach (var (player, _) in losers) RemoveFromGame(player);
-            PassOnMonarchy();
-            PassOnInitiative();
-
+            var living = State.LivingPlayers.ToList();
+            if (living.Count > 1)
+            {
+                PlayersLeaving?.Invoke(losers.Select(l => l.Player.PlayerId).ToList());
+                foreach (var (player, _) in losers) RemoveFromGame(player);
+                PassOnMonarchy();
+                PassOnInitiative();
+            }
             // Nobody is left to finish what one of them was doing.
             if (_process != null && State.GetPlayer(_processOwnerId).HasLost) StopProcess();
 
-            var living = State.LivingPlayers.ToList();
             if (living.Count > 1) return;
-            RevealFaceDownCards(living);
+            // The game is over at once (104.2a), so everything stays as it was and can still be looked at.
+            RevealFaceDownCards(State.Players);
             State.IsGameOver = true;
             State.WinnerId = living.FirstOrDefault()?.PlayerId;
             Raise(new GameEnded(State.WinnerId), living.Count == 1 ? $"{living[0].Name} wins the game." : "The game is a draw.");

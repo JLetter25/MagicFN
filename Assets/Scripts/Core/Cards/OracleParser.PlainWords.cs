@@ -134,7 +134,7 @@ namespace Commander.Core.Cards
             {
                 var hasWon = match.Groups["how"].Value.Equals("wins", StringComparison.OrdinalIgnoreCase);
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-                return One(new TriggerCondition(TriggerType.FlipsCoin) { Player = ParseSide(match.Groups["who"].Value), Fits = (e, _) => (e.Amount == 1) == hasWon });
+                return One(new TriggerCondition(TriggerType.FlipsCoin) { Player = ParseSide(match.Groups["who"].Value), Fits = (e, _) => e.Amount == (hasWon ? 1 : 0) });
             }
             if (!Regex.IsMatch(text, "^the beginning of the monarch's end step$", Options)) return null;
             _scope.ThatPlayer = PlayerSet.TriggerPlayer;

@@ -19,6 +19,9 @@ namespace Commander.Table3D
             this.Add(new Label("FN"), "wordmark-end");
         }
 
+        /// <summary>The crown alone, for other drawings.</summary>
+        public static void DrawCrown(Painter2D painter, Vector2 middle, float size) => Crown.Draw(painter, middle, size);
+
         private sealed class Crown : VisualElement
         {
             /// <summary>The drawing is this wide and high.</summary>
@@ -53,10 +56,14 @@ namespace Commander.Table3D
 
             private void Draw(MeshGenerationContext context)
             {
-                var scale = Mathf.Min(contentRect.width, contentRect.height) / Size;
-                if (!(scale > 0)) return;
-                var corner = contentRect.center - Vector2.one * Size * scale / 2;
-                var painter = context.painter2D;
+                var size = Mathf.Min(contentRect.width, contentRect.height);
+                if (size > 0) Draw(context.painter2D, contentRect.center, size);
+            }
+
+            public static void Draw(Painter2D painter, Vector2 middle, float size)
+            {
+                var scale = size / Size;
+                var corner = middle - Vector2.one * size / 2;
                 painter.lineWidth = EdgeWidth * scale;
                 painter.lineJoin = LineJoin.Round;
                 foreach (var facet in Facets)

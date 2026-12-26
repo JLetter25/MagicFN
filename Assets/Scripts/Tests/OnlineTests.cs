@@ -114,11 +114,19 @@ namespace Commander.Tests
                 {
                     var (a, b) = (truth.Seats[(seat + player) % truth.Seats.Count], seen.Seats[player]);
                     Assert.That((b.PlayerId, b.Name, b.Life, b.HasLost, b.IsActive, b.IsDeciding, b.Details), Is.EqualTo((player, a.Name, a.Life, a.HasLost, a.IsActive, a.IsDeciding, a.Details)));
+                    Assert.That(b.Battlefield.All(c => c.SeatId == player), Is.True);
+                    // Players who are out keep what they had on the table, but not in the game. See LosingTests.
+                    if (a.HasLost && truth.Seats.Count > 2)
+                    {
+                        var kept = meeting.Host.Table.GetView().Seats[a.PlayerId];
+                        Assert.That(b.Battlefield.Concat(b.CommandZone).Select(c => (c.Name, c.Count)), Is.EqualTo(kept.Battlefield.Concat(kept.CommandZone).Select(c => (c.Name, c.Count))));
+                        if (b.Graveyard != null) Assert.That(meeting.Guests[i].Table.GetCards(b.Graveyard).Count, Is.EqualTo(b.Graveyard.Count));
+                        continue;
+                    }
                     Assert.That(b.Battlefield.Concat(b.Hand).Concat(b.CommandZone).Select(Describe),
                         Is.EqualTo(a.Battlefield.Concat(a.Hand).Concat(a.CommandZone).Select(Describe)));
                     Assert.That(b.Mana, Is.EqualTo(a.Mana));
                     Assert.That(b.Hand.All(c => c.IsFaceUp), Is.EqualTo(player == TableGame.You || a.Hand.Count == 0));
-                    Assert.That(b.Battlefield.All(c => c.SeatId == player), Is.True);
                     if (b.Graveyard != null) Assert.That(meeting.Guests[i].Table.GetCards(b.Graveyard).Select(c => c.Name), Is.EqualTo(state.GetPlayer(a.PlayerId).Graveyard.Reverse().Select(c => c.Name)));
                 }
                 Assert.That(meeting.Guests[i].Table.Log, Is.EqualTo(meeting.Host.Table.Log));

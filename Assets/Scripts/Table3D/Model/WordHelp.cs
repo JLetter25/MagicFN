@@ -223,6 +223,7 @@ namespace Commander.Table3D
             ("Populate", "Get a copy of one of your creature tokens."),
             ("Airbend", "Exile it. Its owner can cast it from there for two mana."),
             ("Counter target", "The spell is stopped and does nothing."),
+            ("Flip a coin", "Whoever flips calls heads or tails first and wins if it comes up like that. The table shows the coin to everybody."),
             ("Exile", "Put it aside, out of the game unless something brings it back.")
         };
 

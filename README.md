@@ -65,6 +65,8 @@ with trample divides its damage, and in which order cards go to the bottom of a 
 To attack, click a creature and then the player it should attack, or click the player first and then your creatures. Blocks
 work the same way. Arrows show who goes where, and nothing happens before you press the large button.
 
+Coins and dice appear in the middle of the table for everybody, with the card they are for. When a player is out and others play on, their cards stay there in gray.
+
 The side panel tells what everybody did since your last turn. Point at a line to see its card.
 
 Under the large card you read why its numbers, types or abilities are not what is printed, and which of its lines do nothing in

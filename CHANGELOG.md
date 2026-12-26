@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **You call heads or tails yourself, and everybody sees the coin.** Before, the game called for you and told the result only in the log.
+  - The coin turns in the middle of the table, between the card that says so and the creature it is for, with who called what and whether the flip was won. The game waits until it can be read.
+  - "Won" or "Lost" then appears on the creature, and as long as it matters, the creature says "next damage doubled" or "next damage prevented" (Impulsive Maneuvers). The side panel tells it, too.
+  - From your second coin in a turn on, "Heads All Turn" calls the rest of them for you.
+  - Nobody calls when a card only asks for heads or tails, such as Mana Clash, or when a card decides the flip, such as Edgar, King of Figaro.
+- **Dice are shown in the same way,** with what is added to them and which ones do not count (Pixie Guide, Krark's Thumb for coins).
+- **The board of a player who loses stays where it is.** With two players the game ends at once and nothing is cleared away, so you can look at the last board. When others play on, the cards of whoever is
+  out turn gray and stay visible to the end. For the rules they are gone, as the official rules want it.
+- Online, everybody needs this version: it cannot play with 0.17.0.
 - **You can make mana in the middle of paying for something** (601.2g, 605.3a), also with what the game never uses by itself because it costs you something else: Ashnod's Altar, Phyrexian Altar,
   Krark-Clan Ironworks, Spirit Guides, storage lands, Urza, Lord High Artificer and others.
   - What a spell costs stays as it is, whatever you give up for it, as the official rulings say. With three creatures on the battlefield Blasphemous Act costs {5}{R}, and you can still sacrifice them for

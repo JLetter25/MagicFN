@@ -97,7 +97,7 @@ namespace Commander.Core.Cards
                 var win = p.ParseSentence(m.Groups["win"].Value);
                 p._scope.ThatPlayer = PlayerSet.Deciding;
                 var lose = win == null ? null : p.ParseSentence(m.Groups["lose"].Value);
-                return lose == null ? null : new ForEachPlayer(PlayerSet.Opponents, new Script(c => (FlipCoin.Flip(c) ? win : lose).Run(c)));
+                return lose == null ? null : new ForEachPlayer(PlayerSet.Opponents, new FlipCoin(win, lose));
             }),
 
             // ------------------------------------------------------------ Because of something "this way"

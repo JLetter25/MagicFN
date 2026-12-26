@@ -98,6 +98,7 @@ namespace Commander.Table3D
                 case ChoiceType.CardOrder:
                     return choice.Prompt.Contains("graveyard") ? "Usually this does not matter, but one of the cards that you know of looks at how others lie in a graveyard."
                         : choice.Prompt.Contains("bottom") ? "You draw these only after all the others in your library, the highest one first." : "The card on top is the next one to be drawn.";
+                case ChoiceType.CoinCall: return "If the coin comes up as you say, you win the flip. Both are equally likely.";
                 case ChoiceType.X: return "A higher X costs more mana and does more.";
                 case ChoiceType.Payment when canCancel && choice.Options.Count == 1: return "The mana that you have made stays until this step is over. You can still use it for something else.";
                 case ChoiceType.Payment when canCancel:
@@ -169,6 +170,7 @@ namespace Commander.Table3D
                 case ChoiceType.Payment when IsMakingMana(choice): return "makes mana to pay for something";
                 case ChoiceType.PhyrexianPayment:
                 case ChoiceType.Payment: return $"decides whether to pay{about}";
+                case ChoiceType.CoinCall: return $"calls heads or tails{about}";
                 case ChoiceType.Color: return $"chooses a color{about}";
                 case ChoiceType.CreatureType: return $"chooses a type{about}";
                 case ChoiceType.CardName: return $"names a card{about}";

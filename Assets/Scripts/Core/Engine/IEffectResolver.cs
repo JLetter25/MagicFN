@@ -427,6 +427,9 @@ namespace Commander.Core.Engine
 
         /// <summary>Adds a line to the game log.</summary>
         void Write(string text);
+
+        /// <summary>Tells everybody about something that the table shows, with a line in the log.</summary>
+        void Show(GameEvent happened, string text);
     }
 
     /// <summary>Lets every spell and ability resolve without doing anything. Useful for tests of the basic rules.</summary>

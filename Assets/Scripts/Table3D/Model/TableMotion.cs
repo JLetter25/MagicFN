@@ -138,6 +138,9 @@ namespace Commander.Table3D
         internal float Start { get; }
         internal float Time { get; }
 
+        /// <summary>For a coin that was won, and not for damage.</summary>
+        public bool IsGood { get; internal set; }
+
         /// <summary>From 0 to 1 while it is shown, and otherwise null.</summary>
         public float? Part { get; internal set; }
     }
@@ -178,6 +181,10 @@ namespace Commander.Table3D
         private const float ShotTime = 0.3f;
         private const float NumberTime = 1.1f;
 
+        /// <summary>How long coins and dice are in the air, and how long they can be read after that.</summary>
+        internal const float TossTime = 0.9f;
+        internal const float ReadTime = 1.5f;
+
         /// <summary>The size of a card that comes from or goes to a player's label.</summary>
         private const float SmallScale = 0.5f;
 
@@ -192,6 +199,10 @@ namespace Commander.Table3D
         private float _time;
         private float _busyTime;
         private float _hitTime;
+
+        /// <summary>When what the last events tell of begins, which is after their coins and dice have been seen.</summary>
+        private float _moment;
+        private float _chanceStart;
 
         /// <summary>How fast everything goes: 1 is normal, and 0 turns it off.</summary>
         public float Speed { get; set; } = 1;
@@ -209,6 +220,12 @@ namespace Commander.Table3D
         /// <summary>True until the damage of the last events is dealt. Until then nobody should see what comes of it.</summary>
         public bool IsBeforeHit => _time < _hitTime;
 
+        /// <summary>The coins and dice that everybody looks at now, or null. What comes of them waits until they are gone.</summary>
+        public IReadOnlyList<TableEvent> Chance { get; private set; }
+
+        /// <summary>From 0 to 1 while they are in the air, and 1 when they lie there.</summary>
+        public float ChancePart => Math.Max(0, Math.Min(1, (_time - _chanceStart) / TossTime));
+
         /// <summary>Raises the card of your hand that is pointed at, so that all of it can be seen, or none.</summary>
         public void Raise(TableCard card) => _raised = card != null && card.Zone == ZoneType.Hand && card.IsFaceUp && !card.IsPile ? card.CardIds[0] : (int?)null;
 
@@ -222,6 +239,7 @@ namespace Commander.Table3D
             _layout = null;
             _raised = null;
             _time = _busyTime = _hitTime = 0;
+            Chance = null;
         }
 
         /// <param name="layout">Where everything lies now.</param>
@@ -233,7 +251,8 @@ namespace Commander.Table3D
             var leaving = new List<MovingCard>();
             if (Speed > 0 && _layout != null && isSameView)
             {
-                var start = _time + AddFlashes(events);
+                AddChance(events);
+                var start = _moment + AddFlashes(events);
                 _hitTime = Math.Max(_hitTime, start);
                 leaving = Connect(next, layout, events, start);
                 FindEffects(next, layout, events, start - _time);
@@ -243,6 +262,7 @@ namespace Commander.Table3D
             {
                 _flashes.Clear();
                 _busyTime = _hitTime = _time;
+                Chance = null;
             }
             foreach (var card in next.Where(c => c.Card.Zone == ZoneType.Hand && c.Card.IsFaceUp && !c.Card.IsPile))
             {
@@ -266,6 +286,7 @@ namespace Commander.Table3D
             _time += seconds * Speed;
             Place();
             _flashes.RemoveAll(f => _time > f.Start + f.Time);
+            if (_time >= _chanceStart + TossTime + ReadTime) Chance = null;
             if (!IsBusy && DrawOrder.Any(c => c.IsLeaving)) DrawOrder = DrawOrder.Where(c => !c.IsLeaving).ToList();
             return true;
         }
@@ -408,14 +429,14 @@ namespace Commander.Table3D
             foreach (var hit in events.Where(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card != null))
             {
                 var attacker = next.FirstOrDefault(c => c.Card.IsFaceUp && c.Card.CardIds[0] == hit.Card.CardIds[0] && c.Card.Zone == ZoneType.Battlefield);
-                if (attacker != null) (attacker.Hits, attacker.HitStart, attacker.IsMet) = (FindAim(hit, events), _time, IsMutual(hit, events));
+                if (attacker != null) (attacker.Hits, attacker.HitStart, attacker.IsMet) = (FindAim(hit, events), _moment, IsMutual(hit, events));
             }
             // What is attached to a card lies right before it in the layout, and goes along.
             for (var i = next.Count - 2; i >= 0; i--)
             {
                 var (card, host) = (next[i], next[i + 1]);
-                if (!card.Card.IsTucked || !(host.Hits is (float _, float _) aim) || host.HitStart != _time) continue;
-                (card.Hits, card.HitStart, card.IsMet) = ((aim.X + card.To.X - host.To.X, aim.Z + card.To.Z - host.To.Z), _time, host.IsMet);
+                if (!card.Card.IsTucked || !(host.Hits is (float _, float _) aim) || host.HitStart != _moment) continue;
+                (card.Hits, card.HitStart, card.IsMet) = ((aim.X + card.To.X - host.To.X, aim.Z + card.To.Z - host.To.Z), _moment, host.IsMet);
             }
 
             var shown = new Dictionary<int, MovingCard>();
@@ -434,7 +455,7 @@ namespace Commander.Table3D
                 var isPile = old.Card.Zone == ZoneType.Graveyard || old.Card.Zone == ZoneType.Exile;
                 var gone = new MovingCard(old.Card, to.Value, old.VisibleWidth)
                 {
-                    From = old.Now, Start = start, HitStart = _time, IsLeaving = true, IsFlying = !isPile || !old.Now.IsNear(to.Value),
+                    From = old.Now, Start = start, HitStart = _moment, IsLeaving = true, IsFlying = !isPile || !old.Now.IsNear(to.Value),
                     Hits = events.Where(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card != null && e.Card.CardIds[0] == id).Select(e => FindAim(e, events)).FirstOrDefault(),
                     IsMet = events.Any(e => e.Kind == TableEventKind.Damage && e.IsCombat && e.Card?.CardIds[0] == id && IsMutual(e, events)),
                     IsTurning = moves.TryGetValue(id, out var last) && (last.ToZone == ZoneType.Library || last.ToZone == ZoneType.Hand)
@@ -475,9 +496,27 @@ namespace Commander.Table3D
                 var length = (float)Math.Sqrt(x * x + z * z);
                 if (length < 0.01f) continue;
                 var way = PushWay * Math.Min(1.6f, 0.6f + hit.Amount * 0.12f) / length;
-                pushes[hit.TargetCard.CardIds[0]] = ((x * way, z * way), _time + (hit.IsCombat ? HitTime : ShotTime));
+                pushes[hit.TargetCard.CardIds[0]] = ((x * way, z * way), _moment + (hit.IsCombat ? HitTime : ShotTime));
             }
             return pushes;
+        }
+
+        /// <summary>Coins and dice come before everything else, because the rest follows from them. What they are for says how it went, too.</summary>
+        private void AddChance(IReadOnlyList<TableEvent> events)
+        {
+            _moment = _time;
+            var chance = events.Where(e => e.Kind == TableEventKind.Chance).ToList();
+            if (chance.Count == 0) return;
+            (Chance, _chanceStart) = (chance, _time);
+            _moment = _time + TossTime + ReadTime;
+            _busyTime = Math.Max(_busyTime, _moment);
+            // The numbers lie under the coins, so they come after them.
+            foreach (var group in chance.Where(e => e.TargetCard != null).GroupBy(e => e.TargetCard.CardIds[0]))
+            {
+                if (!(FindShown(group.Key) is (float _, float _) place)) continue;
+                var last = group.Last().Chance;
+                _flashes.Add(new TableFlash(last.Short, place.X, place.Z, place.X, place.Z, _moment, NumberTime) { IsGood = last.HasWon != false });
+            }
         }
 
         /// <summary>Damage comes before what follows from it, such as creatures that die.</summary>
@@ -496,11 +535,11 @@ namespace Commander.Table3D
                     foreach (var shot in group.Where(e => e.Card != null))
                     {
                         if (!(FindSource(shot) is (float _, float _) source)) continue;
-                        _flashes.Add(new TableFlash(null, source.X, source.Z, target.X, target.Z, _time, ShotTime));
+                        _flashes.Add(new TableFlash(null, source.X, source.Z, target.X, target.Z, _moment, ShotTime));
                         delay = ShotTime;
                     }
                 }
-                _flashes.Add(new TableFlash("-" + group.Sum(e => e.Amount), number.X, number.Z, number.X, number.Z, _time + delay, NumberTime));
+                _flashes.Add(new TableFlash("-" + group.Sum(e => e.Amount), number.X, number.Z, number.X, number.Z, _moment + delay, NumberTime));
                 start = Math.Max(start, delay + 0.12f);
             }
             return start;

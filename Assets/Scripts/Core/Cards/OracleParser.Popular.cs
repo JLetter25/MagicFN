@@ -377,7 +377,7 @@ namespace Commander.Core.Cards
             {
                 var (n, type) = (ParseWord(match.Groups["n"].Value.ToLowerInvariant()), match.Groups["type"].Value);
                 var isFewer = match.Groups["limit"].Value.StartsWith("fewer", StringComparison.OrdinalIgnoreCase);
-                return n < 1 ? null : new Condition(text, c => c.Source.GetCounters(type) >= n != isFewer);
+                return n < 1 ? null : new Condition(text, c => c.CountOnSource(type) >= n != isFewer);
             }
             match = Regex.Match(text, @"^(?:you have at least (?<n>\d+) life more than your starting life total|your life total is (?<greater>greater than(?<or> or equal to)?) your starting life total)$", Options);
             if (match.Success)

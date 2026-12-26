@@ -333,6 +333,10 @@ namespace Commander.Core.Effects
         internal bool IsSourceSaddled => IsSourceStillThere ? Source.IsSaddled : Remember(Source).IsSaddled;
         internal bool IsSourceMonstrous => IsSourceStillThere ? Source.IsMonstrous : Remember(Source).IsMonstrous;
 
+        /// <summary>The counters on the source, or those that it had when it left the battlefield (608.2h).</summary>
+        internal IReadOnlyDictionary<string, int> SourceCounters => IsSourceStillThere ? Source.Counters : Remember(Source).Counters;
+        internal int CountOnSource(string type) => SourceCounters.TryGetValue(type, out var count) ? count : 0;
+
         /// <summary>
         /// "When enchanted creature dies, return this card to its owner's hand": the Aura goes to the graveyard because of that
         /// death, and its ability still finds it there (400.7).

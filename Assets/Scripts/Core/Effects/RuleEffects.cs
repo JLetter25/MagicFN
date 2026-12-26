@@ -294,9 +294,19 @@ namespace Commander.Core.Effects
     internal sealed class AddPhases : SimpleEffect
     {
         private readonly TurnStep[] _phases;
-        public AddPhases(params TurnStep[] phases) => _phases = phases;
+        private readonly string _after;
 
-        protected override void Apply(EffectContext context) => context.Game.AddExtraPhases(_phases);
+        /// <param name="after">"After this main phase" and "after this combat phase" add nothing in any other phase. "After this phase" always does.</param>
+        /// <param name="phases">What begins after it.</param>
+        public AddPhases(string after, params TurnStep[] phases) => (_after, _phases) = (after.ToLowerInvariant(), phases);
+
+        protected override void Apply(EffectContext context)
+        {
+            var step = context.State.Step;
+            if (_after.Contains("main") && step != TurnStep.PrecombatMain && step != TurnStep.PostcombatMain) return;
+            if (_after.Contains("combat") && !step.IsCombat()) return;
+            context.Game.AddExtraPhases(_phases);
+        }
     }
 
     /// <summary>"It doesn't untap during its controller's next untap step."</summary>

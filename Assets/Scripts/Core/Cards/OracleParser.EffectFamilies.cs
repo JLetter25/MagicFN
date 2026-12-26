@@ -106,7 +106,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex CopyNext = new Regex($@"^when you (?:next cast|cast your next) (?:an? )?(?<what>[^.""]*?spells?(?: with [^.""]+?)?) this turn, copy (?:that spell|it)(?<times> twice| X times| {Number} times| for each time you've cast your commander from the command zone this game)?(?<choose> and you may choose new targets for the cop(?:y|ies))?$", Options);
-        private static readonly Regex MorePhases = new Regex("^there is an additional combat phase after this(?: main| combat)? phase(?<main>,? followed by an additional main phase)?$", Options);
+        private static readonly Regex MorePhases = new Regex("^there is an additional combat phase after this(?<what> main| combat)? phase(?<main>,? followed by an additional main phase)?$", Options);
 
         private Effect ParseFamilyClause(string text)
         {
@@ -125,7 +125,7 @@ namespace Commander.Core.Cards
                     new CopyOnStack(c => c.Trigger?.Item, count) { MayChooseTargets = match.Groups["choose"].Success }) { IsOnlyThisTurn = true };
             }
             match = MorePhases.Match(text);
-            if (match.Success) return match.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat);
+            if (match.Success) return match.Groups["main"].Success ? new AddPhases(match.Groups["what"].Value, TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(match.Groups["what"].Value, TurnStep.BeginningOfCombat);
             return ParseSecondFamily(text) ?? ParseSum(text) ?? ParseBecoming(text);
         }
 

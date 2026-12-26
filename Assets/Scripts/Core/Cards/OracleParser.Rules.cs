@@ -515,7 +515,7 @@ namespace Commander.Core.Cards
                 return new ExileTop(who, count) { IsHidden = m.Groups["hidden"].Success, KnownTo = m.Groups["seen"].Success ? PlayerSet.You : null };
             }),
             new Rule(@"after this (?<what>main phase|phase|one|combat phase), there is an additional combat phase(?<main> followed by an additional main phase)?", (p, m) =>
-                m.Groups["main"].Success ? new AddPhases(TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(TurnStep.BeginningOfCombat)),
+                m.Groups["main"].Success ? new AddPhases(m.Groups["what"].Value, TurnStep.BeginningOfCombat, TurnStep.PostcombatMain) : new AddPhases(m.Groups["what"].Value, TurnStep.BeginningOfCombat)),
             new Rule(@"you have no maximum hand size for the rest of the game", (p, m) => new RemoveMaximumHandSize()),
             new Rule(@"you get an emblem with ""(?<text>[^""]+)""(?: and ""(?<more>[^""]+)"")?", (p, m) =>
             {

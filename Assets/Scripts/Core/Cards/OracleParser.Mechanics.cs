@@ -17,19 +17,32 @@ namespace Commander.Core.Cards
         private static readonly Regex CreatureAt = new Regex(@"It's an artifact creature at (?<n>\d+)\+", Options);
         private static readonly Regex OnlyWith = new Regex(@"^(?:(?<max>Max speed) — |(?<on>∞) — |(?<n>\d+)\+ \| )(?<text>.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
+        private static readonly Regex StationSymbol = new Regex(@"^(?<n>\d+)\+ \| ", Options | RegexOptions.Multiline);
+
+        private static StaticAbility IsCreatureAt(int needed) => new StaticAbility($"It's an artifact creature at {needed}+.")
+        {
+            AppliesTo = TriggerSubject.Source, Change = new Modification { AddTypes = new[] { "Creature" } }, Condition = HasCharges(needed)
+        };
+
+        /// <summary>
+        /// The size of a Spacecraft is printed next to its last station symbol, and makes it a creature from then on (722.2b). Cards with a long text have
+        /// no reminder text that says so.
+        /// </summary>
+        /// <param name="behavior">What the text says.</param>
+        /// <param name="hasSize">Whether a power and a toughness are printed on the card.</param>
+        internal static void AddBodyOfStation(CardBehavior behavior, bool hasSize, string typeLine, string oracleText)
+        {
+            if (!hasSize || string.IsNullOrEmpty(oracleText) || typeLine.Contains("Creature") || CreatureAt.IsMatch(oracleText)) return;
+            var symbols = StationSymbol.Matches(oracleText);
+            if (symbols.Count > 0 && behavior.Activated.Any(a => a.Text == Station)) behavior.Statics.Add(IsCreatureAt(int.Parse(symbols[symbols.Count - 1].Groups["n"].Value)));
+        }
+
         // ---------------------------------------------------------------- Lines
 
         /// <summary>"Max speed — ...", "∞ — ..." and "12+ | ...", which are abilities that are not always there.</summary>
         private bool? TryConditionalLine(string original)
         {
-            if (CreatureAt.Match(original) is Match becomes && becomes.Success && !_isSpell)
-            {
-                var needed = int.Parse(becomes.Groups["n"].Value);
-                _behavior.Statics.Add(new StaticAbility($"It's an artifact creature at {needed}+.")
-                {
-                    AppliesTo = TriggerSubject.Source, Change = new Modification { AddTypes = new[] { "Creature" } }, Condition = HasCharges(needed)
-                });
-            }
+            if (CreatureAt.Match(original) is Match becomes && becomes.Success && !_isSpell) _behavior.Statics.Add(IsCreatureAt(int.Parse(becomes.Groups["n"].Value)));
             if (_isSpell) return null;
             if (TryLevelerLine(original) is bool isLeveler) return isLeveler;
             var match = OnlyWith.Match(original);

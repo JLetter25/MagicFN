@@ -465,6 +465,7 @@ namespace Commander.Core.Engine
             new StackItem(State.NextId++, kind, announcement.Player.PlayerId, announcement.Card, announcement.Ability)
             {
                 Modes = announcement.Modes,
+                ModeChooserId = announcement.Context.ModeChooserId,
                 X = announcement.X,
                 Targets = announcement.Targets,
                 Shares = announcement.Shares,
@@ -510,6 +511,22 @@ namespace Commander.Core.Engine
                 if (a.IsCancelled) yield break;
             }
 
+            if (a.Ability?.OpponentChoosesModes == true)
+            {
+                var opponents = State.TurnOrderFrom(a.Player.PlayerId).Where(p => p != a.Player).ToList();
+                if (opponents.Count == 0) yield break;
+                a.Context.ModeChooserId = opponents[0].PlayerId;
+                if (opponents.Count > 1)
+                {
+                    var who = Request(ChoiceType.Player, "which opponent chooses what it does?", opponents.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)));
+                    yield return who;
+                    if (who.Answer.IsCancel) yield break;
+                    a.Context.ModeChooserId = who.Value;
+                }
+                // What the caster would have chosen does not matter.
+                (modes, targets) = (Array.Empty<int>(), Array.Empty<GameTarget>());
+            }
+
             var impliedModes = ActionRules.GetImpliedModes(a.Ability, modes);
             a.Modes = impliedModes ?? new List<int>();
             while (impliedModes == null && a.Modes.Count < a.Ability.GetMaximumModes(a.Context))
@@ -524,7 +541,9 @@ namespace Commander.Core.Engine
                 }
                 if (a.Modes.Count >= a.Ability.GetMinimumModes(a.Context) || (a.Modes.Count == 0 && a.Ability.MayChooseNoMode)) options.Add(new ChoiceOption("No more modes", value: -1));
                 var number = a.Ability.GetMinimumModes(a.Context) > 1 ? $" ({a.Modes.Count + 1} of {a.Ability.GetMinimumModes(a.Context)})" : "";
-                var ask = Request(ChoiceType.Mode, $"choose what it does{number}.", options);
+                // Somebody else cannot take back what this player has begun.
+                var ask = a.Context.ModeChooserId is int chooserId ? new ChoiceRequest(ChoiceType.Mode, chooserId, $"{name}: choose what it does. \"You\" is {a.Player.Name}.", options, a.Card.InstanceId)
+                    : Request(ChoiceType.Mode, $"choose what it does{number}.", options);
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 if (ask.Value < 0) break;

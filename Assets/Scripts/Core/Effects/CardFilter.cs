@@ -307,6 +307,8 @@ namespace Commander.Core.Effects
             c.Trigger?.PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 
         /// <summary>For Curses. When the Aura has left, it is the player it was on.</summary>
+        internal static PlayerSet ModeChooser => new PlayerSet("the opponent who has chosen", c =>
+            c.ModeChooserId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
         internal static PlayerSet Enchanted => new PlayerSet("enchanted player", c =>
             (c.Source.AttachedToPlayerId ?? c.Remember(c.Source).EnchantedPlayerId) is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 

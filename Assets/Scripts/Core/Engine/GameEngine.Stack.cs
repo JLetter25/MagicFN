@@ -278,7 +278,7 @@ namespace Commander.Core.Engine
         /// </summary>
         private void ReportDeeds(StackItem item)
         {
-            if (item.Modes.Count > 0 && item.Ability?.HasModesToChoose == true) Trigger(new TriggerEvent(TriggerType.FacesDilemma) { PlayerId = item.ControllerId, Item = item });
+            if (item.Modes.Count > 0 && item.Ability?.HasModesToChoose == true) Trigger(new TriggerEvent(TriggerType.FacesDilemma) { PlayerId = item.ModeChooserId ?? item.ControllerId, Item = item });
             var isCrime = item.Targets.Any(t => (t.PlayerId is int playerId && playerId != item.ControllerId) ||
                 (t.AbilityId is int abilityId && State.Stack.Any(i => i.Id == abilityId && i.ControllerId != item.ControllerId)) ||
                 (t.CardId is int cardId && State.GetCard(cardId) is CardInstance card &&

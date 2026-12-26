@@ -2001,6 +2001,12 @@ namespace Commander.Tests
                 Card("Dynamic Soar", "{2}{G}", "Sorcery — Omen",
                     "Put three +1/+1 counters on target creature you control. (Then shuffle this card into its owner's library.)")),
             TestCards.TwoFaced("prepare",
+                Card("Woodwork Prodigy", "{2}{R/G}", "Creature — Cat Druid",
+                    "At the beginning of your upkeep, if this creature isn't prepared, it becomes prepared. (While it's prepared, you may cast a copy of " +
+                    "its spell. Doing so unprepares it.)", "3", "3"),
+                Card("Soul Tether", "{2}{R/G}", "Sorcery",
+                    "Create a Heartwood token. (It's a red and green artifact with \"{T}: Add {R} or {G}.\")")),
+            TestCards.TwoFaced("prepare",
                 Card("Yavimaya Bloomsage", "{2}{G}", "Creature — Dryad Druid",
                     "At the beginning of your end step, put a +1/+1 counter on target creature you control. Then if that creature has power 7 or greater, " +
                     "this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),

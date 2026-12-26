@@ -508,7 +508,7 @@ namespace Commander.Core.Cards
         /// The cards a phrase stands for. "Target" phrases add a target, and "a land you control" adds a choice
         /// before the effect.
         /// </summary>
-        private CardSet ParseCards(string text) => ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim()) ?? ReadFrom(UnusualCards, text.Trim()) ?? ReadFrom(AbilityWordCards, text.Trim());
+        private CardSet ParseCards(string text) => ParseKnownCards(text.Trim()) ?? ReadFrom(LastMiddleCards, text.Trim()) ?? ReadFrom(UnusualCards, text.Trim()) ?? ReadFrom(AbilityWordCards, text.Trim()) ?? ReadFrom(AssimilationCards, text.Trim());
 
         private static readonly Regex BuriedCard = new Regex("^(?:it|that card) from (?:your|their|that player's|its owner's|a) graveyard$", Options);
 

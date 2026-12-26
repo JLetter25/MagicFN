@@ -131,6 +131,7 @@ namespace Commander.Core.State
             // A land also makes other mana by another type, without a word in its text (305.6).
             if (OracleText == original.OracleText && (kind != WordKind.BasicLandType || _types.SequenceEqual(original._types))) return;
             var behavior = OracleParser.Parse(Name, ManaCost?.Text, TypeLine, OracleText);
+            OracleParser.AddBodyOfStation(behavior, Toughness > 0, TypeLine, OracleText);
             // The new word is one of the same kind, so what could be read before can be read now.
             if (behavior.UnimplementedLines.Count <= original.Behavior.UnimplementedLines.Count) Behavior = behavior;
         }

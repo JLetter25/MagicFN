@@ -208,6 +208,7 @@ namespace Commander.Core.Effects
             ExcessBefore = State.ExcessDamage;
             (_movesBefore, EventsBefore) = (State.Moves.Count, State.History.Count);
             Item = item;
+            ModeChooserId = item.ModeChooserId;
             Origin = item.Origin;
             Targets = targets;
             foreach (var target in targets)
@@ -325,6 +326,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For "choose an opponent": who that is.</summary>
         internal int? ChosenPlayerId { get; set; }
+
+        /// <summary>The opponent who chooses the modes, or null when the controller does.</summary>
+        internal int? ModeChooserId { get; set; }
 
         /// <summary>For what is chosen as a permanent enters: what has to be written down on it once it is there.</summary>
         internal List<Action<CardInstance>> OnEntering { get; } = new List<Action<CardInstance>>();

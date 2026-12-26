@@ -298,6 +298,46 @@ namespace Commander.Tests
             Assert.That(legend.HasKeyword(Keyword.Indestructible), Is.True);
         }
 
+        [TestCase("Romulan Bird-of-Prey", 8, 4)]
+        [TestCase("U.S.S. Discovery, at Black Alert", 6, 5)]
+        public void ASpacecraftIsACreatureWithoutAReminderTextThatSaysSo(string name, int counters, int power)
+        {
+            // 722.2b: the size is printed next to the last station symbol. Cards with a long text don't explain that.
+            var game = new TestGame().Main();
+            var ship = game.Put(0, Real(name));
+            Effects(game).AddCounters(ship.InstanceId, CounterType.Charge, counters - 1);
+            Assert.That((ship.IsCreature, ship.HasKeyword(Keyword.Flying)), Is.EqualTo((false, false)));
+            Effects(game).AddCounters(ship.InstanceId, CounterType.Charge, 1);
+            Assert.That((ship.IsCreature, ship.HasKeyword(Keyword.Flying), ship.Power, ship.Effective.HasType("Artifact")), Is.EqualTo((true, true, power, true)));
+        }
+
+        [Test]
+        public void ItIsTheCardThatTheConditionHasAskedAbout()
+        {
+            // "Whenever you cast a noncreature spell, if this Spacecraft isn't a creature, put two charge counters on it."
+            var game = new TestGame().Main();
+            var (bird, sarcophagus) = (game.Put(0, Real("Romulan Bird-of-Prey")), game.Put(0, Real("Sarcophagus, Ship of the Dead")));
+            var victim = game.Put(1, Creature(2, 2));
+            game.Resolve(0, TestCards.LightningBolt, "R", TestGame.On(victim));
+            game.ResolveStack();
+            Assert.That((bird.GetCounters(CounterType.Charge), sarcophagus.GetCounters(CounterType.Charge)), Is.EqualTo((2, 1)));
+            // As a creature it gets no more of them.
+            Effects(game).AddCounters(bird.InstanceId, CounterType.Charge, 6);
+            game.Resolve(0, TestCards.LightningBolt, "R", GameTarget.Player(1));
+            Assert.That((bird.IsCreature, bird.GetCounters(CounterType.Charge)), Is.EqualTo((true, 8)));
+        }
+
+        [Test]
+        public void WhatIsNotPreparedBecomesPreparedInTheUpkeep()
+        {
+            var game = new TestGame().Main();
+            var prodigy = game.Put(0, RealTwoFacedCards.Real("Woodwork Prodigy"));
+            Assert.That(prodigy.IsPrepared, Is.False);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.ResolveStack();
+            Assert.That(prodigy.IsPrepared, Is.True);
+        }
+
         // ---------------------------------------------------------------- Ninjutsu
 
         [Test]

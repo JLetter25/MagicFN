@@ -618,7 +618,7 @@ namespace Commander.Core.Cards
                 var when = p.ParseEvent($"one or more {m.Groups["what"].Value} you control attack");
                 var filter = p.ParsePermanents($"{m.Groups["what"].Value} you control");
                 if (when == null || filter == null) return null;
-                p._scope.ThatMuch = new Amount("that many", c => c.State.History.Count(e => e.Type == TriggerType.Attacks && Equals(e.Moment, c.Trigger?.Moment) && filter.Matches(e.Card, c)));
+                p._scope.ThatMuch = CountTogether(TriggerType.Attacks, filter);
                 return when;
             }),
             new Reading<List<TriggerCondition>>("~ is put into your graveyard from your library", (p, m) => One(new TriggerCondition(TriggerType.PutIntoGraveyard, TriggerSubject.Source) { Fits = (e, _) => e.CameFrom == ZoneType.Library })),

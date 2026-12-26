@@ -466,16 +466,14 @@ namespace Commander.Core.Cards
                 var condition = p.ParseCondition(m.Groups["if"].Value);
                 var first = condition == null ? null : p.ParseEffect(m.Groups["first"].Value);
                 var count = ParseWord(m.Groups["n"].Value.ToLowerInvariant());
-                return first == null ? null : new Conditional(condition, new Act(c =>
-                {
-                    // They are put there and not drawn.
-                    foreach (var card in c.Controller.Library.Take(count).ToList()) c.Game.MoveCard(card.InstanceId, ZoneType.Hand);
-                }), first);
+                // They are put there and not drawn.
+                return first == null ? null : new Conditional(condition, new Act(c => c.Game.MoveCards(c.Controller.Library.Take(count).Select(o => o.InstanceId).ToList(), ZoneType.Hand)), first);
             }),
             new Rule(@"You may mill that many cards\. (?:If you do, )?(?<then>(?:you may )?put .+)", (p, m) =>
             {
+                var question = p.AskWhether(PlayerSet.You, "mill that many cards");
                 var all = p.ParseEffect("Mill that many cards. " + UpperFirst(m.Groups["then"].Value));
-                return all == null ? null : new OptionalMay("Mill that many cards?", all);
+                return all == null ? null : new OptionalMay(question, all);
             }),
             new Rule(@"After the second main phase this turn, there's (?<what>an additional combat phase followed by an additional main phase\..*)", (p, m) =>
             {
@@ -494,12 +492,8 @@ namespace Commander.Core.Cards
                 var value = p.ParseExpression(m.Groups[isExact ? "exact" : "most"].Value);
                 var otherwise = m.Groups["else"].Success ? p.ParseSentence(m.Groups["else"].Value) : null;
                 if (spells == null || value == null || (m.Groups["else"].Success && otherwise == null)) return null;
-                var cards = new CardSet("cards in your hand", c =>
-                {
-                    var n = value.Evaluate(c);
-                    return c.Controller.Hand.Where(o => isExact ? o.ManaValue == n : o.ManaValue <= n).ToList();
-                });
-                var cast = new Sequence(new Act(c => c.LastAmount = 0), new CastNow(cards, spells.Value.Filter));
+                var hand = new CardSet("cards in your hand", c => c.Controller.Hand);
+                var cast = new Sequence(new Act(c => c.LastAmount = 0), new CastNow(hand, spells.Value.Filter) { MaximumManaValue = value, IsExactManaValue = isExact });
                 return otherwise == null ? cast : new Sequence(cast, new Conditional(new Condition("you didn't", c => c.LastAmount == 0), otherwise));
             }),
             new Rule(@"(?<first>Exile target [^.]+)\. For as long as that card remains exiled, its owner may (?<verb>play|cast) it(?<free> without paying its mana cost)?\.(?: A spell cast by an opponent this way costs (?<more>\{\d+\}) more to cast\.)?", (p, m) =>

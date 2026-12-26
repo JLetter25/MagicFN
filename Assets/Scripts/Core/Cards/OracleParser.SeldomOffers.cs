@@ -30,7 +30,7 @@ namespace Commander.Core.Cards
             (@"\byou may convert ~\. When you do\b", "you may transform ~. When you do"),
             (@"\byou may pay life equal to its power\. If you do, put that many \+1/\+1 counters on it\.", "you may pay life equal to its power. If you do, put a number of +1/+1 counters on it equal to its power."),
             (@"^(At the beginning of your upkeep, if ~ has one or more \+1/\+1 counters on it, you may remove) all of them\.", "$1 all +1/+1 counters from ~."),
-            (@"\b(creature card with mana value) X or less (from your graveyard to the battlefield), where X is the amount of damage ~ dealt to that player\b", "$1 less than or equal to that damage $2"),
+            (@"\b(creature card with mana value X or less from your graveyard to the battlefield, where X is) the amount of damage ~ dealt to that player\b", "$1 that damage"),
             (@"\bif one or more creatures died this turn, you gain that much life and distribute that many \+1/\+1 counters among any number of creatures you control\b",
                 "if one or more creatures died this turn, you gain X life and distribute X +1/+1 counters among any number of creatures you control, where X is the number of creatures that died this turn"),
             (@"\ba copy of that (?:Wizard|Dragon|Elf|Goblin|Zombie|Vampire|Human)\b", "a copy of that creature"),
@@ -123,7 +123,7 @@ namespace Commander.Core.Cards
             {
                 var isMany = Regex.IsMatch(m.Groups["who"].Value, "^(?:other|all|each of|any number|up to|creatures|attacking|those|them)\\b", Options);
                 var plain = m.Groups["who"].Value + " " + m.Groups["verb"].Value + (isMany ? "" : "s") + m.Groups["rest"].Value;
-                var question = p.AskWhether(PlayerSet.You, m.Value.Substring("you may ".Length).Replace("become forced to block ~", "block it"));
+                var question = m.Value.Contains("become forced to block ~") ? new Question("Have target creature block <0> this turn?", ("it", (c, _) => c.Trigger?.Card?.Name)) : p.AskWhether(PlayerSet.You, m.Value.Substring("you may ".Length));
                 return p.ParseClause(plain) is Effect effect ? new OptionalMay(question, effect) : null;
             }),
             new Rule(@"(?<cards>target creature|that creature) becomes forced to block ~ this turn", (p, m) => p.On(m, cards => new Act(c =>

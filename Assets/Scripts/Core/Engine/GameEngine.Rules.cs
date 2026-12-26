@@ -94,8 +94,8 @@ namespace Commander.Core.Engine
             .Where(i => spells?.MatchesSpell(card, i, new EffectContext(State, card, player.PlayerId)) != false && ActionRules.FindCastingBan(State, player, card, i) == null)
             .SelectMany(i => ActionRules.GetWaysToCast(State, player, card, i, permission, tapsForMana: true)).Where(w => w.FindProblem() == null).ToList();
 
-        bool IGameEffects.CanCast(int playerId, int cardId, PlayPermission permission, CardFilter spells) =>
-            State.TryGetCard(cardId, out var card) && FindWaysToCast(State.GetPlayer(playerId), card, permission, spells).Count > 0;
+        IReadOnlyList<int> IGameEffects.FindSidesToCast(int playerId, int cardId, PlayPermission permission, CardFilter spells) =>
+            State.TryGetCard(cardId, out var card) ? FindWaysToCast(State.GetPlayer(playerId), card, permission, spells).Select(w => w.FaceIndex).Distinct().ToList() : new List<int>();
 
         IEnumerable<ChoiceRequest> IGameEffects.Cast(int playerId, int cardId, PlayPermission permission, CardFilter spells, Outcome outcome)
         {

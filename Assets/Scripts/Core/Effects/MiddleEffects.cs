@@ -482,8 +482,8 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- Second part
 
-        /// <summary>For "that source's controller" after damage to you or to your permanents.</summary>
-        public static PlayerSet ControllerOfSource => new PlayerSet("that source's controller", c => (c.Trigger?.Source ?? c.Trigger?.Card) is CardInstance card ? new[] { c.State.GetPlayer(card.ControllerId) } : Array.Empty<PlayerState>());
+        /// <summary>For "that source's controller" after damage to you or to your permanents: who controls it by now, or controlled it last (608.2h).</summary>
+        public static PlayerSet ControllerOfSource => new PlayerSet("that source's controller", c => (c.Trigger?.Source ?? c.Trigger?.Card) is CardInstance card ? new[] { c.State.GetPlayer(c.Remember(card).ControllerId) } : Array.Empty<PlayerState>());
 
         /// <summary>Whether a creature of a type has dealt combat damage to a player for you this turn, as it was then.</summary>
         public static bool HasHitWith(GameState state, int playerId, string type) => state.History.Any(e => e.Type == TriggerType.DealsCombatDamage && !e.IsAllDamage && e.PlayerId != null &&

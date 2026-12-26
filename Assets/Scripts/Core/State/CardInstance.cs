@@ -674,6 +674,9 @@ namespace Commander.Core.State
             }
         }
 
+        /// <summary>What a side is called, for whoever chooses one: "Stomp" and not "Bonecrusher Giant".</summary>
+        internal string NameSide(int faceIndex) => SpecialFace.IsFaceDown(faceIndex) ? GetFace(0).Name + " face down" : GetFace(faceIndex).Name;
+
         private IEnumerable<int> FaceUpFaces
         {
             get

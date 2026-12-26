@@ -44,7 +44,9 @@ namespace Commander.Core.Cards
                 var with = match.Groups["with"].Value.ToLowerInvariant();
                 var found = ParseEvent(match.Groups["cast"].Value);
                 if (found == null) return null;
-                if (with.EndsWith("cascade", StringComparison.Ordinal)) return Demand(found, (e, _) => e.Card.HasKeyword("Cascade") || e.Card.Face.Behavior.ImplementedLines.Any(l => l.StartsWith("Cascade", StringComparison.OrdinalIgnoreCase)));
+                // Other cards that give it cascade have done so by triggering, before anything in a graveyard is asked.
+                if (with.EndsWith("cascade", StringComparison.Ordinal)) return Demand(found, (e, c) => e.Card.HasKeyword("Cascade") || e.Card.Face.Behavior.ImplementedLines.Any(l => l.StartsWith("Cascade", StringComparison.OrdinalIgnoreCase)) ||
+                    c.State.PendingTriggers.Any(t => t.Event == e && t.Ability.Modes.Any(m => m.Effect is DigForSpell dig && dig.IsCascade)));
                 if (with.StartsWith("other", StringComparison.Ordinal)) return Demand(found, (e, c) => c.State.History.Count(o => o.Type == TriggerType.CastSpell && o.PlayerId == e.PlayerId) > 1);
                 if (with.Contains("one or more")) _scope.ThatMuch = new Amount("its targets", c => c.Trigger?.Item?.Targets.Where(t => !t.IsNone).Distinct().Count() ?? 0);
                 return Demand(found, (e, _) => e.Item != null && e.Item.Targets.Where(t => !t.IsNone).Distinct().Count() is int n && (with.Contains("single") ? n == 1 : n > 0));

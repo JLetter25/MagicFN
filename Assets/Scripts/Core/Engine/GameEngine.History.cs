@@ -13,6 +13,7 @@ namespace Commander.Core.Engine
         private void Record(TriggerEvent happened)
         {
             if (happened.Card != null && happened.Snapshot == null) happened.Snapshot = new CardSnapshot(happened.Card);
+            if (happened.Source != null && happened.SourceThen == null) happened.SourceThen = new CardSnapshot(happened.Source);
             State.History.Add(happened);
             State.Touch(); // Some static abilities count what happened, as in "gets +1/+0 for each time it has attacked this turn".
         }

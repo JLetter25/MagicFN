@@ -117,6 +117,9 @@ namespace Commander.Core.Cards
             public Amount X;
             public bool UsesX;
 
+            /// <summary>The cost of the ability has the X.</summary>
+            public bool IsXInCost;
+
             /// <summary>Targets depend on this X, so it has to be something that is known when they are chosen.</summary>
             public bool TargetsNeedX;
 
@@ -683,6 +686,7 @@ namespace Commander.Core.Cards
             (CardFilter Cards, int Less)? lessForTwo = null;
             if (_isSeldom && Take(CostsAmountLess, out var cheaperBy) && (less = ParseAbilityReduction(cheaperBy, out lessForTwo)) == null && lessForTwo == null) return false;
 
+            _scope.IsXInCost = cost.HasX;
             var modes = ParseModes(text, out var minimum, out var maximum);
             if (modes == null || (_scope.UsesX && !cost.HasX && _scope.X == null)) return false;
             var ability = WithModes(new ActivatedAbility(line, cost, modes.ToArray())

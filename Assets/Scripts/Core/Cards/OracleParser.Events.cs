@@ -357,8 +357,8 @@ namespace Commander.Core.Cards
                 if (subject == TriggerSubject.Anything || whom == null) return null;
                 var isBlocker = match.Groups["how"].Value.Equals("blocks", StringComparison.OrdinalIgnoreCase);
                 bool IsSubject(CardInstance card, EffectContext c) => subject == TriggerSubject.Source ? card == c.Source : subject == TriggerSubject.Attached ? card.InstanceId == c.Source.AttachedToId : cards.Matches(card, c);
-                _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : isBlocker ? OtherInTrigger : CardSet.TriggerCard);
-                _scope.That = isBlocker ? CardSet.TriggerCard : OtherInTrigger;
+                _scope.Mention(subject == TriggerSubject.Source ? CardSet.Source : isBlocker ? CardSet.TriggerSource : CardSet.TriggerCard);
+                _scope.That = isBlocker ? CardSet.TriggerCard : CardSet.TriggerSource;
                 return One(new TriggerCondition(TriggerType.IsBlockedBy, TriggerSubject.Matching, new CardFilter("creatures"))
                 {
                     Fits = (e, c) => IsSubject(isBlocker ? e.Source : e.Card, c) && whom.Matches(isBlocker ? e.Card : e.Source, c)
@@ -366,9 +366,6 @@ namespace Commander.Core.Cards
             }
             return null;
         }
-
-        /// <summary>What did it to the card of the event: the blocker, or the source of damage.</summary>
-        private static readonly CardSet OtherInTrigger = new CardSet("the other one", c => c.Trigger?.Source is CardInstance card && card.Zone == ZoneType.Battlefield ? new[] { card } : Enumerable.Empty<CardInstance>());
 
         private List<TriggerCondition> ParsePlayerAttack(Match match)
         {
@@ -386,32 +383,27 @@ namespace Commander.Core.Cards
             {
                 if (match.Groups["walker"].Success) return null;
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-                _scope.Mention(new CardSet("the attacking creatures", c => (c.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>()).Select(a => c.State.GetCard(a.CardId)).Where(card => what == null || what.Matches(card, c))));
+                _scope.Mention(Together("the attacking creatures", ZoneType.Battlefield, c => FindAttacks(c, what, null, onSamePlayer: false)));
                 _scope.Those = _scope.It;
                 return One(new TriggerCondition(TriggerType.Attacks) { Player = who, Fits = (_, c) => IsEnough(c.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>(), c) });
             }
 
             var whom = match.Groups["whom"].Value.ToLowerInvariant();
-            var orWalkers = match.Groups["walker"].Success;
+            var (orWalkers, isSeveral) = (match.Groups["walker"].Success, whom.StartsWith("one or more", StringComparison.Ordinal));
             bool IsAt(AttackingCreature attack, EffectContext c) => (attack.Target.PlayerId != null || (orWalkers && attack.Target.CardId is int id && c.State.GetCard(id).IsPlaneswalker)) &&
                 (whom == "a player" || (attack.DefendingPlayerId == c.ControllerId) == (whom == "you")) && !(whom == "another opponent" && c.State.ActivePlayerId == c.ControllerId);
             // Who is attacked is "that player", except when that is you.
-            _scope.ThatPlayer = whom == "you" ? PlayerSet.ControllerOf(CardSet.TriggerCard) : whom.StartsWith("one or more", StringComparison.Ordinal) ? null : PlayerSet.TriggerPlayer;
-            _scope.Mention(new CardSet("the creatures attacking that player", c => (c.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>())
-                .Where(a => a.DefendingPlayerId == c.Trigger?.PlayerId && IsAt(a, c)).Select(a => c.State.GetCard(a.CardId)).Where(card => what == null || what.Matches(card, c))));
+            _scope.ThatPlayer = whom == "you" ? PlayerSet.ControllerOf(CardSet.TriggerCard) : isSeveral ? null : PlayerSet.TriggerPlayer;
+            _scope.Mention(Together(isSeveral ? "the attacking creatures" : "the creatures attacking that player", ZoneType.Battlefield, c => FindAttacks(c, what, orWalkers, onSamePlayer: !isSeveral)));
             _scope.Those = _scope.It;
-            if (!whom.StartsWith("one or more", StringComparison.Ordinal)) _scope.ThatMuch = CountAttackers(what, orWalkers);
+            if (!isSeveral) _scope.ThatMuch = CountAttackers(what, orWalkers);
             return One(new TriggerCondition(TriggerType.Attacks, TriggerSubject.Matching, new CardFilter("creatures"))
             {
-                IsOncePerMoment = true, IsOncePerPlayer = !whom.StartsWith("one or more", StringComparison.Ordinal),
+                IsOncePerMoment = true, IsOncePerPlayer = !isSeveral,
                 Fits = (e, c) => FindAttack(e, c) is AttackingCreature attack && IsAt(attack, c) && (who == Side.Any || (e.Card.ControllerId == c.ControllerId) == (who == Side.You)) &&
                     IsEnough(c.State.Combat.Attackers.Where(a => a.DefendingPlayerId == attack.DefendingPlayerId && IsAt(a, c)), c)
             });
         }
-
-        /// <summary>For "that many": how many creatures attacked the same player at that moment, also when some of them are gone by now.</summary>
-        private static Amount CountAttackers(CardFilter what, bool orWalkers) => new Amount("that many", c => c.Trigger == null ? 0 : c.State.History.Count(e => e.Type == TriggerType.Attacks && e.Card != null &&
-            Equals(e.Moment, c.Trigger.Moment) && e.PlayerId == c.Trigger.PlayerId && (orWalkers || e.DoneTo != null) && what?.Matches(e.Card, c) != false));
 
         private List<TriggerCondition> ParseCreatureAttack(Match match)
         {
@@ -436,7 +428,7 @@ namespace Commander.Core.Cards
             }
             var isSeveral = whom.StartsWith("one or more", StringComparison.Ordinal);
             _scope.Mention(n == 0 ? subject == TriggerSubject.Source ? CardSet.Source : CardSet.TriggerCard
-                : new CardSet("those creatures", c => (c.State.Combat?.Attackers ?? Array.Empty<AttackingCreature>()).Where(a => (isSeveral || whom.Length == 0 || a.DefendingPlayerId == c.Trigger?.PlayerId) && IsAt(a, c)).Select(a => c.State.GetCard(a.CardId)).Where(card => cards.Matches(card, c))));
+                : Together("those creatures", ZoneType.Battlefield, c => FindAttacks(c, cards, whom.Length == 0 ? (bool?)null : orWalkers, onSamePlayer: !isSeveral && whom.Length > 0)));
             if (n > 0) _scope.Those = _scope.It;
             if (n > 0 && !isSeveral && whom.Length > 0) _scope.ThatMuch = CountAttackers(cards, orWalkers);
             _scope.ThatPlayer = whom == "you" ? PlayerSet.ControllerOf(CardSet.TriggerCard) : isSeveral || (n > 0 && whom.Length == 0) ? null : PlayerSet.TriggerPlayer;
@@ -463,8 +455,7 @@ namespace Commander.Core.Cards
                 var isGroup = milled.Success || match.Groups["n"].Value.StartsWith("one", StringComparison.OrdinalIgnoreCase);
                 if (isGroup)
                 {
-                    IEnumerable<CardInstance> All(EffectContext c) => FindTogether(c, type, filter).Select(e => e.Card).Distinct();
-                    _scope.Mention(new CardSet("those cards", c => All(c).Where(card => card.Zone == ZoneType.Graveyard), All));
+                    _scope.Mention(Together("those cards", ZoneType.Graveyard, c => FindTogether(c, type, filter)));
                     _scope.Those = _scope.It;
                     _scope.ThatMuch = CountTogether(type, filter);
                     if (type == TriggerType.Discards) _scope.DiscardedTogether = _scope.ThatMuch;
@@ -499,8 +490,7 @@ namespace Commander.Core.Cards
                 bool IsTheirs(TriggerEvent e, EffectContext c) => whose == "a" || (e.Card.OwnerId == c.ControllerId) == (whose == "your");
                 if (isGroup)
                 {
-                    IEnumerable<CardInstance> All(EffectContext c) => FindTogether(c, type, filter).Where(e => IsTheirs(e, c)).Select(e => e.Card).Distinct();
-                    _scope.Mention(new CardSet("those cards", c => All(c).Where(card => card.Zone == ZoneType.Graveyard), All));
+                    _scope.Mention(Together("those cards", ZoneType.Graveyard, c => FindTogether(c, type, filter).Where(e => IsTheirs(e, c))));
                     _scope.Those = _scope.It;
                     _scope.ThatMuch = new Amount("that many", c => FindTogether(c, type, filter).Count(e => IsTheirs(e, c)));
                 }
@@ -601,8 +591,7 @@ namespace Commander.Core.Cards
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
                 return One(new TriggerCondition(TriggerType.Dies, subject, cards)
                 {
-                    Fits = (e, c) => c.State.History.Any(h => h.Type == TriggerType.IsDealtDamage && h.Card == e.Card && h.Snapshot.ZoneChangeCount == e.Snapshot.ZoneChangeCount && h.Source != null &&
-                        (isSource ? h.Source == c.Source : h.Source.InstanceId == c.Source.AttachedToId))
+                    Fits = (e, c) => c.State.History.Any(h => h.Type == TriggerType.IsDealtDamage && h.IsAboutSame(e) && (isSource ? c.WasDoneBySource(h) : h.IsSourceStillThere && h.Source.InstanceId == c.Source.AttachedToId))
                 });
             }
             match = Explores.Match(text);

@@ -788,7 +788,7 @@ namespace Commander.Core.Engine
             if (face.IsLand || !rules.Any(r => r.Ability.Rule.OnlyIfCastable)) yield break;
 
             // Another cost for what can be cast from there anyway. Only one such cost can be paid, so not for what already has one.
-            bool IsUsual(PlayPermission p) => p.ForSpells && !p.IsFree && !p.PaysLifeInstead && p.InsteadOfMana == null;
+            bool IsUsual(PlayPermission p) => p.ForSpells && !p.IsAlternative;
             var usual = own.Where(IsUsual).Concat(rules.Where(r => !r.Ability.Rule.OnlyIfCastable).Select(r => PermitBy(player, r, card)).Where(IsUsual)).ToList();
             if (card.Zone == ZoneType.Graveyard)
             {
@@ -873,8 +873,7 @@ namespace Commander.Core.Engine
         /// </summary>
         public static IEnumerable<Announcement> GetWaysToCast(GameState state, PlayerState player, CardInstance card, int faceIndex, PlayPermission permission, bool tapsForMana)
         {
-            var isAlternative = permission.IsFree || permission.InsteadOfMana != null || permission.PaysLifeInstead;
-            return FindOptions(state, player, card, card.GetFace(faceIndex), false).Where(o => !isAlternative || o == null || (o.InsteadOfMana == null && !o.IsWithoutMana))
+            return FindOptions(state, player, card, card.GetFace(faceIndex), false).Where(o => !permission.IsAlternative || o == null || (o.InsteadOfMana == null && !o.IsWithoutMana))
                 .Select(o => Announcement.ForSpell(state, player, card, faceIndex, o, tapsForMana, permission));
         }
 

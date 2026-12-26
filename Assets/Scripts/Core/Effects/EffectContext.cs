@@ -43,6 +43,7 @@ namespace Commander.Core.Effects
             NotedCard = card.NotedCard;
             NotedWords = card.NotedWords.ToList();
             Attacks = card.AttackTarget;
+            BlockedIds = card.Game.Combat?.FindBlockedBy(card.InstanceId).Select(a => a.CardId).ToList() ?? (IReadOnlyList<int>)Array.Empty<int>();
             IsSaddled = card.IsSaddled;
             SaddledBy = card.SaddledBy.ToList();
             IsMonstrous = card.IsMonstrous;
@@ -100,6 +101,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For ninjutsu: whom it was attacking, or None.</summary>
         internal GameTarget Attacks { get; }
+
+        /// <summary>The attackers that it was blocking.</summary>
+        internal IReadOnlyList<int> BlockedIds { get; }
         internal IReadOnlyList<string> Keywords { get; }
 
         /// <summary>For a permanent that left the battlefield: the Auras and Equipment on it then, and who controlled them.</summary>
@@ -224,11 +228,10 @@ namespace Commander.Core.Effects
         internal void SetTrigger(TriggerEvent happened)
         {
             Trigger = happened;
+            if (happened?.SourceThen != null) _snapshots[happened.SourceThen.CardId] = happened.SourceThen;
             if (happened?.Snapshot == null) return;
             _snapshots[happened.Snapshot.CardId] = happened.Snapshot;
-            // These abilities remember the card as it was right before the event moved it.
-            var isMoved = happened.Type == TriggerType.Dies || happened.Type == TriggerType.LeavesBattlefield || happened.Type == TriggerType.Sacrificed;
-            IsTriggerCardStillThere = happened.Card.ZoneChangeCount == happened.Snapshot.ZoneChangeCount + (isMoved ? 1 : 0) || IsStillDiscarded(happened);
+            IsTriggerCardStillThere = happened.IsCardStillThere || IsStillDiscarded(happened);
         }
 
         /// <summary>Whether a discarded card is still where it went, also after its owner did not cast it for its madness cost (400.7k).</summary>
@@ -481,6 +484,9 @@ namespace Commander.Core.Effects
 
         internal bool HappenedToSource(TriggerEvent happened) => HappenedTo(Source, happened);
 
+        /// <summary>For "dealt damage by this creature this turn": whether it was this very object that did it (400.7).</summary>
+        internal bool WasDoneBySource(TriggerEvent happened) => happened.Source == Source && happened.SourceThen?.ZoneChangeCount == Remember(Source).ZoneChangeCount;
+
         /// <summary>
         /// After cards were put onto the battlefield: "that creature's toughness" is about what entered, but "that card's mana value"
         /// about the card as it was before, also when it could not enter.
@@ -536,7 +542,9 @@ namespace Commander.Core.Effects
         /// Puts names into a question that was written while the card was read. What was targeted was chosen before, so its name says more than
         /// "target creature". An ability in quotation marks belongs to something else, which does not have the name of this card.
         /// </summary>
-        internal string FillIn(string question)
+        /// <param name="question">The question.</param>
+        /// <param name="reword">What was done to the words of the question before, or null for nothing.</param>
+        internal string FillIn(string question, Func<string, string> reword = null)
         {
             var owner = question.StartsWith("Create", StringComparison.OrdinalIgnoreCase) ? "this token" : "this creature";
             question = Regex.Replace(question, "\"[^\"]*\"", quoted => quoted.Value.Replace("~", owner));
@@ -545,8 +553,9 @@ namespace Commander.Core.Effects
             for (var i = 0; Item != null && i < Item.TargetSpecs.Count && i < Item.Targets.Count; i++)
             {
                 if (Item.Targets[i].IsNone) continue;
-                var text = Regex.Escape(Item.TargetSpecs[i].Text.Replace("~", Source.Name));
-                var words = new Regex($@"(?:\b(?:another|a second|up to one(?: other)?) )?\b{text}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Match(question, from);
+                var text = Item.TargetSpecs[i].Text.Replace("~", Source.Name);
+                var either = Regex.Escape(text) + (reword == null ? "" : "|" + Regex.Escape(reword(text)));
+                var words = new Regex($@"(?:\b(?:another|a second|up to one(?: other)?) )?\b(?:{either})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Match(question, from);
                 if (!words.Success) continue;
                 var name = State.NameOf(Item.Targets[i]);
                 question = question.Substring(0, words.Index) + name + question.Substring(words.Index + words.Length);

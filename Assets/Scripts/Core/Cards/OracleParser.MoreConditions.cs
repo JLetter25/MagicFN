@@ -41,11 +41,11 @@ namespace Commander.Core.Cards
                 case "you didn't play a card from exile this turn":
                     return Happened((e, c) => e.PlayerId == c.ControllerId && ((e.Type == TriggerType.PlaysLand && e.CameFrom == ZoneType.Exile) || (e.Type == TriggerType.CastSpell && e.Item?.CastFrom == ZoneType.Exile))).Not;
                 case "~ dealt damage to another creature this turn":
-                    return Happened((e, c) => e.Type == TriggerType.IsDealtDamage && e.Source == c.Source && e.Card != c.Source && e.Snapshot.Looks.HasType("Creature"));
+                    return Happened((e, c) => e.Type == TriggerType.IsDealtDamage && c.WasDoneBySource(e) && e.Card != c.Source && e.Snapshot.Looks.HasType("Creature"));
                 case "one or more players being attacked are poisoned":
                     return new Condition(text, c => c.State.Combat?.Attackers.Any(a => a.Target.PlayerId is int id && c.State.GetPlayer(id).PoisonCounters > 0) == true);
                 case "no other creatures are attacking that player":
-                    return thatPlayer == null ? null : new Condition(text, c => thatPlayer.Find(c).Any(p => c.State.Combat != null && c.State.Combat.Attackers.Count(a => a.Target.PlayerId == p.PlayerId) <= 1));
+                    return thatPlayer == null ? null : new Condition(text, c => thatPlayer.Find(c).Any(p => c.State.Combat?.Attackers.Any(a => a.Target.PlayerId == p.PlayerId && a.CardId != c.Trigger?.Card?.InstanceId) != true));
                 case "that opponent has more life than another of your opponents":
                     return thatPlayer == null ? null : new Condition(text, c => thatPlayer.Find(c).Any(p => c.State.LivingPlayers.Any(o => o.PlayerId != c.ControllerId && o != p && o.Life < p.Life)));
                 case "that player had another land enter under their control this turn":

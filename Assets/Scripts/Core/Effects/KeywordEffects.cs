@@ -20,6 +20,7 @@ namespace Commander.Core.Effects
         private readonly bool _isDiscover;
 
         public PlayerSet Who { get; set; } = PlayerSet.You;
+        internal bool IsCascade => !_isDiscover;
 
         /// <param name="maximum">The highest mana value that is found.</param>
         /// <param name="isDiscover">Whether the card goes to the hand when it is not cast.</param>

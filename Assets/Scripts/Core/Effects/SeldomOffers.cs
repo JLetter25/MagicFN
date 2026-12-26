@@ -112,14 +112,19 @@ namespace Commander.Core.Effects
             c.Game.MoveCards(Ids(seen), ZoneType.Exile);
             var last = seen.LastOrDefault();
             if (last == null || last.Zone != ZoneType.Exile || last.Face.IsLand) yield break;
-            var permission = new PlayPermission
-            {
-                PlayerId = c.ControllerId, CardId = last.InstanceId, ZoneChanges = last.ZoneChangeCount, IsFree = true, IsAnyTime = true, ForLands = false, Extra = new Cost { Energy = last.ManaValue }
-            };
-            if (!c.Game.CanCast(c.ControllerId, last.InstanceId, permission, null)) yield break;
-            var ask = AskWhether(c, $"cast {last.Name} for {last.ManaValue} of your {c.Controller.GetCounters(CounterType.Energy)} energy?", "Cast it", "Don't cast it").Showing(new[] { last });
+            var permission = new PlayPermission { PlayerId = c.ControllerId, CardId = last.InstanceId, ZoneChanges = last.ZoneChangeCount, PaysEnergyInstead = true, IsAnyTime = true, ForLands = false };
+            foreach (var request in OfferForValue(c, last, permission, "energy")) yield return request;
+        }
+
+        /// <summary>Asks about a spell that costs as much of something as its mana value is. A card with two sides has two of them.</summary>
+        private static IEnumerable<ChoiceRequest> OfferForValue(EffectContext c, CardInstance card, PlayPermission permission, string of)
+        {
+            var sides = c.Game.FindSidesToCast(c.ControllerId, card.InstanceId, permission, null);
+            if (sides.Count == 0) yield break;
+            var prices = string.Join(" or ", sides.Select(i => $"{card.NameSide(i)} for {card.GetFace(i).ManaCost?.ManaValue ?? 0} {of}"));
+            var ask = AskWhether(c, $"cast {prices}?", "Cast it", "Don't cast it").Showing(new[] { card });
             yield return ask;
-            if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, last.InstanceId, permission, null, new Outcome())) yield return request;
+            if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, card.InstanceId, permission, null, new Outcome())) yield return request;
         }
 
         /// <summary>"You may cast that card by paying life equal to the spell's mana value rather than paying its mana cost."</summary>
@@ -128,10 +133,7 @@ namespace Commander.Core.Effects
             foreach (var card in cards.Find(c).ToList())
             {
                 var permission = new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, PaysLifeInstead = true, IsAnyTime = true, ForLands = false };
-                if (card.Face.IsLand || !c.Game.CanCast(c.ControllerId, card.InstanceId, permission, null)) continue;
-                var ask = AskWhether(c, $"cast {card.Name} for {card.ManaValue} life?", "Cast it", "Don't cast it").Showing(new[] { card });
-                yield return ask;
-                if (ask.IsYes) foreach (var request in c.Game.Cast(c.ControllerId, card.InstanceId, permission, null, new Outcome())) yield return request;
+                foreach (var request in OfferForValue(c, card, permission, "life")) yield return request;
             }
         }
 

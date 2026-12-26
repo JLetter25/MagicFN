@@ -678,12 +678,11 @@ namespace Commander.Core.Cards
                 var keywords = ParseKeywords(m.Groups["keywords"].Value);
                 return keywords == null ? null : new Act(c =>
                 {
-                    var those = c.Controller.Battlefield.Where(o => o.IsCreature).ToList();
-                    if (those.Count == 0) return;
-                    c.Game.AddContinuousEffect(new ContinuousEffect(those, new Modification { Keywords = keywords.ToArray() }, Duration.EndOfTurn, c.ControllerId));
+                    c.Game.AddContinuousEffect(new ContinuousEffect(c.Controller.Battlefield.Where(o => o.IsCreature).ToList(), new Modification { Keywords = keywords.ToArray() }, Duration.EndOfTurn, c.ControllerId));
+                    // What does not change creatures themselves counts for those that come later as well (611.2c).
                     c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value)
                     {
-                        Rule = new RuleChange(RuleType.BlockRestriction) { Cards = Fixed(those, "those creatures"), OtherCards = new CardFilter("other creatures") { Where = (o, _) => !o.IsToken } }
+                        Rule = new RuleChange(RuleType.BlockRestriction) { Cards = new CardFilter("creatures you control", "Creature") { Side = Side.You }, OtherCards = new CardFilter("other creatures") { Where = (o, _) => !o.IsToken } }
                     }, Duration.EndOfTurn);
                 });
             }),

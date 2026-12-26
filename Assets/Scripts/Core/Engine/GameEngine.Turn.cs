@@ -393,7 +393,10 @@ namespace Commander.Core.Engine
                     }
                     foreach (var attack in State.Combat.Attackers.Where(a => !a.IsBlocked).ToList())
                     {
-                        Trigger(new TriggerEvent(TriggerType.IsUnblocked) { Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, Moment = State.Combat });
+                        Trigger(new TriggerEvent(TriggerType.IsUnblocked)
+                        {
+                            Card = State.GetCard(attack.CardId), PlayerId = attack.DefendingPlayerId, DoneTo = attack.Target.PlayerId, IsToPlaneswalker = attack.IsAtPlaneswalker, Moment = State.Combat
+                        });
                     }
                     break;
 

@@ -192,8 +192,8 @@ namespace Commander.Core.Cards
                 conditions.Add((card, c) => other.Recall(c).Any(o => TypesOfPermanents.Any(t => card.Effective.HasType(t) && c.Remember(o).Looks.HasType(t))));
             }
             else if (match.Groups["own"].Success) conditions.Add((card, c) => !c.Controller.Battlefield.Any(o => o != card && o.HasNameOf(card)));
-            // Its blocker may have been sacrificed for the ability, so the fight itself is asked and not the table.
-            else conditions.Add((card, c) => c.State.Combat?.Attackers.Any(a => a.CardId == card.InstanceId) == true && c.State.History.Any(e => e.Type == TriggerType.IsBlockedBy && e.Card == card && e.Source == c.Source));
+            // Its blocker may have been sacrificed for the ability.
+            else conditions.Add((card, c) => c.State.Combat?.Attackers.Any(a => a.CardId == card.InstanceId) == true && c.Remember(c.Source).BlockedIds.Contains(card.InstanceId));
             text = match.Groups["noun"].Value;
             return true;
         }

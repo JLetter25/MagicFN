@@ -56,9 +56,9 @@ namespace Commander.Core.Engine
             spell.Context.AnnouncedTimes = () => spell.Option?.IsRepeatable == true ? spell.TimesPaid : 0;
             var mana = permission?.InsteadOfMana ?? option?.InsteadOfMana ?? face.ManaCost;
             if (option?.IsWithoutMana == true || permission?.IsFree == true) mana = ManaCost.Parse("{0}");
-            if (permission?.PaysLifeInstead == true && face.ManaCost != null)
+            if ((permission?.PaysLifeInstead == true || permission?.PaysEnergyInstead == true) && face.ManaCost != null)
             {
-                spell.Costs = spell.Costs.Concat(new[] { new Cost { Life = face.ManaCost.ManaValue } }).ToList();
+                spell.Costs = spell.Costs.Concat(new[] { permission.PaysLifeInstead ? new Cost { Life = face.ManaCost.ManaValue } : new Cost { Energy = face.ManaCost.ManaValue } }).ToList();
                 mana = ManaCost.Parse("{0}");
             }
             if (mana != null) spell.ApplyCostChanges(mana);

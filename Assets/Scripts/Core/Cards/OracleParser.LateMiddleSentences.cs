@@ -263,7 +263,7 @@ namespace Commander.Core.Cards
                 var (one, two) = (p.ParseSentence(m.Groups["one"].Value), p.ParseSentence(m.Groups["two"].Value));
                 return one == null || two == null ? null : new Script(c => LateMiddleScripts.WatchNextTurn(c, m.Value, one, two));
             }),
-            new Rule(@"(?<who>That opponent|They) may pay (?<mana>\{X\}, where X is (?<x>[^.]+)|MANA)\. If they don't, (?:they can't attack (?<you>you)|creatures they control can't attack (?<what>[A-Z][a-z]+s you control)) this (?:combat|turn)\.", (p, m) =>
+            new Rule(@"(?<who>That opponent|They) may pay (?<mana>\{X\}, where X is (?<x>[^.]+)|MANA)\. If they don't, (?:they can't attack (?<you>you)|creatures they control can't attack (?<what>[A-Z][a-z]+s you control)) this (?:(?<combat>combat)|turn)\.", (p, m) =>
             {
                 var who = p._scope.ThatPlayer;
                 var x = m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : null;
@@ -273,11 +273,12 @@ namespace Commander.Core.Cards
                 {
                     var ids = who.Find(c).Select(o => o.PlayerId).ToList();
                     var you = c.ControllerId;
+                    int? combat = m.Groups["combat"].Success ? c.State.CombatsThisTurn : (int?)null;
                     c.Game.AddRule(c.Source, you, new StaticAbility(m.Value)
                     {
                         Rule = new RuleChange(RuleType.AttackBan)
                         {
-                            Player = Side.Any, Forbids = (state, attacker, target, _) => ids.Contains(attacker.ControllerId) && (filter == null ? target.PlayerId == you
+                            Player = Side.Any, Forbids = (state, attacker, target, _) => ids.Contains(attacker.ControllerId) && (combat == null || state.CombatsThisTurn == combat) && (filter == null ? target.PlayerId == you
                                 : target.CardId is int id && state.TryGetCard(id, out var card) && card.ControllerId == you && filter.Matches(card, new EffectContext(state, c.Source, you)))
                         }
                     }, Duration.EndOfTurn);

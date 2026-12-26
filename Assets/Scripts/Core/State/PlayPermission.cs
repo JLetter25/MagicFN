@@ -37,6 +37,12 @@ namespace Commander.Core.State
         /// <summary>For "pay life equal to its mana value rather than pay its mana cost".</summary>
         public bool PaysLifeInstead { get; set; }
 
+        /// <summary>For "by paying an amount of {E} equal to its mana value rather than paying its mana cost".</summary>
+        internal bool PaysEnergyInstead { get; set; }
+
+        /// <summary>Whether it is an alternative cost, of which a spell can have only one (118.9a).</summary>
+        internal bool IsAlternative => IsFree || InsteadOfMana != null || PaysLifeInstead || PaysEnergyInstead;
+
         /// <summary>For a defeated Siege, which is cast with its other side up.</summary>
         internal bool IsTransformed { get; set; }
 

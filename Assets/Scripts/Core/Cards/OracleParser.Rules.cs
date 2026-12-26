@@ -477,7 +477,7 @@ namespace Commander.Core.Cards
                 var target = p.AddStackTarget(m.Groups["what"].Value);
                 if (target < 0 || (!m.Groups["what"].Value.EndsWith("single target", StringComparison.OrdinalIgnoreCase))) return null;
                 var effect = new Retarget(target) { To = m.Groups["to"].Success ? p._scope.This : null, MustChange = !m.Groups["to"].Success && !m.Groups["may"].Success };
-                return m.Groups["to"].Success && m.Groups["may"].Success ? new OptionalMay("Change the target?", effect) : (Effect)effect;
+                return m.Groups["to"].Success && m.Groups["may"].Success ? new OptionalMay(PutAsQuestion(PlayerSet.You, m.Value.Substring("you may ".Length)), effect) : (Effect)effect;
             }),
             new Rule(@"(?<may>you may )?copy (?<what>target .+)", (p, m) =>
             {

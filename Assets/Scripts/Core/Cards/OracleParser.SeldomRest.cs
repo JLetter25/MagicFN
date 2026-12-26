@@ -311,12 +311,12 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var isCreature = match.Groups["creature"].Success;
-                _scope.Mention(DamageSource);
+                _scope.Mention(CardSet.TriggerSource);
                 _scope.ThatMuch = Amount.FromTrigger;
-                _scope.ThatPlayer = new PlayerSet("that source's controller", c => c.Trigger?.Source == null ? Array.Empty<PlayerState>() : new[] { c.State.GetPlayer(c.Trigger.Source.ControllerId) });
+                _scope.ThatPlayer = MiddleScripts.ControllerOfSource;
                 return One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Source)
                 {
-                    IsForEachSource = true, Fits = (e, c) => e.Source != null && (isCreature ? e.IsCombatDamage && e.Source.IsCreature : e.Source.ControllerId != c.ControllerId)
+                    IsForEachSource = true, Fits = (e, c) => e.SourceThen != null && (isCreature ? e.IsCombatDamage && e.SourceThen.Looks.HasType("Creature") : e.SourceThen.ControllerId != c.ControllerId)
                 });
             }
             match = GetsAttached.Match(text);

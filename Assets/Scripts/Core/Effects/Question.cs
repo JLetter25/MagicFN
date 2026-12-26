@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using Commander.Core.State;
 
 namespace Commander.Core.Effects
@@ -24,9 +25,16 @@ namespace Commander.Core.Effects
         /// <summary>What to ask this player.</summary>
         internal string For(EffectContext context, PlayerState player)
         {
-            var text = _text;
+            // What was targeted gets its name first, because its description can have such words in it, too: "with mana value X or less".
+            var text = context.FillIn(_text, Mark);
             for (var i = 0; i < _names.Length; i++) text = text.Replace($"<{i}>", _names[i].FindName(context, player) ?? _names[i].Words);
-            return context.FillIn(text);
+            return text;
+        }
+
+        private string Mark(string description)
+        {
+            for (var i = 0; i < _names.Length; i++) description = Regex.Replace(description, $@"\b{Regex.Escape(_names[i].Words)}\b", $"<{i}>");
+            return description;
         }
     }
 }

@@ -486,7 +486,11 @@ namespace Commander.Core.Cards
                     if (c.Trigger?.Item is StackItem item && c.State.Stack.Any(i => i.Id == item.Id)) c.Game.CounterStackItem(item.Id);
                 });
             }),
-            new Rule("copy (?:that|this) ability(?<may>(?:\\.| and) you may choose new targets for the copy)?", (p, m) => p._scope.Copied = new CopyOnStack(c => c.Trigger?.Item, 1) { MayChooseTargets = m.Groups["may"].Success }),
+            new Rule("(?<may>you may )?copy (?:that|this) ability(?<new>(?:\\.| and) you may choose new targets for the copy)?", (p, m) =>
+            {
+                p._scope.Copied = new CopyOnStack(c => c.Trigger?.Item, 1) { MayChooseTargets = m.Groups["new"].Success };
+                return m.Groups["may"].Success ? MayCopy(p._scope.Copied) : p._scope.Copied;
+            }),
             new Rule("remove all (?:(?<type>[+-]1/[+-]1|[a-z]+) )?counters from (?<cards>.+)", (p, m) => p.On(m, c => new Act(x =>
             {
                 x.LastAmount = 0;
@@ -943,7 +947,7 @@ namespace Commander.Core.Cards
                 return One(new TriggerCondition(isCombat ? TriggerType.DealsCombatDamage : TriggerType.DealsDamage, subject, cards)
                 {
                     OnlyToPlayers = true, Player = match.Groups["whom"].Value == "you" ? Side.You : match.Groups["whom"].Value == "an opponent" ? Side.Opponent : Side.Any,
-                    Fits = (e, c) => !(isOther && e.IsCombatDamage) && (!isSource || side == Side.Any || (e.Card.ControllerId == c.ControllerId) == (side == Side.You))
+                    Fits = (e, c) => !(isOther && e.IsCombatDamage) && (!isSource || side == Side.Any || (e.Snapshot.ControllerId == c.ControllerId) == (side == Side.You))
                 });
             }
             match = Regex.Match(text, "^(?<who>.+?) (?:dies or is put into exile(?: from the battlefield)?|is put into a graveyard or exile from the battlefield)$", Options);

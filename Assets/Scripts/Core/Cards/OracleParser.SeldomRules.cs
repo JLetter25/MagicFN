@@ -183,8 +183,6 @@ namespace Commander.Core.Cards
         private static readonly Regex WinsClash = new Regex("^you win a clash$", Options);
         private static readonly Regex DressedHits = new Regex("^(?<who>an? creature you control) with an? (?<what>legendary Equipment|Aura|Equipment) attached to it (?<does>.+)$", Options);
 
-        private static readonly CardSet DamageSource = new CardSet("that creature", c => c.Trigger?.Source is CardInstance card && card.Zone == ZoneType.Battlefield ? new[] { card } : Array.Empty<CardInstance>());
-
         private List<TriggerCondition> ParseSeldomEvent(string text)
         {
             if ((ParseRestEvent(text) ?? ParseEndEvent(text) ?? ReadFrom(OwnEvents, text) ?? ReadFrom(OddEvents, text)) is List<TriggerCondition> rest) return rest;
@@ -194,11 +192,11 @@ namespace Commander.Core.Cards
                 var by = match.Groups["by"].Success ? ParseDamageSource(match.Groups["by"].Value) : null;
                 var hurt = match.Groups["any"].Success ? ParsePermanents(Regex.Replace(match.Groups["any"].Value, "^an? ", "", Options)) : null;
                 if (match.Groups["by"].Success ? by == null : hurt == null) return null;
-                _scope.Mention(hurt == null ? DamageSource : CardSet.TriggerCard);
+                _scope.Mention(hurt == null ? CardSet.TriggerSource : CardSet.TriggerCard);
                 _scope.ThatMuch = Amount.FromTrigger;
                 return One(new TriggerCondition(TriggerType.IsDealtDamage, hurt == null ? TriggerSubject.Attached : TriggerSubject.Matching, hurt)
                 {
-                    IsForEachSource = true, Fits = (e, c) => e.Source != null && (by == null ? e.Source.InstanceId == c.Source.AttachedToId : by.Matches(e.Source, c))
+                    IsForEachSource = true, Fits = (e, c) => e.Source != null && (by == null ? e.Source.InstanceId == c.Source.AttachedToId : by.MatchesSnapshot(e.SourceThen, c))
                 });
             }
             if (ExactlyKills.IsMatch(text))
@@ -206,7 +204,7 @@ namespace Commander.Core.Cards
                 _scope.Mention(CardSet.TriggerCard);
                 return One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Matching, CardFilter.Creature)
                 {
-                    IsForEachSource = true, Fits = (e, c) => !e.IsCombatDamage && e.Source?.ControllerId == c.ControllerId && e.Amount == e.Snapshot.Toughness
+                    IsForEachSource = true, Fits = (e, c) => !e.IsCombatDamage && e.SourceThen?.ControllerId == c.ControllerId && e.Amount == e.Snapshot.Toughness
                 });
             }
             match = HurtsMany.Match(text);

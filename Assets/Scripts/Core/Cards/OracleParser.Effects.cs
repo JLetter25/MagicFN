@@ -529,6 +529,7 @@ namespace Commander.Core.Cards
                 return made == null ? null : new OptionalMay(question, made) { Who = who };
             }
             var effect = AfterChoices(ParsePredicate(actor, rest), rest) ?? (isYou ? ParseClause(rest) : ParseParts(actor, rest));
+            if (isYou && effect is CopyOnStack copy) return MayCopy(copy);
             return effect == null ? null : new OptionalMay(question, effect) { Who = who };
         }
 

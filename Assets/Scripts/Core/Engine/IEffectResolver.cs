@@ -293,12 +293,12 @@ namespace Commander.Core.Engine
         /// <param name="of">For "cards exiled with ~" on the emblem of a planeswalker: that one. Null when it makes no difference.</param>
         void CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn = false, CardInstance of = null);
 
-        /// <summary>Whether a player could cast a card now, in the middle of an effect.</summary>
+        /// <summary>Which sides of a card a player could cast now, in the middle of an effect. None when it cannot be cast.</summary>
         /// <param name="playerId">Who would cast it.</param>
         /// <param name="cardId">The card, in any zone.</param>
         /// <param name="permission">How it can be cast, for example without paying its mana cost.</param>
         /// <param name="spells">What the spell has to be, or null for any.</param>
-        bool CanCast(int playerId, int cardId, PlayPermission permission, CardFilter spells);
+        IReadOnlyList<int> FindSidesToCast(int playerId, int cardId, PlayPermission permission, CardFilter spells);
 
         /// <summary>Casts a card in the middle of an effect. The player can still decide against it.</summary>
         IEnumerable<ChoiceRequest> Cast(int playerId, int cardId, PlayPermission permission, CardFilter spells, Outcome outcome);

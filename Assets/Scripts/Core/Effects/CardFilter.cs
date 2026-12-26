@@ -236,6 +236,11 @@ namespace Commander.Core.Effects
             c => c.IsTriggerCardStillThere ? new[] { c.Trigger.Card } : Array.Empty<CardInstance>(),
             c => c.Trigger?.Card != null ? new[] { c.Trigger.Card } : Array.Empty<CardInstance>());
 
+        /// <summary>What did something to the card that set off the trigger: the blocker, or what dealt the damage.</summary>
+        public static CardSet TriggerSource => new CardSet("that creature",
+            c => c.Trigger?.IsSourceStillThere == true && c.Trigger.Source.Zone == ZoneType.Battlefield ? new[] { c.Trigger.Source } : Array.Empty<CardInstance>(),
+            c => c.Trigger?.Source != null ? new[] { c.Trigger.Source } : Array.Empty<CardInstance>());
+
         /// <summary>The permanent that this Aura or Equipment is attached to, or was attached to when it left the battlefield.</summary>
         public static CardSet Attached => new CardSet("the attached permanent", c => FindHost(c, false), c => FindHost(c, true));
 

@@ -189,7 +189,7 @@ namespace Commander.Core.Cards
                 if (players == null) return false;
                 noun.OfTarget = players.TargetIndex;
                 // While targets are still chosen, TargetSpec.FitsAfter decides which ones go together.
-                conditions.Add((card, context) => (noun.OfTarget != null && context.Item == null && context.Targets.Count <= noun.OfTarget) || players.Find(context).Any(p => p.PlayerId == card.ControllerId));
+                conditions.Add((card, context) => (players.TargetIndex is int index && context.Item == null && context.Targets.Count <= index) || players.Find(context).Any(p => p.PlayerId == card.ControllerId));
             }
             else if (match.Groups["other"].Success) filter.ExcludesSource = true;
             else if (match.Groups["giver"].Success)
@@ -816,7 +816,7 @@ namespace Commander.Core.Cards
                 case "basic land types among lands you control":
                     return new Amount(text, c => BasicLandTypes.Count(type => c.Controller.Battlefield.Any(card => card.Effective.HasType("Land") && card.Effective.HasType(type))));
                 case "card discarded this way":
-                case "cards discarded this way": return _scope.DiscardedBy == null && _scope.DiscardedTogether != null ? _scope.DiscardedTogether : ParseThisWayAmount(text);
+                case "cards discarded this way": return _scope.DiscardedBy == null && _scope.DiscardedTogether != null ? _scope.DiscardedTogether : CountDiscarded(text);
                 case "life lost this way": return Amount.ThatMany;
                 // What really was drawn: a draw can be replaced, and a library can be empty.
                 case "card drawn this way": return new Amount(text, c => DrawnThisWay(c).Count());

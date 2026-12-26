@@ -10327,6 +10327,20 @@ namespace Commander.Tests
             Assert.That(game.State.Players.Select(p => p.Life), Is.EqualTo(new[] { 40, 38, 38, 38 }));
         }
 
+        [Test]
+        public void BalinDealsAsMuchDamageAsWasDiscarded()
+        {
+            var game = new TestGame().Main();
+            EmptyHand(game, 0);
+            for (var i = 0; i < 3; i++) game.Put(0, Forest, ZoneType.Hand);
+            game.Player(0).HasEnduringStory = true;
+            // Nobody draws anything, but three cards were discarded.
+            game.Put(1, Enchantment("Players can't draw cards."));
+            game.Resolve(0, Real("Balin, Loremaster"), "CCCRR");
+            Finish(game, "Yes");
+            Assert.That((game.Player(0).Hand.Count, game.Player(0).Graveyard.Count, game.Player(1).Life), Is.EqualTo((0, 3, 37)));
+        }
+
         [TestCase(2, 5, false)]
         [TestCase(5, 2, true)]
         public void AngrathChecksTheManaValueAtTheEndStep(int now, int later, bool isSacrificed)
@@ -10490,6 +10504,49 @@ namespace Commander.Tests
             if (!isEarly) Effects(game).MoveCard(mysterio.InstanceId, ZoneType.Hand);
             Finish(game);
             Assert.That(Illusions(), Is.EqualTo(isEarly ? 1 : 0));
+        }
+
+        [Test]
+        public void TargetsOfThatPlayerBelongToTheOneWhoWasChosen()
+        {
+            var game = new TestGame().Main();
+            var graves = Enumerable.Range(0, 3).Select(i => game.Put(i, Bear, ZoneType.Graveyard)).ToList();
+            var ox = game.Put(2, Named("Ox", 4, 4));
+            foreach (var (name, mana, modes, first) in new[] { ("Gaea's Blessing", "CG", new int[0], new GameTarget[0]), ("Quandrix Command", "CGU", new[] { 0, 3 }, new[] { On(ox) }) })
+            {
+                var spell = game.Put(0, Real(name), ZoneType.Hand);
+                game.GiveMana(0, mana);
+                CastSpell Cast(CardInstance card) => new CastSpell(0, spell.InstanceId, targets: first.Concat(new[] { At(1), On(card) }).ToArray(), modes: modes.Length == 0 ? null : modes);
+                game.AssertRejected(Cast(graves[0]), "their graveyard");
+                game.AssertRejected(Cast(graves[2]), "their graveyard");
+                game.Submit(Cast(graves[1]));
+                Finish(game);
+                Assert.That(graves.Select(c => c.Zone), Is.EqualTo(new[] { ZoneType.Graveyard, ZoneType.Library, ZoneType.Graveyard }), name);
+                Effects(game).MoveCard(graves[1].InstanceId, ZoneType.Graveyard);
+            }
+            Assert.That(ox.Zone, Is.EqualTo(ZoneType.Hand));
+            // Whoever is asked for the targets sees only what fits.
+            var last = game.Put(0, Real("Gaea's Blessing"), ZoneType.Hand);
+            game.GiveMana(0, "CG");
+            game.Submit(new CastSpell(0, last.InstanceId));
+            game.Choose(game.Options.IndexOf("P2"));
+            Assert.That(game.State.PendingChoice.Options.Where(o => o.CardId != null).Select(o => o.CardId.Value), Is.EqualTo(new[] { graves[2].InstanceId }));
+        }
+
+        [Test]
+        public void YoseiLeavesWhatAnotherPlayerControlsByThen()
+        {
+            var game = new TestGame().Main();
+            var yosei = game.Put(0, Real("Yosei, the Morning Star"));
+            var bears = Enumerable.Range(0, 3).Select(i => game.Put(i == 2 ? 2 : 1, Bear)).ToList();
+            Effects(game).Destroy(new[] { yosei.InstanceId });
+            game.Notice();
+            game.Choose(game.Options.FindIndex(o => o.Contains("P1")));
+            Assert.That(game.State.PendingChoice.Options.Where(o => o.CardId != null).Select(o => o.CardId.Value), Is.EquivalentTo(bears.Take(2).Select(b => b.InstanceId)));
+            Answer(game, "Bear");
+            Take(game, 2, bears[0]);
+            Finish(game);
+            Assert.That(bears.Select(b => b.IsTapped), Is.EqualTo(new[] { false, true, false }));
         }
 
         [TestCase("all")]

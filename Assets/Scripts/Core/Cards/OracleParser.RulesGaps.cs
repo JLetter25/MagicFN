@@ -103,6 +103,13 @@ namespace Commander.Core.Cards
 
         private static IEnumerable<TriggerEvent> DrawnThisWay(EffectContext c) => c.State.History.Skip(c.EventsBefore).Where(e => e.Type == TriggerType.DrawsCard);
 
+        /// <summary>"For each card discarded this way", wherever it went. Other cards may have been drawn since, so this is not always "that many".</summary>
+        private Amount CountDiscarded(string text)
+        {
+            var before = ParseThisWayAmount(text);
+            return new Amount(text, c => Math.Max(before.Evaluate(c), c.State.History.Skip(c.EventsBefore).Count(e => e.Type == TriggerType.Discards)));
+        }
+
         // ---------------------------------------------------------------- One sentence
 
         private static readonly Regex EntersBlocking = new Regex(@"^(?<create>create .+? creature tokens?(?: with [^""]+?)?) (?:that's|that are) blocking (?<whom>that creature|target creature attacking you)$", Options);

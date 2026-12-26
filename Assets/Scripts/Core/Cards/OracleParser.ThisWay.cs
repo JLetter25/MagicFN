@@ -30,11 +30,11 @@ namespace Commander.Core.Cards
                 switch (how.Substring(0, 4))
                 {
                     case "exil": return to == ZoneType.Exile;
-                    // Something may exile what would go to a graveyard. It was destroyed or discarded all the same.
+                    // Something may exile what would go to a graveyard. It was destroyed all the same.
                     case "dest":
                     case "sacr": return from == ZoneType.Battlefield && (to == ZoneType.Graveyard || to == ZoneType.Exile);
                     case "mill": return from == ZoneType.Library && to == ZoneType.Graveyard;
-                    case "disc": return from == ZoneType.Hand && (to == ZoneType.Graveyard || to == ZoneType.Exile);
+                    case "disc": return from == ZoneType.Hand && to == ZoneType.Graveyard;
                     case "retu": return to == ZoneType.Hand;
                     default: return to == (how.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Battlefield);
                 }

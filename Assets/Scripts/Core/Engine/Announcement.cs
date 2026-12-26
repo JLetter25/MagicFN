@@ -386,7 +386,7 @@ namespace Commander.Core.Engine
             foreach (var mode in Modes)
             {
                 var start = specs.Count;
-                specs.AddRange(start == 0 ? Ability.Modes[mode].Targets : Ability.Modes[mode].Targets.Select(t => t.StartingAt(start)));
+                specs.AddRange(start == 0 || Ability.HasOwnPlayerForEachMode ? Ability.Modes[mode].Targets : Ability.Modes[mode].Targets.Select(t => t.StartingAt(start)));
             }
             return specs;
         }

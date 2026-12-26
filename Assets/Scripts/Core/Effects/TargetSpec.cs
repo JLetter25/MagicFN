@@ -317,7 +317,7 @@ namespace Commander.Core.Effects
                 var error = GetError(specs[i], targets[i], context);
                 if (targets[i].IsNone && specs[i].IsNeededIfPossible && GetLegalTargets(specs[i], context, targets.Take(i).ToList()).Any()) error = $"It needs {specs[i].Text}.";
                 if (error != null) return error;
-                if (!targets[i].IsNone && !specs[i].GoesWith(targets[i], targets.Take(i), context)) return specs[i].Total != null ? $"Choose {specs[i].Text}." : specs[i].HasOwnManaValue ? "Choose targets with different mana values." : specs[i].HasOwnController ? "Choose targets of different players." : specs[i].SharesCardType ? "Choose targets that share a type." : "Choose different targets.";
+                if (!targets[i].IsNone && !specs[i].GoesWith(targets[i], targets.Take(i), context)) return specs[i].Total != null || specs[i].FitsAfter != null ? $"Choose {specs[i].Text}." : specs[i].HasOwnManaValue ? "Choose targets with different mana values." : specs[i].HasOwnController ? "Choose targets of different players." : specs[i].SharesCardType ? "Choose targets that share a type." : "Choose different targets.";
             }
             return null;
         }

@@ -300,7 +300,7 @@ namespace Commander.Core.Cards
                 return cards == null || amount == null ? null : Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.Any, Cards = cards, Amount = amount, LeavesOneMana = m.Groups["limit"].Success });
             }),
             new StaticRule(@"abilities you activate that aren't mana abilities cost \{(?<n>\d+)\} less to activate(?<limit>\. This effect can't reduce the mana in that cost to less than one mana)?", (p, m) =>
-                Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), LeavesOneMana = m.Groups["limit"].Success })),
+                Only(m, new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, Amount = int.Parse(m.Groups["n"].Value), LeavesOneMana = m.Groups["limit"].Success, OnlyAbilities = a => !a.IsSpecialAction })),
 
             // Fighting.
             new StaticRule("(?<who>~|equipped creature|enchanted creature) can't be blocked by creatures with (?<how>greater|less) power", (p, m) =>

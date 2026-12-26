@@ -147,8 +147,14 @@ namespace Commander.Core.Cards
         internal bool IsCycling { get; set; }
         internal bool IsEquip { get; set; }
 
-        /// <summary>For suspend, foretell and plot, and for mana abilities with X, which happen at once and do not use the stack.</summary>
+        /// <summary>For suspend, foretell and plot, and for unusual mana abilities, which happen at once and do not use the stack.</summary>
         internal bool IsSpecialAction { get; set; }
+
+        /// <summary>
+        /// For the mana abilities (605.1a) that the automatic payment does not know, because how much they make is only known afterwards or because
+        /// they do more than that. All that is said about activated abilities counts for them.
+        /// </summary>
+        internal bool IsManaAbility => IsSpecialAction && !IsNoAbility;
 
         /// <summary>For the door of a Room: which half it unlocks.</summary>
         internal bool IsUnlock { get; set; }
@@ -294,6 +300,9 @@ namespace Commander.Core.Cards
         ActivatesAbility,
         /// <summary>A mana ability was activated. It has no item, because it does not use the stack.</summary>
         ActivatesManaAbility,
+
+        /// <summary>An exhaust ability was activated, whether it is a mana ability or not.</summary>
+        ActivatesExhaustAbility,
         /// <summary>A spell or ability was aimed at an opponent, something of theirs, or a card in their graveyard.</summary>
         CommitsCrime,
         BecomesMonarch,
@@ -405,6 +414,9 @@ namespace Commander.Core.Cards
 
         /// <summary>Permanents that phase out together have the same moment. They never leave the battlefield by it.</summary>
         PhasesOut,
+
+        /// <summary>The same for those that phase in together.</summary>
+        PhasesIn,
 
         /// <summary>For "Whenever you reveal ... this way" after "You may reveal the first card you draw each turn": the owner is asked, and nothing else triggers it.</summary>
         RevealsFirstDraw,

@@ -74,7 +74,7 @@ namespace Commander.Core.Effects
             var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: choose the card to hide.", cards, "Hide {0}");
             yield return ask;
             context.Game.ExileFaceDown(new[] { ask.CardId.Value }, context.ControllerId);
-            context.Game.LinkExiledCards(context.Item, new[] { ask.CardId.Value }, false);
+            context.Game.LinkExiledCards(context.Item, new[] { ask.CardId.Value }, false, isForController: true);
             CardOrders.PutOnBottomAtRandom(context, cards.Where(c => c.InstanceId != ask.CardId));
         }
     }

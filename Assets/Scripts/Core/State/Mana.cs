@@ -249,12 +249,32 @@ namespace Commander.Core.State
 
         internal void Spend(IEnumerable<ManaUnit> mana)
         {
-            foreach (var unit in mana)
+            // Mana from the same permanent first, because what it does afterwards comes from there.
+            var left = mana.ToList();
+            TakeOut(left, (a, b) => a.IsSameAs(b) && a.From == b.From);
+            TakeOut(left, (a, b) => a.IsSameAs(b));
+            if (left.Count > 0) throw new InvalidOperationException("There is not so much mana.");
+        }
+
+        /// <summary>Takes the same mana out of the pool and out of what is left to spend. This stays quick for thousands of mana.</summary>
+        private void TakeOut(List<ManaUnit> left, Func<ManaUnit, ManaUnit, bool> isSame)
+        {
+            var kinds = new List<(ManaUnit Unit, int Count)>();
+            foreach (var unit in left)
             {
-                // Mana from the same permanent first, because what it does afterwards comes from there.
-                var index = _units.FindIndex(u => u.IsSameAs(unit) && u.From == unit.From);
-                _units.RemoveAt(index >= 0 ? index : _units.FindIndex(u => u.IsSameAs(unit)));
+                var kind = kinds.FindIndex(k => isSame(k.Unit, unit));
+                if (kind < 0) kinds.Add((unit, 1));
+                else kinds[kind] = (kinds[kind].Unit, kinds[kind].Count + 1);
             }
+            var found = kinds.Select(k => 0).ToList();
+            _units.RemoveAll(unit =>
+            {
+                var kind = kinds.FindIndex(k => isSame(k.Unit, unit));
+                if (kind < 0 || found[kind] == kinds[kind].Count) return false;
+                found[kind]++;
+                return true;
+            });
+            left.RemoveAll(unit => found[kinds.FindIndex(k => isSame(k.Unit, unit))]-- > 0);
         }
 
         public override string ToString()
@@ -504,13 +524,15 @@ namespace Commander.Core.State
             piles = piles.Where(p => p.Unit.Restriction?.IsNotForGeneric != true).ToList();
             if (piles.Sum(p => p.Count) < generic) return false;
             var left = piles.ToDictionary(p => p, p => p.Count);
-            for (; generic > 0; generic--)
+            while (generic > 0)
             {
-                var pile = piles.Where(p => left[p] > 0).OrderByDescending(p => p.Unit.IsHelp).ThenByDescending(p => p.Unit.Restriction != null)
-                    .ThenByDescending(p => prefersSnow && p.Unit.IsSnow)
-                    .ThenByDescending(p => p.Unit.Type == ManaType.C).ThenBy(p => p.Unit.IsSnow).ThenByDescending(p => left[p]).First();
-                left[pile]--;
-                payment.Add(pile.Unit);
+                var pile = piles.Where(p => left[p] > 0).OrderByDescending(p => p.GetRank(prefersSnow)).ThenByDescending(p => left[p]).First();
+                // All that this pile pays before it is another one's turn, so that thousands of mana are paid quickly.
+                var next = piles.Where(p => p != pile && p.GetRank(prefersSnow) == pile.GetRank(prefersSnow)).Select(p => left[p]).DefaultIfEmpty(0).Max();
+                var count = Math.Min(generic, Math.Max(1, left[pile] - next));
+                left[pile] -= count;
+                generic -= count;
+                payment.AddRange(Enumerable.Repeat(pile.Unit, count));
             }
             return true;
         }
@@ -571,6 +593,10 @@ namespace Commander.Core.State
         {
             public ManaUnit Unit;
             public int Count;
+
+            /// <summary>The higher, the sooner it pays for generic mana.</summary>
+            public int GetRank(bool prefersSnow) => (Unit.IsHelp ? 16 : 0) + (Unit.Restriction != null ? 8 : 0) + (prefersSnow && Unit.IsSnow ? 4 : 0)
+                + (Unit.Type == ManaType.C ? 2 : 0) + (Unit.IsSnow ? 0 : 1);
 
             /// <summary>Restricted mana comes first, because it is the hardest to use up later, and snow mana last, unless the card counts it.</summary>
             public static List<Pile> Sort(IEnumerable<ManaUnit> units, bool prefersSnow)

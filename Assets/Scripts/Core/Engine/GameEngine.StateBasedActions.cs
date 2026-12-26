@@ -90,6 +90,18 @@ namespace Commander.Core.Engine
                     leaving.AddRange(legends.Where(c => c != kept && leaving.All(l => l.Card != c)).Select(c => (Card: c, Reason: (StateBasedAction?)StateBasedAction.LegendRule)).ToList());
                 }
             }
+            foreach (var battle in permanents.Where(c => LacksProtector(c) && leaving.All(l => l.Card != c)))
+            {
+                var protectors = FindProtectors(battle.Effective.HasType("Siege"), battle.ControllerId).Where(p => losers.All(l => l.Player != p)).ToList();
+                if (protectors.Count == 0) leaving.Add((battle, StateBasedAction.BattleProtector));
+                else if (protectors.Count == 1) LetProtect(protectors[0], battle);
+                else if (losers.All(l => l.Player.PlayerId != battle.ControllerId))
+                {
+                    Ask(ChoiceType.Player, State.GetPlayer(battle.ControllerId), $"Nobody protects {battle.Name} any more. Choose an opponent to protect it.",
+                        protectors.Select(p => new ChoiceOption(p.Name, value: p.PlayerId)), battle.InstanceId);
+                    return false;
+                }
+            }
             State.KeptLegends.Clear();
             // Deathtouch only matters for damage since the last check.
             foreach (var card in permanents) card.HasDeathtouchDamage = false;
@@ -132,6 +144,19 @@ namespace Commander.Core.Engine
         {
             var ignored = State.FindRules(RuleType.IgnoresLegendRule, player).ToList();
             return CardNames.Group(player.Battlefield.Where(c => c.Effective.HasType("Legendary") && !ignored.Any(r => r.Fits(r.Ability.Rule.Cards, c)))).Where(g => g.Count() > 1).ToList();
+        }
+
+        /// <summary>Who can protect a battle: any opponent of the player who controls a Siege (310.12a), and only that player for all others (310.9a).</summary>
+        private IEnumerable<PlayerState> FindProtectors(bool isSiege, int controllerId) => State.TurnOrderFrom(controllerId).Where(p => (p.PlayerId != controllerId) == isSiege);
+
+        /// <summary>A battle without a protector, or with one that it cannot have. As long as it is attacked, it does not get another one (704.5x).</summary>
+        private bool LacksProtector(CardInstance card) => card.IsBattle && FindProtectors(card.Effective.HasType("Siege"), card.ControllerId).All(p => p.PlayerId != card.ProtectorId) &&
+            State.Combat?.Attackers.Any(a => !a.HasLostTarget && a.Target.CardId == card.InstanceId) != true;
+
+        private void LetProtect(PlayerState player, CardInstance battle)
+        {
+            battle.ProtectorId = player.PlayerId;
+            ReportStateBasedAction(StateBasedAction.BattleProtector, player, battle, $"{player.Name} protects {battle.Name} now.");
         }
 
         /// <summary>Soulbond lasts only as long as both are creatures of the same player (702.95e).</summary>
@@ -274,6 +299,7 @@ namespace Commander.Core.Engine
                 case StateBasedAction.SagaFinished: return $"{card.Name} is finished.";
                 case StateBasedAction.WorldRule: return $"{card.Name} gives way to a newer world.";
                 case StateBasedAction.LegendRule: return $"The legend rule applies to {card.Name}.";
+                case StateBasedAction.BattleProtector: return $"Nobody can protect {card.Name}.";
                 default: return $"{card.Name} is destroyed.";
             }
         }
@@ -327,6 +353,7 @@ namespace Commander.Core.Engine
 
             var living = State.LivingPlayers.ToList();
             if (living.Count > 1) return;
+            RevealFaceDownCards(living);
             State.IsGameOver = true;
             State.WinnerId = living.FirstOrDefault()?.PlayerId;
             Raise(new GameEnded(State.WinnerId), living.Count == 1 ? $"{living[0].Name} wins the game." : "The game is a draw.");
@@ -338,6 +365,7 @@ namespace Commander.Core.Engine
         /// </summary>
         private void RemoveFromGame(PlayerState player)
         {
+            RevealFaceDownCards(new[] { player });
             // Other players' abilities notice that these permanents leave the battlefield, although they do not die.
             foreach (var card in State.Battlefield.Where(c => c.OwnerId == player.PlayerId).ToList())
             {
@@ -372,12 +400,6 @@ namespace Commander.Core.Engine
             MoveTogether(player.Battlefield.Concat(FindPhasedOut().Where(c => c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
             State.Miracles.RemoveAll(m => m.Card.HasLeftGame);
             player.ManaPool.Clear();
-
-            // Somebody else has to protect their battles.
-            foreach (var battle in State.Battlefield.Where(c => c.ProtectorId == player.PlayerId))
-            {
-                battle.ProtectorId = State.TurnOrderFrom(player.PlayerId).FirstOrDefault(p => p.PlayerId != battle.ControllerId)?.PlayerId;
-            }
         }
     }
 }

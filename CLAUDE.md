@@ -214,7 +214,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 90 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 93 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -287,6 +287,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - After 0.16.0, pull request 92 decides for all attackers together, and for all blockers, what they have to do (508.1d, 509.1c). `AttackDemands` and `BlockDemands` look for what meets the most demands
   without breaking a restriction, and `GainNetwork` works that out. `CombatDemandTests` compares them on random boards with a plain count of all attacks and blocks. It changes only `Core`, `Table3D/Model`
   and one line of `Client`, and guests are sent nothing new, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+- Pull request 93 builds more rules that `RULES.md` listed as missing or different: phasing (`PhasingTests`), who may look at hidden cards (`HiddenCardTests`), who chooses for a player who has left
+  (`PlayersWhoLeftTests`, `ChoiceRequest.OrSomebodyElse`), battles without a protector, mana abilities that do more than add mana (`UnusualManaAbilityTests`, `ActivatedAbility.IsManaAbility`), draws that
+  are not possible, and damage of attackers that share a blocker (`CombatDivision`). The new questions are sent as text, so `Protocol.Version` stays 11. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and

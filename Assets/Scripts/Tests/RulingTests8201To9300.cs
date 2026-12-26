@@ -6378,7 +6378,10 @@ namespace Commander.Tests
             GoTo(game, TurnStep.PrecombatMain, 0);
             Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<CastSpell>().Any(a => a.CardId == top.InstanceId), Is.True);
             GoTo(game, TurnStep.Upkeep, 1);
-            Assert.That((top.Zone, top.IsHidden, top.IsKnownTo(0)), Is.EqualTo((ZoneType.Exile, true, false)));
+            // The ruling says that nobody can look at it any more, but by rule 406.3 whoever was once allowed to may go on.
+            Assert.That((top.Zone, top.IsHidden, top.IsKnownTo(0), top.IsKnownTo(1)), Is.EqualTo((ZoneType.Exile, true, true, false)));
+            GoTo(game, TurnStep.PrecombatMain, 0);
+            Assert.That(LegalActionGenerator.GetLegalActions(game.State, 0).OfType<CastSpell>().Any(a => a.CardId == top.InstanceId), Is.False);
         }
 
         [Test]

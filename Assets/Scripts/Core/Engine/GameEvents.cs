@@ -203,6 +203,19 @@ namespace Commander.Core.Engine
         public int ControllerId { get; }
     }
 
+    /// <summary>Permanents phased out or in. By that they have not left the battlefield or entered it (702.26d).</summary>
+    public sealed class PermanentsPhased : GameEvent
+    {
+        internal PermanentsPhased(IReadOnlyList<int> cardIds, bool isOut)
+        {
+            CardIds = cardIds;
+            IsOut = isOut;
+        }
+
+        public IReadOnlyList<int> CardIds { get; }
+        public bool IsOut { get; }
+    }
+
     public sealed class CardTransformed : GameEvent
     {
         internal CardTransformed(int cardId, int faceIndex)
@@ -355,7 +368,9 @@ namespace Commander.Core.Engine
         /// <summary>"You lose the game" and "you win the game".</summary>
         CardEffect,
         /// <summary>Only the newest permanent with the supertype "World" stays.</summary>
-        WorldRule
+        WorldRule,
+        /// <summary>A battle that nobody protects gets another protector, or goes to the graveyard if nobody can be one.</summary>
+        BattleProtector
     }
 
     public sealed class SbaTriggered : GameEvent

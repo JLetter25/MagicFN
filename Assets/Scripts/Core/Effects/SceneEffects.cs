@@ -333,6 +333,7 @@ namespace Commander.Core.Effects
                     new ChoiceOption("Money: a Treasure", value: 0), new ChoiceOption("Friends: a 1/1 Citizen", value: 1), new ChoiceOption("Secrets: a card", value: 2)
                 }, c.Source.InstanceId);
                 yield return ask;
+                if (ask.WasLeftOpen) continue;
                 chosen.Add((player.PlayerId, ask.Value));
                 c.Game.Write($"{player.Name} chooses {words[ask.Value].ToLowerInvariant()}.");
             }

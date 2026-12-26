@@ -116,7 +116,7 @@ namespace Commander.Core.Effects
                 if (options.Count == 0) yield break;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which creature is destroyed?", options, "Destroy {0}");
                 yield return ask;
-                chosen.Add(ask.CardId.Value);
+                if (!ask.WasLeftOpen) chosen.Add(ask.CardId.Value);
             }
             c.Game.Destroy(chosen.Distinct().ToList());
         }

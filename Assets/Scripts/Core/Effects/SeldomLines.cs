@@ -275,6 +275,7 @@ namespace Commander.Core.Effects
                 if (options.Count == 0) break;
                 var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which creature card returns to the battlefield under {c.Controller.Name}'s control?", options, "{0}");
                 yield return ask;
+                if (ask.WasLeftOpen) continue;
                 chosen.Add(c.State.GetCard(ask.CardId.Value));
                 c.Game.Write($"{player.Name} chooses {chosen[chosen.Count - 1].Name}.");
             }
@@ -299,7 +300,7 @@ namespace Commander.Core.Effects
                 var card = cards[0];
                 if (cards.Count > 1)
                 {
-                    var ask = ChoiceRequest.ForCards(isYours ? c.ControllerId : chooser, $"{c.Source.Name}: which card goes {(isYours ? "into your hand" : $"on the bottom of {c.Controller.Name}'s library")}?", cards, "{0}");
+                    var ask = ChoiceRequest.ForCards(isYours ? c.ControllerId : chooser, $"{c.Source.Name}: which card goes {(isYours ? "into your hand" : $"on the bottom of {c.Controller.Name}'s library")}?", cards, "{0}").OrSomebodyElse();
                     yield return ask;
                     card = c.State.GetCard(ask.CardId.Value);
                 }
@@ -339,6 +340,7 @@ namespace Commander.Core.Effects
                     isOver = false;
                     var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card do you put onto the battlefield?", possible, "{0}");
                     yield return ask;
+                    if (ask.WasLeftOpen) continue;
                     var card = c.State.GetCard(ask.CardId.Value);
                     left.Remove(card);
                     foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, player.PlayerId, true)) yield return request;

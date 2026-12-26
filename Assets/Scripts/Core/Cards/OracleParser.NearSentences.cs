@@ -191,7 +191,7 @@ namespace Commander.Core.Cards
                 var (n, isLeast) = (int.Parse(match.Groups["n"].Value), match.Groups["limit"].Value.Equals("greater", StringComparison.OrdinalIgnoreCase));
                 conditions.Add((card, _) => isLeast ? card.Power >= n || card.Toughness >= n : card.Power <= n || card.Toughness <= n);
             }
-            else if ((match = WithAbility.Match(text)).Success) conditions.Add((card, _) => card.Effective.ManaOptions.Count > 0);
+            else if ((match = WithAbility.Match(text)).Success) conditions.Add((card, _) => card.Effective.HasManaAbility);
             else return false;
             text = match.Groups["rest"].Value;
             return true;

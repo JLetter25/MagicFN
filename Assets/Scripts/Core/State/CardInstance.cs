@@ -266,8 +266,12 @@ namespace Commander.Core.State
             internal set => _protectorId = value;
         }
 
-        /// <summary>The creature half of an adventurer card may be cast from exile after the adventure.</summary>
-        public bool IsOnAdventure { get; internal set; }
+        /// <summary>
+        /// The player who may play this card from exile, because they cast it as an Adventure (716.3d). It may belong to somebody else.
+        /// Null for all other cards.
+        /// </summary>
+        public int? AdventurerId { get; internal set; }
+        public bool IsOnAdventure => AdventurerId != null;
         public IReadOnlyDictionary<string, int> Counters => _counters;
 
         /// <summary>
@@ -866,7 +870,7 @@ namespace Commander.Core.State
             AttachedToId = null;
             AttachedToPlayerId = null;
             ProtectorId = null;
-            IsOnAdventure = false;
+            AdventurerId = null;
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
             ClassLevel = 1;

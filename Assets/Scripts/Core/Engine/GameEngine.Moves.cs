@@ -355,7 +355,7 @@ namespace Commander.Core.Engine
             }
             if (card.Face.HasType("Adventure"))
             {
-                yield return new Detour(ZoneType.Exile, "Exile it, so that you may cast it later as what it is without the Adventure") { Kind = "Adventure", Worth = 1, Log = $"{card.GetFace(0).Name} goes on an adventure.", Then = c => c.IsOnAdventure = true };
+                yield return new Detour(ZoneType.Exile, "Exile it, so that you may cast it later as what it is without the Adventure") { Kind = "Adventure", Worth = 1, Log = $"{card.GetFace(0).Name} goes on an adventure.", Then = c => c.AdventurerId = spell.ControllerId };
             }
             if (card.Face.HasType("Omen")) yield return new Detour(ZoneType.Library, $"Shuffle it into {whose} library (Omen)") { Kind = "Omen", Worth = 1, IsShuffled = true };
             foreach (var end in card.Ends.Where(e => e.OnlyAsItResolves && !(e.OnlyOwn && card.OwnerId != spell.ControllerId)))

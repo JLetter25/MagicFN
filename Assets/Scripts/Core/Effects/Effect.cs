@@ -122,6 +122,30 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>"If it's a land card, create a Treasure token. If it's a nonland card, ...": the second part is still about that card, and not about the token.</summary>
+    internal sealed class AboutTheSame : Effect
+    {
+        private readonly Effect _first;
+        private readonly Effect _second;
+
+        public AboutTheSame(Effect first, Effect second)
+        {
+            _first = first;
+            _second = second;
+        }
+
+        internal override bool IsPossible(EffectContext context) => _first.IsPossible(context) || _second.IsPossible(context);
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        {
+            var selected = context.Selected.ToList();
+            foreach (var request in _first.Run(context)) yield return request;
+            context.Selected.Clear();
+            context.Selected.AddRange(selected);
+            foreach (var request in _second.Run(context)) yield return request;
+        }
+    }
+
     /// <summary>
     /// "... If you do, ..." and "... When you do, ...": the first part is a cost, so it has to be possible, but what other effects make of
     /// it does not matter (118.12).
@@ -368,7 +392,7 @@ namespace Commander.Core.Effects
         {
             foreach (var player in _who.Find(context))
             {
-                var options = _modes.Select((m, i) => new ChoiceOption(m.Text, value: i)).Where(o => AllowsImpossible || _modes[o.Value].Effect.IsPossible(context)).ToList();
+                var options = _modes.Select((m, i) => new ChoiceOption(m.Text.Replace("~", context.Source.Name), value: i)).Where(o => AllowsImpossible || _modes[o.Value].Effect.IsPossible(context)).ToList();
                 if (options.Count == 0) continue;
                 var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{context.Source.Name}: choose one.", options, context.Source.InstanceId);
                 yield return ask;

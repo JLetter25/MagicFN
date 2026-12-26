@@ -205,7 +205,7 @@ namespace Commander.Core.Effects
                 var options = cards.Except(found).Where(o => fits(o) && (!hasDifferentNames || CardNames.IsNew(o, found))).GroupBy(o => (o.Name, o.Zone)).Select(g => g.First()).ToList();
                 if (options.Count == 0 || (isAllOrNothing && CardNames.CountDifferent(options) < count - found.Count)) yield break;
                 var note = count > 1 && count < 100 ? $" ({found.Count + 1} of {(mustFind || isAllOrNothing ? "" : "up to ")}{count})" : "";
-                var ask = new ChoiceRequest(ChoiceType.Card, chooser, $"{c.Source.Name}: search for {what(found.Count)}{note}.",
+                var ask = new ChoiceRequest(ChoiceType.Card, chooser, $"{c.Source.Name}: search for {what(found.Count).Replace("~", c.Source.Name)}{note}.",
                     options.Select(o => new ChoiceOption($"Find {o.Name}{(o.Zone == ZoneType.Library ? "" : $" ({o.Zone.ToString().ToLowerInvariant()})")}", o.InstanceId))
                         .Concat(mustFind || (isAllOrNothing && found.Count > 0) ? Array.Empty<ChoiceOption>() : new[] { new ChoiceOption(found.Count == 0 ? "Find nothing" : "Find nothing more") }));
                 yield return ask;

@@ -191,7 +191,9 @@ namespace Commander.Core.Cards
             // A card that has died is a new object, which only the event still knows.
             _scope.Mention(isAboutItself && !isLeaving ? CardSet.Source : CardSet.TriggerCard);
             if (isLeaving && isAboutItself) _scope.This = CardSet.TriggerCard;
-            _scope.ThatPlayer = PlayerSet.TriggerPlayer;
+            // When something of your own enters or leaves, "that player" is not you, but somebody who is named later, such as whoever controls the target.
+            var isYours = results.All(r => (r.Type == TriggerType.EntersBattlefield || r.Type == TriggerType.Dies || r.Type == TriggerType.LeavesBattlefield) && (r.Subject == TriggerSubject.Source || r.Cards?.Side == Side.You));
+            _scope.ThatPlayer = who.EndsWith(" an opponent owns", StringComparison.OrdinalIgnoreCase) ? PlayerSet.OwnerOf(CardSet.TriggerCard) : isYours ? null : PlayerSet.TriggerPlayer;
             if (results.All(r => r.Type == TriggerType.DealsCombatDamage || r.Type == TriggerType.DealsDamage || r.Type == TriggerType.IsDealtDamage)) _scope.ThatMuch = Amount.FromTrigger;
             return results;
         }

@@ -222,13 +222,20 @@ namespace Commander.Core.Cards
         /// <summary>What "becomes" something or "gains" something does so only after it has entered (611.2e).</summary>
         private static readonly Regex IsSo = new Regex("^(?:If X is [^,]+, )?(?:(?:It|They) (?:is|are|has|have)|It's|They're|(?:That|This|Those) [a-z]+ (?:is|are|has|have)) (?!goaded)", Options);
 
+        /// <summary>"If it's a land card, create a Treasure token. If it's a nonland card, ...": both ask about the same card, and the token is none.</summary>
+        private static readonly Regex IfItIsCard = new Regex(@"^If it's an? [^,.]*\bcard\b[^,.]*, ", Options);
+
         /// <summary>One sentence after the other. When that does not work, the rest may be a passage of its own.</summary>
         private Effect ParseSteps(IReadOnlyList<string> sentences, int start) => Try(() =>
         {
+            var (it, that) = (_scope.It, _scope.That);
             var step = ParseSentence(sentences[start]);
             if (step == null || start == sentences.Count - 1) return step;
+            var isAboutTheSame = IfItIsCard.IsMatch(sentences[start]) && IfItIsCard.IsMatch(sentences[start + 1]);
+            if (isAboutTheSame) (_scope.It, _scope.That) = (it, that);
             var rest = ParseSteps(sentences, start + 1);
             if (rest == null) return null;
+            if (isAboutTheSame) return new AboutTheSame(step, rest);
             if (!Enters.IsMatch(sentences[start]) || !IsSo.IsMatch(sentences[start + 1])) return new Sequence(step, rest) { IsBySentence = true };
             if (start + 1 == sentences.Count - 1) return EnterAs.Create(step, rest);
             return rest is Sequence both && both.IsBySentence ? new Sequence(EnterAs.Create(step, both.Steps[0]), both.Steps[1]) { IsBySentence = true } : new Sequence(step, rest);
@@ -309,7 +316,7 @@ namespace Commander.Core.Cards
                 var effect = ParseClause(where.Groups["rest"].Value);
                 if (effect == null || !_scope.UsesX) return null;
                 var (after, those) = (_scope.It, _scope.That);
-                if (Regex.IsMatch(where.Groups["rest"].Value, "^(?:(?:you )?create |(?:look at|reveal|exile) the top X cards of your library$)", Options)) (_scope.It, _scope.That) = (before, that);
+                if (Regex.IsMatch(where.Groups["rest"].Value, "^(?:(?:you )?create |(?:look at|reveal|exile) the top X cards of your library$|earthbend X$)", Options)) (_scope.It, _scope.That) = (before, that);
                 // "Target creature gets +X/+0, where X is that card's mana value": a permanent would not be called a card.
                 if (before != null && where.Groups["what"].Value.StartsWith("that card's ", StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(where.Groups["rest"].Value, @"\b(?:gets?|gain|gains) [+-]|\bcounters? on\b", Options)) (_scope.It, _scope.That) = (before, that);
                 // "Its power" after another creature was mentioned could be about either. A new token has none before X is known.
@@ -953,6 +960,8 @@ namespace Commander.Core.Cards
             {
                 var abilities = ParseQuoted(m.Groups["quoted"].Value);
                 if (abilities == null) return null;
+                var pile = Regex.Match(m.Groups["cards"].Value, "^each (?<what>[a-z ]+? card) in your graveyard$", Options);
+                if (pile.Success) return !m.Groups["p"].Success && p.ParsePileCards(pile.Groups["what"].Value) is CardFilter filter ? GiveInGraveyard(m.Value, filter, abilities) : null;
                 return p.On(m, c =>
                 {
                     var (power, toughness) = m.Groups["p"].Success ? (p.ParseBonus(m.Groups["p"].Value), p.ParseBonus(m.Groups["t"].Value)) : (null, null);
@@ -1022,6 +1031,7 @@ namespace Commander.Core.Cards
         {
             // They are new objects now, so "they gain haste" has to be about what really entered.
             _scope.Mention(CardSet.Selected);
+            _scope.HasPut = true;
             return new MoveToZone(c, ZoneType.Battlefield) { IsTapped = m.Groups["tapped"].Success || m.Groups["tapped2"].Success, UnderYourControl = m.Groups["your"].Success, SelectsCards = true };
         });
 
@@ -1055,7 +1065,7 @@ namespace Commander.Core.Cards
             else
             {
                 // X can be 0, and then there is no target.
-                for (var i = first; i < targets.Count; i++) (targets[i].NeedsX, targets[i].IsOptional) = (i - first + 1, true);
+                for (var i = first; i < targets.Count; i++) (targets[i].NeedsX, targets[i].Number, targets[i].IsOptional) = (i - first + 1, amount, true);
             }
             ShareAmongTargets(first, new Division(amount, what));
         }

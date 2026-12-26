@@ -351,6 +351,9 @@ namespace Commander.Core.Cards
         /// <summary>For PlayFromZone: "If a spell cast this way would be put into your graveyard, exile it instead."</summary>
         public bool ExilesAfterwards { get; internal set; }
 
+        /// <summary>For PlayFromZone: the name of this way to cast a spell, such as "Escape", or null. A creature that was cast so has escaped (702.138c).</summary>
+        internal string WayToCast { get; set; }
+
         /// <summary>For PlayFromZone: only one card each turn.</summary>
         public bool IsOncePerTurn { get; internal set; }
 

@@ -116,15 +116,20 @@ namespace Commander.Core.Effects
         /// <summary>For "when you do, choose two".</summary>
         public (int Minimum, int Maximum) Number { get; set; } = (1, 1);
 
+        /// <summary>For "when you do, if ...": checked now and again when it resolves.</summary>
+        public Condition Condition { get; set; }
+
         protected override void Apply(EffectContext context) => SetUp(context.Game, context);
 
         /// <summary>Also for what happens without an effect that resolves, such as "when damage is prevented this way".</summary>
         internal void SetUp(IGameEffects game, EffectContext context)
         {
+            if (Condition?.IsMet(context) == false) return;
             // What "it" and "that much" were stays known, but the targets are chosen now.
+            var name = context.Source.Name;
             game.AddReflexiveTrigger(new DelayedTrigger
             {
-                Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), new TriggerCondition(TriggerType.EndStep), _modes) { MinimumModes = Number.Minimum, MaximumModes = Number.Maximum },
+                Ability = new TriggeredAbility(_text.Replace("~", name), new TriggerCondition(TriggerType.EndStep), _modes.Select(m => m.With(name)).ToArray()) { MinimumModes = Number.Minimum, MaximumModes = Number.Maximum, Condition = Condition },
                 Source = context.Source,
                 SourceSnapshot = context.IsSourceStillThere ? new CardSnapshot(context.Source) : context.Item.SourceSnapshot,
                 ControllerId = context.ControllerId,

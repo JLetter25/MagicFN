@@ -63,6 +63,9 @@ namespace Commander.Core.Effects
         public static Amount ManaValueOf(CardSet cards) =>
             new Amount("mana value of " + cards.Text, c => cards.Recall(c).Sum(card => c.Remember(card).ManaValue));
 
+        /// <summary>For "that card's mana value" after it was put onto the battlefield: that of the card where it came from (608.2h).</summary>
+        internal static Amount ManaValueOfCardsPut => new Amount("mana value of the cards before that", c => c.CardsPut.Sum(card => card.ManaValue));
+
         public static Amount GreatestPowerOf(CardFilter filter) =>
             new Amount("the greatest power among " + filter.Text, c => filter.FindIn(ZoneType.Battlefield, c).Select(card => card.Power).DefaultIfEmpty(0).Max());
 

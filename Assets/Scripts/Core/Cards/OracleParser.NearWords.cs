@@ -122,7 +122,10 @@ namespace Commander.Core.Cards
                     new StaticAbility(m.Value)
                     {
                         Condition = condition,
-                        Replacement = new ReplacementEffect(ReplacementType.TriggersAgain) { Cards = new CardFilter(m.Groups["what"].Value) { Where = (card, c) => filters.Any(f => f.Matches(card, c)) } }
+                        Replacement = new ReplacementEffect(ReplacementType.TriggersAgain)
+                        {
+                            Cards = new CardFilter(m.Groups["what"].Value) { Where = (card, c) => filters.Any(f => f.Matches(card, c)) }, IncludesSpells = Regex.IsMatch(m.Groups["what"].Value, @"\bspell\b", Options)
+                        }
                     }
                 };
             }),

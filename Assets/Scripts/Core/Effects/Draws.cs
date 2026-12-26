@@ -78,8 +78,9 @@ namespace Commander.Core.Effects
                 var canDredge = Dredge.IsPossible(player);
                 if (others.Count == 0 && !canDredge)
                 {
-                    // Nothing changes the draws after it either, unless only the first one of a draw step is left alone.
-                    var isPlain = FindOthers(state, player, used, false, false).Count == 0;
+                    // Nothing changes the draws after it either, unless only the first one of a draw step is left alone, or the library runs out before the last one.
+                    var isPlain = FindOthers(state, player, used, false, false).Count == 0 &&
+                        (count <= player.Library.Count || !state.FindRules(RuleType.DrawsOtherwise, player).Any(r => r.Ability.Rule.OnlyWithoutLibrary));
                     game.DrawCards(player.PlayerId, isPlain ? count : 1);
                     if (isPlain) break;
                     continue;

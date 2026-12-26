@@ -89,8 +89,9 @@ namespace Commander.Core.Engine
             if (source.Zone == ZoneType.Battlefield && FindReplacements(ReplacementType.DoesNotTrigger, source.ControllerId, source).Any(r => IsCausedBy(r, happened, source))) return;
             // "Triggers only once each turn" is part of the ability, so nothing makes it trigger again.
             var isRoom = Dungeons.IsDungeon(source);
-            var times = 1 + ((source.Zone != ZoneType.Battlefield && !isRoom && !source.IsEmblem) || ability.IsOncePerTurn ? 0
-                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => (!source.IsEmblem || isRoom || r.IncludesEmblems) && (r.Cause == TriggerType.EntersRoom) == isRoom && (r.Cause == null || IsCausedBy(r, happened, source))));
+            var isSpell = source.Zone == ZoneType.Stack;
+            var times = 1 + ((source.Zone != ZoneType.Battlefield && !isRoom && !source.IsEmblem && !isSpell) || ability.IsOncePerTurn ? 0
+                : FindReplacements(ReplacementType.TriggersAgain, source.ControllerId, source).Count(r => (!source.IsEmblem || isRoom || r.IncludesEmblems) && (!isSpell || r.IncludesSpells) && (r.Cause == TriggerType.EntersRoom) == isRoom && (r.Cause == null || IsCausedBy(r, happened, source))));
             if (ability.When.IsForEach && !ability.IsOncePerTurn) times *= Math.Max(1, happened.Amount);
             for (var i = 0; i < times; i++)
             {
@@ -120,9 +121,10 @@ namespace Commander.Core.Engine
         private bool IsCausedBy(ReplacementEffect replacement, TriggerEvent happened, CardInstance source)
         {
             var cause = replacement.Cause;
-            // Dying is also leaving the battlefield and going to a graveyard. "Whenever you attack" has no card, but creatures attacked.
+            // Dying is also leaving the battlefield and going to a graveyard, and the other way around. "Whenever you attack" has no card, but creatures attacked.
             var isIt = cause == TriggerType.CastSpell ? happened.Type == TriggerType.CastSpell || happened.Type == TriggerType.CopiesSpell
-                : cause == happened.Type || (cause == TriggerType.Dies && ((happened.Type == TriggerType.LeavesBattlefield && happened.IsDeath) || (happened.Type == TriggerType.PutIntoGraveyard && happened.IsFromBattlefield)));
+                : cause == happened.Type || (cause == TriggerType.Dies && ((happened.Type == TriggerType.LeavesBattlefield && happened.IsDeath) || (happened.Type == TriggerType.PutIntoGraveyard && happened.IsFromBattlefield))) ||
+                    (cause == TriggerType.LeavesBattlefield && (happened.Type == TriggerType.Dies || (happened.Type == TriggerType.PutIntoGraveyard && happened.IsFromBattlefield)));
             if (!isIt || (cause == TriggerType.CastSpell && happened.PlayerId != source.ControllerId)) return false;
             if (cause == TriggerType.DealsCombatDamage && happened.PlayerId == null) return false;
             if (happened.Card == null) return cause == TriggerType.Attacks || cause == TriggerType.DrawsCard;

@@ -189,7 +189,7 @@ namespace Commander.Tests
             Assert.That(yours.Explanation, Does.Not.Contain("..").And.Not.Contain("  "));
             foreach (var text in yours.GetActions().Select(a => a.Text).Concat(new[] { yours.Prompt, yours.Explanation }))
             {
-                Assert.That(text, Does.Not.Contain("(#").And.Not.Contain("(s)").And.Not.Contain("player 0").And.Not.Contain("player 1"), "Players do not know such words.");
+                Assert.That(text, Does.Not.Contain("(#").And.Not.Contain("(s)").And.Not.Contain("player 0").And.Not.Contain("player 1").And.Not.Contain("~"), "Players do not know such words.");
             }
             foreach (var action in yours.GetActions()) Assert.That(action.Text, Is.Not.Empty);
             var question = yours.GetQuestion();
@@ -217,7 +217,7 @@ namespace Commander.Tests
         {
             var told = CardReasons.Get(state, card, 0);
             var text = $"{card.Name}: {string.Join(" / ", told)}";
-            foreach (var line in told) Assert.That(line, Does.Not.Match("player [0-9]"), text);
+            foreach (var line in told) Assert.That(line, Does.Not.Match("player [0-9]|~"), text);
 
             var steps = LayerSystem.Explain(state, card);
             var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne) + card.FindOtherStatCounters().Power;

@@ -227,21 +227,16 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>Everybody sees the hand in the log. There is no window that only one player can look at.</summary>
+    /// <summary>For "reveals their hand": everybody sees it in the log. See <see cref="LookAtCards"/> for a hand that only one player looks at.</summary>
     internal sealed class ShowHand : SimpleEffect
     {
         private readonly PlayerSet _who;
         public ShowHand(PlayerSet who) => _who = who;
 
-        /// <summary>For "from among those cards": the cards are found as <see cref="CardSet.Selected"/>.</summary>
-        internal bool SelectsCards { get; set; }
-
         protected override void Apply(EffectContext context)
         {
-            if (SelectsCards) context.Selected.Clear();
             foreach (var player in _who.Find(context))
             {
-                if (SelectsCards) context.Selected.AddRange(player.Hand.Select(c => c.InstanceId));
                 context.Game.Write($"{player.Name}'s hand: {(player.Hand.Count == 0 ? "no cards" : string.Join(", ", player.Hand.Select(c => c.Name)))}.");
             }
         }

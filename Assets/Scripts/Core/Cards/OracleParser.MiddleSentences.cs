@@ -45,7 +45,7 @@ namespace Commander.Core.Cards
         private static readonly Regex TurnsFaceDown = new Regex("^turn (?<cards>target creature) face down$", Options);
         private static readonly Regex ExilesUnlessBearer = new Regex("^at the beginning of the next end step, exile that token unless ~ is your Ring-bearer$", Options);
         private static readonly Regex TakesCommanders = new Regex("^put all commanders you own from the command zone and from your graveyard into your hand$", Options);
-        private static readonly Regex FreesPrisoner = new Regex(@"^put (?<cards>target card with mana value X exiled with ~) into its owner's graveyard$", Options);
+        private static readonly Regex FreesPrisoner = new Regex(@"^put (?<cards>target (?:creature )?card with mana value X exiled with ~) into its owner's graveyard$", Options);
         private static readonly Regex PutsOneOrBoth = new Regex("^(?<may>you may )put an? (?<one>[a-z]+ card) and/or an? (?<two>[a-z]+ card) from your hand onto the battlefield$", Options);
         private static readonly Regex FreesAll = new Regex("^return all cards exiled with ~ to their owner's hand and you lose that much life$", Options);
         private static readonly Regex StunsOthers = new Regex("^put a stun counter on each of those creatures (?:you don't control|your opponents control)$", Options);
@@ -224,8 +224,9 @@ namespace Commander.Core.Cards
             if (FreesPrisoner.IsMatch(text))
             {
                 var index = _scope.Targets.Count;
+                var isCreature = Regex.IsMatch(text, " creature card ", Options);
                 _scope.UsesX = true;
-                _scope.Targets.Add(new TargetSpec("target card with mana value X exiled with ~", new CardFilter("card exiled with it") { Where = (card, c) => (c.IsXOpen || card.ManaValue == c.X) && FindExiledWith(c.State, c.Source).Contains(card) }, ZoneType.Exile) { DependsOnX = true });
+                _scope.Targets.Add(new TargetSpec($"target {(isCreature ? "creature " : "")}card with mana value X exiled with ~", new CardFilter("card exiled with it") { Where = (card, c) => (!isCreature || (!card.IsHidden && card.Face.HasType("Creature"))) && (c.IsXOpen || card.ManaValue == c.X) && FindExiledWith(c.State, c.Source).Contains(card) }, ZoneType.Exile) { DependsOnX = true });
                 return new Act(c =>
                 {
                     foreach (var card in CardSet.Target(index).Find(c).ToList()) c.Game.MoveCard(card.InstanceId, ZoneType.Graveyard);
@@ -347,12 +348,19 @@ namespace Commander.Core.Cards
                 var who = p.AddPlayerTarget(TargetSpec.Player);
                 return new Script(c => MiddleScripts.Turnabout(c, who));
             }),
-            new Rule(@"(?<exile>(?:.+, then )?exile (?:target instant or sorcery card from a graveyard|an? [a-z ]*?card at random from your graveyard))\. Copy (?:it|that card)(?: (?<n>two|three|four) times)?\. You may cast the cop(?:y|ies) without paying (?:its|their) mana costs?\.(?<rest>.*)", (p, m) =>
+            new Rule(@"(?<exile>(?:.+, then )?exile (?:target instant or sorcery card from (?:a|your) graveyard|an? [a-z ]*?card at random from your graveyard))\. Copy (?:it|that card)(?: (?:(?<n>two|three|four) times|X times, where X is (?<x>[^.]+)))?\. You may cast the cop(?:y|ies) without paying (?:its|their) mana costs?\.(?<rest>.*)", (p, m) =>
             {
                 var exile = p.ParseSentence(m.Groups["exile"].Value);
                 if (exile == null || !(p._scope.It is CardSet card)) return null;
+                var count = m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : m.Groups["n"].Success ? ParseWord(m.Groups["n"].Value.ToLowerInvariant()) : (Amount)1;
+                return count == null ? null : p.Then(m, new Sequence(exile, new Script(c => MiddleScripts.CastCopies(c, card, count.Evaluate(c)))));
+            }),
+            // Chandra, Pyromaster
+            new Rule(@"(?<exile>Exile the top [a-z]+ cards of your library)\. Choose an? (?<what>[a-z ]+? card) exiled this way(?: and copy it|\. Copy it)(?: (?<n>two|three|four) times)?\. You may cast the cop(?:y|ies) without paying (?:its|their) mana costs?\.(?<rest>.*)", (p, m) =>
+            {
+                var (exile, filter) = (p.ParseSentence(m.Groups["exile"].Value), p.ParsePileCards(m.Groups["what"].Value));
                 var count = m.Groups["n"].Success ? ParseWord(m.Groups["n"].Value.ToLowerInvariant()) : 1;
-                return p.Then(m, new Sequence(exile, new Script(c => MiddleScripts.CastCopies(c, card, count))));
+                return exile == null || filter == null ? null : p.Then(m, new Sequence(exile, new Script(c => MiddleScripts.CopyOneOf(c, FindExiledNow(c).Where(o => filter.Matches(o, c)).ToList(), count))));
             }),
             new Rule(@"For each opponent, choose a (?<what>creature) that player controls\. Create a token that's a copy of one of those creatures, except its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless Eldrazi creature\.", (p, m) =>
                 new Script(MiddleScripts.CombineCreatures)),

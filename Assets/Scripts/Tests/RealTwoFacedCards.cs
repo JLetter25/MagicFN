@@ -640,6 +640,14 @@ namespace Commander.Tests
                     "Return up to two target creature cards from your graveyard to your hand."),
                 Card("Finality", "{4}{B}{G}", "Sorcery",
                     "You may put two +1/+1 counters on a creature you control. Then all creatures get -4/-4 until end of turn.")),
+            TestCards.TwoFaced("transform",
+                Card("Flamewar, Brash Veteran", "{1}{B}{R}", "Legendary Artifact Creature — Robot",
+                    "More Than Meets the Eye {B}{R} (You may cast this card converted for {B}{R}.)\nSacrifice another artifact: Put a +1/+1 counter on " +
+                    "Flamewar and convert it. Activate only as a sorcery.\n{1}, Discard your hand: Put all exiled cards you own with intel counters on " +
+                    "them into your hand.", "3", "2"),
+                Card("Flamewar, Streetwise Operative", "", "Legendary Artifact — Vehicle",
+                    "Living metal (During your turn, this Vehicle is also a creature.)\nMenace, deathtouch\nWhenever Flamewar deals combat damage to a " +
+                    "player, exile that many cards from the top of your library face down. Put an intel counter on each of them. Convert Flamewar.", "2", "1")),
             TestCards.TwoFaced("adventure",
                 Card("Foulmire Knight", "{B}", "Creature — Zombie Knight",
                     "Deathtouch", "1", "1"),
@@ -811,6 +819,11 @@ namespace Commander.Tests
                     "choice.\n• You draw a card and you lose 1 life.\n• Transform Henrika.", "1", "3"),
                 Card("Henrika, Infernal Seer", "", "Legendary Creature — Vampire",
                     "Flying, deathtouch, lifelink\n{1}{B}{B}: Each creature you control with flying, deathtouch, and/or lifelink gets +1/+0 until end of turn.", "3", "4")),
+            TestCards.TwoFaced("split",
+                Card("Hide", "{R}{W}", "Instant",
+                    "Put target artifact or enchantment on the bottom of its owner's library."),
+                Card("Seek", "{W}{B}", "Instant",
+                    "Search target opponent's library for a card and exile it. You gain life equal to its mana value. Then that player shuffles.")),
             TestCards.TwoFaced("adventure",
                 Card("Hildibrand Manderville", "{1}{W}", "Legendary Creature — Human Detective",
                     "Creature tokens you control get +1/+1.\nWhen Hildibrand Manderville dies, you may cast it from your graveyard as an Adventure until " +
@@ -1855,6 +1868,11 @@ namespace Commander.Tests
                 Card("Turntimber, Serpentine Wood", "", "Land",
                     "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {G}.")),
             TestCards.TwoFaced("adventure",
+                Card("Twice Upon a Time", "{4}{U}{U}", "Sorcery",
+                    "Cast this spell only if you control two or more Doctors.\nTake an extra turn after this one. Exile Twice Upon a Time."),
+                Card("Unlikely Meeting", "{2}{U}", "Sorcery — Adventure",
+                    "Search your library for a Doctor card, reveal it, put it into your hand, then shuffle.")),
+            TestCards.TwoFaced("adventure",
                 Card("Two-Handed Axe", "{2}{R}", "Artifact — Equipment",
                     "Whenever equipped creature attacks, double its power until end of turn.\nEquip {1}{R}"),
                 Card("Sweeping Cleave", "{1}{R}", "Instant — Adventure",
@@ -2012,6 +2030,12 @@ namespace Commander.Tests
                     "Flash\nFlying\nYou may cast sorcery spells and Dragon spells as though they had flash.", "4", "3"),
                 Card("Dynamic Soar", "{2}{G}", "Sorcery — Omen",
                     "Put three +1/+1 counters on target creature you control. (Then shuffle this card into its owner's library.)")),
+            TestCards.TwoFaced("prepare",
+                Card("Woodwork Prodigy", "{2}{R/G}", "Creature — Cat Druid",
+                    "At the beginning of your upkeep, if this creature isn't prepared, it becomes prepared. (While it's prepared, you may cast a copy of " +
+                    "its spell. Doing so unprepares it.)", "3", "3"),
+                Card("Soul Tether", "{2}{R/G}", "Sorcery",
+                    "Create a Heartwood token. (It's a red and green artifact with \"{T}: Add {R} or {G}.\")")),
             TestCards.TwoFaced("prepare",
                 Card("Yavimaya Bloomsage", "{2}{G}", "Creature — Dryad Druid",
                     "At the beginning of your end step, put a +1/+1 counter on target creature you control. Then if that creature has power 7 or greater, " +

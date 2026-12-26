@@ -379,7 +379,7 @@ namespace Commander.Core.Cards
             }),
             new StaticRule(@"each non-(?<not>[A-Z][a-z]+) (?<what>instant and sorcery) card in your graveyard has flashback\. The flashback cost is equal to (?:that card's|its) mana cost", (p, m) =>
             {
-                var (rule, type) = (p.CreateGraveyardRule(m, null, exiles: true), Subtypes.Find(m.Groups["not"].Value));
+                var (rule, type) = (p.CreateGraveyardRule(m, null, Keyword.Flashback), Subtypes.Find(m.Groups["not"].Value));
                 if (rule == null || type == null) return null;
                 var before = rule.Cards.Where;
                 rule.Cards.Where = (card, c) => before?.Invoke(card, c) != false && !card.Effective.HasType(type);

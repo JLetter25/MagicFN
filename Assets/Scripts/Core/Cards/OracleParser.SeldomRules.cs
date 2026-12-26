@@ -74,11 +74,10 @@ namespace Commander.Core.Cards
             match = KickerAndOr.Match(line);
             if (match.Success)
             {
-                var (one, two) = (match.Groups["one"].Value, match.Groups["two"].Value);
-                foreach (var (name, mana) in new[] { (one, one), (two, two), ($"{one} and {two}", one + two) })
+                foreach (var mana in new[] { match.Groups["one"].Value, match.Groups["two"].Value })
                 {
                     if (!ManaCost.Parse(mana).IsSupported) return false;
-                    _behavior.CastingOptions.Add(new CastingOption(KickedWith + name) { Extra = Cost.OfMana(mana) });
+                    _behavior.CastingOptions.Add(new CastingOption(KickedWith + mana) { Extra = Cost.OfMana(mana) });
                 }
                 return true;
             }
@@ -185,7 +184,7 @@ namespace Commander.Core.Cards
 
         private List<TriggerCondition> ParseSeldomEvent(string text)
         {
-            if ((ParseRestEvent(text) ?? ParseEndEvent(text) ?? ReadFrom(OwnEvents, text) ?? ReadFrom(OddEvents, text)) is List<TriggerCondition> rest) return rest;
+            if ((ParseRestEvent(text) ?? ParseEndEvent(text) ?? ReadFrom(OwnEvents, text) ?? ReadFrom(OddEvents, text) ?? ReadFrom(OldFamilyEvents, text) ?? ReadFrom(AbilityWordEvents, text)) is List<TriggerCondition> rest) return rest;
             var match = HurtsAttached.Match(text);
             if (match.Success && match.Groups["it"].Success != match.Groups["walker"].Success)
             {
@@ -417,7 +416,7 @@ namespace Commander.Core.Cards
             })),
             new StaticRule(@"your opponents can't cast spells with the same name as a card exiled with ~", (p, m) => Only(m, new RuleChange(RuleType.CannotCast)
             {
-                Player = Side.Opponent, Cards = new CardFilter("spells with such a name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.HasNameOf(card)) }
+                Player = Side.Opponent, Cards = new CardFilter("spells with such a name") { Where = (card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsHidden && o.HasNameOf(card)) }
             })),
             new StaticRule(@"players can't cast spells from graveyards or activate abilities of cards in graveyards", (p, m) => new[]
             {

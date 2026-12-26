@@ -289,11 +289,14 @@ namespace Commander.Core.Effects
             _isTapped = isTapped;
         }
 
-        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        /// <summary>The search with the numbers as they are now.</summary>
+        internal SearchLibrary Create(EffectContext context)
         {
             var counts = Who.Find(context).ToDictionary(p => p, p => Math.Min(100, Math.Max(0, context.EvaluateFor(p, _count))));
-            return new SearchLibrary(_filter, Enumerable.Repeat(_to, counts.Values.DefaultIfEmpty(0).Max()).ToArray()) { IsTapped = _isTapped, Who = Who, Most = player => counts[player] }.Run(context);
+            return new SearchLibrary(_filter, Enumerable.Repeat(_to, counts.Values.DefaultIfEmpty(0).Max()).ToArray()) { IsTapped = _isTapped, Who = Who, Most = player => counts[player] };
         }
+
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context) => Create(context).Run(context);
     }
 
     /// <summary>"Each player loses half their life, rounded up": an amount that is different for every player.</summary>
@@ -544,11 +547,12 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>Shows cards to the controller of the ability only.</summary>
-    internal sealed class LookAtCards : Effect
+    /// <summary>The controller of the ability looks at cards. The others learn no more than that.</summary>
+    internal sealed class LookAtCards : SimpleEffect
     {
         private readonly PlayerSet _whose;
         private readonly Func<PlayerState, IEnumerable<CardInstance>> _find;
+        private bool _isHand;
 
         public LookAtCards(PlayerSet whose, Func<PlayerState, IEnumerable<CardInstance>> find)
         {
@@ -556,12 +560,19 @@ namespace Commander.Core.Effects
             _find = find;
         }
 
-        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
+        /// <summary>For "look at target player's hand". The cards are found as <see cref="CardSet.Selected"/> for "from among those cards".</summary>
+        public static LookAtCards Hand(PlayerSet whose) => new LookAtCards(whose, p => p.Hand) { _isHand = true };
+
+        protected override void Apply(EffectContext context)
         {
+            if (_isHand) context.Selected.Clear();
             foreach (var player in _whose.Find(context))
             {
                 var cards = _find(player).ToList();
-                if (cards.Count > 0) yield return new ChoiceRequest(ChoiceType.Mode, context.ControllerId, $"{context.Source.Name}: you see {string.Join(", ", cards.Select(c => c.Name))}.", new[] { new ChoiceOption("OK") }, context.Source.InstanceId).Showing(cards);
+                context.Game.LookAt(context.ControllerId, cards);
+                if (!_isHand) continue;
+                context.Selected.AddRange(cards.Select(c => c.InstanceId));
+                context.Game.Write(cards.Count == 0 ? $"{player.Name} has no cards in hand." : $"{context.Controller.Name} looks at the hand of {player.Name}.");
             }
         }
     }

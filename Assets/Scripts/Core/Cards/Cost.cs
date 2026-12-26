@@ -268,57 +268,59 @@ namespace Commander.Core.Cards
         /// <summary>"a creature", "another creature" or "two creatures".</summary>
         private static string Count(int count, CardFilter cards) => count == 1 ? Wording.One(cards.Text) : $"{Wording.Number(count)} {Wording.Several(cards.Text)}";
 
-        public string Text
+        public string Text => Describe(true);
+
+        /// <summary>For the price of a spell, where the mana of all costs is already in one sum. Permanents can help to pay for waterbend, so that is still named.</summary>
+        internal string TextWithoutMana => Describe(IsWaterbend);
+
+        private string Describe(bool withMana)
         {
-            get
-            {
-                var parts = new List<string>();
-                if (IsLoyalty) parts.Add(IsLoyaltyX ? "-X" : Loyalty >= 0 ? "+" + Loyalty : Loyalty.ToString());
-                if (Mana != null) parts.Add((IsWaterbend ? "waterbend " : "") + Mana.Text);
-                if (TapsSource) parts.Add("{T}");
-                if (UntapsSource) parts.Add("{Q}");
-                if (Energy > 0) parts.Add($"{Energy} energy");
-                if (IsEnergyX) parts.Add("X energy");
-                if (Life > 0) parts.Add($"{Life} life");
-                if (IsLifeX) parts.Add("X life");
-                if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);
-                if (SacrificesSource) parts.Add("sacrifice this");
-                if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Wording.Several(Sacrifice.Text) : Count(SacrificeCount, Sacrifice))}");
-                if (DiscardsSource) parts.Add("discard this");
-                if (IsDiscardX) parts.Add($"discard X {Discard?.Text ?? "cards"}");
-                if (DiscardCount > 0) parts.Add($"discard {(Discard == null ? DiscardCount == 1 ? "a card" : Wording.Number(DiscardCount) + " cards" : Count(DiscardCount, Discard))}");
-                if (ExileCount > 0) parts.Add($"exile {Count(ExileCount, Exile)}");
-                if (GraveyardExileCount > 0) parts.Add($"exile {Count(GraveyardExileCount, GraveyardExile)}");
-                if (PermanentExileCount > 0) parts.Add($"exile {Count(PermanentExileCount, PermanentExile)}");
-                if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X " + Wording.Several(Tap.Text) : Count(TapCount, Tap))}");
-                if (UntapCount > 0) parts.Add($"untap {Count(UntapCount, Untap)}");
-                if (IsGraveyardExileX) parts.Add($"exile X {Wording.Several(GraveyardExile.Text)}");
-                if (Blight > 0) parts.Add($"blight {Blight}");
-                if (IsBlightX) parts.Add("blight X");
-                if (Gives is var (player, life)) parts.Add($"{player.Name} gains {life} life");
-                if (PutsSourceOnBottom) parts.Add("put this on the bottom of its owner's library");
-                if (Evidence > 0) parts.Add($"collect evidence {Evidence}");
-                if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X counters" : Wording.Count(TakesCounterCount, (TakesCounterType + " counter").TrimStart()))} from {(TakesCountersFrom.Text == "this" ? "this" : TakesCountersFromOne || TakesCounterCount == 1 ? Wording.One(TakesCountersFrom.Text) : "among " + Wording.Several(TakesCountersFrom.Text))}");
-                if (FromExileCount > 0) parts.Add($"put {Count(FromExileCount, FromExile)} into the owner's graveyard");
-                if (ReturnsSource) parts.Add("return this to its owner's hand");
-                if (TapPower > 0) parts.Add($"tap creatures with total power {TapPower} or more");
-                if (ReturnCount > 0) parts.Add($"return {Count(ReturnCount, Return)} to {(ReturnCount == 1 ? "its owner's hand" : "their owner's hand")}");
-                if (DiscardsHand) parts.Add("discard your hand");
-                if (MillCount > 0) parts.Add($"mill {MillCount}");
-                if (ExilesSource) parts.Add("exile this");
-                if (Craft != null) parts.Add("exile " + Craft.Text);
-                if (Gathering != null) parts.Add($"{(Gathering.Kind == CostKind.Sacrifice ? "sacrifice" : "exile")} {Gathering.Text}");
-                if (UnattachesEquipment) parts.Add("unattach an Equipment");
-                if (LibraryCount > 0) parts.Add("put a card from your hand on top of your library");
-                if (ExertsSource) parts.Add("exert this");
-                if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
-                if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {Count(RevealCount, Reveal)}");
-                if (UnattachesSource) parts.Add("unattach this");
-                if (UsesGiver != null) parts.Add((GiverKind == CostKind.Unattach ? "unattach " : "exile ") + UsesGiver);
-                if (Also != null) parts.Add(Also.Text);
-                if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");
-                return string.Join(", ", parts);
-            }
+            var parts = new List<string>();
+            if (IsLoyalty) parts.Add(IsLoyaltyX ? "-X" : Loyalty >= 0 ? "+" + Loyalty : Loyalty.ToString());
+            if (Mana != null && withMana) parts.Add((IsWaterbend ? "waterbend " : "") + Mana.Text);
+            if (TapsSource) parts.Add("{T}");
+            if (UntapsSource) parts.Add("{Q}");
+            if (Energy > 0) parts.Add($"{Energy} energy");
+            if (IsEnergyX) parts.Add("X energy");
+            if (Life > 0) parts.Add($"{Life} life");
+            if (IsLifeX) parts.Add("X life");
+            if (LifeAmount != null) parts.Add("life equal to " + LifeAmount.Text);
+            if (SacrificesSource) parts.Add("sacrifice this");
+            if (Sacrifice != null) parts.Add($"sacrifice {(IsSacrificeX ? "X " + Wording.Several(Sacrifice.Text) : Count(SacrificeCount, Sacrifice))}");
+            if (DiscardsSource) parts.Add("discard this");
+            if (IsDiscardX) parts.Add($"discard X {Discard?.Text ?? "cards"}");
+            if (DiscardCount > 0) parts.Add($"discard {(Discard == null ? DiscardCount == 1 ? "a card" : Wording.Number(DiscardCount) + " cards" : Count(DiscardCount, Discard))}");
+            if (ExileCount > 0) parts.Add($"exile {Count(ExileCount, Exile)}");
+            if (GraveyardExileCount > 0) parts.Add($"exile {Count(GraveyardExileCount, GraveyardExile)}");
+            if (PermanentExileCount > 0) parts.Add($"exile {Count(PermanentExileCount, PermanentExile)}");
+            if (TapCount > 0 || IsTapX) parts.Add($"tap {(IsTapX ? "X " + Wording.Several(Tap.Text) : Count(TapCount, Tap))}");
+            if (UntapCount > 0) parts.Add($"untap {Count(UntapCount, Untap)}");
+            if (IsGraveyardExileX) parts.Add($"exile X {Wording.Several(GraveyardExile.Text)}");
+            if (Blight > 0) parts.Add($"blight {Blight}");
+            if (IsBlightX) parts.Add("blight X");
+            if (Gives is var (player, life)) parts.Add($"{player.Name} gains {life} life");
+            if (PutsSourceOnBottom) parts.Add("put this on the bottom of its owner's library");
+            if (Evidence > 0) parts.Add($"collect evidence {Evidence}");
+            if (TakesCountersFrom != null) parts.Add($"remove {(TakesCounterX ? "X counters" : Wording.Count(TakesCounterCount, (TakesCounterType + " counter").TrimStart()))} from {(TakesCountersFrom.Text == "this" ? "this" : TakesCountersFromOne || TakesCounterCount == 1 ? Wording.One(TakesCountersFrom.Text) : "among " + Wording.Several(TakesCountersFrom.Text))}");
+            if (FromExileCount > 0) parts.Add($"put {Count(FromExileCount, FromExile)} into the owner's graveyard");
+            if (ReturnsSource) parts.Add("return this to its owner's hand");
+            if (TapPower > 0) parts.Add($"tap creatures with total power {TapPower} or more");
+            if (ReturnCount > 0) parts.Add($"return {Count(ReturnCount, Return)} to {(ReturnCount == 1 ? "its owner's hand" : "their owner's hand")}");
+            if (DiscardsHand) parts.Add("discard your hand");
+            if (MillCount > 0) parts.Add($"mill {MillCount}");
+            if (ExilesSource) parts.Add("exile this");
+            if (Craft != null) parts.Add("exile " + Craft.Text);
+            if (Gathering != null) parts.Add($"{(Gathering.Kind == CostKind.Sacrifice ? "sacrifice" : "exile")} {Gathering.Text}");
+            if (UnattachesEquipment) parts.Add("unattach an Equipment");
+            if (LibraryCount > 0) parts.Add("put a card from your hand on top of your library");
+            if (ExertsSource) parts.Add("exert this");
+            if (AddsCounterType != null) parts.Add($"put {Wording.Count(AddsCounterCount, AddsCounterType + " counter")} on this");
+            if (RevealCount > 0) parts.Add($"{(IsBeheld ? "behold" : "reveal")} {Count(RevealCount, Reveal)}");
+            if (UnattachesSource) parts.Add("unattach this");
+            if (UsesGiver != null) parts.Add((GiverKind == CostKind.Unattach ? "unattach " : "exile ") + UsesGiver);
+            if (Also != null) parts.Add(Also.Describe(withMana));
+            if (RemovesCounterType != null) parts.Add($"remove {(RemovesCounterX ? $"X {RemovesCounterType} counters" : Wording.Count(RemovesCounterCount, RemovesCounterType + " counter"))}");
+            return string.Join(", ", parts);
         }
 
         public override string ToString() => Text;

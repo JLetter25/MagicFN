@@ -86,7 +86,11 @@ namespace Commander.Tests
         {
             var result = Engine.SubmitAction(action);
             Assert.That(result.Error, Is.Null, action.GetType().Name);
+            while (!AsksForCalls && State.PendingChoice?.Type == ChoiceType.CoinCall) Choose(0);
         }
+
+        /// <summary>Most tests do not care what is called. Heads is called for them, unless this is on.</summary>
+        public bool AsksForCalls { get; set; }
 
         public void AssertRejected(GameAction action, string reason)
         {

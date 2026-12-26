@@ -118,11 +118,6 @@ namespace Commander.Core.Cards
                 var then = filter == null ? null : p.ParseSentence(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new Sacrifice(PlayerSet.You, 1, filter), new Conditional(new Condition("you could not", c => c.LastAmount == 0), then));
             }),
-            new Rule(@"Take an extra turn after this one\. At the beginning of that turn's end step, you lose the game\.", (p, m) => new Script(c =>
-            {
-                var turn = c.Game.AddExtraTurn(c.ControllerId);
-                return new SetUpTrigger("You lose the game.", new TriggerCondition(TriggerType.EndStep) { Fits = (_, x) => x.State.ThisExtraTurn == turn }, new EndGame(PlayerSet.You, wins: false)).Run(c);
-            })),
             new Rule(@"You may discard up to (?<n>#) cards\. If you do, draw that many cards\.", (p, m) => new Sequence(
                 new ChooseCards(PlayerSet.You, new CardFilter("card"), ZoneType.Hand, ParseWord(m.Groups["n"].Value.ToLowerInvariant())) { IsUpTo = true }, new DiscardSelectedAndDraw(0))),
             new Rule(@"Discard (?:any number of|up to (?<n>#)) cards, then draw that many cards(?<more> plus one)?\.", (p, m) => new Sequence(
@@ -246,7 +241,7 @@ namespace Commander.Core.Cards
         private Effect ParseMoreClause(string text)
         {
             if ((ParseGapClause(text) ?? ParseSmallClause(text) ?? ParseStapleClause(text) ?? ParseTailClause(text) ?? ParseTailWording(text) ?? ParseLateClause(text) ?? ParseLateMechanic(text) ?? ParseAfterThat(text) ?? ParseOtherClause(text) ?? ParsePileClause(text) ?? ParseWiderClause(text) ?? ParseNearClause(text)) is Effect small) return small;
-            if (ParsePopularClause(text) is Effect popular) return popular;
+            if (Try(() => ParsePopularClause(text)) is Effect popular) return popular;
             if (Apply(MechanicRules, text) is Effect mechanic) return mechanic;
             var unless = UnlessThey.Match(text);
             if (unless.Success)
@@ -782,7 +777,7 @@ namespace Commander.Core.Cards
 
         private Amount ParseMoreCount(string text)
         {
-            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ReadFrom(LateMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ReadFrom(LastMiddleAmounts, "the number of " + text) ?? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) ?? ReadFrom(OwnAmounts, "the number of " + text) : null)) is Amount popular) return popular;
+            if ((ParsePopularCount(text) ?? ParseThisWayAmount(text) ?? ParseTailCount(text) ?? ReadFrom(MoreMiddleAmounts, "the number of " + text) ?? ReadFrom(LateMiddleAmounts, "the number of " + text) ?? ParseLateAmount("the number of " + text) ?? ParsePileAmount(text) ?? ParseTurnCount(text) ?? ParseWiderCount(text) ?? ParseNearCount(text) ?? (_isSeldom ? ReadFrom(LastMiddleAmounts, "the number of " + text) ?? ParseStoryAmount(text) ?? ParseDeedAmount(text) ?? ParseStepAmount(text) ?? ParseLineAmount(text) ?? ParseOfferAmount(text) ?? ParseRestAmount("the number of " + text) ?? ReadFrom(OwnAmounts, "the number of " + text) ?? ReadFrom(AbilityWordAmounts, "the number of " + text) : null)) is Amount popular) return popular;
             var own = Regex.Match(text, @"^(?<type>experience|energy) counters? you have$|^(?<e>\{E\}) you have$", Options);
             if (own.Success)
             {
@@ -1118,15 +1113,11 @@ namespace Commander.Core.Cards
             new StaticRule("(?:each )?(?<what>.+?) enters? with (?:a number of additional|an additional) (?<type>[+-]1/[+-]1|[a-z]+) counters? on (?:it|them) (?:equal to (?<x>.+?)|for each (?<each>.+?))(?: and as an? (?<also>[A-Z][a-z]+) in addition to its other types)?", (p, m) =>
             {
                 var filter = m.Groups["what"].Value == "~" ? null : p.ParsePermanents(m.Groups["what"].Value);
-                var each = m.Groups["each"].Value;
-                if (each.StartsWith("Angel", StringComparison.Ordinal)) each = each.Replace(" already", "");
-                each = each.Replace(" you already control", " you control");
-                var amount = filter == null ? null : m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : p.ParseCount(each);
-                // The permanent itself has entered by the time it is counted, so it is left out.
+                // What enters at the same moment is never counted, with or without the word "already" (614.12).
+                var amount = filter == null ? null : m.Groups["x"].Success ? p.ParseExpression(m.Groups["x"].Value) : p.ParseCount(m.Groups["each"].Value.Replace(" you already control", " you control"));
                 if (amount == null) return null;
                 var also = m.Groups["also"].Success ? ParseType(m.Groups["also"].Value) : null;
                 if (m.Groups["also"].Success && also == null) return null;
-                if (m.Groups["each"].Success && m.Value.Contains("already")) amount = amount.Plus(-1);
                 return new[] { new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = filter, CounterType = m.Groups["type"].Value, Amount = amount, AddsTypes = also == null ? null : new[] { also } } } };
             }),
             new StaticRule("if one or more (?<what>(?:[a-z]+ )?creature|artifact) tokens would be created under your control, (?:that many (?<instead>.+? tokens?(?: with [a-z ]+)?) are created instead|those tokens plus an additional (?<extra>.+? tokens?(?: with [a-z ]+)?) are created instead)", (p, m) =>

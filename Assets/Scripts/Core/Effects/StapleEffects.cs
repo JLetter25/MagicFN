@@ -254,7 +254,12 @@ namespace Commander.Core.Effects
     /// <summary>Who really searches a library, and what becomes of the cards. Every effect that searches goes through this.</summary>
     internal static class Searching
     {
-        public static bool IsPossible(EffectContext c, PlayerState searcher) => !c.State.FindRules(RuleType.CannotSearchLibraries, searcher).Any(r => !r.Ability.Rule.OnlyByOwnEffects || c.ControllerId == searcher.PlayerId);
+        /// <param name="c">What makes the player search.</param>
+        /// <param name="searcher">The player who searches.</param>
+        /// <param name="library">Whose library it is, or null for the searcher's own one.</param>
+        public static bool IsPossible(EffectContext c, PlayerState searcher, PlayerState library = null) => !c.State.FindRules(RuleType.CannotSearchLibraries, searcher)
+            // "Spells and abilities can't cause their controller to search their library" leaves them the libraries of all others.
+            .Any(r => !r.Ability.Rule.OnlyByOwnEffects || (c.ControllerId == searcher.PlayerId && (library ?? searcher) == searcher));
 
         /// <summary>The cards that the player gets to see: all of them, or only the top ones with Aven Mindcensor.</summary>
         public static IEnumerable<CardInstance> FindCards(EffectContext c, PlayerState searcher, PlayerState library) =>
@@ -308,7 +313,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Choose(EffectContext c, PlayerState library, PlayerState searcher, Func<int, string> what, Func<CardInstance, bool> fits, int count, List<CardInstance> found,
             bool hasDifferentNames = false, bool mustFind = false, IReadOnlyCollection<CardInstance> others = null, bool isAllOrNothing = false)
         {
-            var isPossible = IsPossible(c, searcher);
+            var isPossible = IsPossible(c, searcher, library);
             var cards = (isPossible ? FindCards(c, searcher, library) : Enumerable.Empty<CardInstance>()).Concat(others ?? Array.Empty<CardInstance>()).ToList();
             return ChooseFrom(c, isPossible ? FindChooser(c, searcher, library) : searcher.PlayerId, what, cards, fits, count, found, hasDifferentNames, mustFind, isAllOrNothing);
         }
@@ -334,7 +339,7 @@ namespace Commander.Core.Effects
 
         public static void Finish(EffectContext c, PlayerState library, PlayerState searcher, List<CardInstance> found)
         {
-            if (!IsPossible(c, searcher)) return;
+            if (!IsPossible(c, searcher, library)) return;
             GiveAway(c, searcher, library, found);
             c.Game.ReportSearch(searcher.PlayerId, library.PlayerId);
         }

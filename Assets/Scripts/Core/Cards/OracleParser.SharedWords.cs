@@ -192,7 +192,7 @@ namespace Commander.Core.Cards
         {
             var match = SharedQualifier.Match(text);
             if (!match.Success) return false;
-            conditions.Add((card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsFaceDown && o.HasNameOf(card)));
+            conditions.Add((card, c) => FindExiledWith(c.State, c.Source).Any(o => o.Zone == ZoneType.Exile && !o.IsHidden && o.HasNameOf(card)));
             text = match.Groups["noun"].Value;
             return true;
         }

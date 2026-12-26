@@ -138,6 +138,12 @@ namespace Commander.Table3D
         /// <summary>True after you have left the order of your triggered abilities to the game, until all of them are on the stack.</summary>
         private bool _isAnyOrder;
 
+        /// <summary>The turn in which you call heads for every coin, or 0.</summary>
+        private int _headsTurn;
+
+        /// <summary>The turn in which you have called a coin. Only from the second one on it is worth offering to call the rest, too.</summary>
+        private int _coinTurn;
+
         /// <summary>The turn that you have ended before its last part, or 0.</summary>
         private int _endedTurn;
 
@@ -153,6 +159,12 @@ namespace Commander.Table3D
 
         private readonly SoundCues _sounds = new SoundCues();
         private readonly TableEventRecorder _events;
+
+        /// <summary>
+        /// What players had when they lost while others play on. For the game these cards are gone (800.4a), but the table still shows them, so that
+        /// nobody wonders where everything went.
+        /// </summary>
+        private readonly Dictionary<int, SeatView> _left = new Dictionary<int, SeatView>();
 
         // What there was to see before the last action.
         private float _lookTime;
@@ -180,8 +192,14 @@ namespace Commander.Table3D
             _events = new TableEventRecorder(seat);
             _timeOutsLeft = _pace.TimeOuts;
             _bots = bots.ToDictionary(id => id, id => new BasicBot(id));
+            _engine.PlayersLeaving += players =>
+            {
+                foreach (var id in players) _left[id] = new SeatView(State, State.GetPlayer(id), _seat).OnlyOwn(State);
+            };
             _engine.EventRaised += e =>
             {
+                if (e is GameRestarted) _left.Clear();
+                if (e is CoinFlipped coin && coin.PlayerId == _seat && coin.CalledHeads != null) _coinTurn = State.TurnNumber;
                 if (e is LoopGuardTripped stop) _loopStop = stop.Diagnostics;
                 if (e is FaultSkipped skipped)
                 {
@@ -221,7 +239,11 @@ namespace Commander.Table3D
 
         public GameState State => _engine.State;
         public override IReadOnlyList<string> Log => _engine.Log;
-        protected override TableView FindView() => new TableView(State, _seat) { NearSeat = NearSeat };
+        protected override TableView FindView()
+        {
+            var view = new TableView(State, _seat) { NearSeat = NearSeat };
+            return _left.Count == 0 ? view : view.With(view.Seats.Select(s => _left.TryGetValue(s.PlayerId, out var last) ? s.WithCardsOf(last) : s).ToList());
+        }
 
         /// <summary>
         /// While you control a player, their cards lie in front of you. Your own come back when you can do something with them.
@@ -396,7 +418,7 @@ namespace Commander.Table3D
             _isResponse = _isHeld = false;
             var look = GetTimeToLook();
             if (State.IsGameOver || (IsOver && _table.Count == 1)) return;
-            if (_restarts != State.Restarts) (_restarts, _timedTurn, _timedOutTurn, _endedTurn) = (State.Restarts, -1, -1, 0);
+            if (_restarts != State.Restarts) (_restarts, _timedTurn, _timedOutTurn, _endedTurn, _headsTurn, _coinTurn) = (State.Restarts, -1, -1, 0, 0, 0);
             if (_timedTurn != State.TurnNumber)
             {
                 _timedTurn = State.TurnNumber;
@@ -428,6 +450,7 @@ namespace Commander.Table3D
             if (_timedOutTurn == State.TurnNumber) return FindHurriedAction();
             if (State.Decision == DecisionType.Priority) _isAnyOrder = false;
             if (_isAnyOrder && IsOrderQuestion) return new ResolveChoice(Actor, State.PendingChoice.Id, 0);
+            if (IsCoinQuestion && _headsTurn == State.TurnNumber) return CallHeads();
             if (!_pace.StopsEverywhere && LegalActionGenerator.IsPlainOrder(State)) return new ResolveChoice(Actor, State.PendingChoice.Id, State.PendingChoice.Options.Count - 1);
             var isEnding = _endedTurn == State.TurnNumber;
             if (State.Decision == DecisionType.DeclareAttackers) return isEnding ? LegalActionGenerator.GetSmallestAttack(State, Actor) : null;
@@ -624,7 +647,7 @@ namespace Commander.Table3D
             if (State.Stack.Count > 0)
             {
                 var top = State.Stack.Last();
-                return $"{NameOf(top.ControllerId)}: {(top.Describe() + TableStackItem.DescribeTargets(State, top, _seat)).TrimEnd('.')}.";
+                return $"{NameOf(top.ControllerId)}: {new TableStackItem(State, top, _seat).Text.TrimEnd('.')}.";
             }
             if (State.Step == TurnStep.Setup) return "The others look at their opening hands.";
             var name = NameOf(State.ActivePlayerId);
@@ -657,7 +680,7 @@ namespace Commander.Table3D
                 if (_isResponse) return new TableButton(ResponseText, () => Submit(_next));
                 switch (State.Decision)
                 {
-                    case DecisionType.Choice: return IsOrderQuestion ? new TableButton("Any Order", UseAnyOrder) : null;
+                    case DecisionType.Choice: return IsOrderQuestion ? new TableButton("Any Order", UseAnyOrder) : IsCoinQuestion && _coinTurn == State.TurnNumber ? new TableButton("Heads All Turn", CallHeadsAllTurn) : null;
                     case DecisionType.DeclareAttackers:
                     case DecisionType.DeclareBlockers:
                         return Combat.ConfirmText is string text ? new TableButton(text, ConfirmPicks) : null;
@@ -671,6 +694,17 @@ namespace Commander.Table3D
         /// <summary>What it is called to do nothing with your cards now.</summary>
         private string ResponseText => State.Stack.Count > 0 ? State.Stack.Last().ControllerId == Actor ? "Let It Happen" : "Don't Respond"
             : State.ActivePlayerId == Actor ? "Go On" : "Don't Respond";
+
+        /// <summary>For cards that flip a coin for each of many creatures.</summary>
+        private ActionResult CallHeadsAllTurn()
+        {
+            _headsTurn = State.TurnNumber;
+            return Submit(CallHeads());
+        }
+
+        private GameAction CallHeads() => new ResolveChoice(Actor, State.PendingChoice.Id, 0);
+
+        private bool IsCoinQuestion => State.Decision == DecisionType.Choice && State.PendingChoice.Type == ChoiceType.CoinCall;
 
         private ActionResult UseAnyOrder()
         {

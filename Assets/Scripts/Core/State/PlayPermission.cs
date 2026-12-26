@@ -40,14 +40,17 @@ namespace Commander.Core.State
         /// <summary>For "by paying an amount of {E} equal to its mana value rather than paying its mana cost".</summary>
         internal bool PaysEnergyInstead { get; set; }
 
-        /// <summary>Whether it is an alternative cost, of which a spell can have only one (118.9a).</summary>
-        internal bool IsAlternative => IsFree || InsteadOfMana != null || PaysLifeInstead || PaysEnergyInstead;
-
         /// <summary>For a defeated Siege, which is cast with its other side up.</summary>
         internal bool IsTransformed { get; set; }
 
         /// <summary>Paid instead of the mana cost, or null. As for warp and plot.</summary>
         public ManaCost InsteadOfMana { get; set; }
+
+        /// <summary>For flashback and escape whose cost is like the mana cost.</summary>
+        internal bool IsInsteadOfMana { get; set; }
+
+        /// <summary>Whether it takes the place of the mana cost. A spell can have only one cost that does. (118.9a)</summary>
+        internal bool IsInstead => IsFree || InsteadOfMana != null || PaysLifeInstead || PaysEnergyInstead || IsInsteadOfMana;
 
         /// <summary>"Spells you cast this way cost {2} less to cast."</summary>
         internal Effects.Amount CostsLess { get; set; }
@@ -95,8 +98,11 @@ namespace Commander.Core.State
         /// <summary>For "a permanent spell with mana value 2 or less": whether a side of the card may be cast with the mana value that a chosen X gives it. Null when that does not matter.</summary>
         internal Func<int, int, bool> AllowsManaValue { get; set; }
 
-        /// <summary>For "for as long as you control this creature" and "during any turn you attacked with a token". Null for always.</summary>
+        /// <summary>For "during any turn you attacked with a token". Null for always.</summary>
         internal Func<bool> IsUsable { get; set; }
+
+        /// <summary>For "for as long as you control this creature". Once this is true the permission ends, and it never comes back.</summary>
+        internal Func<bool> IsOver { get; set; }
 
         /// <summary>Another cost for what a second permission allows. Everything else that this one says about the spell counts as well.</summary>
         /// <param name="other">The second permission, or null when the card can be cast from there by itself.</param>

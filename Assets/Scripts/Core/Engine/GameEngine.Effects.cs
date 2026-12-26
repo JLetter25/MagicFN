@@ -271,6 +271,7 @@ namespace Commander.Core.Engine
             {
                 if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
                 EndCopies(o => o.IsOver?.Invoke() == true);
+                State.PlayPermissions.RemoveAll(p => p.IsOver?.Invoke() == true);
                 hasMoved = false;
                 abandoned.Clear();
                 // Looked at before anything changes, because abilities of these permanents trigger for whoever controlled them until now.
@@ -516,13 +517,8 @@ namespace Commander.Core.Engine
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped)
         {
-            var entered = new List<CardInstance>();
-            foreach (var card in FindCards(cardIds).Where(c => !c.IsToken).SelectMany(WithExiledParts).Distinct().ToList())
-            {
-                foreach (var request in EnterBattlefield(card, findController(card), isTapped, 0, entered: entered)) yield return request;
-            }
-            RememberPutOntoBattlefield(entered);
-            foreach (var card in entered) AnnounceEntering(card, entered);
+            var cards = FindCards(cardIds).Where(c => !c.IsToken).SelectMany(WithExiledParts).Distinct().ToList();
+            return EnterTogether(cards, (card, entered) => EnterBattlefield(card, findController(card), isTapped, 0, entered: entered), RememberPutOntoBattlefield);
         }
 
         void IGameEffects.Destroy(IReadOnlyList<int> cardIds, bool canRegenerate) => DestroyCards(FindCards(cardIds), canRegenerate);
@@ -662,12 +658,10 @@ namespace Commander.Core.Engine
             EnterStep(TurnStep.Cleanup);
         }
 
-        ExtraTurn IGameEffects.AddExtraTurn(int playerId)
+        void IGameEffects.AddExtraTurn(int playerId, Action<ExtraTurn> asItBegins)
         {
-            var turn = new ExtraTurn(playerId);
-            State.MutableExtraTurns.Add(turn);
+            State.MutableExtraTurns.Add(new ExtraTurn(playerId, asItBegins));
             WriteLog($"{State.GetPlayer(playerId).Name} takes an extra turn after this one.");
-            return turn;
         }
 
         void IGameEffects.ControlNextTurn(int playerId, TurnControl control)
@@ -728,5 +722,7 @@ namespace Commander.Core.Engine
         }
 
         void IGameEffects.Write(string text) => WriteLog(text);
+
+        void IGameEffects.Show(GameEvent happened, string text) => Raise(happened, text);
     }
 }

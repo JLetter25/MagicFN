@@ -64,7 +64,7 @@ namespace Commander.Core.Effects
             for (var round = 0; round < 100; round++)
             {
                 var coins = new[] { new Coin(c.Controller), new Coin(other) };
-                foreach (var request in Coin.Flip(c, coins, areCalled: false)) yield return request;
+                foreach (var request in new CoinFlips(c, isCalled: false).Flip(coins)) yield return request;
                 var tails = coins.Where(o => !o.IsGood).Select(o => o.Player).ToList();
                 if (tails.Count == 0) yield break;
                 c.Game.DealDamage(c.Source.InstanceId, tails.Select(p => GameTarget.Player(p.PlayerId)).ToList(), 1);
@@ -94,6 +94,7 @@ namespace Commander.Core.Effects
             if (!(c.Trigger?.Card is CardInstance spell)) yield break;
             var x = c.Remember(spell).ManaValue;
             var cards = c.Controller.Library.Take(x).ToList();
+            c.Game.LookAt(c.ControllerId, cards);
             foreach (var request in new CastNow(new CardSet("those cards", _ => cards.Where(o => o.Zone == ZoneType.Library))) { MaximumManaValue = x - 1 }.Run(c)) yield return request;
             PutOnBottom(c, cards);
         }
@@ -178,7 +179,9 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> LookAndTake(EffectContext c, PlayerSet who, CardFilter filter, FromHand then)
         {
             if (!(who.Find(c).FirstOrDefault() is PlayerState player)) yield break;
-            foreach (var request in new ShowHand(who).Run(c)) yield return request;
+            c.Game.Write(player.Hand.Count == 0 ? $"{player.Name} has no cards in hand." : $"{c.Controller.Name} looks at the hand of {player.Name}.");
+            if (player.Hand.Count == 0) yield break;
+            c.Game.LookAt(c.ControllerId, player.Hand);
             var options = player.Hand.Where(o => filter.Matches(o, c)).ToList();
             if (options.Count == 0) yield break;
             var ask = Ask(c, $"do you choose a card from {player.Name}'s hand?", options, "Choose {0}", "None");
@@ -639,7 +642,8 @@ namespace Commander.Core.Effects
         {
             var cards = c.Controller.Library.Take(5).ToList();
             var options = cards.Where(o => o.Face.HasType("Creature") && o.ManaValue <= 3).ToList();
-            var ask = Ask(c, options.Count > 0 ? "which creature card do you reveal?" : $"you see {Names(cards)}. None of them can be revealed.", options, "Reveal {0}", "None").Showing(cards);
+            c.Game.LookAt(c.ControllerId, cards);
+            var ask = Ask(c, "which creature card do you reveal?", options, "Reveal {0}", "None").Showing(cards);
             yield return ask;
             if (ask.CardId is int id)
             {
@@ -662,13 +666,17 @@ namespace Commander.Core.Effects
         {
             if (c.Controller.Library.Count == 0) yield break;
             var card = c.Controller.Library[0];
-            var canShow = filter.Matches(card, c);
-            var ask = new ChoiceRequest(ChoiceType.YesOrNo, c.ControllerId, $"{c.Source.Name}: the top card of your library is {card.Name}.{(canShow ? " Reveal it?" : "")}",
-                canShow ? new[] { new ChoiceOption("Reveal it", value: 1), new ChoiceOption("Keep it hidden", value: 0) } : new[] { new ChoiceOption("OK", value: 0) }, card.InstanceId);
-            yield return ask;
-            if (ask.Value == 1) c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
+            c.Game.LookAt(c.ControllerId, new[] { card });
+            var isShown = false;
+            if (filter.Matches(card, c))
+            {
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: the top card of your library is {card.Name}. Reveal it?", card.InstanceId, "Reveal it", "Keep it hidden");
+                yield return ask;
+                isShown = ask.IsYes;
+            }
+            if (isShown) c.Game.Write($"{c.Controller.Name} reveals {card.Name}.");
             else if (otherwise == null) yield break;
-            foreach (var request in (ask.Value == 1 ? then : otherwise).Run(c)) yield return request;
+            foreach (var request in (isShown ? then : otherwise).Run(c)) yield return request;
         }
 
         /// <summary>For Demonlord Belzenlok.</summary>

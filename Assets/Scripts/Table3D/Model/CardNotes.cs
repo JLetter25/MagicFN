@@ -23,21 +23,28 @@ namespace Commander.Table3D
         /// <summary>A damaged creature counts as weaker, whatever makes it stronger.</summary>
         public static int GetStatsTrend(CardInstance card) => card.Zone == ZoneType.Battlefield && card.IsCreature && card.DamageMarked > 0 ? -1 : CardReasons.GetStatsTrend(card);
 
+        /// <summary>Whether a note is about a fight, which is over for whoever is out of the game.</summary>
+        public static bool IsAboutCombat(string note) => new[] { "attacks ", "blocks ", "next damage " }.Any(n => note.StartsWith(n, System.StringComparison.Ordinal));
+
         public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
             var notes = new List<string>();
             if (card.IsHidden || (card.IsFaceDown && card.IsKnownTo(viewerId))) notes.Add(state.IsGameOver ? "face down" : "face down for others");
             if (card.Zone == ZoneType.Exile) AddCounters(notes, card); // Such as the time counters of a suspended card.
+            if (card.Zone == ZoneType.Exile && card.FindHaunted() is CardInstance haunted) notes.Add($"haunts {haunted.Name}");
             if (card.Zone != ZoneType.Battlefield) return notes;
 
             var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
             if (attack != null) notes.Add($"attacks {NameOf(state, attack.Target, viewerId)}");
             var blocked = state.Combat?.FindBlockedBy(card.InstanceId).Select(a => state.GetCard(a.CardId).Name).ToList();
             if (blocked?.Count > 0) notes.Add($"blocks {string.Join(" and ", blocked)}");
+            if (state.FindNextDamage(card) is int times) notes.Add($"next damage {(times == 0 ? "prevented" : times == 2 ? "doubled" : times == 3 ? "tripled" : "x" + times)}");
             if (card.ChosenType != null) notes.Add($"chose {card.ChosenType}");
             if (card.NotedWords.Count > 0) notes.Add($"{(card.HasNotedTypes ? "noted" : "already chose")} {string.Join(", ", card.NotedWords)}");
             if (card.ChosenPlayerId is int chosen) notes.Add($"chose {state.GetPlayer(chosen).Name}");
             if (card.FindPartner() is CardInstance partner) notes.Add($"paired with {partner.Name}");
+            var haunts = state.Cards.Where(c => c.Zone == ZoneType.Exile && c.FindHaunted() == card).Select(c => c.Name).ToList();
+            if (haunts.Count > 0) notes.Add($"haunted by {string.Join(" and ", haunts)}");
             if (card.MeldedAs != null) notes.Add($"melded from {string.Join(" and ", new[] { card }.Concat(card.MergedCards).Select(c => c.GetFace(0).Name))}");
             else if (card.MergedCards.Count > 0 && !card.IsFaceDown)
             {

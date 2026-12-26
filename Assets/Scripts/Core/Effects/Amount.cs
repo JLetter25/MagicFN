@@ -114,15 +114,21 @@ namespace Commander.Core.Effects
 
         /// <summary>The spell was cast with this <see cref="Cards.CastingOption"/>. For the spell itself while it resolves, and for abilities of the permanent it has become.</summary>
         public static Condition CastWith(string option) => new Condition("cast with " + option,
-            c => FindOption(c) == option);
+            c => Cards.CastingOption.Includes(FindOption(c), option));
+
+        /// <summary>Nobody has put the counters of tribute on it, also when it is gone by now (702.104b).</summary>
+        internal static readonly Condition TributeWasNotPaid = new Condition("tribute wasn't paid", c => !(c.IsSourceStillThere ? c.Source.IsTributePaid : c.Remember(c.Source).IsTributePaid));
 
         /// <summary>Also for a card with two kickers, whichever of them was paid.</summary>
-        internal static Condition WasKicked => new Condition("it was kicked",
-            c => FindOption(c) is string option && (option == Keyword.Kicker || option.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal)));
+        internal static Condition WasKicked => new Condition("it was kicked", c => IsKicked(FindOption(c)));
+
+        /// <param name="options">What was paid for a spell, or null.</param>
+        internal static bool IsKicked(string options) =>
+            Cards.CastingOption.Split(options).Any(o => o == Keyword.Kicker || o.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal));
 
         /// <summary>"It was kicked with its {G} kicker."</summary>
         internal static Condition WasKickedWith(string mana) => new Condition($"it was kicked with its {mana} kicker",
-            c => FindOption(c) is string option && option.StartsWith(Cards.OracleParser.KickedWith, System.StringComparison.Ordinal) && option.Contains(mana));
+            c => Cards.CastingOption.Includes(FindOption(c), Cards.OracleParser.KickedWith + mana));
 
         /// <summary>The card itself only knows it once it is a permanent. "When you cast this spell" happens before that.</summary>
         internal static string FindOption(EffectContext c) => c.Item?.Kind == StackItemKind.Spell ? c.Item.CastingOption : c.AnnouncedOption != null ? c.AnnouncedOption() :

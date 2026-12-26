@@ -243,8 +243,9 @@ namespace Commander.Core.Engine
         void TakeFromStack(int cardId, ZoneType destination);
         void AddContinuousEffect(ContinuousEffect effect);
 
-        /// <returns>The turn, for what a card says about "that turn".</returns>
-        ExtraTurn AddExtraTurn(int playerId);
+        /// <param name="playerId">Whose turn it will be.</param>
+        /// <param name="asItBegins">What is said about "that turn". It is forgotten when the turn is skipped.</param>
+        void AddExtraTurn(int playerId, Action<ExtraTurn> asItBegins = null);
 
         /// <summary>For "you control target player during that player's next turn".</summary>
         void ControlNextTurn(int playerId, TurnControl control);
@@ -443,6 +444,15 @@ namespace Commander.Core.Engine
 
         /// <summary>Adds a line to the game log.</summary>
         void Write(string text);
+
+        /// <summary>Tells everybody about something that the table shows, with a line in the log.</summary>
+        void Show(GameEvent happened, string text);
+
+        /// <summary>
+        /// A player looks at these cards, which are hidden from others. The next question to that player shows them. When there is nothing to ask,
+        /// they are shown at the end of the spell or ability.
+        /// </summary>
+        void LookAt(int playerId, IEnumerable<CardInstance> cards);
     }
 
     /// <summary>Lets every spell and ability resolve without doing anything. Useful for tests of the basic rules.</summary>

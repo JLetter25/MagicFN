@@ -177,10 +177,10 @@ namespace Commander.Core.Effects
         /// <summary>Selects the permanents whose coin came up tails.</summary>
         public static IEnumerable<ChoiceRequest> FlipForEach(EffectContext c, CardFilter filter)
         {
-            var flips = filter.FindIn(ZoneType.Battlefield, c).Select(card => (Card: card, Coin: new Coin(c.Controller, card.Name))).ToList();
-            foreach (var request in Coin.Flip(c, flips.Select(f => f.Coin).ToList(), areCalled: false)) yield return request;
+            var coins = filter.FindIn(ZoneType.Battlefield, c).Select(o => new Coin(c.Controller, GameTarget.Card(o.InstanceId))).ToList();
+            foreach (var request in new CoinFlips(c, isCalled: false).Flip(coins)) yield return request;
             c.Selected.Clear();
-            c.Selected.AddRange(flips.Where(f => !f.Coin.IsGood).Select(f => f.Card.InstanceId));
+            c.Selected.AddRange(coins.Where(o => !o.IsGood).Select(o => o.For.CardId.Value));
         }
 
         /// <summary>For Inferno of the Star Mounts.</summary>
@@ -599,7 +599,8 @@ namespace Commander.Core.Effects
         {
             var player = who.Find(c).FirstOrDefault();
             if (player == null) yield break;
-            foreach (var request in new LookAtCards(who, o => o.Hand).Run(c)) yield return request;
+            c.Game.Write($"{c.Controller.Name} looks at the hand of {player.Name}.");
+            c.Game.LookAt(c.ControllerId, player.Hand);
             var options = player.Hand.Where(o => o.Face.IsCreature).ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which creature fights for you this turn?", options, "Take {0}", "None of them");

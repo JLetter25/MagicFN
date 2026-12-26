@@ -198,7 +198,7 @@ namespace Commander.Core.Cards
                 return n == null || filter == null ? null : new Script(c => SeldomDeed.Distribute(c, filter, m.Groups["type"].Value.ToLowerInvariant(), n));
             }),
             new Rule(@"(?<cards>.+?) loses all landwalk abilities until end of turn", (p, m) =>
-                p.On(m, cards => new ChangeUntilEot(cards, _ => new Modification { RemoveKeywords = Landwalks }))),
+                p.On(m, cards => new ChangeUntilEot(cards, _ => new Modification { RemoveKeywords = Keyword.Landwalks }))),
             new Rule(@"(?<cards>target .+?) loses (?<one>[a-z ]+?) or (?<two>[a-z ]+?) until end of turn", (p, m) =>
             {
                 var (one, two) = (ParseKeywords(m.Groups["one"].Value), ParseKeywords(m.Groups["two"].Value));
@@ -243,8 +243,6 @@ namespace Commander.Core.Cards
                 return two == null ? null : new Sequence(one, two);
             })
         };
-
-        private static readonly string[] Landwalks = { "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk", Keyword.NonbasicLandwalk };
 
         // ---------------------------------------------------------------- Several sentences
 

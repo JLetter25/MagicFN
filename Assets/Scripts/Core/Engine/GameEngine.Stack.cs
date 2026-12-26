@@ -246,7 +246,7 @@ namespace Commander.Core.Engine
             item.Memory = trigger.Memory;
             Raise(new AbilityTriggered(item), $"{item.Describe()}{DescribeTargets(item)}");
             TriggerTargets(item);
-            ReportCrime(item);
+            ReportDeeds(item);
             ReportCausedTrigger(trigger, item);
         }
 
@@ -274,9 +274,13 @@ namespace Commander.Core.Engine
             }
         }
 
-        /// <summary>Only casting, activating and triggering count, and not copies or new targets.</summary>
-        private void ReportCrime(StackItem item)
+        /// <summary>
+        /// What somebody has done by casting a spell, activating an ability or putting a triggered one on the stack, and not by copying it or by
+        /// choosing new targets: facing a dilemma (700.17) and committing a crime (700.13).
+        /// </summary>
+        private void ReportDeeds(StackItem item)
         {
+            if (item.Modes.Count > 0 && item.Ability?.HasModesToChoose == true) Trigger(new TriggerEvent(TriggerType.FacesDilemma) { PlayerId = item.ModeChooserId ?? item.ControllerId, Item = item });
             var isCrime = item.Targets.Any(t => (t.PlayerId is int playerId && playerId != item.ControllerId) ||
                 (t.AbilityId is int abilityId && State.Stack.Any(i => i.Id == abilityId && i.ControllerId != item.ControllerId)) ||
                 (t.CardId is int cardId && State.GetCard(cardId) is CardInstance card &&
@@ -371,10 +375,11 @@ namespace Commander.Core.Engine
         private void FinishSpell(CardInstance card, StackItem item)
         {
             if (card.HasKeyword(Keyword.Paradigm)) StartParadigm(card, item.ControllerId);
+            foreach (var _ in card.Effective.Keywords.Where(k => Keyword.Is(k, Keyword.Epic))) StartEpic(card, item);
             if (card.IsToken) RemoveCopy(card);
             // "Exile this spell" is something that the spell does, and not something that happens instead of something else (702.192a).
             else if (card.HasKeyword(Keyword.Paradigm)) MoveCard(card, ZoneType.Exile, text: $"{card.Name} is exiled.");
-            else Begin(new CardMove(new[] { card }, ZoneType.Graveyard) { Resolved = item });
+            else Begin(new CardMove(new[] { card }, ZoneType.Graveyard) { Resolved = item, Cause = MoveCause.Resolved });
         }
 
         /// <summary>"That spell gains rebound."</summary>
@@ -402,6 +407,23 @@ namespace Commander.Core.Engine
                 Ability = new TriggeredAbility(text, new TriggerCondition(TriggerType.PrecombatMain) { Player = Side.You }, new Mode(text, new CastCopyFromExile())),
                 Source = card, SourceSnapshot = new CardSnapshot(card), ControllerId = playerId, IsRepeated = true
             });
+        }
+
+        /// <summary>
+        /// "For the rest of the game, you can't cast spells," and "At the beginning of each of your upkeeps for the rest of the game, copy this spell except for its epic
+        /// ability. If the spell has any targets, you may choose new targets for the copy." (702.50)
+        /// </summary>
+        private void StartEpic(CardInstance card, StackItem item)
+        {
+            const string text = "Epic";
+            ((IGameEffects)this).AddRule(card, item.ControllerId, new StaticAbility("You can't cast spells.") { Rule = new RuleChange(RuleType.CannotCast) { Player = Side.You } }, Duration.Permanent);
+            State.DelayedTriggers.Add(new DelayedTrigger
+            {
+                Ability = new TriggeredAbility(text, new TriggerCondition(TriggerType.BeginningOfUpkeep) { Player = Side.You },
+                    new Mode(text, new CopyOnStack(_ => item) { MayChooseTargets = true, Changes = new CopyChanges { LosesEpic = true } })),
+                Source = card, SourceSnapshot = new CardSnapshot(card), ControllerId = item.ControllerId, IsRepeated = true
+            });
+            WriteLog($"{State.GetPlayer(item.ControllerId).Name} can't cast spells for the rest of the game.");
         }
 
         /// <summary>A copy of a spell just ceases to exist.</summary>

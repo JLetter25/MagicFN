@@ -19,6 +19,7 @@ namespace Commander.Core.Cards
             var cost = new Cost();
             // "From among other artifacts, creatures, and planeswalkers you control" is one part.
             text = Regex.Replace(text.Trim(), "\\bfrom among (?:other )?[a-z]+(?:, [a-z]+)*,? and [a-z]+ you control", list => list.Value.Replace(", ", "\u0002"), Options);
+            text = Regex.Replace(text, "\\b(?:pay )?half your life, rounded (up|down)", "pay life equal to half your life total\u0002rounded $1", Options);
             foreach (var part in Regex.Split(text, @", and |, | and (?=pay |sacrifice |discard |exile |tap |return |mill |remove |\d+ life)", Options).Select(p => p.Trim().Replace("\u0002", ", ")))
             {
                 if (!AddCost(cost, part)) return null;
@@ -42,7 +43,7 @@ namespace Commander.Core.Cards
                 cost.Mana = ManaCost.Parse(mana);
                 return true;
             }
-            if ((AddLateMiddleCost(cost, part) ?? AddLastMiddleCost(cost, part) ?? AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
+            if ((AddLateMiddleCost(cost, part) ?? AddLastMiddleCost(cost, part) ?? AddLastCost(cost, part) ?? AddRareCost(cost, part) ?? AddTailCost(cost, part) ?? (AddEndCost(cost, part) || AddOwnCost(cost, part) || AddGrandeurCost(cost, part) ? true : (bool?)null)) is bool isKnown) return isKnown;
             switch (part.ToLowerInvariant())
             {
                 case "{t}": return cost.TapsSource = true;

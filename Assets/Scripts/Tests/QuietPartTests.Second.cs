@@ -2931,7 +2931,7 @@ namespace Commander.Tests
                 var charm = game.Cast(0, Instant("You gain 3 life."), "G");
                 game.LoadDice(2, 1, 2);
                 game.PassAround();
-                Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo("Krark, the Thumbless: Krark's Thumb gives you one coin that wins and one that loses. Which one counts?"));
+                Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo($"Krark, the Thumbless: Krark's Thumb gives you one coin that wins and one that loses for {charm.Name}. Which one counts?"));
                 Assert.That(string.Join(", ", game.Options), Is.EqualTo("The one that wins, The one that loses"));
                 game.Choose(wins ? 0 : 1);
                 Assert.That((charm.Zone, game.State.Stack.Count), Is.EqualTo(wins ? (ZoneType.Stack, 2) : (ZoneType.Hand, 0)));

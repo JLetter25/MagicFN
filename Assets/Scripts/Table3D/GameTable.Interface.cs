@@ -215,6 +215,7 @@ namespace Commander.Table3D
             {
                 ShowSeats(view);
                 ShowAreaNames();
+                ShowVeils(view);
             }
             ShowQuestion();
             ShowCallout();
@@ -423,6 +424,7 @@ namespace Commander.Table3D
                 var bottomRight = ToTableArea(area.Right, area.Bottom);
                 SetBounds(_areaLabels[i], new Rect(topLeft, bottomRight - topLeft));
             }
+            PlaceVeils();
             PlaceArrows();
             PlaceFlashes();
             // These stay in view, whatever part of the table that shows.
@@ -703,6 +705,7 @@ namespace Commander.Table3D
             _seatLabels.Clear();
             _turnParts.Clear();
             _areaLabels.Clear();
+            _veils.Clear();
             _choices.Clear();
             _pointedLabel = null;
             _pointedCard = _lastPreviewed = _selected = null;
@@ -777,6 +780,7 @@ namespace Commander.Table3D
             AddOnlinePanel(root);
             AddSettingsPanel(root);
             BuildQuestion();
+            BuildChance();
         }
     }
 }

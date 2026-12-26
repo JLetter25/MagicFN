@@ -418,6 +418,84 @@ namespace Commander.Core.Engine
         public int? CardId { get; }
     }
 
+    /// <summary>One coin of a flip.</summary>
+    public readonly struct CoinResult
+    {
+        internal CoinResult(bool isHeads, bool isIgnored) => (IsHeads, IsIgnored) = (isHeads, isIgnored);
+
+        public bool IsHeads { get; }
+
+        /// <summary>True for the coins that do not count, as with Krark's Thumb.</summary>
+        public bool IsIgnored { get; }
+    }
+
+    /// <summary>A player has flipped a coin (705).</summary>
+    public sealed class CoinFlipped : GameEvent
+    {
+        internal CoinFlipped(int playerId, int sourceCardId, GameTarget subject, IReadOnlyList<CoinResult> coins, bool? calledHeads, bool? hasWon)
+        {
+            PlayerId = playerId;
+            SourceCardId = sourceCardId;
+            Subject = subject;
+            Coins = coins;
+            CalledHeads = calledHeads;
+            HasWon = hasWon;
+        }
+
+        public int PlayerId { get; }
+        public int SourceCardId { get; }
+
+        /// <summary>The card or player that it is for, or None.</summary>
+        public GameTarget Subject { get; }
+
+        /// <summary>All but one of them are ignored.</summary>
+        public IReadOnlyList<CoinResult> Coins { get; }
+
+        /// <summary>Null when nobody called, because the card only asks for heads or tails, or because an effect decides the flip.</summary>
+        public bool? CalledHeads { get; }
+
+        /// <summary>Null when nobody wins or loses the flip.</summary>
+        public bool? HasWon { get; }
+    }
+
+    /// <summary>One die of a roll, before anything is added to it.</summary>
+    public readonly struct DieResult
+    {
+        internal DieResult(int number, bool isIgnored) => (Number, IsIgnored) = (number, isIgnored);
+
+        public int Number { get; }
+        public bool IsIgnored { get; }
+    }
+
+    /// <summary>A player has rolled dice, or changed what they show (706).</summary>
+    public sealed class DiceRolled : GameEvent
+    {
+        internal DiceRolled(int playerId, int sourceCardId, GameTarget subject, int sides, IReadOnlyList<DieResult> dice, IReadOnlyList<int> results, bool isChange)
+        {
+            PlayerId = playerId;
+            SourceCardId = sourceCardId;
+            Subject = subject;
+            Sides = sides;
+            Dice = dice;
+            Results = results;
+            IsChange = isChange;
+        }
+
+        public int PlayerId { get; }
+        public int SourceCardId { get; }
+
+        /// <summary>The card or player that it is for, or None.</summary>
+        public GameTarget Subject { get; }
+        public int Sides { get; }
+        public IReadOnlyList<DieResult> Dice { get; }
+
+        /// <summary>What the dice that count have become, with what was added to them.</summary>
+        public IReadOnlyList<int> Results { get; }
+
+        /// <summary>True when a player has changed the results of the roll before.</summary>
+        public bool IsChange { get; }
+    }
+
     public sealed class PlayerLost : GameEvent
     {
         internal PlayerLost(int playerId, string reason)

@@ -278,11 +278,15 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>
-        /// Equipment only stays on creatures and while it is not one itself, and nothing stays on a permanent with protection from it.
-        /// What is neither an Aura nor Equipment any more comes off, such as Dowsing Dagger as a land (rule 704.5p).
+        /// Equipment only stays on creatures, a Fortification on lands, and both only while they are no creatures themselves. Nothing stays on a permanent with
+        /// protection from it. What is none of these any more comes off, such as Dowsing Dagger as a land (rules 704.5n and 704.5p).
         /// </summary>
-        private bool IsOnIllegalHost(CardInstance card) =>
-            card.AttachedToId is int id && (card.IsEquipment ? State.TryGetCard(id, out var host) && (!host.IsCreature || card.IsCreature || !StaysOn(host, card) || !MayAttachTo(card, host)) : !card.Effective.HasType("Aura"));
+        private bool IsOnIllegalHost(CardInstance card)
+        {
+            if (!(card.AttachedToId is int id) || card.Effective.HasType("Aura") && !card.IsEquipment && !card.IsFortification) return false;
+            if (!card.IsEquipment && !card.IsFortification) return true;
+            return State.TryGetCard(id, out var host) && (card.IsEquipment && !host.IsCreature || card.IsFortification && !host.Effective.HasType("Land") || card.IsCreature || !StaysOn(host, card) || !MayAttachTo(card, host));
+        }
 
         private void RemoveStrayTokens()
         {
@@ -339,6 +343,12 @@ namespace Commander.Core.Engine
 
         // ---------------------------------------------------------------- Losing
 
+        /// <summary>
+        /// Players have lost, and the others play on. This comes right before their cards leave the game, as the last moment to see them, and
+        /// must not change anything.
+        /// </summary>
+        public event Action<IReadOnlyList<int>> PlayersLeaving;
+
         private void LosePlayers(IReadOnlyCollection<(PlayerState Player, string Reason)> losers)
         {
             // Everyone is marked first, so that players who lose together end the game in a draw.
@@ -351,16 +361,20 @@ namespace Commander.Core.Engine
             foreach (var (player, _) in losers) Trigger(new TriggerEvent(TriggerType.LosesGame) { PlayerId = player.PlayerId });
             // Abilities of what belongs to them leave the game too, even when somebody else controls it (ruling of Share the Spoils).
             State.PendingTriggers.RemoveAll(t => t.Event?.Type == TriggerType.LosesGame && losers.Any(l => l.Player.PlayerId == t.Source.OwnerId));
-            foreach (var (player, _) in losers) RemoveFromGame(player);
-            PassOnMonarchy();
-            PassOnInitiative();
-
+            var living = State.LivingPlayers.ToList();
+            if (living.Count > 1)
+            {
+                PlayersLeaving?.Invoke(losers.Select(l => l.Player.PlayerId).ToList());
+                foreach (var (player, _) in losers) RemoveFromGame(player);
+                PassOnMonarchy();
+                PassOnInitiative();
+            }
             // Nobody is left to finish what one of them was doing.
             if (_process != null && State.GetPlayer(_processOwnerId).HasLost) StopProcess();
 
-            var living = State.LivingPlayers.ToList();
             if (living.Count > 1) return;
-            RevealFaceDownCards(living);
+            // The game is over at once (104.2a), so everything stays as it was and can still be looked at.
+            RevealFaceDownCards(State.Players);
             State.IsGameOver = true;
             State.WinnerId = living.FirstOrDefault()?.PlayerId;
             Raise(new GameEnded(State.WinnerId), living.Count == 1 ? $"{living[0].Name} wins the game." : "The game is a draw.");

@@ -264,6 +264,17 @@ namespace Commander.Core.State
 
         /// <summary>For "there is an additional end step after this step".</summary>
         internal int MoreEndSteps { get; set; }
+        /// <summary>
+        /// What happens to the next damage that a permanent would deal, whomever it hits, such as by Impulsive Maneuvers. How many times as much it
+        /// is, or 0 when it is prevented, and null when nothing is waiting for it.
+        /// </summary>
+        public int? FindNextDamage(CardInstance dealer)
+        {
+            var waiting = RuleEffects.Select(e => e.Ability.Rule).Where(r => r?.Type == RuleType.Damage && r.Shield != null && !r.Shield.IsUsed && r.Shield.Left == null && r.Taker == null && r.PreventsOnly == null && r.PreventsHalf == null &&
+                r.LeavesDamage == 0 && r.HarmedOnly == null && r.HarmedCards == null && r.HarmedSideOf == null && !r.OnlyToPlayers && !r.OnlyToPermanents && r.DealtBy?.Any(d => d.Is(dealer)) == true).ToList();
+            return waiting.Count == 0 ? (int?)null : waiting.Any(r => r.Prevents) ? 0 : waiting.Aggregate(1, (times, r) => Math.Min(times * r.Times, 1000));
+        }
+
         internal List<RuleEffect> RuleEffects { get; } = new List<RuleEffect>();
         internal List<PlayPermission> PlayPermissions { get; } = new List<PlayPermission>();
 
@@ -445,6 +456,10 @@ namespace Commander.Core.State
                 Touch();
             }
         }
+
+        /// <summary>Whether this very permanent entered the battlefield this turn. One that phased in did not.</summary>
+        internal bool HasEnteredThisTurn(CardInstance card) => card.Zone == ZoneType.Battlefield &&
+            History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == card && e.Snapshot.ZoneChangeCount == card.ZoneChangeCount);
 
         /// <summary>
         /// Works something out as it was before some permanents entered the battlefield. How a permanent enters does not depend on what
@@ -738,7 +753,7 @@ namespace Commander.Core.State
     /// <summary>For a spell: "exile it instead of putting it into its owner's graveyard" and what else is said so.</summary>
     internal sealed class SpellEnd
     {
-        /// <summary>Exile, or the library for "on the bottom of its owner's library".</summary>
+        /// <summary>Exile, the library for "on the bottom of its owner's library", or the hand.</summary>
         public ZoneType Zone { get; set; } = ZoneType.Exile;
 
         /// <summary>For "as it resolves": not when the spell is countered.</summary>

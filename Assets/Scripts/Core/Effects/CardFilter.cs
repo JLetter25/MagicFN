@@ -130,7 +130,7 @@ namespace Commander.Core.Effects
         {
             if (card == null || (ExcludesSource && context.Source.InstanceId == card.CardId)) return false;
             if (Side != Side.Any && (card.ControllerId == context.ControllerId) != (Side == Side.You)) return false;
-            if (IsAboutCard && context.State.TryGetCard(card.CardId, out var now) && now.ZoneChangeCount == card.ZoneChangeCount + 1 && now.Zone != ZoneType.Battlefield && !now.IsHidden && !now.IsFaceDown) return Matches(now, context);
+            if (IsAboutCard && context.State.TryGetCard(card.CardId, out var moved) && moved.ZoneChangeCount == card.ZoneChangeCount + 1 && moved.Zone != ZoneType.Battlefield && !moved.IsHidden && !moved.IsFaceDown) return Matches(moved, context);
             var looks = card.Looks;
             if (AnyOf.Count > 0 && !AnyOf.Any(looks.HasType)) return false;
             if (!AllOf.All(looks.HasType) || NoneOf.Any(looks.HasType) || !FitsChosenType(looks.HasType, context.ChosenType)) return false;
@@ -141,7 +141,9 @@ namespace Commander.Core.Effects
             if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;
             if (card.Power < MinPower || card.Power > MaxPower || card.Toughness > MaxToughness) return false;
             if ((WithKeyword != null && !looks.HasKeyword(WithKeyword)) || (WithoutKeyword != null && looks.HasKeyword(WithoutKeyword))) return false;
-            return Where == null || Where(context.State.GetCard(card.CardId), context);
+            if (Where == null) return true;
+            var now = context.State.GetCard(card.CardId);
+            return card.CastingOption == null ? Where(now, context) : now.WhenCastWith(card.CastingOption, () => Where(now, context));
         }
 
         /// <summary>For a spell that is about to be cast: looks at the face that is being cast, and not at the one that is up (601.3e).</summary>
@@ -317,6 +319,10 @@ namespace Commander.Core.Effects
         /// <summary>The player in the event that set off the trigger, such as whoever cast the spell.</summary>
         public static PlayerSet TriggerPlayer => new PlayerSet("that player", c =>
             c.Trigger?.PlayerId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
+
+        /// <summary>For "an opponent chooses one": "that player" in the modes.</summary>
+        internal static PlayerSet ModeChooser => new PlayerSet("the opponent who has chosen", c =>
+            c.ModeChooserId is int id ? new[] { c.State.GetPlayer(id) } : Array.Empty<PlayerState>());
 
         /// <summary>For Curses. When the Aura has left, it is the player it was on.</summary>
         internal static PlayerSet Enchanted => new PlayerSet("enchanted player", c =>

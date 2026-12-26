@@ -89,7 +89,8 @@ namespace Commander.Table3D
 
         private void ShowQuestion()
         {
-            var question = _game.GetQuestion();
+            // It may follow from the coin that is still in the air.
+            var question = _motion.Chance != null ? null : _game.GetQuestion();
             IsAsking = question != null && question.Look != QuestionLook.OnTable && !IsQuestionHidden;
             var pile = IsAsking ? null : FindOpenPile();
             var isShown = IsAsking || pile != null;

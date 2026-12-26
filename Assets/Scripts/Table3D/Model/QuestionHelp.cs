@@ -40,8 +40,8 @@ namespace Commander.Table3D
         private static string FindCause(GameState state, PendingChoice choice)
         {
             var top = FindAsking(state, choice);
-            if (top == null || top.Kind != StackItemKind.Ability) return null;
-            var text = top.Describe();
+            if (top == null) return null;
+            var text = top.Kind == StackItemKind.Ability ? top.Describe() : top.DescribeModes();
             if (text.StartsWith(top.Name + ": ", StringComparison.Ordinal)) text = text.Substring(top.Name.Length + 2);
             return text.Length == 0 || choice.Prompt.Contains(text) ? null : text;
         }
@@ -99,6 +99,7 @@ namespace Commander.Table3D
                     return choice.Prompt.Contains("graveyard") ? "Usually this does not matter, but one of the cards that you know of looks at how others lie in a graveyard."
                         : choice.Prompt.Contains("bottom") ? "You draw these only after all the others in your library, the highest one first." : "The card on top is the next one to be drawn.";
                 case ChoiceType.X when choice.Prompt.EndsWith("hoose X.", StringComparison.Ordinal): return "A higher X costs more and does more.";
+                case ChoiceType.CoinCall: return "If the coin comes up as you say, you win the flip. Both are equally likely.";
                 case ChoiceType.Payment when canCancel && choice.Options.Count == 1: return "The mana that you have made stays until this step is over. You can still use it for something else.";
                 case ChoiceType.Payment when canCancel:
                     return "The price stays as it is now, whatever you give up for it. Choose what to make mana with. When you pay, the game taps your lands for the rest. " +
@@ -169,6 +170,7 @@ namespace Commander.Table3D
                 case ChoiceType.Payment when IsMakingMana(choice): return "makes mana to pay for something";
                 case ChoiceType.PhyrexianPayment:
                 case ChoiceType.Payment: return $"decides whether to pay{about}";
+                case ChoiceType.CoinCall: return $"calls heads or tails{about}";
                 case ChoiceType.Color: return $"chooses a color{about}";
                 case ChoiceType.CreatureType: return $"chooses a type{about}";
                 case ChoiceType.CardName: return $"names a card{about}";

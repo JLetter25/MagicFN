@@ -85,19 +85,20 @@ namespace Commander.Core.Cards
                 case "multikicker":
                 case "replicate":
                 case "squad":
-                    if (cost.HasX || (name == "squad" && _isSpell) || (!isOnlyMana && !(_isSeldom && name == "replicate"))) return false;
+                    // The X of a replicate cost that is like the mana cost is the X of the spell.
+                    if ((cost.HasX && !(name == "replicate" && isOnlyMana)) || (name == "squad" && _isSpell) || (!isOnlyMana && !(_isSeldom && name == "replicate"))) return false;
                     _behavior.CastingOptions.Add(new CastingOption(name == "multikicker" ? Keyword.Kicker : Wording.Capitalize(name)) { Extra = cost, IsRepeatable = true });
                     if (name == "replicate")
                     {
-                        AddTrigger(text, new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Source), new CopyOnStack(StackTargets.OfTrigger, TimesPaid) { MayChooseTargets = true }, WasPaid("Replicate"));
+                        AddTrigger(text, new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Source), new CopyOnStack(StackTargets.OfTrigger, TimesPaid("Replicate")) { MayChooseTargets = true }, WasPaid("Replicate"));
                     }
-                    if (name == "squad") AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new CreateTokenCopy(CardSet.Source, TimesPaid, null, new CopyChanges()), Condition.CastWith("Squad"));
+                    if (name == "squad") AddTrigger(text, new TriggerCondition(TriggerType.EntersBattlefield, TriggerSubject.Source), new CreateTokenCopy(CardSet.Source, TimesPaid("Squad"), null, new CopyChanges()), Condition.CastWith("Squad"));
                     return true;
 
                 case "entwine":
                     if (_behavior.Spell == null || _behavior.Spell.Modes.Count < 2 || cost.HasX) return false;
                     var all = _behavior.Spell.Modes.Count;
-                    _behavior.CastingOptions.Add(new CastingOption("Entwine") { Extra = cost, Ability = new SpellAbility(_behavior.Spell.Text, _behavior.Spell.Modes.ToArray()) { MinimumModes = all, MaximumModes = all } });
+                    _behavior.CastingOptions.Add(new CastingOption("Entwine") { Extra = cost, Ability = new SpellAbility(_behavior.Spell.Text, _behavior.Spell.Modes.ToArray()) { MinimumModes = all, MaximumModes = all, HasAllModesChosen = true } });
                     return true;
 
                 case "freerunning":
@@ -218,11 +219,14 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Parts
 
         /// <summary>How often a cost such as multikicker was paid, for the spell and for the permanent it becomes.</summary>
-        private static readonly Amount TimesPaid = new Amount("the times it was paid",
-            c => c.Trigger?.Type == TriggerType.CastSpell && c.Trigger.Item != null && c.Trigger.Card == c.Source ? c.Trigger.Item.TimesPaid : c.Item?.Kind == StackItemKind.Spell ? c.Item.TimesPaid : c.Remember(c.Source).TimesPaid);
+        private static Amount TimesPaid(string option) => new Amount("the times it was paid", c =>
+        {
+            var paid = c.Trigger?.Type == TriggerType.CastSpell && c.Trigger.Item != null && c.Trigger.Card == c.Source ? c.Trigger.Item.TimesPaid : c.Item?.Kind == StackItemKind.Spell ? c.Item.TimesPaid : c.Remember(c.Source).TimesPaid;
+            return paid != null && paid.TryGetValue(option, out var times) ? times : 0;
+        });
 
         /// <summary>For abilities that trigger when the card itself is cast.</summary>
-        private static Condition WasPaid(string option) => new Condition($"its {option.ToLowerInvariant()} cost was paid", c => c.Trigger?.Item?.CastingOption == option);
+        private static Condition WasPaid(string option) => new Condition($"its {option.ToLowerInvariant()} cost was paid", c => CastingOption.Includes(c.Trigger?.Item?.CastingOption, option));
 
         private static readonly Condition DiscardedThisTurn = new Condition("you discarded it this turn",
             c => c.State.History.Any(e => e.Type == TriggerType.Discards && e.IsAbout(c.Source)));

@@ -200,7 +200,22 @@ namespace Commander.Network
             _writer.Write(happened.Text);
             _writer.Write(happened.IsCombat);
             _writer.Write(happened.IsRoutine);
+            var chance = happened.Chance;
+            _writer.Write(chance != null);
+            if (chance == null) return;
+            _writer.Write(chance.Sides);
+            _writer.WriteList(chance.Pieces, piece =>
+            {
+                _writer.Write(piece.Number);
+                _writer.Write(piece.IsIgnored);
+            });
+            _writer.WriteList(chance.Results, _writer.Write);
+            _writer.WriteOptional(ToNumber(chance.CalledHeads));
+            _writer.WriteOptional(ToNumber(chance.HasWon));
+            _writer.Write(chance.IsChange);
         }
+
+        private static int? ToNumber(bool? value) => value == null ? (int?)null : value.Value ? 1 : 0;
 
         // ---------------------------------------------------------------- What the guest can do
 

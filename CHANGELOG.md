@@ -20,6 +20,40 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **You call heads or tails yourself, and everybody sees the coin.** Before, the game called for you and told the result only in the log.
+  - The coin turns in the middle of the table, between the card that says so and the creature it is for, with who called what and whether the flip was won. The game waits until it can be read.
+  - "Won" or "Lost" then appears on the creature, and as long as it matters, the creature says "next damage doubled" or "next damage prevented" (Impulsive Maneuvers). The side panel tells it, too.
+  - From your second coin in a turn on, "Heads All Turn" calls the rest of them for you.
+  - Nobody calls when a card only asks for heads or tails, such as Mana Clash, or when a card decides the flip, such as Edgar, King of Figaro.
+- **Dice are shown in the same way,** with what is added to them and which ones do not count (Pixie Guide, Krark's Thumb for coins).
+- **The board of a player who loses stays where it is.** With two players the game ends at once and nothing is cleared away, so you can look at the last board. When others play on, the cards of whoever is
+  out turn gray and stay visible to the end. For the rules they are gone, as the official rules want it.
+- Online, everybody needs this version: it cannot play with 0.17.0.
+- **About 480 more cards work completely,** nearly all of them seldom played, and with them almost every official keyword that no card could use before:
+  - Unleash, tribute, amplify, rampage, provoke, soulshift, ingest, surge, conspire, transfigure, absorb, frenzy, recover, ripple, epic, haunt, aura swap, fortify, fateseal, beam me up, assimilate, and
+    landwalk of every kind.
+  - Keywords that one card gives to the spells of its controller, such as Anhelo, the Painter, Wort, the Raidmother and Threefold Signal.
+  - Cards that search a graveyard, a hand and a library of somebody else, such as Surgical Extraction, Extirpate, Jester's Cap and Haunting Echoes.
+  - Spells that can only be cast at a certain moment (506.8), and cards that ask what has happened earlier in the turn: crimes, dilemmas, and creatures that have entered.
+  - Kinship, radiance, chroma, grandeur and federation, a spell whose modes an opponent chooses (700.2e), and Riku of Many Paths.
+- **A spell can have several extra costs at once** (601.2b), such as kicker and casualty, or miracle and squad. They are chosen one after the other. Only one cost can take the place of the mana cost
+  (118.9a). Before, a card that had flashback because of Snapcaster Mage could also be overloaded.
+- **Looking at cards** (701.20). You see the cards also when you cannot take any of them. A hand that only you look at, such as with Peek, is no longer shown to everybody, and what is revealed is in the
+  log. "You may put a creature card from among them onto the battlefield" is one question and no longer two.
+- **Everybody is told which modes were chosen for a spell** (601.2b), such as Boros Charm or Cryptic Command: on the table while it waits to happen, in the side panel and in the log. Before, you
+  had to guess what you respond to.
+- **Decks with a rulebreaker commander** (903.5e), such as Seluma, Light of Aysen: the menu knows exactly which cards of other colors are allowed. Before, it only warned about them.
+- **Corrected:**
+  - Power-up abilities work once, and cost less in the turn in which the permanent has entered (702.193). Neither was true for the 40 cards that have one.
+  - What a spell needs so that it can be cast does not count the spell itself, such as Swift Reckoning in the graveyard (601.2a).
+  - Angels that enter at the same time do not count each other for the counters of Giada, Font of Hope (614.12).
+  - "At the beginning of that turn's end step" is about the extra turn, and about no other one (Final Fortune, Last Chance, Alchemist's Gambit).
+  - Six Spacecraft whose cards do not explain station, such as U.S.S. Discovery, become creatures. Vehicles with living metal are artifact creatures.
+  - "If this isn't a creature, put a counter on it" is about this card (Romulan Bird-of-Prey, Sarcophagus).
+  - A card that is face down in exile has no type, so nothing counts it (406.3).
+  - Ashiok, Dream Render and Opposition Agent care only about players who search their own library.
+  - A cost that is reduced by hybrid mana is reduced by either half of it (118.7e).
+  - Whoever leaves the game while they choose targets for a copy gets no copy (800.4b).
 - **You can make mana in the middle of paying for something** (601.2g, 605.3a), also with what the game never uses by itself because it costs you something else: Ashnod's Altar, Phyrexian Altar,
   Krark-Clan Ironworks, Spirit Guides, storage lands, Urza, Lord High Artificer and others.
   - What a spell costs stays as it is, whatever you give up for it, as the official rulings say. With three creatures on the battlefield Blasphemous Act costs {5}{R}, and you can still sacrifice them for

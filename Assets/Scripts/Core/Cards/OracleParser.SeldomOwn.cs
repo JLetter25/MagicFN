@@ -23,6 +23,7 @@ namespace Commander.Core.Cards
 
         private static readonly (Regex From, string To)[] OwnRewords = new[]
         {
+            (@"\byour life total is (\d+) or (less|more)\b", "you have $1 or $2 life"),
             (@"^Enchanted creature is an? ([A-Z][a-z]+) with base power and toughness (\d+/\d+)\. It has ([a-z]+) and loses all other abilities\.", "Enchanted creature loses all abilities and is a $1 with base power and toughness $2 and $3."),
             // A comma would begin another cost.
             (@"\b(sacrifice half the lands you control), rounded up\b", "$1 rounded up"),
@@ -43,7 +44,7 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- Whole lines
 
-        private bool TryOwnLine(string line) => (ReadFrom(OwnLines, line) ?? ReadFrom(OddLines, line) ?? ReadFrom(UnusualLines, line)) is bool isDone && isDone;
+        private bool TryOwnLine(string line) => (ReadFrom(OwnLines, line) ?? ReadFrom(OddLines, line) ?? ReadFrom(UnusualLines, line) ?? ReadFrom(RareKeywordLines, line) ?? ReadFrom(GivenKeywordLines, line) ?? ReadFrom(OldFamilyLines, line)) is bool isDone && isDone;
 
         private static readonly Reading<object>[] OwnLines =
         {

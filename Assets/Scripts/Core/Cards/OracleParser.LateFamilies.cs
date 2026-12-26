@@ -209,7 +209,7 @@ namespace Commander.Core.Cards
             }),
             new StaticRule(@"(?:Each|All) (?<what>[a-z ]+?) cards? in your graveyard (?:has|have) flashback\. The flashback cost is equal to (?:that card's|its|their) mana costs?", (p, m) =>
             {
-                var rule = p.CreateGraveyardRule(m, null, exiles: true);
+                var rule = p.CreateGraveyardRule(m, null, Keyword.Flashback);
                 return rule == null ? null : Only(m, rule);
             }),
             new StaticRule(@"(?<if>If you control a creature, )?damage that would reduce your life total to less than 1 reduces it to 1 instead", (p, m) => new[]

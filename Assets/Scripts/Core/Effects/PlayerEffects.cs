@@ -349,6 +349,22 @@ namespace Commander.Core.Effects
         /// <summary>For a number that is different for each player: how many of the places count for one of them. Null for all.</summary>
         internal Func<PlayerState, int> Most { get; set; }
 
+        /// <summary>
+        /// For "each player may search their library": what each of them is asked right before the search, or null. Whoever wants to also chooses
+        /// what they find before the next player decides (101.4, and the ruling for Noble Benefactor, 2008-04-01).
+        /// </summary>
+        private Question _question;
+        private ICollection<PlayerState> _willing;
+
+        /// <param name="question">For all players who may search.</param>
+        /// <param name="willing">Gets those who do.</param>
+        internal SearchLibrary Asking(Question question, ICollection<PlayerState> willing)
+        {
+            var copy = (SearchLibrary)MemberwiseClone();
+            (copy._question, copy._willing) = (question, willing);
+            return copy;
+        }
+
         private static readonly string[] BasicLandTypes = { "Plains", "Island", "Swamp", "Mountain", "Forest" };
 
         /// <summary>The same search, but for as many cards as the number says for whoever searches. Null when that is not possible.</summary>
@@ -366,11 +382,24 @@ namespace Commander.Core.Effects
         {
             // Found first, because it may be the controller of the card that was selected before.
             var players = Who.Find(context).Select(p => (Player: p, Searcher: IsByYou ? context.Controller : p)).ToList();
-            var searches = players.Where(p => Searching.IsPossible(context, p.Searcher)).Select(p => (p.Player, p.Searcher, Found: new List<CardInstance>())).ToList();
+            var searches = players.Where(p => Searching.IsPossible(context, p.Searcher, p.Player)).Select(p => (p.Player, p.Searcher, Found: new List<CardInstance>())).ToList();
             context.Selected.Clear();
             // Several players choose one after the other, and then all of it happens at the same time (701.23i and 101.4).
-            foreach (var (player, searcher, found) in searches)
+            foreach (var (player, searcher, found) in searches.ToList())
             {
+                if (_question != null)
+                {
+                    var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {_question.For(context, player)}", context.Source.InstanceId);
+                    yield return ask;
+                    context.Game.Write($"{player.Name} says {(ask.IsYes ? "yes" : "no")} to {context.Source.Name}.");
+                    if (ask.IsYes) _willing.Add(player);
+                    else
+                    {
+                        searches.RemoveAll(s => s.Player == player);
+                        players.RemoveAll(p => p.Player == player);
+                        continue;
+                    }
+                }
                 var most = Math.Min(_destinations.Length, Most?.Invoke(player) ?? _destinations.Length);
                 bool Fits(CardInstance card) => _filter.Matches(card, context) && (!MustShareLandType || found.All(f => BasicLandTypes.Any(t => f.Face.HasType(t) && card.Face.HasType(t))));
                 foreach (var request in Searching.Choose(context, player, searcher, i => $"{Wording.One(_filter.Text)} to put {Describe(_destinations[i])}", Fits, most, found, mustFind: HasToFind)) yield return request;
@@ -466,6 +495,9 @@ namespace Commander.Core.Effects
         /// <summary>In front of the kind of card, such as "nonland", in <see cref="CardBehavior.ChoosesTypeFrom"/>.</summary>
         public const string Prefix = "card name: ";
 
+        /// <summary>The kind for "a card name other than a basic land card name".</summary>
+        public const string NoBasicLand = "other than a basic land card name";
+
         /// <summary>
         /// Offers the names of all cards that the player may know: what lies open anywhere, and the cards of their own deck. Names
         /// from other decks would tell what is in them, and names of tokens are not allowed. What opponents have on the battlefield comes first, and there what has activated abilities.
@@ -473,10 +505,12 @@ namespace Commander.Core.Effects
         public static ChoiceRequest CreateRequest(GameState state, int playerId, CardInstance card, string name, string kind)
         {
             bool IsKnown(CardInstance c) => !c.IsToken && !c.HasLeftGame && !c.IsEmblem && !c.IsHidden && !FaceDown.Is(c.Face) && (c.OwnerId == playerId || (c.Zone != ZoneType.Library && c.Zone != ZoneType.Hand));
-            bool Fits(CardCharacteristics side) => kind.Length == 0 || (kind == "nonland" ? !side.HasType("Land") : side.HasType(Wording.Capitalize(kind)));
+            var words = kind == NoBasicLand ? Array.Empty<string>() : kind.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
+            bool Fits(CardCharacteristics side) => (kind != NoBasicLand || !(side.HasType("Basic") && side.HasType("Land"))) &&
+                words.All(w => w.StartsWith("non", StringComparison.Ordinal) ? !side.HasType(Wording.Capitalize(w.Substring(3))) : side.HasType(Wording.Capitalize(w)));
             var names = state.Cards.Where(IsKnown).OrderBy(c => (c.ControllerId == playerId ? 4 : 0) + (c.Zone == ZoneType.Battlefield ? 0 : 2) + (c.Effective.Activated.Any() ? 0 : 1)).ThenBy(c => c.Name, StringComparer.Ordinal)
                 .SelectMany(c => FindSides(c).Where(Fits).SelectMany(s => s.Names)).Distinct().DefaultIfEmpty(name).ToList();
-            return new ChoiceRequest(ChoiceType.CardName, playerId, $"{name}: choose {(kind.Length == 0 ? "a" : Wording.AddArticle(kind))} card name.", names.Select(n => new ChoiceOption(n)), card.InstanceId);
+            return new ChoiceRequest(ChoiceType.CardName, playerId, $"{name}: choose {(words.Length == 0 ? "a" : Wording.AddArticle(kind))} card name{(kind == NoBasicLand ? " " + kind : "")}.", names.Select(n => new ChoiceOption(n)), card.InstanceId);
         }
 
         /// <summary>
@@ -614,7 +648,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>Looks at the top cards, takes some of them, and puts the rest away.</summary>
+    /// <summary>Looks at the top cards or reveals them, takes some of them, and puts the rest away.</summary>
     public sealed class TakeFromTop : Effect
     {
         private readonly Amount _count;
@@ -645,6 +679,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For "put all creature cards revealed this way into your hand". There is nothing to choose.</summary>
         public bool TakesAll { get; internal set; }
+
+        /// <summary>For "reveal the top four cards of your library". Without it only the player looks at them.</summary>
+        public bool IsRevealed { get; internal set; }
         public bool IsTapped { get; internal set; }
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
@@ -652,11 +689,9 @@ namespace Commander.Core.Effects
             var player = context.Controller;
             var cards = player.Library.Take(Math.Max(0, _count.Evaluate(context))).ToList();
             var taken = new List<CardInstance>();
-            if (TakesAll)
-            {
-                if (cards.Count > 0) context.Game.Write($"{player.Name} reveals {string.Join(", ", cards.Select(c => c.Name))}.");
-                taken.AddRange(cards.Where(c => _filter.Matches(c, context)));
-            }
+            if (!IsRevealed) context.Game.LookAt(player.PlayerId, cards);
+            else if (cards.Count > 0) context.Game.Write($"{player.Name} reveals {string.Join(", ", cards.Select(c => c.Name))}.");
+            if (TakesAll) taken.AddRange(cards.Where(c => _filter.Matches(c, context)));
             for (var i = 0; i < _taken && !TakesAll; i++)
             {
                 var options = cards.Except(taken).Where(c => _filter.Matches(c, context)).ToList();
@@ -784,9 +819,18 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         public AddExtraTurn(PlayerSet who) => _who = who;
 
+        /// <summary>What is said about "that turn", such as "During that turn, damage can't be prevented", by the sentence that says it.</summary>
+        internal Dictionary<string, Action<EffectContext, ExtraTurn>> AsItBegins { get; } = new Dictionary<string, Action<EffectContext, ExtraTurn>>();
+
         protected override void Apply(EffectContext context)
         {
-            foreach (var player in _who.Find(context)) context.Game.AddExtraTurn(player.PlayerId);
+            foreach (var player in _who.Find(context))
+            {
+                context.Game.AddExtraTurn(player.PlayerId, turn =>
+                {
+                    foreach (var part in AsItBegins.Values) part(context, turn);
+                });
+            }
         }
     }
 }

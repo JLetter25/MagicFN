@@ -90,14 +90,15 @@ namespace Commander.Table3D
             {
                 var source = FindSource(hit) ?? (target.X, target.Z);
                 var strength = 0.15f + hit.Amount * 0.07f;
+                var wait = _moment - _time;
                 if (!hit.IsCombat && hit.Card != null)
                 {
-                    var bolt = Add(TableEffectKind.Bolt, hit, target, 0, strength);
+                    var bolt = Add(TableEffectKind.Bolt, hit, target, wait, strength);
                     (bolt.FromX, bolt.FromZ, bolt.Time) = (source.X, source.Z, ShotTime);
                 }
                 // Two that hit each other meet in the middle, and that is one clash.
                 if (IsMutual(hit, events)) target = new CardPose((source.X + target.X) / 2, (source.Z + target.Z) / 2, target.Scale, 0);
-                var strike = Add(TableEffectKind.Strike, hit, target, hit.IsCombat ? HitTime : hit.Card != null ? ShotTime : 0, strength);
+                var strike = Add(TableEffectKind.Strike, hit, target, wait + (hit.IsCombat ? HitTime : hit.Card != null ? ShotTime : 0), strength);
                 (strike.FromX, strike.FromZ) = (source.X, source.Z);
             }
 

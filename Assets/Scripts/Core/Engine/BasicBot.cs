@@ -511,7 +511,7 @@ namespace Commander.Core.Engine
         private ChoiceOption ChooseCard(GameState state, PlayerState player, List<ChoiceOption> options)
         {
             var cards = options.Where(o => o.CardId != null).ToList();
-            var none = options.FirstOrDefault(o => o.CardId == null);
+            var none = options.LastOrDefault(o => o.CardId == null);
             if (cards.Count == 0) return none;
             bool IsAbout(string verb) => cards[0].Label.StartsWith(verb, StringComparison.Ordinal);
             CardInstance CardOf(ChoiceOption option) => state.GetCard(option.CardId.Value);

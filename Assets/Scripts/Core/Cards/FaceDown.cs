@@ -89,7 +89,7 @@ namespace Commander.Core.Cards
             var rule = front.Behavior.TurnUp;
             if (rule != null)
             {
-                behavior.CastingOptions.Add(new CastingOption(Option) { InsteadOfMana = ManaCost.Parse("{3}") });
+                behavior.CastingOptions.Add(new CastingOption(Option) { InsteadOfMana = ManaCost.Parse("{3}"), IsOneOf = true });
                 behavior.Activated.Add(CreateTurn($"Turn {front.Name} face up for its {rule.Name.ToLowerInvariant()} cost ({rule.Cost.Text}).", rule.Cost, rule.IsMegamorph, new Condition("it would have that ability face up", c => CanTurnUp(c) && c.Source.WouldHaveAbilitiesFaceUp())));
             }
             if (front.IsCreature && front.ManaCost != null)

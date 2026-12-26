@@ -133,6 +133,7 @@ namespace Commander.Core.Effects
                 seen.AddRange(cards);
                 if (cards.Count == 0) continue;
                 if (_sight == PileSight.Reveal) c.Game.Write($"{player.Name} reveals {string.Join(", ", cards.Select(o => o.Name))}.");
+                if (_sight == PileSight.LookAt) c.Game.LookAt(c.ControllerId, cards);
                 if (_sight == PileSight.Exile) c.Game.Write($"{player.Name} exiles {string.Join(", ", cards.Select(o => o.Name))} from the top of the library.");
             }
             var ids = seen.Select(o => o.InstanceId).ToList();

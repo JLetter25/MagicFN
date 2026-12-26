@@ -249,6 +249,34 @@ namespace Commander.Table3D
             return seat;
         }
 
+        /// <summary>
+        /// The cards that are this player's own, for remembering what they had as they left the game. What they had only borrowed goes back to its owner,
+        /// and is shown there.
+        /// </summary>
+        internal SeatView OnlyOwn(GameState state)
+        {
+            IReadOnlyList<TableCard> Keep(IReadOnlyList<TableCard> row)
+            {
+                var own = row.Select(c => c.Take(c.CardIds.Where(id => state.GetCard(id).OwnerId == PlayerId).ToList())).Where(c => c.Count > 0).ToList();
+                // What was attached to a card that is not here any more lies by itself.
+                foreach (var card in own) card.Notes = card.Notes.Where(n => !CardNotes.IsAboutCombat(n)).ToList();
+                foreach (var card in own.Where(c => c.IsTucked && !own.Any(o => o.CardIds.Contains(state.GetCard(c.CardIds[0]).AttachedToId ?? -1)))) card.IsTucked = false;
+                return own;
+            }
+            var seat = (SeatView)MemberwiseClone();
+            (seat.FrontRow, seat.SideRow, seat.BackRow) = (Keep(FrontRow), Keep(SideRow), Keep(BackRow));
+            return seat;
+        }
+
+        /// <summary>The same player with the cards of an earlier moment.</summary>
+        internal SeatView WithCardsOf(SeatView earlier)
+        {
+            var seat = (SeatView)MemberwiseClone();
+            (seat.CommandZone, seat.Hand, seat.Library, seat.Graveyard, seat.Exile) = (earlier.CommandZone, earlier.Hand, earlier.Library, earlier.Graveyard, earlier.Exile);
+            (seat.FrontRow, seat.SideRow, seat.BackRow, seat._openHand) = (earlier.FrontRow, earlier.SideRow, earlier.BackRow, null);
+            return seat;
+        }
+
         /// <summary>These are piles, and null when empty.</summary>
         public TableCard Library { get; internal set; }
         public TableCard Graveyard { get; internal set; }
@@ -336,7 +364,7 @@ namespace Commander.Table3D
         }
 
         internal TableStackItem(GameState state, StackItem item, int viewerId)
-            : this(item.ControllerId, item.Kind == StackItemKind.Spell, item.Describe() + DescribeTargets(state, item, viewerId)) { }
+            : this(item.ControllerId, item.Kind == StackItemKind.Spell, item.Describe() + DescribeTargets(state, item, viewerId) + (item.DescribeModes() is var modes && modes.Length > 0 ? ": " + modes : "")) { }
 
         public int PlayerId { get; }
 

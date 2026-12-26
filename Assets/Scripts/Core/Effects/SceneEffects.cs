@@ -24,15 +24,16 @@ namespace Commander.Core.Effects
 
         // ---------------------------------------------------------------- What is attached to what
 
-        /// <summary>Whether an Aura or Equipment could be on this permanent. (303.4, 301.5)</summary>
-        /// <param name="card">The Aura or Equipment.</param>
+        /// <summary>Whether an Aura, Equipment or Fortification could be on this permanent. (303.4, 301.5, 301.6)</summary>
+        /// <param name="card">The Aura, Equipment or Fortification.</param>
         /// <param name="host">The permanent.</param>
         /// <param name="c">Who asks.</param>
-        /// <param name="controllerId">Who will control the Aura or Equipment, or null for the controller of the effect.</param>
+        /// <param name="controllerId">Who will control what is attached, or null for the controller of the effect.</param>
         public static bool CanBeAttached(CardInstance card, CardInstance host, EffectContext c, int? controllerId = null)
         {
             if (host.Zone != ZoneType.Battlefield || host == card || host.IsProtectedFrom(card) || IsNoLongerAttachable(card)) return false;
-            return IsAura(card) ? card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, controllerId ?? c.ControllerId)) == true : Is(card, "Equipment") && host.IsCreature && GameEngine.MayAttachTo(card, host);
+            if (IsAura(card)) return card.Enchant?.Cards?.Matches(host, new EffectContext(c.State, card, controllerId ?? c.ControllerId)) == true;
+            return (Is(card, "Equipment") ? host.IsCreature : Is(card, "Fortification") && host.Effective.HasType("Land")) && GameEngine.MayAttachTo(card, host);
         }
 
         /// <summary>Whether this is an Aura that could be on this player.</summary>

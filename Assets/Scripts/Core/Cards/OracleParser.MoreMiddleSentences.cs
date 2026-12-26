@@ -262,7 +262,7 @@ namespace Commander.Core.Cards
                     if (!(c.Trigger?.Card is CardInstance card) || card.Zone != ZoneType.Stack) return;
                     c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(m.Value)
                     {
-                        Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = Arriving(card), CounterType = m.Groups["type"].Value, AmountFor = _ => each.Evaluate(c) }
+                        Replacement = new ReplacementEffect(ReplacementType.EntersWithCounters) { Cards = Arriving(card), CounterType = m.Groups["type"].Value, AmountFor = itself => c.State.Before(new[] { itself }, () => each.Evaluate(c)) }
                     }, Duration.EndOfTurn);
                 });
             }),
@@ -765,7 +765,7 @@ namespace Commander.Core.Cards
                 return new Script(c => MiddleScripts.Transfuse(c, token));
             }),
             new Rule(@"Each player exiles the top card of their library\. Until your next end step, each player may play the card they exiled this way\.", (p, m) => new Act(MiddleScripts.StreetFood)),
-            new Rule(@"Flip (?<n>[a-z]+) coins\. Take an extra turn after this one for each coin that comes up heads\.", (p, m) => new FlipCoins(WordIn(m, "n"), new Act(c => c.Game.AddExtraTurn(c.ControllerId)), null) { AreCalled = false }),
+            new Rule(@"Flip (?<n>[a-z]+) coins\. Take an extra turn after this one for each coin that comes up heads\.", (p, m) => new FlipCoins(WordIn(m, "n"), new Act(c => c.Game.AddExtraTurn(c.ControllerId)), null) { OnlyShowsSides = true }),
             new Rule(@"Counter target activated or triggered ability from an? (?<what>artifact or enchantment) source\. If a permanent's ability is countered this way, destroy that permanent\.", (p, m) =>
             {
                 var types = Regex.Split(m.Groups["what"].Value, " or ").Select(Capitalize).ToList();

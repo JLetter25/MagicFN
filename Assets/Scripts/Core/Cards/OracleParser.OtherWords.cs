@@ -138,7 +138,7 @@ namespace Commander.Core.Cards
                     if (noun == null || noun.IsSpell || noun.HasOpenLimit) return null;
                     var filter = noun.Filter;
                     if (!noun.IsCard) find = c => c.State.Battlefield.Where(o => filter.Matches(o, c));
-                    else if (noun.HasZone) find = c => c.State.Cards.Where(o => o.Zone == noun.Zone && !o.IsFaceDown && filter.Matches(o, c));
+                    else if (noun.HasZone) find = c => filter.FindIn(noun.Zone, c);
                     else return null;
                 }
                 var (differs, isLoyalty) = (part.Groups["other"].Success, m.Groups["kind"].Value.Equals("loyalty", StringComparison.OrdinalIgnoreCase));

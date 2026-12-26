@@ -61,6 +61,12 @@ namespace Commander.Core.Cards
         /// <summary>For "devour land 3" and "devour Food 3". Null for creatures.</summary>
         internal Effects.CardFilter DevoursOnly { get; set; }
 
+        /// <summary>For amplify: the counters for each revealed card. Every amplify ability works by itself (702.38b).</summary>
+        internal List<int> Amplifies { get; } = new List<int>();
+
+        /// <summary>For tribute: how many +1/+1 counters an opponent may put on it as it enters.</summary>
+        internal int Tribute { get; set; }
+
         /// <summary>For cards with several such lines, and "if it was kicked, it enters with ...".</summary>
         internal List<(string Type, Amount Count)> MoreCounters { get; private set; } = new List<(string Type, Amount Count)>();
 
@@ -113,6 +119,9 @@ namespace Commander.Core.Cards
         /// <summary>For "except his name is ~": the card that enters as the copy keeps its own name.</summary>
         internal bool KeepsName { get; set; }
         internal bool LosesSoulbond { get; set; }
+
+        /// <summary>For the copies that epic makes: "except for its epic ability".</summary>
+        internal bool LosesEpic { get; set; }
 
         /// <summary>For "its power and toughness are equal to ~'s": the card that enters as the copy keeps its own size.</summary>
         internal bool KeepsSize { get; set; }
@@ -176,12 +185,68 @@ namespace Commander.Core.Cards
     /// </summary>
     public sealed class CastingOption
     {
+        /// <summary>Between the names of options that are used together.</summary>
+        private const string Together = " + ";
+
         public CastingOption(string name)
         {
             Name = name;
+            Parts = new[] { this };
         }
 
         public string Name { get; }
+
+        /// <summary>What this consists of, such as kicker and casualty. For most only the option itself.</summary>
+        internal IReadOnlyList<CastingOption> Parts { get; private set; }
+
+        /// <summary>Whether it takes the place of the mana cost. A spell can have only one of these. (118.9a)</summary>
+        internal bool IsInstead => InsteadOfMana != null || IsWithoutMana;
+
+        /// <summary>For "as an additional cost, sacrifice a creature or pay {2}": exactly one of the options with this has to be used.</summary>
+        internal bool IsOneOf { get; set; }
+
+        /// <summary>The parts whose cost can be paid any number of times, such as multikicker and replicate.</summary>
+        internal IEnumerable<CastingOption> Repeated => Parts.Where(p => p.IsRepeatable);
+
+        /// <summary>Whether a spell was cast with this option, alone or together with others.</summary>
+        /// <param name="names">What the spell or the permanent remembers, such as "Kicker + Casualty", or null.</param>
+        /// <param name="name">The option to look for.</param>
+        internal static bool Includes(string names, string name) => names != null && (names == name || Split(names).Contains(name));
+
+        /// <summary>The names of all options that were used together. Empty for a spell that was cast normally.</summary>
+        internal static IEnumerable<string> Split(string names) => names == null ? Enumerable.Empty<string>() : names.Split(new[] { Together }, StringSplitOptions.None);
+
+        internal static string JoinNames(params string[] names) => names.All(n => n == null) ? null : string.Join(Together, names.Where(n => n != null));
+
+        /// <summary>
+        /// Options for one spell: any number of additional costs, and no more than one that takes the place of the mana cost. (601.2b)
+        /// </summary>
+        /// <returns>Null when they do not go together.</returns>
+        internal static CastingOption Join(IReadOnlyList<CastingOption> parts)
+        {
+            if (parts.Count == 1) return parts[0];
+            bool IsSeveral(Func<CastingOption, bool> has) => parts.Count(has) > 1;
+            // Two texts for the same spell, such as those of overload and entwine, cannot be put together.
+            if (IsSeveral(p => p.IsInstead) || IsSeveral(p => p.Ability != null) || IsSeveral(p => p.OnlyTargets != null)) return null;
+            var less = parts.Where(p => p.CostsLess != null).Select(p => p.CostsLess).ToList();
+            return new CastingOption(string.Join(Together, parts.Select(p => p.Name)))
+            {
+                Parts = parts,
+                InsteadOfMana = parts.FirstOrDefault(p => p.InsteadOfMana != null)?.InsteadOfMana,
+                IsWithoutMana = parts.Any(p => p.IsWithoutMana),
+                IsGift = parts.Any(p => p.IsGift),
+                IsFromGraveyard = parts.Any(p => p.IsFromGraveyard),
+                StaysAfterwards = parts.Any(p => p.StaysAfterwards),
+                Ability = parts.FirstOrDefault(p => p.Ability != null)?.Ability,
+                IsRepeatable = parts.Any(p => p.IsRepeatable),
+                LessEachTime = parts.Sum(p => p.LessEachTime),
+                IsAnyTime = parts.Any(p => p.IsAnyTime),
+                OnlyTargets = parts.FirstOrDefault(p => p.OnlyTargets != null)?.OnlyTargets,
+                MaximumX = parts.Min(p => p.MaximumX),
+                MinimumX = parts.Max(p => p.MinimumX),
+                CostsLess = less.Count == 0 ? null : new Amount(string.Join(" and ", less.Select(a => a.Text)), c => less.Sum(a => a.Evaluate(c)))
+            };
+        }
 
         /// <summary>Paid instead of the mana cost. Null keeps the mana cost.</summary>
         public ManaCost InsteadOfMana { get; internal set; }
@@ -234,7 +299,7 @@ namespace Commander.Core.Cards
         internal CastingOption FromGraveyard()
         {
             var copy = (CastingOption)MemberwiseClone();
-            (copy.IsFromGraveyard, copy.StaysAfterwards) = (true, true);
+            (copy.IsFromGraveyard, copy.StaysAfterwards, copy.Parts) = (true, true, new[] { copy });
             return copy;
         }
     }
@@ -355,7 +420,7 @@ namespace Commander.Core.Cards
         /// <summary>For companion: what the card asks of the deck that it starts next to.</summary>
         internal CompanionRule Companion { get; set; }
 
-        /// <summary>For "as an additional cost, ... or ...": every way to cast it is in <see cref="CastingOptions"/>.</summary>
+        /// <summary>For "as an additional cost, ... or ...": it cannot be cast without one of the options with <see cref="CastingOption.IsOneOf"/>.</summary>
         public bool NeedsOption { get; internal set; }
 
         /// <summary>For "Cast this spell only during combat". Null means whenever its type allows it.</summary>

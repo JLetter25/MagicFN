@@ -142,6 +142,7 @@ namespace Commander.Core.Engine
                 card.IsNewThisTurn = card.SummoningSickness;
                 card.SummoningSickness = false;
             }
+            extraTurn?.AsItBegins?.Invoke(extraTurn);
             EnterStep(TurnStep.Untap, $"--- Turn {State.TurnNumber}: {player.Name}{(extraTurn != null ? " (extra turn)" : "")} ---");
         }
 
@@ -496,6 +497,7 @@ namespace Commander.Core.Engine
         private void Ask(ChoiceType type, PlayerState player, string prompt, IEnumerable<ChoiceOption> options, int? cardId = null, ChoiceRequest request = null)
         {
             State.PendingChoice = new PendingChoice(State.NextId++, type, player.PlayerId, prompt, options.ToList(), cardId) { Request = request };
+            _unseen.RemoveAll(u => u.PlayerId == player.PlayerId && (State.PendingChoice.Options.Any(o => o.CardId == u.CardId) || State.PendingChoice.Shown.Any(s => s.CardId == u.CardId)));
             WaitFor(DecisionType.Choice, player);
             Raise(new ChoiceRequested(State.PendingChoice));
         }

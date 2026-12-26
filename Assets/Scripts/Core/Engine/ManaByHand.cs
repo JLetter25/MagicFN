@@ -6,6 +6,27 @@ using Commander.Core.State;
 
 namespace Commander.Core.Engine
 {
+    /// <summary>A spell or an ability for which it makes a difference that a player makes the mana while they cast or activate it (601.2g). See <see cref="CastSpell.PaysByHand"/>.</summary>
+    public sealed class PlayByHand
+    {
+        internal PlayByHand(GameAction play, IReadOnlyList<int> giverIds)
+        {
+            Play = play;
+            GiverIds = giverIds;
+        }
+
+        public GameAction Play { get; }
+
+        /// <summary>True when the game cannot pay for it by itself.</summary>
+        public bool IsOnlyWay => GiverIds.Count == 0;
+
+        /// <summary>
+        /// When the game could pay for it as well, the permanents that give up something for mana without which it would cost more, such as Ashnod's Altar
+        /// for Blasphemous Act.
+        /// </summary>
+        public IReadOnlyList<int> GiverIds { get; }
+    }
+
     /// <summary>Lists the mana abilities that players use themselves, one by one.</summary>
     internal static class ManaByHand
     {
@@ -54,10 +75,9 @@ namespace Commander.Core.Engine
         /// <param name="state">The game.</param>
         /// <param name="player">Who has priority.</param>
         /// <param name="plays">Everything that the player might cast or activate, whether or not it is possible.</param>
-        /// <returns>Each with whether this is the only way to pay for it.</returns>
-        public static IReadOnlyList<(GameAction Play, bool IsOnlyWay)> FindPlays(GameState state, PlayerState player, IEnumerable<GameAction> plays)
+        public static IReadOnlyList<PlayByHand> FindPlays(GameState state, PlayerState player, IEnumerable<GameAction> plays)
         {
-            var found = new List<(GameAction Play, bool IsOnlyWay)>();
+            var found = new List<PlayByHand>();
             var payable = new List<(GameAction Play, ActivatedAbility Ability, List<(string Way, int Mana)> Prices)>();
             if (!IsAvailable(state, player)) return found;
             IEnumerable<(string Way, int Mana)> FindPrices(IEnumerable<Announcement> ways) => ways.Where(w => w.Mana != null).Select(w => ($"{w.Option?.Name}, {w.Permission?.Name}, {w.Permission?.From}", w.LeastMana));
@@ -70,7 +90,7 @@ namespace Commander.Core.Engine
                 SetByHand(play, true);
                 if (!isPayable)
                 {
-                    if (ActionRules.GetError(state, play) == null) found.Add((play, true));
+                    if (ActionRules.GetError(state, play) == null) found.Add(new PlayByHand(play, Array.Empty<int>()));
                     continue;
                 }
                 var ways = ActionRules.FindWays(state, play, ability).ToList();
@@ -80,14 +100,23 @@ namespace Commander.Core.Engine
                 var prices = FindPrices(ways).Where(p => p.Mana > player.ManaPool.Total).ToList();
                 if (prices.Count > 0) payable.Add((play, ability, prices));
             }
-            var gone = payable.Count == 0 ? Array.Empty<CardInstance>() : ManaUses.FindGivenUp(state, player);
-            if (gone.Count == 0) return found;
+            var givers = payable.Count == 0 ? Array.Empty<(CardInstance, IReadOnlyList<CardInstance>)>() : ManaUses.FindGivers(state, player);
+            if (givers.Count == 0) return found;
             // A way that is gone with a permanent, as when Realmwalker allowed it, counts like one that costs more.
-            found.AddRange(state.WithoutPermanents(gone, () => payable.Where(p =>
+            List<(GameAction Play, ActivatedAbility Ability, List<(string Way, int Mana)> Prices)> FindDearer(IEnumerable<CardInstance> gone) => state.WithoutPermanents(gone.Distinct().ToList(), () => payable.Where(p =>
             {
                 var later = FindPrices(ActionRules.FindWays(state, p.Play, p.Ability)).ToList();
                 return p.Prices.Any(now => !later.Any(l => l.Way == now.Way && l.Mana <= now.Mana));
-            }).ToList()).Select(p => (p.Play, false)));
+            }).ToList());
+            payable = FindDearer(givers.SelectMany(g => g.GivenUp));
+            if (payable.Count == 0) return found;
+            var dearer = givers.Select(g => (g.Giver.InstanceId, Plays: givers.Count == 1 ? payable : FindDearer(g.GivenUp))).ToList();
+            foreach (var play in payable)
+            {
+                var ids = dearer.Where(d => d.Plays.Contains(play)).Select(d => d.InstanceId).ToList();
+                // It may take what several of them give up together.
+                found.Add(new PlayByHand(play.Play, ids.Count > 0 ? ids : givers.Select(g => g.Giver.InstanceId).ToList()));
+            }
             return found;
         }
 

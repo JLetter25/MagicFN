@@ -536,6 +536,34 @@ namespace Commander.Core.State
             return generic + _symbols.Count(s => less == 0 || s.GenericAlternative == 0) - terms.PhyrexianPaidWithLife;
         }
 
+        /// <summary>Whether this mana pays for a part of the cost that the pool does not pay for. With {W} in the pool, {G} is of use for {1}{G}, but {B} is not.</summary>
+        internal bool IsServedBy(ManaUnit unit, IReadOnlyList<ManaUnit> pool, PaymentTerms terms) =>
+            terms.Accepts(unit) && CountPaid(pool.Append(unit), terms) > CountPaid(pool, terms);
+
+        /// <summary>How much of the cost can be paid with this mana. {2/W} counts as two generic mana here, because anything can help to pay for it.</summary>
+        private int CountPaid(IEnumerable<ManaUnit> mana, PaymentTerms terms)
+        {
+            var symbols = _symbols.Where(s => s.GenericAlternative == 0).ToList();
+            var generic = FindGeneric(terms).Generic + _symbols.Sum(s => s.GenericAlternative);
+            var payers = new ManaUnit?[symbols.Count];
+            // What pays for a symbol already can move to another one, so that as many as possible are paid.
+            bool PaysSymbol(ManaUnit unit, bool[] tried)
+            {
+                for (var i = 0; i < payers.Length; i++)
+                {
+                    if (tried[i] || !symbols[i].Accepts(unit)) continue;
+                    tried[i] = true;
+                    if (payers[i] is ManaUnit other && !PaysSymbol(other, tried)) continue;
+                    payers[i] = unit;
+                    return true;
+                }
+                return false;
+            }
+            bool PaysGeneric(ManaUnit unit) => unit.Restriction?.IsNotForGeneric != true;
+            var rest = mana.Where(terms.Accepts).OrderBy(PaysGeneric).Count(unit => !PaysSymbol(unit, new bool[payers.Length]) && PaysGeneric(unit));
+            return Math.Min(symbols.Count + generic - terms.PhyrexianPaidWithLife, payers.Count(p => p != null) + Math.Min(generic, rest));
+        }
+
         private bool Pay(int index, List<Pile> piles, int generic, int less, int lifeLeft, List<ManaUnit> payment, bool prefersSnow)
         {
             if (index == _symbols.Count) return lifeLeft == 0 && PayGeneric(piles, generic, payment, prefersSnow);

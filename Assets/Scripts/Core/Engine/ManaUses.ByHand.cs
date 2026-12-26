@@ -36,8 +36,8 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>
-        /// Those abilities whose mana can help to pay for something, directly or by paying for another of them. Food Chain, for example, only pays for
-        /// creature spells.
+        /// Those abilities whose mana helps to pay for what the pool does not pay for yet, directly or by paying for another of them. Food Chain, for example,
+        /// only pays for creature spells, and Phyrexian Altar only offers the colors that are missing.
         /// </summary>
         /// <param name="state">The game.</param>
         /// <param name="player">Who pays.</param>
@@ -46,16 +46,28 @@ namespace Commander.Core.Engine
         public static IEnumerable<GameAction> FindHelpful(GameState state, PlayerState player, IReadOnlyList<GameAction> actions, Announcement paying)
         {
             var all = new ManaUses(state, player, paying.Begun);
-            var uses = actions.Select(a => (Action: a, Uses: all.FindUses(a).ToList())).ToList();
-            var terms = uses.SelectMany(u => u.Uses).Where(u => u.Price?.Count > 0).Select(u => u.Price.Terms).Append(paying.Terms).ToList();
-            return uses.Where(u => u.Uses.SelectMany(use => use.Mana).Any(m => m.Types.Any(type => terms.Any(t => t.Accepts(m.As(type)))))).Select(u => u.Action);
+            var costs = new List<(ManaCost Cost, PaymentTerms Terms, IReadOnlyList<ManaUnit> Paid)> { (paying.Mana, paying.Terms, player.ManaPool.Units) };
+            bool Serves(CardUse use, (ManaCost Cost, PaymentTerms Terms, IReadOnlyList<ManaUnit> Paid) cost) => use.Mana.Any(m => m.Types.Any(type =>
+                cost.Cost.IsServedBy(m.As(type), cost.Paid, cost.Terms) || (cost.Terms.Accepts(m.As(type)) && cost.Terms.Wishes.Any(wish => wish.Contains(type)))));
+            // What costs mana itself may only be possible after something else, so all of that counts and not only what can be used now.
+            var filters = FindSupplies(state, player, paying.Begun, isByHand: true).SelectMany(s => s.Sources).SelectMany(s => s.Uses).Where(u => u.Price?.Count > 0).GroupBy(u => (u.Card, u.Option, u.Price.Kind)).Select(g => g.First()).ToList();
+            for (var i = 0; i < costs.Count; i++)
+            {
+                var useful = filters.Where(u => Serves(u, costs[i])).ToList();
+                filters.RemoveAll(useful.Contains);
+                // The pool may be needed for the rest, so it does not count here.
+                costs.AddRange(useful.Select(u => (u.Price.Cost, u.Price.Terms, (IReadOnlyList<ManaUnit>)Array.Empty<ManaUnit>())));
+            }
+            return actions.Where(a => all.FindUses(a).Any(use => costs.Any(c => Serves(use, c))));
         }
 
-        /// <summary>The permanents that a player could give up for mana by hand, such as creatures for Ashnod's Altar.</summary>
-        public static IReadOnlyList<CardInstance> FindGivenUp(GameState state, PlayerState player)
+        /// <summary>The permanents with which a player can give up others for mana by hand, such as Ashnod's Altar, each with all that it could give up.</summary>
+        public static IReadOnlyList<(CardInstance Giver, IReadOnlyList<CardInstance> GivenUp)> FindGivers(GameState state, PlayerState player)
         {
             var all = new ManaUses(state, player, null);
-            return player.Battlefield.SelectMany(all.FindByHand).SelectMany(use => new[] { use.Card, use.By }.Where(card => card?.Zone == ZoneType.Battlefield && use.Removes(card))).Distinct().ToList();
+            IReadOnlyList<CardInstance> FindGivenUp(CardInstance giver) =>
+                all.FindByHand(giver).SelectMany(use => new[] { use.Card, use.By }.Where(card => card?.Zone == ZoneType.Battlefield && use.Removes(card))).Distinct().ToList();
+            return player.Battlefield.Select(card => (card, FindGivenUp(card))).Where(g => g.Item2.Count > 0).ToList();
         }
 
         private IEnumerable<CardUse> FindUses(GameAction action)

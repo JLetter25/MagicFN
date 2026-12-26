@@ -244,16 +244,89 @@ namespace Commander.Tests
             Assert.That(ballista.Power, Is.EqualTo(2));
         }
 
-        // Whoever makes the wrong color is told that it is not enough any more, and nothing else is given up.
-        [Test]
-        public void TheWrongColorIsNotEnough()
+        // Several cards can give something up. A spell is only offered at those that make it cost more. Without one Goblin nothing changes for the last spell, but without both.
+        [TestCase("Ashnod's Altar; Krark-Clan Ironworks; 6 Mountain; 3 Gravecrawler", "Blasphemous Act", "Ashnod's Altar")]
+        [TestCase("Ashnod's Altar; Krark-Clan Ironworks; 6 Island; 3 Gravecrawler", "Myr Enforcer", "Krark-Clan Ironworks")]
+        [TestCase("Ashnod's Altar; Krark-Clan Ironworks; 6 Mountain; Raging Goblin; Test Goblin Idol", "Test Goblin Spell", "Ashnod's Altar, Krark-Clan Ironworks")]
+        public void EachCardKnowsWhatCostsMoreAfterIt(string cards, string name, string givers)
         {
-            Put("Phyrexian Altar; 3 Gravecrawler");
-            var spell = CastByHand(Spell("{R}{R}{R}"));
+            Put(cards.Replace("; Raging Goblin; Test Goblin Idol", ""));
+            if (cards.EndsWith("Idol"))
+            {
+                _game.Put(0, MockDecks.Creature("Raging Goblin", "{R}", "Goblin Berserker", 1, 1));
+                _game.Put(0, MockDecks.Card("Test Goblin Idol", "{1}", "Kindred Artifact — Goblin", ""));
+            }
+
+            _game.Put(0, name == "Test Goblin Spell" ? MockDecks.Card(name, "{5}{R}", "Sorcery", "This spell costs {3} less to cast if you control a Goblin.\nDraw a card.") : Real(name), ZoneType.Hand);
+            var offer = LegalActionGenerator.GetPlaysByHand(_game.State, 0).Single();
+            Assert.That(offer.IsOnlyWay, Is.False);
+            Assert.That(string.Join(", ", offer.GiverIds.Select(id => _game.State.GetCard(id).Name)), Is.EqualTo(givers));
+        }
+
+        // Whoever gives up what is needed for something else is told that it is not enough any more, and nothing else is given up.
+        [Test]
+        public void WhatIsNotEnoughAnyMoreIsSaid()
+        {
+            Put("Ashnod's Altar; Phyrexian Altar; 2 Gravecrawler");
+            var spell = CastByHand(Spell("{2}{R}"));
             _game.Say("Phyrexian Altar for {B}", "Sacrifice Gravecrawler");
-            Assert.That((Question, _game.Options.Single()), Is.EqualTo(("Test Spell {R}{R}{R}: pay {R}{R}{R}? You cannot make enough mana for it any more.", "Cancel")));
+            Assert.That((Question, _game.Options.Single()), Is.EqualTo(("Test Spell {2}{R}: pay {2}{R}? You cannot make enough mana for it any more.", "Cancel")));
             _game.Say("Cancel");
             Assert.That((spell.Zone, InGraveyard("Gravecrawler"), _game.State.PriorityPlayerId), Is.EqualTo((ZoneType.Hand, 1, (int?)0)));
+        }
+
+        // Black mana pays for {1}, but not for {R}, and nothing but red is of any use once {1} is paid.
+        [TestCase("{R}{R}", "", "R")]
+        [TestCase("{1}{R}{R}", "", "WUBRG")]
+        [TestCase("{1}{R}{R}", "B", "R")]
+        [TestCase("{1}{R}{R}", "R", "WUBRG")]
+        [TestCase("{1}{R}{R}", "RR", "WUBRG")]
+        [TestCase("{1}{R}{R}", "BR", "R")]
+        [TestCase("{U/R}{B/R}", "R", "UBR")]
+        [TestCase("{U/R}{B/R}", "B", "UR")]
+        [TestCase("{U/R}{U}", "U", "UR")]
+        [TestCase("{U/R}{R}", "U", "R")]
+        [TestCase("{2/G}{W}", "", "WUBRG")]
+        [TestCase("{2/G}{W}", "BB", "W")]
+        [TestCase("{C}{G}", "B", "G")]
+        public void OnlyWhatTheCostStillNeedsIsOffered(string cost, string pool, string offered)
+        {
+            Put("Phyrexian Altar; 6 Gravecrawler");
+            _game.Put(0, MockDecks.Card("Wastes", "", "Basic Land", "{T}: Add {C}."));
+            if (pool.Length > 0) _game.GiveMana(0, pool);
+            CastByHand(Spell(cost));
+            var colors = _game.Options.Where(o => o.StartsWith("Use Phyrexian Altar for ")).Select(o => o.Split('{')[1][0]);
+            Assert.That(string.Concat(colors), Is.EqualTo(offered), string.Join(" | ", _game.Options));
+        }
+
+        // A Signet turns any mana into what is needed, so everything helps to pay for it. When nobody needs blue or red, it does not matter.
+        [TestCase("{U}{U}", "WUBRG", true)]
+        [TestCase("{G}{G}", "G", false)]
+        public void WhatPaysForAnotherAbilityIsOffered(string cost, string offered, bool isSignetOfUse)
+        {
+            Put("Phyrexian Altar; 6 Gravecrawler");
+            var signet = _game.Put(0, MockDecks.Card("Test Signet", "{2}", "Artifact", "{1}, {T}: Add {U}{R}."));
+            CastByHand(Spell(cost));
+            Assert.That(string.Concat(_game.Options.Where(o => o.StartsWith("Use Phyrexian Altar for ")).Select(o => o.Split('{')[1][0])), Is.EqualTo(offered), string.Join(" | ", _game.Options));
+            _game.Say($"Phyrexian Altar for {{{offered[0]}}}", "Sacrifice Gravecrawler");
+            Assert.That(_game.Options.Any(o => o.Contains("Signet")), Is.EqualTo(isSignetOfUse), string.Join(" | ", _game.Options));
+            if (!isSignetOfUse) return;
+            _game.Say("Signet", "Phyrexian Altar for {U}", "Sacrifice Gravecrawler");
+            Assert.That((signet.IsTapped, Pool, _game.State.Stack.Count), Is.EqualTo((true, "R", 1)));
+        }
+
+        // Colorless mana pays for no blue spell, but for a Signet that makes blue mana of it.
+        [Test]
+        public void AnAltarPaysForASignetThatPaysForASpell()
+        {
+            Put("Ashnod's Altar; Gravecrawler");
+            _game.Put(0, MockDecks.Card("Test Signet", "{2}", "Artifact", "{1}, {T}: Add {U}{R}."));
+            CastByHand(Spell("{1}{U}"));
+            Assert.That(_game.Options, Is.EqualTo(new[] { "Use Ashnod's Altar for {C}{C} (sacrifice a creature)", "Cancel" }));
+            _game.Say("Ashnod's Altar");
+            Assert.That(_game.State.Stack.Count, Is.EqualTo(0), Question);
+            _game.Say("Pay {1}{U}");
+            Assert.That((_game.State.Stack.Count, Pool), Is.EqualTo((1, "R")));
         }
 
         // "Activate only as an instant" is not possible while a spell is cast, because nobody has priority then.

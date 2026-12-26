@@ -46,8 +46,9 @@ namespace Commander.Tests
                     return;
                 }
                 var cards = TableClicker.AllCards(table.GetView()).ToList();
-                var actions = table.GetActions().Concat(cards.SelectMany(table.GetActions)).Where(a => !a.IsQuiet)
+                var actions = table.GetActions().Concat(cards.SelectMany(table.GetActions))
                     .OrderBy(a => a.Text, StringComparer.Ordinal).ThenBy(a => a.CardId).ToList(); // Everybody has their own order of the players.
+                if (actions.Any(a => !a.IsQuiet)) actions.RemoveAll(a => a.IsQuiet);
                 var button = table.MainButton;
                 if (actions.Count == 0 && button == null) return;
                 if (actions.Count > 0 && (button == null || Next(4) > 0)) table.Submit(actions[Next(actions.Count)]);

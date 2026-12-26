@@ -125,6 +125,7 @@ namespace Commander.Table3D
         /// <summary>The player this is for.</summary>
         private readonly int _seat;
         private IReadOnlyList<GameAction> _plays;
+        private IReadOnlyList<PlayByHand> _playsByHand;
         private string _loopStop;
         private string _notice;
 
@@ -389,6 +390,7 @@ namespace Commander.Table3D
         {
             Revision++;
             _plays = null;
+            _playsByHand = null;
             Combat = null;
             _next = null;
             _isResponse = _isHeld = false;
@@ -433,8 +435,7 @@ namespace Commander.Table3D
             if (State.Decision != DecisionType.Priority) return null;
 
             var pass = new PassPriority(Actor);
-            var isYourMain = State.ActivePlayerId == Actor && State.Stack.Count == 0 && (State.Step == TurnStep.PrecombatMain || State.Step == TurnStep.PostcombatMain);
-            if (_pace.StopsEverywhere && !isYourMain && !isEnding)
+            if (_pace.StopsEverywhere && !IsYourMain && !isEnding)
             {
                 _isResponse = CanPlaySomething;
                 return pass;
@@ -453,7 +454,7 @@ namespace Commander.Table3D
                 {
                     case TurnStep.PrecombatMain: return null;
                     case TurnStep.DeclareBlockers: return CanAnswer ? null : pass;
-                    case TurnStep.PostcombatMain: return CanPlaySomething ? null : pass;
+                    case TurnStep.PostcombatMain: return CanPlaySomething || CanPlayByHand ? null : pass;
                     default: return pass;
                 }
             }
@@ -571,6 +572,7 @@ namespace Commander.Table3D
                 if (State.Step == TurnStep.DeclareBlockers) return $"{DescribeBlocks()} Use a glowing card now, or go on to the damage.";
                 if (Plays.Any(p => p is PlayLand)) return $"{turn} You can still play a land. Click a glowing card to play it.";
                 if (CanPlaySomething) return $"{turn} Click a glowing card to play it.";
+                if (CanPlayByHand) return $"{turn} {DescribePlaysByHand()}";
                 return State.Step == TurnStep.PrecombatMain && CanAttack ? $"{turn} There is nothing left to play, but you can attack." : $"{turn} There is nothing left to do.";
             }
         }
@@ -595,6 +597,14 @@ namespace Commander.Table3D
 
         /// <summary>For whom somebody decides who controls another player.</summary>
         private string DescribeControlled() => State.DeciderId == State.DecisionPlayerId ? "" : State.DecisionPlayerId == _seat ? " for you" : $" for {NameOf(State.DecisionPlayerId)}";
+
+        /// <summary>For when only what gives something up for mana, such as an altar, is left to pay with.</summary>
+        private string DescribePlaysByHand()
+        {
+            var plays = PlaysByHand.Where(p => p.IsOnlyWay).Select(p => p.Play).ToList();
+            var isMore = plays.Select(GetCardId).Distinct().Count() > 1;
+            return $"You can still {(plays[0] is CastSpell ? "play" : "use")} {State.GetCard(GetCardId(plays[0])).Name}{(isMore ? " and more" : "")} if you make the mana for it yourself. Click it to start.";
+        }
 
         /// <summary>Helps people who do not know yet what a good hand is.</summary>
         private string DescribeOpeningHand()
@@ -711,7 +721,11 @@ namespace Commander.Table3D
             return SelectFor(card, State.Decision == DecisionType.Priority ? GetAllPlays() : GetActions());
         }
 
-        protected override string FindPlayProblem(int cardId) => LegalActionGenerator.ExplainNoPlay(State, Actor, cardId);
+        protected override string FindPlayProblem(int cardId)
+        {
+            var problem = LegalActionGenerator.ExplainNoPlay(State, Actor, cardId);
+            return problem != null && PlaysByHand.Any(p => p.IsOnlyWay && GetCardId(p.Play) == cardId) ? problem + " Click it to make the rest of the mana yourself." : problem;
+        }
 
         /// <summary>Why your cards cannot be played, for those that cannot.</summary>
         internal IReadOnlyList<(int CardId, string Reason)> GetPlayProblems()
@@ -727,23 +741,44 @@ namespace Commander.Table3D
         internal IReadOnlyList<TableAction> GetAllPlays() =>
             IsYourDecision && State.Decision == DecisionType.Priority ? Plays.Select(ToTableAction).ToList() : (IReadOnlyList<TableAction>)Array.Empty<TableAction>();
 
-        /// <summary>Every way to tap something for mana.</summary>
-        internal IReadOnlyList<TableAction> GetAllManaActions() => IsYourDecision && State.Decision == DecisionType.Priority
-            ? LegalActionGenerator.GetLegalActions(State, Actor).OfType<TapForMana>().Select(ToTableAction).ToList()
-            : (IReadOnlyList<TableAction>)Array.Empty<TableAction>();
+        /// <summary>Every way to tap something for mana, and what you can play when you make the mana for it yourself.</summary>
+        internal IReadOnlyList<TableAction> GetAllManaActions()
+        {
+            if (!IsYourDecision || State.Decision != DecisionType.Priority) return Array.Empty<TableAction>();
+            var actions = LegalActionGenerator.GetLegalActions(State, Actor).OfType<TapForMana>().Select(ToTableAction).ToList();
+            actions.AddRange(PlaysByHand.Where(p => p.IsOnlyWay && !Plays.Contains(p.Play)).Select(p => ToTableAction(p.Play)));
+            // A click plays what the game can pay for. That it stays cheaper when something is given up only while it is cast can be found at what does that, such as an altar.
+            actions.AddRange(PlaysByHand.SelectMany(p => p.GiverIds.Select(id => new TableAction(p.Play.Describe(State), p.Play, id))));
+            return actions;
+        }
 
         /// <summary>True while the game listens to you, which includes the time for a response.</summary>
         private bool IsYourDecision => !IsOver && !_isAway && State.DeciderId == _seat && (_next == null || _isResponse);
 
+        /// <summary>Your own main phase, where you have as much time as you want.</summary>
+        private bool IsYourMain => State.ActivePlayerId == Actor && State.Stack.Count == 0 && State.Step.IsMainPhase();
+
         private bool CanPlaySomething => Plays.Count > 0;
+
+        /// <summary>True when there is something to play for which the game cannot pay, but you can.</summary>
+        private bool CanPlayByHand => PlaysByHand.Any(p => p.IsOnlyWay);
 
         private bool IsCreatureSpell(GameAction play) => play is CastSpell cast && State.GetCard(cast.CardId).GetFace(cast.FaceIndex).HasType("Creature");
 
         /// <summary>The same without abilities of cards in your hand, such as cycling, which hardly ever answer anything.</summary>
         private bool CanAnswer => Plays.Any(p => !(p is ActivateAbility use && State.GetCard(use.CardId).Zone == ZoneType.Hand));
 
-        /// <summary>They are worked out once per decision, because every card on the table asks for them.</summary>
-        private IReadOnlyList<GameAction> Plays => _plays ?? (_plays = LegalActionGenerator.GetPlays(State, Actor));
+        /// <summary>
+        /// The cards that glow. They are worked out once per decision, because every card on the table asks for them. In answer to something, this includes what you
+        /// have to make the mana for yourself, because there is not much time to find that.
+        /// </summary>
+        private IReadOnlyList<GameAction> Plays => _plays ?? (_plays = LegalActionGenerator.GetPlays(State, Actor)
+            .Concat(IsYourMain ? Enumerable.Empty<GameAction>() : PlaysByHand.Where(p => p.IsOnlyWay).Select(p => p.Play)).ToList());
+
+        /// <summary>See <see cref="LegalActionGenerator.GetPlaysByHand"/>.</summary>
+        private IReadOnlyList<PlayByHand> PlaysByHand => _playsByHand ?? (_playsByHand = LegalActionGenerator.GetPlaysByHand(State, Actor));
+
+        private static int GetCardId(GameAction play) => play is CastSpell cast ? cast.CardId : ((ActivateAbility)play).CardId;
 
         // ---------------------------------------------------------------- Attacks and blocks
 

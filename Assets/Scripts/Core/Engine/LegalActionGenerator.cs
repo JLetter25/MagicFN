@@ -66,16 +66,12 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>
-        /// The spells and abilities for which a player can make the mana by hand while they cast or activate them, where that makes a difference. See
-        /// <see cref="CastSpell.PaysByHand"/>.
+        /// The spells and abilities for which a player can make the mana by hand while they cast or activate them, where that makes a difference. Either the
+        /// game cannot pay for them by itself, or they would cost more after something has been sacrificed for mana.
         /// </summary>
-        /// <returns>
-        /// For each of them whether this is the only way to pay for it. If not, the game could pay for it as well, but it would cost more after something has
-        /// been sacrificed for mana.
-        /// </returns>
-        public static IReadOnlyList<(GameAction Play, bool IsOnlyWay)> GetPlaysByHand(GameState state, int playerId)
+        public static IReadOnlyList<PlayByHand> GetPlaysByHand(GameState state, int playerId)
         {
-            if (state.IsGameOver || state.PriorityPlayerId != playerId) return Array.Empty<(GameAction, bool)>();
+            if (state.IsGameOver || state.PriorityPlayerId != playerId) return Array.Empty<PlayByHand>();
             var player = state.GetPlayer(playerId);
             return state.Ask(() => ManaByHand.FindPlays(state, player, GetCardPlays(state, player, tapsForMana: true).Where(p => p is CastSpell).Concat(GetAbilities(state, player, tapsForMana: true))));
         }

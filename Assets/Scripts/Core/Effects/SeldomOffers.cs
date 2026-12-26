@@ -99,12 +99,7 @@ namespace Commander.Core.Effects
             PutOnBottom(c, cards);
         }
 
-        private static void PutOnBottom(EffectContext c, IEnumerable<CardInstance> cards)
-        {
-            var rest = cards.Where(o => o.Zone == ZoneType.Library).ToList();
-            c.State.Random.Shuffle(rest);
-            c.Game.MoveCards(Ids(rest), ZoneType.Library, toLibraryBottom: true);
-        }
+        private static void PutOnBottom(EffectContext c, IEnumerable<CardInstance> cards) => CardOrders.PutOnBottomAtRandom(c, cards.Where(o => o.Zone == ZoneType.Library));
 
         /// <summary>For Amped Raptor.</summary>
         public static IEnumerable<ChoiceRequest> CastForEnergy(EffectContext c)

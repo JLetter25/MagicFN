@@ -292,6 +292,12 @@ namespace Commander.Core.Engine
         public static bool IsPlainTrample(GameState state) => state.AssigningCardId is int id && state.Combat.Attackers.FirstOrDefault(a => a.CardId == id) is AttackingCreature attack &&
             attack.BlockerIds.Count == 1 && !ActionRules.DamagesAsUnblocked(state, attack) && !ActionRules.TramplesOverPlaneswalker(state, attack);
 
+        /// <summary>
+        /// Whether the question that is open now is how cards lie on the bottom of a library that is still large. Hardly anybody ever gets there,
+        /// so nobody has to be asked who does not want to. The last answer leaves the order to the game.
+        /// </summary>
+        public static bool IsPlainOrder(GameState state) => Effects.CardOrders.HardlyMatters(state);
+
         private static void AddPriorityActions(GameState state, int playerId, List<GameAction> candidates)
         {
             var player = state.GetPlayer(playerId);

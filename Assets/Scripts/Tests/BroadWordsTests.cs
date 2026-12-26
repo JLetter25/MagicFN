@@ -153,7 +153,7 @@ namespace Commander.Tests
             game.PutOnTop(0, Rock);
             game.PutOnTop(0, TestGame.Bear);
             game.Cast(0, TestGame.Bear, "GG");
-            game.ResolveStack("Reveal", "Cast Bear", "Cast Bear", "Don't", "Don't");
+            game.ResolveStack("Reveal", "Cast Bear", "Cast Bear", "Rock", "Don't", "Don't");
             Assert.That(game.Named(0, "Bear").Count, Is.EqualTo(3));
             Assert.That(game.Player(0).Library.Skip(game.Player(0).Library.Count - 2).Any(c => c.Name == "Rock"), Is.True, "the rest is at the bottom");
         }

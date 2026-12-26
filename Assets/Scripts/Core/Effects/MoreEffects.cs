@@ -597,9 +597,7 @@ namespace Commander.Core.Effects
                 taken = context.State.GetCard(other.CardId.Value);
                 context.Game.MoveCard(taken.InstanceId, ZoneType.Hand);
             }
-            var rest = cards.Where(c => c != taken).Select(c => c.InstanceId).ToList();
-            context.State.Random.Shuffle(rest);
-            context.Game.MoveCards(rest, ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(context, cards.Where(c => c != taken));
         }
     }
 
@@ -638,8 +636,8 @@ namespace Commander.Core.Effects
                     context.Game.MoveCard(found.InstanceId, _to);
                 }
             }
-            if (_rest == ZoneType.Library) context.State.Random.Shuffle(rest);
-            context.Game.MoveCards(rest, _rest, toLibraryBottom: _rest == ZoneType.Library);
+            if (_rest == ZoneType.Library) CardOrders.PutOnBottomAtRandom(context, rest.Select(context.State.GetCard));
+            else context.Game.MoveCards(rest, _rest);
         }
     }
 }

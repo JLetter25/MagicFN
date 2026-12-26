@@ -41,7 +41,7 @@ namespace Commander.Core.Engine
         /// are found while everything is still in place, and see each other.
         /// </summary>
         private void MoveTogether(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom = false, int faceIndex = 0, int? controllerId = null, object moment = null,
-            IReadOnlyList<CardInstance> toLibrary = null)
+            IReadOnlyList<CardInstance> toLibrary = null, IReadOnlyList<CardInstance> onBottom = null)
         {
             moment = moment ?? new object();
             if (toLibrary == null && destination == ZoneType.Graveyard && cards.Any(MayGoToLibrary))
@@ -68,7 +68,9 @@ namespace Commander.Core.Engine
             // "Instead exile it with a void counter on it": found while whatever says so is still there.
             var marks = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, Type: FindExileInstead(m.Card).Select(r => r.CounterType).FirstOrDefault(t => t != null))).Where(m => m.Type != null).ToList();
             var causes = moves.Where(m => destination == ZoneType.Graveyard && m.To == ZoneType.Exile).Select(m => (m.Card, By: FindExileSource(m.Card), Was: new CardSnapshot(m.Card))).Where(m => m.By.Source != null).ToList();
-            foreach (var (card, to) in moves) Relocate(card, to, toBottom || under.Contains(card), faceIndex, controllerId ?? card.OwnerId, moment: moment);
+            var intoGraveyards = destination == ZoneType.Graveyard && moves.Sum(m => 1 + m.Card.MergedCards.Count) > 1 ? moves.SelectMany(m => m.Card.MergedCards.Append(m.Card)).ToList() : null;
+            foreach (var (card, to) in moves) Relocate(card, to, toBottom || under.Contains(card) || onBottom?.Contains(card) == true, faceIndex, controllerId ?? card.OwnerId, moment: moment);
+            if (intoGraveyards != null) LetOwnersArrange(intoGraveyards, ZoneType.Graveyard, false);
             foreach (var (card, type) in marks.Where(m => m.Card.Zone == ZoneType.Exile && !m.Card.IsToken)) card.AddCounters(type, 1);
             foreach (var (card, by, was) in causes)
             {
@@ -984,20 +986,74 @@ namespace Commander.Core.Engine
         /// Moves cards, but lets a commander's owner choose the command zone over a hand or library. The
         /// commander stays where it is until that is answered, which happens before anything else.
         /// </summary>
-        private void MoveOrAsk(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom)
+        /// <param name="cards">What moves, at the same time.</param>
+        /// <param name="destination">A zone of their owners.</param>
+        /// <param name="toBottom">For libraries: all of them go to the bottom.</param>
+        /// <param name="isInOrder">For libraries: nobody may arrange them.</param>
+        /// <param name="under">For libraries: these go to the bottom, and the others on top.</param>
+        private void MoveOrAsk(IReadOnlyList<CardInstance> cards, ZoneType destination, bool toBottom, bool isInOrder = false, IReadOnlyList<CardInstance> under = null)
         {
             var isAsked = destination == ZoneType.Hand || destination == ZoneType.Library;
+            var arranged = destination == ZoneType.Library && !isInOrder ? cards.SelectMany(c => c.MergedCards.Append(c)).ToLookup(c => toBottom || under?.Contains(c) == true) : null;
             foreach (var card in cards.Where(c => isAsked && c.IsCommander && c.MergedCards.Count == 0 && !c.HasLeftGame && !IsAwaitingMove(c)))
             {
-                State.CommanderMoves.Add(new CommanderMove(card.InstanceId, destination, toBottom));
+                State.CommanderMoves.Add(new CommanderMove(card.InstanceId, destination, toBottom || under?.Contains(card) == true));
             }
             var others = cards.Where(c => !IsAwaitingMove(c)).ToList();
             // Cards that go on top of a library are put there from the last to the first, so that they keep their order.
             if (destination == ZoneType.Library && !toBottom) others.Reverse();
             // The cards of a merged permanent move together. The question is only about the commander among them.
             var commanders = others.Where(c => isAsked && c.MergedCards.Count > 0 && c.IsCommander).Select(c => c.CommanderPart).ToList();
-            MoveTogether(others, destination, toBottom);
-            State.CommanderMoves.AddRange(commanders.Where(c => c.Zone == destination).Select(c => new CommanderMove(c.InstanceId, destination, toBottom)));
+            MoveTogether(others, destination, toBottom, onBottom: under);
+            State.CommanderMoves.AddRange(commanders.Where(c => c.Zone == destination).Select(c => new CommanderMove(c.InstanceId, destination, toBottom || under?.Contains(c) == true)));
+            if (arranged != null) foreach (var place in arranged) LetOwnersArrange(place.ToList(), ZoneType.Library, place.Key);
+        }
+
+        /// <summary>
+        /// For cards that went to the same place of their owner's library or to the same graveyard at the same time (401.4 and 404.3). It hardly
+        /// ever matters how cards lie in a graveyard, so that is only asked when a player knows of a card that looks at it.
+        /// </summary>
+        private void LetOwnersArrange(IReadOnlyList<CardInstance> cards, ZoneType zone, bool isBottom)
+        {
+            foreach (var player in State.TurnOrderFrom(State.ActivePlayerId))
+            {
+                // A commander whose owner is still being asked may join the others.
+                var own = cards.Where(c => c.OwnerId == player.PlayerId && !c.IsToken && !c.HasLeftGame && (c.Zone == zone || IsAwaitingMove(c))).ToList();
+                if (CardOrders.CountNames(own) < 2 || (zone == ZoneType.Graveyard && !State.IsOrderNoticed(player.PlayerId, zone))) continue;
+                var order = new OpenOrder(player.PlayerId, zone, isBottom, _resolving?.Name);
+                foreach (var card in own.Where(c => !IsAwaitingMove(c))) order.Add(card);
+                State.OpenOrders.Add(order);
+            }
+        }
+
+        private void AskAboutOrder()
+        {
+            var open = State.OpenOrders[0];
+            var owner = State.GetPlayer(open.OwnerId);
+            var left = owner.HasLost ? new List<CardInstance>() : open.FindLeft(State);
+            // The same card twice can lie either way.
+            if (open.IsDone || CardOrders.CountNames(left) < 2)
+            {
+                State.OpenOrders.RemoveAt(0);
+                if (open.Chosen.Count > 0 && !owner.HasLost) Arrange(owner.MutableZone(open.Zone), open.Chosen.Concat(left).ToList(), isUpwards: open.Zone == ZoneType.Graveyard);
+                return;
+            }
+            var place = open.Zone == ZoneType.Graveyard ? "in your graveyard" : open.IsBottom ? "on the bottom of your library" : "on top of your library";
+            var question = open.Chosen.Count == 0 ? $"which of these cards lies highest {place}?" : $"which one lies below {open.Chosen.Last().Name} {place}?";
+            var options = left.Select(c => new ChoiceOption(c.Name, c.InstanceId)).ToList();
+            if (open.Chosen.Count == 0 || left.Count > 2) options.Add(new ChoiceOption(open.Chosen.Count == 0 ? "Any order" : "The rest in any order"));
+            Ask(ChoiceType.CardOrder, owner, open.Cause == null ? Wording.Capitalize(question) : $"{open.Cause}: {question}", options);
+        }
+
+        /// <summary>Exchanges the places of cards in a library or graveyard, whatever lies between them.</summary>
+        /// <param name="zone">Where they are.</param>
+        /// <param name="cards">From the highest to the lowest.</param>
+        /// <param name="isUpwards">The highest card is the last one of the zone and not the first.</param>
+        private void Arrange(List<CardInstance> zone, List<CardInstance> cards, bool isUpwards)
+        {
+            var places = cards.Select(c => zone.IndexOf(c)).OrderBy(i => isUpwards ? -i : i).ToList();
+            for (var i = 0; i < cards.Count; i++) zone[places[i]] = cards[i];
+            State.Touch();
         }
 
         private bool IsAwaitingMove(CardInstance card) => State.CommanderMoves.Any(m => m.CardId == card.InstanceId);
@@ -1018,6 +1074,7 @@ namespace Commander.Core.Engine
         private void Shuffle(PlayerState player)
         {
             State.Random.Shuffle(player.MutableZone(ZoneType.Library));
+            State.OpenOrders.RemoveAll(o => o.OwnerId == player.PlayerId && o.Zone == ZoneType.Library);
             State.Touch();
             WriteLog($"{player.Name} shuffles their library.");
         }

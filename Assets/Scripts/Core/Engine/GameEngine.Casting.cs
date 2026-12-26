@@ -836,7 +836,8 @@ namespace Commander.Core.Engine
             _tapping = null;
             foreach (var card in CardsFor(CostKind.Untap)) SetTapped(card, false);
             foreach (var card in CardsFor(CostKind.Unattach)) ((IGameEffects)this).Unattach(card.InstanceId);
-            foreach (var card in CardsFor(CostKind.ToLibrary)) ((IGameEffects)this).MoveCard(card.InstanceId, ZoneType.Library);
+            var buried = CardsFor(CostKind.ToLibrary);
+            if (buried.Count > 0) MoveOrAsk(buried, ZoneType.Library, toBottom: false);
             foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
             foreach (var card in CardsFor(CostKind.Blight)) PutCounters(card, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.IsBlightX ? a.X : c.Blight), a.Player.PlayerId);
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MoveTogether(a.Player.Library.Take(cost.MillCount).ToList(), ZoneType.Graveyard);

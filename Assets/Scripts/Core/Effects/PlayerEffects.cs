@@ -313,15 +313,14 @@ namespace Commander.Core.Effects
             // Found first, because it may be the controller of the card that was selected before.
             var who = Who.Find(context).ToList();
             context.Selected.Clear();
+            // Several players choose one after the other, and then all of it happens at the same time (701.23i and 101.4).
+            var searches = new List<(PlayerState Searcher, PlayerState Library, List<CardInstance> Found)>();
             foreach (var player in who)
             {
                 var searcher = IsByYou ? context.Controller : player;
-                if (!Searching.IsPossible(context, searcher))
-                {
-                    context.Game.Shuffle(player.PlayerId);
-                    continue;
-                }
+                if (!Searching.IsPossible(context, searcher)) continue;
                 var found = new List<CardInstance>();
+                searches.Add((searcher, player, found));
                 for (var i = 0; i < _destinations.Length; i++)
                 {
                     // Copies of the same card are interchangeable here, so each name is offered once.
@@ -334,21 +333,18 @@ namespace Commander.Core.Effects
                     if (ask.CardId == null) break;
                     found.Add(context.State.GetCard(ask.CardId.Value));
                 }
-
-                Searching.GiveAway(context, searcher, player, found);
-                var places = found.Select((card, i) => Instead?.Invoke(card, context) ?? _destinations[i]).ToList();
-                var toTop = found.Where((_, i) => places[i] == ZoneType.Library).ToList();
-                var toBattlefield = found.Where((_, i) => places[i] == ZoneType.Battlefield).Select(c => c.InstanceId).ToList();
-                foreach (var request in context.Game.PutOntoBattlefieldTogether(toBattlefield, _ => searcher.PlayerId, IsTapped)) yield return request;
-                for (var i = 0; i < found.Count; i++)
-                {
-                    if (places[i] != ZoneType.Library && places[i] != ZoneType.Battlefield) context.Game.MoveCard(found[i].InstanceId, places[i]);
-                    context.Selected.Add(found[i].InstanceId);
-                }
-                context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
-                context.Game.Shuffle(player.PlayerId);
-                foreach (var card in toTop) context.Game.MoveCard(card.InstanceId, ZoneType.Library);
             }
+
+            foreach (var (searcher, player, found) in searches) Searching.GiveAway(context, searcher, player, found);
+            var places = searches.SelectMany(s => s.Found.Select((card, i) => (Card: card, To: Instead?.Invoke(card, context) ?? _destinations[i]))).ToList();
+            List<int> GoingTo(ZoneType zone) => places.Where(p => p.To == zone).Select(p => p.Card.InstanceId).ToList();
+            foreach (var request in context.Game.PutOntoBattlefieldTogether(GoingTo(ZoneType.Battlefield), card => searches.First(s => s.Found.Contains(card)).Searcher.PlayerId, IsTapped)) yield return request;
+            foreach (var zone in places.Select(p => p.To).Distinct().Where(z => z != ZoneType.Battlefield && z != ZoneType.Library)) context.Game.MoveCards(GoingTo(zone), zone);
+            context.Selected.AddRange(places.Select(p => p.Card.InstanceId));
+            foreach (var (searcher, player, _) in searches) context.Game.ReportSearch(searcher.PlayerId, player.PlayerId);
+            // Whoever may not search shuffles all the same.
+            foreach (var player in who) context.Game.Shuffle(player.PlayerId);
+            context.Game.MoveCards(GoingTo(ZoneType.Library), ZoneType.Library);
         }
     }
 
@@ -368,11 +364,13 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
+            var looks = new List<(PlayerState Player, int Seen, List<int> Away, List<int> Kept)>();
             foreach (var player in Who.Find(context).ToList())
             {
                 var count = Math.Max(0, _count.Evaluate(context));
-                if (count > 0 && !_isSurveil) count = context.Game.FindScryCount(player.PlayerId, count);
-                if (_isSurveil) count += context.State.FindRules(Cards.RuleType.SurveilsMore, player).Sum(r => r.Ability.Rule.Number);
+                if (count == 0) continue; // Then nobody scries or surveils at all (701.22b and 701.25c).
+                if (!_isSurveil) count = context.Game.FindScryCount(player.PlayerId, count);
+                else count += context.State.FindRules(Cards.RuleType.SurveilsMore, player).Sum(r => r.Ability.Rule.Number);
                 var cards = player.Library.Take(count).ToList();
                 var away = new List<int>();
                 // All of them are looked at before anything is decided.
@@ -387,12 +385,18 @@ namespace Commander.Core.Effects
                     yield return ask;
                     if (ask.IsYes) away.Add(card.InstanceId);
                 }
-                var kept = cards.Where(c => !away.Contains(c.InstanceId)).ToList();
                 var order = new List<int>();
-                foreach (var request in ArrangeTop.Arrange(context, player, kept, order)) yield return request;
-                context.Game.MoveCards(away, _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
-                context.Game.ArrangeLibraryTop(player.PlayerId, order);
-                if (cards.Count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
+                foreach (var request in CardOrders.Arrange(context, player, cards.Where(c => !away.Contains(c.InstanceId)), order)) yield return request;
+                looks.Add((player, cards.Count, away, order));
+            }
+
+            // Several players decide one after the other, and then all cards move at the same time (701.22c).
+            context.Game.MoveCards(looks.SelectMany(l => l.Away).ToList(), _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
+            foreach (var look in looks) context.Game.ArrangeLibraryTop(look.Player.PlayerId, look.Kept);
+            foreach (var (player, seen, away, _) in looks)
+            {
+                // It counts even with an empty library (701.22d and 701.25d).
+                context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = seen });
                 if (away.Count > 0 && !_isSurveil) context.Game.Report(new TriggerEvent(TriggerType.ScriesToBottom) { PlayerId = player.PlayerId, Amount = away.Count });
             }
         }
@@ -408,22 +412,8 @@ namespace Commander.Core.Effects
         {
             var player = context.Controller;
             var order = new List<int>();
-            foreach (var request in Arrange(context, player, player.Library.Take(Math.Max(0, _count.Evaluate(context))), order)) yield return request;
+            foreach (var request in CardOrders.Arrange(context, player, player.Library.Take(Math.Max(0, _count.Evaluate(context))), order)) yield return request;
             context.Game.ArrangeLibraryTop(player.PlayerId, order);
-        }
-
-        /// <summary>Asks in which order cards go on top of a library.</summary>
-        internal static IEnumerable<ChoiceRequest> Arrange(EffectContext context, PlayerState player, IEnumerable<CardInstance> cards, List<int> order)
-        {
-            var left = cards.ToList();
-            while (left.Count > 0)
-            {
-                var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: choose the card that goes {(order.Count == 0 ? "on top" : "next")}.", left, "Put {0} there");
-                // The last one has only one place left, and the engine answers questions with one option itself.
-                yield return ask;
-                order.Add(ask.CardId.Value);
-                left.RemoveAll(c => c.InstanceId == ask.CardId);
-            }
         }
     }
 
@@ -572,8 +562,7 @@ namespace Commander.Core.Effects
             }
             if (PutsRestOnBottom)
             {
-                context.State.Random.Shuffle(others);
-                context.Game.MoveCards(others.Select(c => c.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
+                CardOrders.PutOnBottomAtRandom(context, others);
             }
             else
             {
@@ -604,6 +593,9 @@ namespace Commander.Core.Effects
 
         /// <summary>Where the others go: the graveyard or the bottom of the library.</summary>
         public ZoneType Rest { get; internal set; } = ZoneType.Library;
+
+        /// <summary>For "on the bottom of your library in a random order".</summary>
+        internal bool IsRandom { get; set; }
 
         /// <summary>For "you may".</summary>
         public bool IsOptional { get; internal set; }
@@ -640,7 +632,9 @@ namespace Commander.Core.Effects
             {
                 foreach (var card in taken) context.Game.MoveCard(card.InstanceId, Destination);
             }
-            context.Game.MoveCards(cards.Except(taken).Select(c => c.InstanceId).ToList(), Rest, toLibraryBottom: Rest == ZoneType.Library);
+            var rest = cards.Except(taken).ToList();
+            if (IsRandom) CardOrders.PutOnBottomAtRandom(context, rest);
+            else context.Game.MoveCards(rest.Select(c => c.InstanceId).ToList(), Rest, toLibraryBottom: Rest == ZoneType.Library);
         }
     }
 

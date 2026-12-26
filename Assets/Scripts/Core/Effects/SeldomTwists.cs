@@ -193,7 +193,7 @@ namespace Commander.Core.Effects
             foreach (var request in c.Game.PutOntoBattlefieldTogether(first, o => o.OwnerId, false)) yield return request;
             var second = revealed.Where(o => o.Zone == ZoneType.Library && o.Face.HasType("Enchantment") && !first.Contains(o.InstanceId)).Select(o => o.InstanceId).ToList();
             foreach (var request in c.Game.PutOntoBattlefieldTogether(second, o => o.OwnerId, false)) yield return request;
-            foreach (var card in revealed.Where(o => o.Zone == ZoneType.Library).ToList()) c.Game.MoveCard(card.InstanceId, ZoneType.Library, toLibraryBottom: true);
+            c.Game.MoveCards(revealed.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
         }
 
         /// <summary>For Master of the Wild Hunt.</summary>

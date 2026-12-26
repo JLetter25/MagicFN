@@ -409,6 +409,7 @@ namespace Commander.Table3D
             if (_timedOutTurn == State.TurnNumber) return FindHurriedAction();
             if (State.Decision == DecisionType.Priority) _isAnyOrder = false;
             if (_isAnyOrder && IsOrderQuestion) return new ResolveChoice(Actor, State.PendingChoice.Id, 0);
+            if (!_pace.StopsEverywhere && LegalActionGenerator.IsPlainOrder(State)) return new ResolveChoice(Actor, State.PendingChoice.Id, State.PendingChoice.Options.Count - 1);
             var isEnding = _endedTurn == State.TurnNumber;
             if (State.Decision == DecisionType.DeclareAttackers) return isEnding ? GetSmallestAttack() : null;
             if (State.Decision == DecisionType.AssignDamage && !_pace.StopsEverywhere && LegalActionGenerator.IsPlainTrample(State)) return LegalActionGenerator.GetLegalActions(State, Actor)[0];

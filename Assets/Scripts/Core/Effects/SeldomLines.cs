@@ -154,9 +154,7 @@ namespace Commander.Core.Effects
             var chosen = new List<CardInstance>();
             foreach (var request in SeldomPlays.PickAny(c, c.ControllerId, $"{c.Source.Name}: which cards do you put onto the battlefield?", "Put {0}", picked => found.Except(picked), chosen)) yield return request;
             foreach (var request in c.Game.PutOntoBattlefieldTogether(Ids(chosen), _ => c.ControllerId, false)) yield return request;
-            var rest = seen.Where(o => o.Zone == ZoneType.Library).ToList();
-            c.State.Random.Shuffle(rest);
-            c.Game.MoveCards(Ids(rest), ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(c, seen.Where(o => o.Zone == ZoneType.Library));
         }
 
         /// <summary>For Dack Fayden, Helping Hand.</summary>

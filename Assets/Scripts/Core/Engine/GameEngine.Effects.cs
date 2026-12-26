@@ -781,10 +781,12 @@ namespace Commander.Core.Engine
         void IGameEffects.MoveCard(int cardId, ZoneType destination, bool toLibraryBottom) =>
             ((IGameEffects)this).MoveCards(new[] { cardId }, destination, toLibraryBottom);
 
-        void IGameEffects.MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom)
+        void IGameEffects.PutIntoLibraries(IReadOnlyList<int> onTop, IReadOnlyList<int> onBottom) => MoveOrAsk(FindCards(onTop.Concat(onBottom).ToList()), ZoneType.Library, false, under: FindCards(onBottom));
+
+        void IGameEffects.MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom, bool isInOrder)
         {
             if (destination == ZoneType.Stack) throw new ArgumentException("Cards get onto the stack by being cast.", nameof(destination));
-            MoveOrAsk(FindCards(cardIds), destination, toLibraryBottom);
+            MoveOrAsk(FindCards(cardIds), destination, toLibraryBottom, isInOrder);
             // Whatever an ability of a permanent exiles is "exiled with" it (607.2a).
             if (destination == ZoneType.Exile && _resolving?.Kind == StackItemKind.Ability && State.Stack.Contains(_resolving)) ((IGameEffects)this).LinkExiledCards(_resolving, cardIds, false);
         }

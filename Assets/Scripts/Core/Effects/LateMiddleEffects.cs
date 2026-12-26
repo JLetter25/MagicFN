@@ -436,7 +436,7 @@ namespace Commander.Core.Effects
                 c.Game.Write($"{found.Name} takes the place of {original.Name}.");
                 foreach (var request in new CastNow(new CardSet(found.Name, _ => new[] { found })) { Who = new PlayerSet("that player", _ => new[] { player }) }.Run(c)) yield return request;
             }
-            SingleCards.PutOnBottomAtRandom(c, exiled.Where(o => o.Zone == ZoneType.Exile));
+            CardOrders.PutOnBottomAtRandom(c, exiled.Where(o => o.Zone == ZoneType.Exile));
         }
 
         public static IEnumerable<ChoiceRequest> UsePool(EffectContext c)

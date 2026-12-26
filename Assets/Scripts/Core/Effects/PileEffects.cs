@@ -43,13 +43,9 @@ namespace Commander.Core.Effects
             }
             context.Game.ExileFaceDown(chosen, context.ControllerId);
             context.Game.LinkExiledCards(context.Item, chosen, false);
-            var rest = cards.Select(c => c.InstanceId).Except(chosen).ToList();
-            if (RestToGraveyard) context.Game.MoveCards(rest, ZoneType.Graveyard);
-            else
-            {
-                context.State.Random.Shuffle(rest);
-                context.Game.MoveCards(rest, ZoneType.Library, toLibraryBottom: true);
-            }
+            var rest = cards.Where(c => !chosen.Contains(c.InstanceId)).ToList();
+            if (RestToGraveyard) context.Game.MoveCards(rest.Select(c => c.InstanceId).ToList(), ZoneType.Graveyard);
+            else CardOrders.PutOnBottomAtRandom(context, rest);
             context.Selected.AddRange(chosen.Where(id => context.State.GetCard(id).Zone == ZoneType.Exile));
         }
     }

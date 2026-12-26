@@ -367,12 +367,7 @@ namespace Commander.Core.Cards
                 var who = p._who;
                 return new Act(c =>
                 {
-                    foreach (var player in who.Find(c))
-                    {
-                        var cards = player.Graveyard.Select(x => x.InstanceId).ToList();
-                        c.State.Random.Shuffle(cards);
-                        c.Game.MoveCards(cards, ZoneType.Library, toLibraryBottom: true);
-                    }
+                    foreach (var player in who.Find(c)) CardOrders.PutOnBottomAtRandom(c, player.Graveyard);
                 });
             }),
             new Rule("exile (?:your|their) graveyard", (p, m) =>

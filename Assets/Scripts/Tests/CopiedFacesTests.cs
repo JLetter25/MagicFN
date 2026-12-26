@@ -1,7 +1,10 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Commander.Core.Cards;
 using Commander.Core.Engine;
 using Commander.Core.Models;
@@ -478,19 +481,38 @@ namespace Commander.Tests
         [Test]
         public void ACopyWithExceptionsKeepsEverythingTheCardDoes()
         {
-            var settable = typeof(CardBehavior).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(p => p.GetSetMethod(true) != null).ToList();
-            var seen = new HashSet<string>();
-            foreach (var behavior in RealCards.Names.Select(RealCards.Real).Concat(RealTwoFacedCards.Names.Select(RealTwoFacedCards.Real)).SelectMany(c => Enumerable.Range(0, Math.Max(1, c.CardFaces.Length)).Select(i => CardCharacteristics.Of(c, i).Behavior)))
+            foreach (var property in typeof(CardBehavior).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
-                var copy = behavior.With(new CardBehavior());
-                foreach (var property in settable)
-                {
-                    var value = property.GetValue(behavior);
-                    if (!Equals(value, property.PropertyType.IsValueType ? Activator.CreateInstance(property.PropertyType) : null)) seen.Add(property.Name);
-                    Assert.That(property.GetValue(copy), Is.EqualTo(value), property.Name);
-                }
+                var behavior = new CardBehavior();
+                var isSettable = property.GetSetMethod(true) != null;
+                if (isSettable) property.SetValue(behavior, MakeValue(property.PropertyType));
+                else if (property.GetValue(behavior) is IList list && !list.IsReadOnly) list.Add(MakeValue(property.PropertyType.GetGenericArguments()[0]));
+                else continue;
+                Assert.That(property.GetValue(behavior.With(new CardBehavior())), Is.EqualTo(property.GetValue(behavior)), property.Name);
             }
-            Assert.That(seen.Count, Is.GreaterThan(settable.Count * 3 / 4), "Not seen on any card: " + string.Join(", ", settable.Select(p => p.Name).Except(seen)));
+        }
+
+        /// <summary>Anything that is not the default of its type. Nothing looks inside it.</summary>
+        private static object MakeValue(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            if (type == typeof(string)) return "something";
+            if (type == typeof(bool)) return true;
+            if (type == typeof(int)) return 7;
+            if (type.IsEnum) return Enum.ToObject(type, 1);
+            if (type.IsValueType) return Activator.CreateInstance(type);
+            if (typeof(Delegate).IsAssignableFrom(type))
+            {
+                var method = type.GetMethod("Invoke");
+                return Expression.Lambda(type, Expression.Default(method.ReturnType), method.GetParameters().Select(p => Expression.Parameter(p.ParameterType))).Compile();
+            }
+            if (typeof(IEnumerable).IsAssignableFrom(type) && type.IsGenericType)
+            {
+                var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(type.GetGenericArguments()[0]));
+                list.Add(MakeValue(type.GetGenericArguments()[0]));
+                return list;
+            }
+            return RuntimeHelpers.GetUninitializedObject(type.IsAbstract ? type.Assembly.GetTypes().First(t => !t.IsAbstract && type.IsAssignableFrom(t)) : type);
         }
     }
 }

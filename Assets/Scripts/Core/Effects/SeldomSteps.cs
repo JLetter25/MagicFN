@@ -191,9 +191,9 @@ namespace Commander.Core.Effects
                 cards.Remove(c.State.GetCard(id));
                 foreach (var request in c.Game.PutOntoBattlefield(id, c.ControllerId, false)) yield return request;
             }
-            var rest = cards.Where(o => o.Zone == ZoneType.Library).OrderBy(_ => c.State.Random.Next(1000000)).Select(o => o.InstanceId).ToList();
-            if (condition.IsMet(c)) c.Game.MoveCards(rest, ZoneType.Hand);
-            else foreach (var one in rest) c.Game.MoveCard(one, ZoneType.Library, toLibraryBottom: true);
+            var rest = cards.Where(o => o.Zone == ZoneType.Library).ToList();
+            if (condition.IsMet(c)) c.Game.MoveCards(rest.Select(o => o.InstanceId).ToList(), ZoneType.Hand);
+            else CardOrders.PutOnBottomAtRandom(c, rest);
         }
     }
 }

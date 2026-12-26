@@ -529,9 +529,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: which card stays on top?", cards, "Keep {0} on top", "None of them");
             yield return ask;
-            var rest = cards.Where(c => c.InstanceId != ask.CardId).Select(c => c.InstanceId).ToList();
-            context.State.Random.Shuffle(rest);
-            context.Game.MoveCards(rest, ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(context, cards.Where(c => c.InstanceId != ask.CardId));
         }
     }
 

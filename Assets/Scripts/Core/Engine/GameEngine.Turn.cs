@@ -518,9 +518,7 @@ namespace Commander.Core.Engine
                     break;
 
                 case ChoiceType.LegendRule:
-                    var others = choice.Options.Where(o => o != option).Select(o => State.GetCard(o.CardId.Value)).ToList();
-                    foreach (var other in others) ReportStateBasedAction(StateBasedAction.LegendRule, player, other, $"The legend rule applies to {other.Name}.");
-                    MoveTogether(others, ZoneType.Graveyard);
+                    State.KeptLegends.Add(State.GetCard(option.CardId.Value));
                     break;
 
                 case ChoiceType.CommanderReturn:
@@ -552,7 +550,17 @@ namespace Commander.Core.Engine
                     State.CommanderMoves.RemoveAt(0);
                     var moving = State.GetCard(move.CardId);
                     if (optionIndex == 0) MoveCard(moving, ZoneType.Command, text: $"{moving.Name} goes to the command zone instead.");
-                    else MoveCard(moving, move.Destination, move.ToBottom);
+                    else
+                    {
+                        MoveCard(moving, move.Destination, move.ToBottom);
+                        // It goes there together with the others, so it is one of those that can be arranged.
+                        if (moving.Zone == ZoneType.Library) State.OpenOrders.FirstOrDefault(o => o.OwnerId == moving.OwnerId && o.Zone == ZoneType.Library && o.IsBottom == move.ToBottom)?.Add(moving);
+                    }
+                    break;
+
+                case ChoiceType.CardOrder:
+                    if (option.CardId is int next) State.OpenOrders[0].Chosen.Add(State.GetCard(next));
+                    else State.OpenOrders[0].IsDone = true;
                     break;
             }
         }

@@ -83,6 +83,9 @@ namespace Commander.Table3D
                     return (IsAboutPiles(state, choice) ? "Click one of the cards." : "Click a glowing card or player.") + (canCancel ? " Nothing is paid before that, so you can still take it back." : "");
                 case ChoiceType.Division: return "Every target gets at least 1. The last one gets what is left.";
                 case ChoiceType.CombatDamage: return "The last one gets what is left. Damage only goes on to a player or planeswalker if every blocker gets enough to die. Cancel shows the usual divisions again.";
+                case ChoiceType.CardOrder:
+                    return choice.Prompt.Contains("graveyard") ? "Usually this does not matter, but one of the cards that you know of looks at how others lie in a graveyard."
+                        : choice.Prompt.Contains("bottom") ? "You draw these only after all the others in your library, the highest one first." : "The card on top is the next one to be drawn.";
                 case ChoiceType.X: return "A higher X costs more mana and does more.";
                 case ChoiceType.Payment when choice.Options.Count > 2: return "If you pay, the game taps your lands for it. You can also tap them yourself first.";
                 default: return null;
@@ -147,6 +150,7 @@ namespace Commander.Table3D
                 case ChoiceType.CreatureType: return $"chooses a type{about}";
                 case ChoiceType.CardName: return $"names a card{about}";
                 case ChoiceType.TriggerOrder: return "puts triggered abilities in order";
+                case ChoiceType.CardOrder: return $"puts cards in order{about}";
                 case ChoiceType.Player: return $"chooses a player{about}";
                 case ChoiceType.Card: return $"chooses a card{about}";
                 default: return $"makes a choice{about}";

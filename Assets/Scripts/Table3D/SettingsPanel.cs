@@ -152,7 +152,7 @@ namespace Commander.Table3D
 
         private void BuildPlay()
         {
-            AddSwitch("Stop at every step", _local.StopsEverywhere, value => ChangeLocal(() => _local.StopsEverywhere = value), "Also in quiet steps and after your own spells. E switches it at the table.");
+            AddSwitch("Stop at every step", _local.StopsEverywhere, value => ChangeLocal(() => _local.StopsEverywhere = value), "Also in quiet steps, after your own spells, and for choices that hardly ever matter, such as the order of cards on the bottom of your library. E switches it at the table.");
             AddSwitch("Explain words", _local.ExplainsWords, value => ChangeLocal(() => _local.ExplainsWords = value), "What the words on the card you point at mean.");
             AddChoices("Animations", new[] { (0, "Off"), (1, "Normal"), (2, "Fast") }, () => _local.AnimationSpeed, value => ChangeLocal(() => _local.AnimationSpeed = value),
                 "How cards move. The game waits until they have arrived.");

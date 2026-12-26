@@ -26,7 +26,7 @@ namespace Commander.Core.Effects
             c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", revealed.Select(o => o.Name))}.");
             var same = new CardSet("the revealed cards", _ => revealed.Where(o => o.Zone == ZoneType.Library && o.HasNameOf(names)).ToList());
             foreach (var request in new CastNow(same) { IsAnyNumber = true }.Run(c)) yield return request;
-            foreach (var card in revealed.Where(o => o.Zone == ZoneType.Library)) c.Game.MoveCard(card.InstanceId, ZoneType.Library, toLibraryBottom: true);
+            c.Game.MoveCards(revealed.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
         }
 
         /// <summary>"Cumulative upkeep—Add {R}": does it once for each age counter, or sacrifices the permanent.</summary>
@@ -109,7 +109,7 @@ namespace Commander.Core.Effects
             }
             c.Game.MoveCards(all.Except(kept).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             var fromGraveyard = kept.Where(o => o.Zone == ZoneType.Graveyard).Select(o => o.InstanceId).ToList();
-            if (fromGraveyard.Count > 0) c.Game.MoveCards(fromGraveyard, ZoneType.Library);
+            if (fromGraveyard.Count > 0) c.Game.MoveCards(fromGraveyard, ZoneType.Library, isInOrder: true);
             c.Game.ArrangeLibraryTop(player.PlayerId, kept.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList());
         }
 

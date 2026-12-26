@@ -21,17 +21,22 @@ namespace Commander.Core.Engine
             RemoveNoncreaturesFromCombat();
             while (ApplyStateBasedActions())
             {
-                if (State.IsGameOver || State.HeldMoves.Count > 0) return false;
+                if (State.IsGameOver || State.IsMoveOpen) return false;
                 LoopGuard.Check(nameof(GameLimits.StateBasedActionRounds), ++rounds, _guard.Limits.StateBasedActionRounds, DescribeSituation);
                 UpdateControl();
                 RemoveNoncreaturesFromCombat();
                 UpdateDesignations();
             }
+            if (State.Decision != DecisionType.None) return false; // Which legendary permanent stays.
             FireStateTriggers();
-            return !AskStateBasedChoice();
+            return !AskAboutCommanders();
         }
 
-        /// <summary>Applies every check that needs no decision, all at the same time.</summary>
+        /// <summary>
+        /// Applies all checks at the same time (704.3), except for the return of commanders. Before that, everybody says which of their legendary
+        /// permanents stay.
+        /// </summary>
+        /// <returns>Whether anything was done. False also when somebody is asked first.</returns>
         private bool ApplyStateBasedActions()
         {
             CheckPreparedCopies();
@@ -54,6 +59,21 @@ namespace Commander.Core.Engine
             {
                 leaving.AddRange(roles.OrderByDescending(c => c.Timestamp).Skip(1).Where(c => leaving.All(l => l.Card != c)).Select(c => (Card: c, Reason: (StateBasedAction?)StateBasedAction.IllegalAura)));
             }
+            foreach (var player in State.TurnOrderFrom(State.ActivePlayerId).Where(p => losers.All(l => l.Player != p)))
+            {
+                foreach (var legends in FindSameLegends(player))
+                {
+                    var kept = legends.FirstOrDefault(State.KeptLegends.Contains);
+                    if (kept == null)
+                    {
+                        Ask(ChoiceType.LegendRule, player, $"You control more than one {legends.Key}. Choose which one to keep.",
+                            legends.Select(c => new ChoiceOption($"Keep {c.Name}{(leaving.Any(l => l.Card == c) ? ", which is lost anyway" : "")}", c.InstanceId)));
+                        return false;
+                    }
+                    leaving.AddRange(legends.Where(c => c != kept && leaving.All(l => l.Card != c)).Select(c => (Card: c, Reason: (StateBasedAction?)StateBasedAction.LegendRule)).ToList());
+                }
+            }
+            State.KeptLegends.Clear();
             // Deathtouch only matters for damage since the last check.
             foreach (var card in permanents) card.HasDeathtouchDamage = false;
             var detached = permanents.Where(IsOnIllegalHost).ToList();
@@ -86,6 +106,13 @@ namespace Commander.Core.Engine
             foreach (var (player, loss) in losers) ReportStateBasedAction(loss.Value.Action, player, null, null);
             if (losers.Count > 0) LosePlayers(losers.Select(l => (l.Player, l.Loss.Value.Text)).ToList());
             return true;
+        }
+
+        /// <summary>Legendary permanents of a player with the same name (704.5j), one group for each name.</summary>
+        private List<IGrouping<string, CardInstance>> FindSameLegends(PlayerState player)
+        {
+            var ignored = State.FindRules(RuleType.IgnoresLegendRule, player).ToList();
+            return CardNames.Group(player.Battlefield.Where(c => c.Effective.HasType("Legendary") && !ignored.Any(r => r.Fits(r.Ability.Rule.Cards, c)))).Where(g => g.Count() > 1).ToList();
         }
 
         /// <summary>Soulbond lasts only as long as both are creatures of the same player (702.95e).</summary>
@@ -227,24 +254,16 @@ namespace Commander.Core.Engine
                 case StateBasedAction.IllegalAura: return $"{card.Name} has nothing to enchant.";
                 case StateBasedAction.SagaFinished: return $"{card.Name} is finished.";
                 case StateBasedAction.WorldRule: return $"{card.Name} gives way to a newer world.";
+                case StateBasedAction.LegendRule: return $"The legend rule applies to {card.Name}.";
                 default: return $"{card.Name} is destroyed.";
             }
         }
 
-        /// <summary>Asks the first open question, going around the table from the active player.</summary>
-        private bool AskStateBasedChoice()
+        /// <summary>Asks the first owner of a commander that has gone to a graveyard or into exile (903.9a), going around the table from the active player.</summary>
+        private bool AskAboutCommanders()
         {
             foreach (var player in State.TurnOrderFrom(State.ActivePlayerId))
             {
-                var ignored = State.FindRules(RuleType.IgnoresLegendRule, player).ToList();
-                var legends = CardNames.Group(player.Battlefield.Where(c => c.Effective.HasType("Legendary") && !ignored.Any(r => r.Fits(r.Ability.Rule.Cards, c)))).FirstOrDefault(g => g.Count() > 1);
-                if (legends != null)
-                {
-                    Ask(ChoiceType.LegendRule, player, $"You control more than one {legends.Key}. Choose which one to keep.",
-                        legends.Select(c => new ChoiceOption($"Keep {c.Name}", c.InstanceId)));
-                    return true;
-                }
-
                 var commander = player.Graveyard.Concat(player.Exile).FirstOrDefault(c => c.AwaitsCommandZoneChoice);
                 if (commander != null)
                 {

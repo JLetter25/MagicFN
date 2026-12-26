@@ -99,8 +99,8 @@ namespace Commander.Tests
             }
             var below = game.Player(0).Library[3];
             game.Resolve(0, Ponder, "U");
-            game.Choose(ChoiceType.Card, "Third", 0);
-            game.Choose(ChoiceType.Card, "First", 0);
+            game.Choose(ChoiceType.CardOrder, "Third", 0);
+            game.Choose(ChoiceType.CardOrder, "First", 0);
             game.Choose(ChoiceType.YesOrNo, shuffle, 0);
             if (shuffle == "Yes") return;
             Assert.That(game.Player(0).Hand.Last().Name, Is.EqualTo("Third"));

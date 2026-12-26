@@ -261,22 +261,12 @@ namespace Commander.Core.Effects
                 if (!ask.IsYes) break;
                 c.Game.ChangeLife(player.PlayerId, -1);
                 c.Game.MoveCards(player.Library.Take(5).Select(o => o.InstanceId).ToList(), ZoneType.Library, toLibraryBottom: true);
+                if (c.State.IsMoveOpen) yield return null;
             }
             var last = player.Library.Take(5).ToList();
             c.Game.Shuffle(player.PlayerId);
             var order = new List<int>();
-            while (order.Count < last.Count)
-            {
-                var left = last.Where(o => !order.Contains(o.InstanceId)).ToList();
-                var next = left[0].InstanceId;
-                if (left.Count > 1)
-                {
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: which card is number {order.Count + 1} from the top?", left, "{0}");
-                    yield return ask;
-                    next = ask.CardId.Value;
-                }
-                order.Add(next);
-            }
+            foreach (var request in CardOrders.Arrange(c, player, last, order)) yield return request;
             c.Game.ArrangeLibraryTop(player.PlayerId, order);
         }
 

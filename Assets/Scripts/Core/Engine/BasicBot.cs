@@ -469,6 +469,10 @@ namespace Commander.Core.Engine
                 case ChoiceType.Card:
                     return ChooseCard(state, player, options);
 
+                // Of cards that go on top of its library, the best one first. It does not think about any other order.
+                case ChoiceType.CardOrder:
+                    return options.Any(o => o.Label == "Any order") ? options.Last() : ChooseCard(state, player, options.Where(o => o.CardId != null).ToList());
+
                 case ChoiceType.YesOrNo:
                     // Scry and surveil, and lands that cost life to enter untapped.
                     var leavesOnTop = options.FirstOrDefault(o => o.Label == "Leave it on top");

@@ -81,14 +81,17 @@ namespace Commander.Core.Effects
                 foreach (var owner in cards.GroupBy(o => o.OwnerId).ToList())
                 {
                     var order = new List<int>();
-                    foreach (var request in ArrangeTop.Arrange(c, c.Controller, owner, order)) yield return request;
-                    c.Game.MoveCards(order.Where(id => c.State.GetCard(id).Zone != ZoneType.Library).ToList(), ZoneType.Library);
+                    foreach (var request in CardOrders.Arrange(c, c.Controller, owner, order)) yield return request;
+                    c.Game.MoveCards(order.Where(id => c.State.GetCard(id).Zone != ZoneType.Library).ToList(), ZoneType.Library, isInOrder: true);
                     c.Game.ArrangeLibraryTop(owner.Key, order);
                 }
             }
+            else if (IsRandom)
+            {
+                CardOrders.PutOnBottomAtRandom(c, cards);
+            }
             else
             {
-                if (IsRandom) c.State.Random.Shuffle(ids);
                 c.Game.MoveCards(ids, ZoneType.Library, toLibraryBottom: true);
             }
         }

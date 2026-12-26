@@ -392,9 +392,8 @@ namespace Commander.Core.Effects
                 }
                 if (seen.Count > 0) c.Game.Write($"{player.Name} reveals {string.Join(", ", seen.Select(o => o.Name))}.");
                 if (found != null) foreach (var request in c.Game.PutOntoBattlefield(found.InstanceId, player.PlayerId, false)) yield return request;
-                var rest = seen.Where(o => o.Zone == ZoneType.Library).OrderBy(_ => c.State.Random.Next(int.MaxValue)).ToList();
                 if (shuffles) c.Game.Shuffle(player.PlayerId);
-                else foreach (var card in rest) c.Game.MoveCard(card.InstanceId, ZoneType.Library, toLibraryBottom: true);
+                else CardOrders.PutOnBottomAtRandom(c, seen.Where(o => o.Zone == ZoneType.Library));
             }
         }
 

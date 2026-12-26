@@ -65,13 +65,6 @@ namespace Commander.Core.Effects
             return exiled.Where(o => o.Zone == ZoneType.Exile).ToList();
         }
 
-        internal static void PutOnBottomAtRandom(EffectContext c, IEnumerable<CardInstance> cards)
-        {
-            var ids = Ids(cards);
-            c.State.Random.Shuffle(ids);
-            c.Game.MoveCards(ids, ZoneType.Library, toLibraryBottom: true);
-        }
-
         private static string NamesOf(IEnumerable<CardInstance> cards) => string.Join(", ", cards.Select(o => o.Name));
 
         // ---------------------------------------------------------------- Sacrifices and what is left
@@ -239,7 +232,7 @@ namespace Commander.Core.Effects
             {
                 foreach (var request in new CastNow(These(new[] { last })) { Who = new PlayerSet(player.Name, _ => new[] { player }) }.Run(c)) yield return request;
             }
-            PutOnBottomAtRandom(c, exiled.Where(o => o.Zone == ZoneType.Exile));
+            CardOrders.PutOnBottomAtRandom(c, exiled.Where(o => o.Zone == ZoneType.Exile));
         }
 
         public static IEnumerable<ChoiceRequest> Etali(EffectContext c)
@@ -410,9 +403,8 @@ namespace Commander.Core.Effects
             c.Game.ExileFaceDown(Ids(exiled));
             c.Game.MoveCards(Ids(c.Controller.Library.Take(exiled.Count)), ZoneType.Hand);
             var order = new List<int>();
-            foreach (var request in ArrangeTop.Arrange(c, c.Controller, exiled, order)) yield return request;
-            c.Game.MoveCards(order.AsEnumerable().Reverse().ToList(), ZoneType.Library);
-            c.Game.ArrangeLibraryTop(c.ControllerId, order);
+            foreach (var request in CardOrders.Arrange(c, c.Controller, exiled, order)) yield return request;
+            c.Game.MoveCards(order, ZoneType.Library, isInOrder: true);
         }
 
         public static IEnumerable<ChoiceRequest> Palantir(EffectContext c)
@@ -543,7 +535,7 @@ namespace Commander.Core.Effects
             if (cards.Count == 0) yield break;
             c.Game.Write($"{c.Controller.Name} reveals {NamesOf(cards)}.");
             foreach (var request in new CastNow(These(cards)) { MaximumManaValue = x }.Run(c)) yield return request;
-            PutOnBottomAtRandom(c, cards.Where(o => o.Zone == ZoneType.Library));
+            CardOrders.PutOnBottomAtRandom(c, cards.Where(o => o.Zone == ZoneType.Library));
         }
 
         public static IEnumerable<ChoiceRequest> DescendantsPath(EffectContext c)
@@ -576,7 +568,7 @@ namespace Commander.Core.Effects
             }
             c.Game.Write($"{player.Name} reveals {NamesOf(revealed)}.");
             if (found != null) foreach (var request in c.Game.PutOntoBattlefield(found.InstanceId, player.PlayerId, false)) yield return request;
-            PutOnBottomAtRandom(c, revealed.Where(o => o.Zone == ZoneType.Library));
+            CardOrders.PutOnBottomAtRandom(c, revealed.Where(o => o.Zone == ZoneType.Library));
         }
 
         /// <summary>"Look at the top X cards of your library. Put one of those cards into your hand and the rest on the bottom of your library in a random order."</summary>
@@ -1077,7 +1069,7 @@ namespace Commander.Core.Effects
             yield return ask;
             var card = c.State.GetCard(ask.CardId.Value);
             c.Game.ExileFaceDown(new[] { card.InstanceId });
-            PutOnBottomAtRandom(c, cards.Where(o => o != card));
+            CardOrders.PutOnBottomAtRandom(c, cards.Where(o => o != card));
             if (card.Zone == ZoneType.Exile) c.Game.AllowPlaying(new PlayPermission { PlayerId = c.ControllerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = false, SpendsAnyMana = true, Duration = Duration.Permanent });
         }
     }

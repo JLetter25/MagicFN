@@ -812,13 +812,7 @@ namespace Commander.Core.Effects
             }
             if (found.Count + rest.Count > 0) c.Game.Write($"{c.Controller.Name} reveals {string.Join(", ", found.Concat(rest).Select(id => c.State.GetCard(id).Name))}.");
             c.Game.MoveCards(found, ZoneType.Battlefield);
-            PutOnBottomAtRandom(c, rest);
-        }
-
-        private static void PutOnBottomAtRandom(EffectContext c, List<int> cards)
-        {
-            c.State.Random.Shuffle(cards);
-            c.Game.MoveCards(cards, ZoneType.Library, toLibraryBottom: true);
+            CardOrders.PutOnBottomAtRandom(c, rest.Select(c.State.GetCard));
         }
 
         /// <summary>Disorienting Choice: every controller may exile what was chosen, and what stays brings you a land.</summary>
@@ -863,7 +857,7 @@ namespace Commander.Core.Effects
                 toBattlefield = ask.IsYes;
             }
             c.Game.MoveCards(ids, toBattlefield ? ZoneType.Battlefield : ZoneType.Hand);
-            PutOnBottomAtRandom(c, top.Where(o => !chosen.Contains(o)).Select(o => o.InstanceId).ToList());
+            CardOrders.PutOnBottomAtRandom(c, top.Where(o => !chosen.Contains(o)));
         }
 
         /// <summary>For prowl: a creature that shares a type with this card dealt combat damage to a player this turn.</summary>

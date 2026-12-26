@@ -46,7 +46,10 @@ namespace Commander.Core.State
         LibraryInstead,
 
         /// <summary>How much of its combat damage a creature deals to one of those that it fights.</summary>
-        CombatDamage
+        CombatDamage,
+
+        /// <summary>Which of several cards that go to the same place of a library or to the same graveyard lies above the others.</summary>
+        CardOrder
     }
 
     public sealed class ChoiceOption

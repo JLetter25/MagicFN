@@ -104,8 +104,14 @@ namespace Commander.Core.Engine
         /// </summary>
         void MoveCard(int cardId, ZoneType destination, bool toLibraryBottom = false);
 
-        /// <summary>Moves several cards at the same time, so that their abilities see each other leave.</summary>
-        void MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom = false);
+        /// <summary>
+        /// Moves several cards at the same time, so that their abilities see each other leave. Owners are asked how cards lie that go to the same
+        /// place of a library together, unless the order is settled already (<paramref name="isInOrder"/>), such as at random.
+        /// </summary>
+        void MoveCards(IReadOnlyList<int> cardIds, ZoneType destination, bool toLibraryBottom = false, bool isInOrder = false);
+
+        /// <summary>The same for cards of which some go on top of their owners' libraries, and others on the bottom.</summary>
+        void PutIntoLibraries(IReadOnlyList<int> onTop, IReadOnlyList<int> onBottom);
 
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);

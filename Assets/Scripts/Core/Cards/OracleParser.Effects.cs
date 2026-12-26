@@ -183,7 +183,8 @@ namespace Commander.Core.Cards
                 TakesAll = takesAll,
                 Destination = m.Groups["to"].Value.Contains("hand") ? ZoneType.Hand : ZoneType.Battlefield,
                 IsTapped = m.Groups["to"].Value.EndsWith("tapped", StringComparison.Ordinal),
-                Rest = m.Groups["rest1"].Value.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library
+                Rest = m.Groups["rest1"].Value.Contains("graveyard") ? ZoneType.Graveyard : ZoneType.Library,
+                IsRandom = m.Groups["rest1"].Value.Contains("random")
             });
         }
 

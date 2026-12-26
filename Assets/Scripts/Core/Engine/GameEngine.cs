@@ -223,6 +223,7 @@ namespace Commander.Core.Engine
                 if (_restart != null) Restart();
                 else if (State.HeldMoves.Count > 0) AskAboutHeldMove();
                 else if (State.CommanderMoves.Count > 0) AskAboutCommanderMove();
+                else if (State.OpenOrders.Count > 0) AskAboutOrder();
                 else if (State.Miracles.Count > 0) AskAboutMiracle();
                 else if (_process != null) ContinueProcess();
                 else if (HasCardsToReturn()) ReturnNextExiledCards();

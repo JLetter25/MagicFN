@@ -90,6 +90,7 @@ namespace Commander.Table3D
                 else if (e.keyCode == KeyCode.F) ShowFree();
                 else if (e.keyCode == KeyCode.L) ToggleLog();
                 else if (e.keyCode == KeyCode.H) _help.Open();
+                else if (e.keyCode == KeyCode.S) OpenStats();
                 else if (e.keyCode == KeyCode.E) ToggleEveryStep();
                 else if (e.keyCode == KeyCode.W) StopTime();
                 else if (e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha4) LookAt(e.keyCode - KeyCode.Alpha1);

@@ -28,6 +28,8 @@ namespace Commander.Table3D
         private VisualElement _questionPlace;
         private VisualElement _questionBox;
         private Image _questionPicture;
+        private Label _questionPictureText;
+        private TableCard _questionSubject;
         private Label _questionTitle;
         private Label _questionText;
         private Label _questionReason;
@@ -70,6 +72,9 @@ namespace Commander.Table3D
             });
             _questionBox = _questionPlace.Add(new VisualElement { name = "question" }, "question");
             _questionPicture = _questionBox.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "question-picture");
+            _questionPictureText = _questionPicture.Add(new Label(), "question-card-face");
+            _questionPicture.RegisterCallback<PointerEnterEvent>(_ => PointAt(null, _questionSubject));
+            _questionPicture.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));
             var text = _questionBox.Add(new VisualElement(), "question-text");
             _questionTitle = text.Add(new Label(), "callout-title");
             _questionText = text.Add(new Label { name = "question-prompt" }, "question-prompt");
@@ -102,7 +107,7 @@ namespace Commander.Table3D
             PutOnTop(_questionPlace);
             if (pile != null) ShowPile(pile);
             else ShowQuestion(question);
-            FitBox(pile != null || question.Look == QuestionLook.Pictures);
+            FitBox(pile != null || HasPictures(question));
             foreach (var (card, picture, label) in _questionPictures)
             {
                 var image = _images.Get(card);
@@ -129,15 +134,24 @@ namespace Commander.Table3D
 
         private void ShowQuestion(TableQuestion question)
         {
-            var isAboutPictures = question.Look == QuestionLook.Pictures;
-            var subject = isAboutPictures ? null : _game.GetTopOfStack();
-            var picture = subject?.Zone == ZoneType.Library ? _images.Get(subject) : null;
-            _questionPicture.image = picture;
-            _questionPicture.style.display = picture == null ? DisplayStyle.None : DisplayStyle.Flex;
+            var hasPictures = HasPictures(question);
+            _questionSubject = hasPictures || question.Shown.Count == 0 ? null : question.Shown[0].Card;
+            _questionPicture.style.display = _questionSubject == null ? DisplayStyle.None : DisplayStyle.Flex;
+            if (_questionSubject != null)
+            {
+                var image = _images.Get(_questionSubject);
+                _questionPicture.image = image;
+                _questionPictureText.text = DescribeFace(_questionSubject);
+                _questionPictureText.style.display = image == null ? DisplayStyle.Flex : DisplayStyle.None;
+            }
             ShowQuestionText("Your choice", _game.Prompt, _game.Explanation);
             var main = _game.MainButton?.Text;
-            if (!IsNewContent($"{_game.QuestionId}|{_game.YourDecision}|{main}|{string.Join("|", question.Cards.Concat(question.Others).Select(a => a.Text))}", isAboutPictures)) return;
+            if (!IsNewContent($"{_game.QuestionId}|{_game.YourDecision}|{main}|{string.Join("|", question.Cards.Concat(question.Others).Select(a => a.Text))}", hasPictures)) return;
 
+            if (question.Look == QuestionLook.Answers && hasPictures)
+            {
+                foreach (var shown in question.Shown) AddShownCard(shown).EnableInClassList("question-card--asked", shown.IsAsked);
+            }
             // Lands are the ones that are there most often and matter least.
             var hasSeveralOwners = question.Cards.Select(a => _game.GetCard(a).SeatId).Distinct().Count() > 1;
             foreach (var same in question.Cards.GroupBy(a => (a.Text, _game.GetCard(a).SeatId)).OrderBy(g => IsLand(_game.GetCard(g.First()))))
@@ -149,6 +163,8 @@ namespace Commander.Table3D
                 if (hasSeveralOwners) tile.Add(new Label(same.Key.SeatId == TableGame.You ? "yours" : NameOf(same.Key.SeatId)), "question-card-text");
                 tile.RegisterCallback<ClickEvent>(_ => Submit(answer));
             }
+            // What cannot be chosen comes after what can.
+            if (question.Look == QuestionLook.Pictures) foreach (var shown in question.Shown) AddShownCard(shown).AddToClassList("question-card--seen");
             foreach (var answer in question.Others)
             {
                 _questionAnswers.Add(new Button(() => Submit(answer)) { text = answer.Text }, "plain-button").EnableInClassList("danger", answer.IsQuiet);
@@ -164,6 +180,19 @@ namespace Commander.Table3D
                 }) { text = "Look at the Table", name = "hide-question" }, "quiet-button");
             }
         }
+
+        /// <summary>Several cards stand in a row, and a single one that the question is about beside the text.</summary>
+        private static bool HasPictures(TableQuestion question) => question.Look == QuestionLook.Pictures || question.Shown.Count > 1;
+
+        /// <summary>A card to look at, which is not an answer.</summary>
+        private VisualElement AddShownCard(ShownCard shown)
+        {
+            var tile = AddPicture(shown.Card, 1);
+            if (shown.Note.Length > 0) tile.Add(new Label(shown.Note), "question-card-text").AddToClassList("question-card-note");
+            return tile;
+        }
+
+        private static string DescribeFace(TableCard card) => $"{card.Name}  {card.ManaCost}\n{card.TypeLine}\n\n{card.Text}";
 
         /// <summary>The box is as wide as its cards need, but leaves room for the text above them.</summary>
         private void FitBox(bool hasPictures)
@@ -208,7 +237,7 @@ namespace Commander.Table3D
         {
             var tile = _questionCards.Add(new VisualElement(), "question-card");
             var picture = tile.Add(new Image { scaleMode = ScaleMode.ScaleToFit }, "question-card-picture");
-            var text = picture.Add(new Label($"{card.Name}  {card.ManaCost}\n{card.TypeLine}\n\n{card.Text}"), "question-card-face");
+            var text = picture.Add(new Label(DescribeFace(card)), "question-card-face");
             if (count > 1) picture.Add(new Label("x" + count), "question-card-count");
             tile.RegisterCallback<PointerEnterEvent>(_ => PointAt(null, card));
             tile.RegisterCallback<PointerLeaveEvent>(_ => PointAt(null, null));

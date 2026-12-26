@@ -10,6 +10,9 @@ namespace Commander.Table3D
     public enum TableEventKind
     {
         TurnBegins,
+
+        /// <summary>What the player did in the turn that is over, in numbers, which is the text.</summary>
+        TurnEnds,
         CardMoved,
         TokenMade,
         SpellCast,
@@ -87,7 +90,9 @@ namespace Commander.Table3D
         private readonly List<TableEvent> _waiting = new List<TableEvent>();
         private GameEvent _last;
         private int _turn;
+        private int? _activePlayerId;
         private bool _isDrawStep;
+        private StatsCounter _stats;
 
         /// <summary>Why permanents are about to leave, by card.</summary>
         private readonly Dictionary<int, string> _causes = new Dictionary<int, string>();
@@ -106,8 +111,12 @@ namespace Commander.Table3D
             return events;
         }
 
+        /// <summary>The numbers of the game so far.</summary>
+        public TableStats GetStats(GameState state) => (_stats ?? new StatsCounter(state.Players.Count)).Get();
+
         public void Listen(GameEvent gameEvent, GameState state)
         {
+            (_stats ??= new StatsCounter(state.Players.Count)).Listen(gameEvent, state);
             var events = Translate(gameEvent, state).ToList();
             var place = _waiting.Count;
             if (gameEvent is SpellCast || gameEvent is AbilityActivated)
@@ -143,11 +152,14 @@ namespace Commander.Table3D
 
             switch (gameEvent)
             {
-                case GameRestarted _: _turn = 0; break;
+                case GameRestarted _: (_turn, _activePlayerId) = (0, null); break;
                 case PhaseChanged phase:
                     _isDrawStep = phase.Step == TurnStep.Draw;
                     if (phase.TurnNumber == _turn) yield break;
                     _turn = phase.TurnNumber;
+                    var numbers = _stats.EndTurn();
+                    if (_activePlayerId is int last && numbers[last].Describe() is string summary && summary.Length > 0) yield return new TableEvent(TableEventKind.TurnEnds, last) { Text = summary };
+                    _activePlayerId = phase.ActivePlayerId;
                     yield return new TableEvent(TableEventKind.TurnBegins, phase.ActivePlayerId) { Amount = phase.TurnNumber };
                     break;
                 case SbaTriggered rule:

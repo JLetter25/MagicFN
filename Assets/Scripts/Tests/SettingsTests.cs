@@ -106,6 +106,25 @@ namespace Commander.Tests
             Assert.That((local.Volume, local.FrameRate, local.Width), Is.EqualTo((100, LocalSettings.SlowestFrameRate, 0)));
         }
 
+        [Test]
+        public void TheChosenMonitorIsFoundAgain()
+        {
+            var local = new LocalSettings();
+            Assert.That(local.FindMonitor(new[] { "Dell", "LG" }), Is.Null, "Nobody has chosen one.");
+            local.SetMonitor("LG = 27|4K", 2);
+            local = LocalSettings.FromText(local.ToText());
+            Assert.That(local.FindMonitor(new[] { "LG = 27|4K", "Dell", "LG = 27|4K" }), Is.EqualTo(2), "Two can have the same name.");
+            Assert.That(local.FindMonitor(new[] { "LG = 27|4K", "Dell" }), Is.EqualTo(0), "The others can have changed.");
+            Assert.That(local.FindMonitor(new[] { "Dell", "Acer", "Asus" }), Is.Null, "It is not connected.");
+        }
+
+        [Test]
+        public void MonitorsHaveNamesThatHelp()
+        {
+            Assert.That(LocalSettings.NameMonitors(new[] { ("DELL U2720Q", 3840, 2160), (@"\\.\DISPLAY2", 1920, 1080), (null, 1280, 720) }),
+                Is.EqualTo(new[] { "1: DELL U2720Q, 3840 x 2160", "2: 1920 x 1080", "3: 1280 x 720" }));
+        }
+
         [TestCase(1600, 900, 1f)]
         [TestCase(1920, 1080, 1.2f)]
         [TestCase(2560, 1440, 1.489f)]

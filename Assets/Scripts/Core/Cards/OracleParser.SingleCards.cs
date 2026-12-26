@@ -364,17 +364,7 @@ namespace Commander.Core.Cards
             ["Each opponent loses two times X life. You gain life equal to the life lost this way."] = p =>
             {
                 p._scope.UsesX = true;
-                return new Act(c =>
-                {
-                    var lost = 0;
-                    foreach (var player in PlayerSet.Opponents.Find(c))
-                    {
-                        var before = player.Life;
-                        c.Game.ChangeLife(player.PlayerId, -2 * c.X);
-                        lost += Math.Max(0, before - player.Life);
-                    }
-                    if (lost > 0) c.Game.ChangeLife(c.ControllerId, lost);
-                });
+                return new Sequence(new LoseLife(PlayerSet.Opponents, Amount.X.Times(2)), new GainLife(PlayerSet.You, Amount.ThatMany));
             },
             // Praetor's Grasp
             ["Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled."] = p => p.Run(SingleCards.PraetorsGrasp, TargetSpec.Opponent),

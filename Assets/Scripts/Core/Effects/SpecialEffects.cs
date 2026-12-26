@@ -659,7 +659,7 @@ namespace Commander.Core.Effects
                     yield return ask;
                     if (ask.IsYes)
                     {
-                        context.Game.ChangeLife(player.PlayerId, -4);
+                        context.Game.PayLife(player.PlayerId, 4);
                         continue;
                     }
                 }

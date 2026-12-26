@@ -138,6 +138,8 @@ namespace Commander.Core.Effects
             if ((Colors.Count > 0 && !Colors.Any(looks.Colors.Contains)) || NotColors.Any(looks.Colors.Contains)) return false;
             if ((IsPermanentCard && !looks.IsPermanent) || (IsToken != null && context.State.GetCard(card.CardId).IsToken != IsToken)) return false;
             if (IsFaceDown != null && Cards.FaceDown.Is(card.Face) != IsFaceDown) return false;
+            if (IsTapped != null && card.IsTapped != IsTapped) return false;
+            if ((IsAttacking != null || IsBlocking != null) && !(IsAttacking == true && !card.Attacks.IsNone) && !(IsBlocking == true && card.BlockedIds.Count > 0)) return false;
             if (card.ManaValue < MinManaValue || card.ManaValue > MaxManaValue) return false;
             if (card.Power < MinPower || card.Power > MaxPower || card.Toughness > MaxToughness) return false;
             if ((WithKeyword != null && !looks.HasKeyword(WithKeyword)) || (WithoutKeyword != null && looks.HasKeyword(WithoutKeyword))) return false;

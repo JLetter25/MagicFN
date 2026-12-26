@@ -4293,6 +4293,8 @@ namespace Commander.Tests
                 "cost and put a +1/+1 counter on it.)", "3", "3"),
             Card("Death's Shadow", "{B}", "Creature — Avatar",
                 "This creature gets -X/-X, where X is your life total.", "13", "13"),
+            Card("Debt to the Deathless", "{X}{W}{W}{B}{B}", "Sorcery",
+                "Each opponent loses two times X life. You gain life equal to the life lost this way."),
             Card("Decimate", "{2}{R}{G}", "Sorcery",
                 "Destroy target artifact, target creature, target enchantment, and target land. (You can't cast this spell unless you have legal choices for all " +
                 "its targets.)"),
@@ -12774,6 +12776,8 @@ namespace Commander.Tests
                 "color.\")", "1", "4"),
             Card("Plague Stinger", "{1}{B}", "Creature — Phyrexian Insect Horror",
                 "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)", "1", "1"),
+            Card("Platinum Emperion", "{8}", "Artifact Creature — Golem",
+                "Your life total can't change. (You can't gain or lose life. You can't pay any amount of life except 0.)", "8", "8"),
             Card("Poetic Ingenuity", "{2}{R}", "Enchantment",
                 "Whenever one or more Dinosaurs you control attack, create that many Treasure tokens.\nWhenever you cast an artifact spell, create a 3/1 red " +
                 "Dinosaur creature token. This ability triggers only once each turn."),

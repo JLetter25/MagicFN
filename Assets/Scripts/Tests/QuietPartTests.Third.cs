@@ -2669,5 +2669,223 @@ namespace Commander.Tests
                 Kill(game, Giver(game));
             }, Prepare), Is.EqualTo("4"));
         }
+        // ------------------------------------------------------------ What the decisions of single cards had not shown yet
+
+        [Test]
+        public void CountersThatAreChosenOneByOneArriveTogether()
+        {
+            Assert.That(PutCounters((game, bear) =>
+            {
+                Kill(game, game.Named(0, "Vastwood Hydra").Single());
+                Finish(game, "Bear", "2");
+            }, (game, bear) => Effects(game).AddCounters(game.Put(0, Real("Vastwood Hydra")).InstanceId, CounterType.PlusOnePlusOne, 3)), Is.EqualTo("3"), "Two and then one more for the same creature.");
+            Assert.That(PutCounters((game, bear) => { game.AdvanceTo(TurnStep.Upkeep, 0); Finish(game, "Rainbow"); }, (game, bear) =>
+            {
+                game.Put(0, Real("Call the Spirit Dragons"));
+                game.Put(0, MockDecks.Creature("Rainbow", "{W}{U}{B}{R}{G}", "Dragon", 4, 4));
+            }), Is.EqualTo("5"));
+            Assert.That(PutCounters((game, bear) => game.Resolve(0, Sorcery("Choose up to one target creature. Put a +1/+1 counter and a counter from among flying, first strike, lifelink, or vigilance on it."), "G", On(bear))), Is.EqualTo("2"));
+        }
+
+        /// <summary>The official ruling: "If a player sacrifices a land token, you won't draw a card for it."</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void EumidianWastewakerCountsOnlyCards(bool isToken)
+        {
+            var game = new TestGame(2).Main();
+            var insect = game.Put(0, Real("Eumidian Wastewaker"));
+            foreach (var player in new[] { 0, 1 }) EmptyHand(game, player);
+            var meadow = MockDecks.Card("Meadow", "", "Land", "");
+            if (isToken) Effects(game).CreateTokens(0, meadow, 1, false); else game.Put(0, meadow);
+            game.Put(1, Bear);
+            insect.SummoningSickness = false;
+            Assert.That(Drawn(game, 0, () => { game.Attack((insect, At(1))); Finish(game, "Meadow", "Bear"); }), Is.EqualTo(isToken ? 0 : 1));
+            Assert.That(game.Named(0, "Meadow").Count(o => o.Zone == ZoneType.Battlefield), Is.EqualTo(0));
+        }
+
+        // ------------------------------------------------------------ What really happened, and not what was meant to
+
+        /// <summary>The official ruling for Gray Merchant of Asphodel: "The amount of life you gain is the total amount of life lost, not simply the value of X."</summary>
+        [TestCase("Bloodletter of Aclazotz", 0, 5 * 2 * 3)]
+        [TestCase("Platinum Emperion", 1, 2 * 2)]
+        [TestCase("Bear", 0, 2 * 3)]
+        public void GrayMerchantGainsWhatWasReallyLost(string other, int player, int gained)
+        {
+            var game = new TestGame().Main();
+            game.Put(player, other == "Bear" ? Bear : Real(other));
+            Play(game, 0, Real("Gray Merchant of Asphodel"), "BBBBB");
+            Finish(game);
+            Assert.That(game.Player(0).Life, Is.EqualTo(40 + gained), "The devotion is two, and five together with Bloodletter of Aclazotz.");
+        }
+
+        [Test]
+        public void ExtortAndDebtToTheDeathlessGainWhatWasReallyLost()
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Real("Bloodletter of Aclazotz"));
+            Play(game, 0, game.Put(0, Real("Debt to the Deathless"), ZoneType.Hand), "WWBBGG", x: 2);
+            Finish(game);
+            Assert.That((game.Player(0).Life, game.Player(1).Life), Is.EqualTo((40 + 3 * 8, 40 - 8)));
+            game.Put(0, Real("Blind Obedience"));
+            Play(game, 0, Bear, "GG");
+            game.GiveMana(0, "W");
+            Finish(game, "Yes", "Pay");
+            Assert.That((game.Player(0).Life, game.Player(1).Life), Is.EqualTo((64 + 3 * 2, 32 - 2)));
+        }
+
+        [Test]
+        public void MyriadLandscapeFindsTwoLandsOfOneType()
+        {
+            var game = new TestGame(2).Main();
+            EmptyLibrary(game, 0);
+            foreach (var land in new[] { Forest, MockDecks.BasicLand('U'), Forest, MockDecks.Card("Snow-Covered Forest", "", "Basic Snow Land — Forest", "") }) game.Put(0, land, ZoneType.Library);
+            var landscape = game.Put(0, Real("Myriad Landscape"));
+            game.GiveMana(0, "GG");
+            game.Use(0, landscape, "Search");
+            game.PassAround();
+            Assert.That(Offered(game, "Forest", "Island", "Snow-Covered Forest"), Is.EqualTo("Forest,Island,Snow-Covered Forest"));
+            game.Say("Snow-Covered Forest");
+            Assert.That(Offered(game, "Forest", "Island"), Is.EqualTo("Forest"), "The second one has to share a type with the first.");
+            Finish(game, "Forest");
+            Assert.That(string.Join(",", game.Player(0).Battlefield.Select(o => $"{o.Name} {o.IsTapped}").OrderBy(o => o)), Is.EqualTo("Forest True,Snow-Covered Forest True"));
+        }
+
+        /// <summary>Rule 121.3: who can only draw one card this turn cannot choose to draw two.</summary>
+        [TestCase("1", 3)]
+        [TestCase("2", 0)]
+        public void WheelOfPotentialAsksOnlyWhoCanDrawThatMany(string paid, int asked)
+        {
+            var game = new TestGame().Main();
+            game.Put(0, Enchantment("Players can't draw more than one card each turn."));
+            Effects(game).DrawCards(0, 1);
+            Play(game, 0, Real("Wheel of Potential"), "RRR");
+            game.PassAround();
+            game.Say($"Pay {paid} energy");
+            var questions = 0;
+            for (; game.State.PendingChoice != null; questions++) game.Say("Keep my hand");
+            Assert.That(questions, Is.EqualTo(asked), "The first player has drawn a card already.");
+        }
+
+        /// <summary>What the spell was is still known after somebody has countered it (608.2h).</summary>
+        [Test]
+        public void CascadeKnowsAnXSpellThatIsGone()
+        {
+            var game = new TestGame(2).Main();
+            EmptyLibrary(game, 0);
+            var land = game.Put(0, Forest);
+            Effects(game).Attach(game.Put(0, Real("Bigger on the Inside")).InstanceId, land.InstanceId);
+            game.PutOnTop(0, Costing("Medium", 3, "Artifact"));
+            Spend(game, land, "Target player", "", At(0), "Green");
+            var spell = Play(game, 0, game.Put(0, MockDecks.Card("Large", "{X}{G}", "Sorcery", ""), ZoneType.Hand), "GGGGG", x: 4);
+            Assert.That(game.State.Stack.Count, Is.EqualTo(2));
+            Effects(game).CounterSpell(spell.InstanceId);
+            Finish(game, "Cast", "Yes");
+            Assert.That(game.Named(0, "Medium").Single().Zone, Is.EqualTo(ZoneType.Battlefield));
+        }
+
+        /// <summary>Life that somebody pays in the middle of an effect is paid like life for a cost (119.4).</summary>
+        [Test]
+        public void FontOfAgoniesSeesLifePaidInTheMiddleOfAnEffect()
+        {
+            {
+                var game = new TestGame(2).Main();
+                game.Put(0, Real("Sylvan Library"));
+                var font = game.Put(0, Real("Font of Agonies"));
+                GoTo(game, TurnStep.PrecombatMain, 1);
+                game.AdvanceTo(TurnStep.Draw, 0);
+                Finish(game, "Draw two cards", "Pay 4 life");
+                Assert.That((game.Player(0).Life, font.GetCounters("blood")), Is.EqualTo((32, 8)));
+            }
+            {
+                var game = new TestGame(2).Main();
+                var font = game.Put(0, Real("Font of Agonies"));
+                var bears = new[] { game.Put(0, Bear), game.Put(1, Bear) };
+                Play(game, 0, game.Put(0, Real("Killing Wave"), ZoneType.Hand), "BBB", x: 2);
+                Finish(game, "Pay");
+                Assert.That((game.Player(0).Life, game.Player(1).Life, font.GetCounters("blood")), Is.EqualTo((38, 38, 2)), "What an opponent pays does not count.");
+                Assert.That(bears.Select(b => b.Zone), Is.All.EqualTo(ZoneType.Battlefield));
+            }
+            {
+                var game = new TestGame(2).Main();
+                var font = game.Put(0, Real("Font of Agonies"));
+                Play(game, 0, Real("Lim-Dûl's Vault"), "UB");
+                game.PassAround();
+                game.Say("Pay 1 life");
+                game.Say("Pay 1 life");
+                Finish(game, "Keep", "Stop", "No");
+                Assert.That((game.Player(0).Life, font.GetCounters("blood")), Is.EqualTo((38, 2)));
+            }
+        }
+
+        /// <summary>The copies are created by one instruction, so each of them sees the others enter.</summary>
+        [Test]
+        public void RenewedSolidarityCreatesItsCopiesTogether()
+        {
+            var game = new TestGame(2).Main();
+            Play(game, 0, Real("Renewed Solidarity"), "WCC");
+            Finish(game, "Goblin");
+            Play(game, 0, Sorcery("Create two 1/1 red Goblin creature tokens with \"Whenever another creature you control enters, you gain 1 life.\""), "G");
+            Finish(game);
+            var life = game.Player(0).Life;
+            game.AdvanceTo(TurnStep.EndStep);
+            Finish(game);
+            Assert.That((Tokens(game, 0, "Goblin"), game.Player(0).Life - life), Is.EqualTo((4, 2 * 2 + 2 * 1)));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void JaceArchitectOfThoughtPutsTheOtherPileOnTheBottom(bool isFirst)
+        {
+            var game = new TestGame(2).Main();
+            var jace = game.Put(0, Real("Jace, Architect of Thought"));
+            var cards = new[] { "Cee", "Bee", "Ann" }.Select(n => game.PutOnTop(0, Named(n, 1, 1))).Reverse().ToList();
+            game.Use(0, jace, "Reveal the top three");
+            game.PassAround();
+            Assert.That(game.State.PendingChoice.PlayerId, Is.EqualTo(1));
+            game.Say("Into the first pile");
+            game.Say("Into the second pile");
+            game.Say("Into the second pile");
+            Assert.That((game.State.PendingChoice.PlayerId, string.Join(" / ", game.Options)), Is.EqualTo((0, "Ann / Bee, Cee")));
+            game.Say(isFirst ? "Ann" : "Bee, Cee");
+            Finish(game, "Bee");
+            Assert.That(string.Join(",", cards.Where(c => c.Zone == ZoneType.Hand).Select(c => c.Name)), Is.EqualTo(isFirst ? "Ann" : "Bee,Cee"));
+            var library = game.Player(0).Library.Select(c => c.Name).ToList();
+            Assert.That(string.Join(",", library.Skip(library.Count - (isFirst ? 2 : 1)).OrderBy(n => n)), Is.EqualTo(isFirst ? "Bee,Cee" : "Ann"));
+        }
+
+        [Test]
+        public void SmugglersShareDrawsForWhoeverDrewTwoCards()
+        {
+            var game = new TestGame().Main(1);
+            game.Put(0, Real("Smuggler's Share"));
+            Effects(game).DrawCards(2, 2);
+            Effects(game).DrawCards(3, 1);
+            var hand = game.Player(0).Hand.Count;
+            GoTo(game, TurnStep.EndStep, 1);
+            Finish(game);
+            Assert.That((game.Player(0).Hand.Count - hand, Tokens(game, 0, "Treasure")), Is.EqualTo((1, 0)));
+        }
+        /// <summary>A token that enters attacking may attack a battle that a defending player protects, also one of its own controller (508.4).</summary>
+        [Test]
+        public void TokensEnterAttackingABattle()
+        {
+            var game = new TestGame().Main();
+            var hero = game.Put(0, Real("Hero of Bladehold"));
+            var (own, protectedByYou, walker) = (Siege(game, 0, 2), Siege(game, 1, 0), game.Put(3, Walker("Walker")));
+            Effects(game).AddCounters(walker.InstanceId, "loyalty", 5);
+            var (life, defense, loyalty) = (game.Player(1).Life, own.GetCounters("defense"), walker.GetCounters("loyalty"));
+            game.Attack((hero, At(1)));
+            // The tokens are there before battle cry resolves.
+            game.Say("each other attacking creature");
+            game.PassAround();
+            Assert.That(game.State.PendingChoice.Options.Select(o => o.CardId).Where(id => id != null).Select(id => id.Value), Is.EquivalentTo(new[] { own.InstanceId, walker.InstanceId }), "Nobody attacks what they protect themselves.");
+            Assert.That(protectedByYou.ProtectorId, Is.EqualTo(0));
+            game.Say(own.Name);
+            game.Say(walker.Name);
+            var attackers = game.State.Combat.Attackers.ToDictionary(a => a.Target, a => a.DefendingPlayerId);
+            Assert.That((attackers[On(own)], attackers[On(walker)], attackers[At(1)]), Is.EqualTo((2, 3, 1)));
+            game.AdvanceTo(TurnStep.EndOfCombat);
+            Assert.That((defense - own.GetCounters("defense"), loyalty - walker.GetCounters("loyalty"), life - game.Player(1).Life), Is.EqualTo((2, 2, 3)));
+        }
     }
 }

@@ -66,6 +66,10 @@ namespace Commander.Core.Engine
         /// <summary>Several sources deal damage at the same time.</summary>
         DealtDamage DealDamage(IReadOnlyList<(int SourceCardId, GameTarget Target, int Amount)> hits);
         void ChangeLife(int playerId, int change);
+
+        /// <summary>For life that a player pays while something resolves. Whoever pays it is asked before, and has to be able to.</summary>
+        void PayLife(int playerId, int life);
+
         /// <summary>The draws themselves. Effects use <see cref="Draws.Take(EffectContext, int, int)"/>, which knows what may happen instead of them.</summary>
         void DrawCards(int playerId, int count);
 

@@ -388,6 +388,7 @@ namespace Commander.Core.Engine
         }
 
         void IGameEffects.ChangeLife(int playerId, int change) => ChangeLife(State.GetPlayer(playerId), change);
+        void IGameEffects.PayLife(int playerId, int life) => PayLife(State.GetPlayer(playerId), life);
 
         void IGameEffects.DrawCards(int playerId, int count) => DrawCards(State.GetPlayer(playerId), count);
         int IGameEffects.CountDraws(int playerId, int count) => ReplaceAmount(ReplacementType.DrawSeveral, playerId, count);

@@ -64,7 +64,7 @@ namespace Commander.Table3D
         /// <summary>These questions come from the rules of the game and not from a card.</summary>
         private static bool IsFromTheRules(ChoiceType type) => type == ChoiceType.Mulligan || type == ChoiceType.PutCardOnBottom || type == ChoiceType.DiscardToHandSize || type == ChoiceType.Sector ||
             type == ChoiceType.LegendRule || type == ChoiceType.CommanderReturn || type == ChoiceType.CommanderRedirect || type == ChoiceType.LibraryInstead || type == ChoiceType.Miracle ||
-            type == ChoiceType.CombatDamage || type == ChoiceType.InsteadOfGraveyard || type == ChoiceType.InsteadOfDestruction || type == ChoiceType.InsteadOfDamage || type == ChoiceType.ShieldedDamage;
+            type == ChoiceType.CombatDamage || type == ChoiceType.InsteadOfGraveyard || type == ChoiceType.InsteadOfDestruction || type == ChoiceType.InsteadOfDamage || type == ChoiceType.ShieldedDamage || type == ChoiceType.Band;
 
         private static string ExplainType(GameState state, PendingChoice choice)
         {
@@ -99,6 +99,8 @@ namespace Commander.Table3D
                     return choice.Prompt.Contains("graveyard") ? "Usually this does not matter, but one of the cards that you know of looks at how others lie in a graveyard."
                         : choice.Prompt.Contains("bottom") ? "You draw these only after all the others in your library, the highest one first." : "The card on top is the next one to be drawn.";
                 case ChoiceType.X when choice.Prompt.EndsWith("hoose X.", StringComparison.Ordinal): return "A higher X costs more and does more.";
+                case ChoiceType.Band:
+                    return "Creatures with banding can attack together with others, but with only one that has no banding. Whoever blocks one of them blocks all of them, and you divide the damage of the blockers.";
                 case ChoiceType.CoinCall: return "If the coin comes up as you say, you win the flip. Both are equally likely.";
                 case ChoiceType.Assistant: return "The spell has assist: one other player may pay for some of it, but not for its colored mana. They choose how much. Nothing is paid before that.";
                 case ChoiceType.Assistance: return "The spell has assist, so you may pay for some of it. The game taps your lands for that. You do not have to help.";
@@ -179,6 +181,7 @@ namespace Commander.Table3D
                 case ChoiceType.TriggerOrder: return "puts triggered abilities in order";
                 case ChoiceType.CardOrder: return $"puts cards in order{about}";
                 case ChoiceType.Player: return $"chooses a player{about}";
+                case ChoiceType.Band: return "chooses who attacks in a band";
                 case ChoiceType.Assistant: return "chooses whom to ask for help with a spell";
                 case ChoiceType.Assistance: return "decides whether to help pay for a spell";
                 case ChoiceType.Card: return $"chooses a card{about}";

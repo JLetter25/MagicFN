@@ -24,7 +24,7 @@ namespace Commander.Table3D
         public static int GetStatsTrend(CardInstance card) => card.Zone == ZoneType.Battlefield && card.IsCreature && card.DamageMarked > 0 ? -1 : CardReasons.GetStatsTrend(card);
 
         /// <summary>Whether a note is about a fight, which is over for whoever is out of the game.</summary>
-        public static bool IsAboutCombat(string note) => new[] { "attacks ", "blocks ", "next damage " }.Any(n => note.StartsWith(n, System.StringComparison.Ordinal));
+        public static bool IsAboutCombat(string note) => new[] { "attacks ", "in a band ", "blocks ", "next damage " }.Any(n => note.StartsWith(n, System.StringComparison.Ordinal));
 
         public static IReadOnlyList<string> Get(GameState state, CardInstance card, int viewerId)
         {
@@ -36,6 +36,8 @@ namespace Commander.Table3D
 
             var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == card.InstanceId);
             if (attack != null) notes.Add($"attacks {NameOf(state, attack.Target, viewerId)}");
+            var band = attack == null ? null : state.Combat.FindBand(attack);
+            if (band?.Count > 0) notes.Add($"in a band with {string.Join(" and ", band.Select(a => state.GetCard(a.CardId).Name))}");
             var blocked = state.Combat?.FindBlockedBy(card.InstanceId).Select(a => state.GetCard(a.CardId).Name).ToList();
             if (blocked?.Count > 0) notes.Add($"blocks {string.Join(" and ", blocked)}");
             if (state.FindNextDamage(card) is int times) notes.Add($"next damage {(times == 0 ? "prevented" : times == 2 ? "doubled" : times == 3 ? "tripled" : "x" + times)}");

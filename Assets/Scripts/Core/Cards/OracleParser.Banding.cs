@@ -28,25 +28,29 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Kinds of cards
 
         private static readonly Regex BandedWith = new Regex("^(?<noun>.+?) banded with (?:it|~)$", Options);
-        private static readonly Regex OfDefender = new Regex("^(?<noun>.+?) defending player controls$", Options);
 
         private bool AddBandQualifier(ref string text, List<Func<CardInstance, EffectContext, bool>> conditions)
         {
             var match = BandedWith.Match(text);
-            if (match.Success)
-            {
-                conditions.Add((card, c) => c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == c.Source.InstanceId) is AttackingCreature attack &&
-                    c.State.Combat.FindBand(attack).Any(a => a.CardId == card.InstanceId));
-                text = match.Groups["noun"].Value;
-                return true;
-            }
-            // A spell attacks nobody, so for it any of the players who are attacked can be the defending player (802.2a).
-            match = OfDefender.Match(text);
-            if (!match.Success || !_isSpell) return false;
-            conditions.Add((card, c) => c.State.Combat?.Attackers.Any(a => a.DefendingPlayerId == card.ControllerId) == true);
+            if (!match.Success) return false;
+            conditions.Add((card, c) => c.State.Combat?.Attackers.FirstOrDefault(a => a.CardId == c.Source.InstanceId) is AttackingCreature attack &&
+                c.State.Combat.FindBand(attack).Any(a => a.CardId == card.InstanceId));
             text = match.Groups["noun"].Value;
             return true;
         }
+
+        private static readonly Reading<CardSet>[] BandCards =
+        {
+            // A spell attacks nobody. All opponents of the active player are defending players during combat, and whoever casts the spell chooses one of them (802.2, 802.2a).
+            new Reading<CardSet>("target (?<noun>[^,.]+?) defending player controls", (p, m) =>
+            {
+                if (!p._isSpell || !(p.ParsePermanents(m.Groups["noun"].Value) is CardFilter cards)) return null;
+                var fits = cards.Where;
+                cards.Where = (card, c) => fits?.Invoke(card, c) != false && c.State.Step.IsCombat() && card.ControllerId != c.State.ActivePlayerId;
+                p._scope.Targets.Add(new TargetSpec(m.Value, cards));
+                return p._scope.Mention(CardSet.Target(p._scope.Targets.Count - 1));
+            })
+        };
 
         // ---------------------------------------------------------------- Lines, conditions and rules
 

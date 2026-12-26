@@ -188,6 +188,11 @@ namespace Commander.Tests
             Card("Advancing the Spirit", "{2}{G}", "Enchantment",
                 "When this enchantment enters, draw a card.\nYou may pay {0} rather than pay the power-up cost of the first power-up ability you activate " +
                 "during each of your turns."),
+            Card("Adventurers' Guildhouse", "", "Land",
+                "Green legendary creatures you control have \"bands with other legendary creatures.\" (Any legendary creatures can attack in a band as " +
+                "long as at least one has \"bands with other legendary creatures.\" Bands are blocked as a group. If at least two legendary creatures you " +
+                "control, one of which has \"bands with other legendary creatures,\" are blocking or being blocked by the same creature, you divide that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Adversary by Algorithm", "{2}{G}", "Sorcery",
                 "Create a 3/3 colorless Illusion artifact creature token.\nBeam me up {3}{G} (You may cast this card from your graveyard for {3}{G} if you " +
                 "also return a creature you control to its owner's hand. Then exile this spell.)"),
@@ -1317,6 +1322,11 @@ namespace Commander.Tests
             Card("Ayara's Oathsworn", "{1}{B}", "Creature — Human Knight",
                 "Menace\nWhenever this creature deals combat damage to a player, if it has fewer than four +1/+1 counters on it, put a +1/+1 counter on " +
                 "it. Then if it has exactly four +1/+1 counters on it, search your library for a card, put it into your hand, then shuffle.", "2", "2"),
+            Card("Ayesha Tanaka", "{W}{W}{U}{U}", "Legendary Creature — Human Artificer",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)\n{T}: Counter target activated ability from an artifact source unless that " +
+                "ability's controller pays {W}. (Mana abilities can't be targeted.)", "2", "2"),
             Card("Ayula, Queen Among Bears", "{1}{G}", "Legendary Creature — Bear",
                 "Whenever another Bear you control enters, choose one —\n• Put two +1/+1 counters on target Bear.\n• Target Bear you control fights target " +
                 "creature you don't control.", "2", "2"),
@@ -1401,6 +1411,9 @@ namespace Commander.Tests
                 "unless they pay its upkeep cost for each age counter on it.)", "1", "1"),
             Card("Balduvian War-Makers", "{4}{R}", "Creature — Human Barbarian",
                 "Haste\nRampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)", "3", "3"),
+            Card("Balduvian Warlord", "{3}{R}", "Creature — Human Barbarian",
+                "{T}: Remove target blocking creature from combat. Creatures it was blocking that hadn't become blocked by another creature this combat " +
+                "become unblocked, then it blocks an attacking creature of your choice. Activate only during the declare blockers step.", "3", "2"),
             Card("Baleful Mastery", "{3}{B}", "Instant",
                 "You may pay {1}{B} rather than pay this spell's mana cost.\nIf the {1}{B} cost was paid, an opponent draws a card.\nExile target creature or " +
                 "planeswalker."),
@@ -1553,6 +1566,15 @@ namespace Commander.Tests
             Card("Bathe in Light", "{1}{W}", "Instant",
                 "Radiance — Choose a color. Target creature and each other creature that shares a color with it gain protection from the chosen color " +
                 "until end of turn."),
+            Card("Baton of Morale", "{2}", "Artifact",
+                "{2}: Target creature gains banding until end of turn. (Any creatures with banding, and up to one without, can attack in a band. Bands are " +
+                "blocked as a group. If any creatures with banding a player controls are blocking or being blocked by a creature, that player divides that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
+            Card("Battering Ram", "{2}", "Artifact Creature — Construct",
+                "At the beginning of combat on your turn, this creature gains banding until end of combat. (Any creatures with banding, and up to one " +
+                "without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are being blocked by a creature, " +
+                "you divide that creature's combat damage, not its controller, among any of the creatures it's blocking.)\nWhenever this creature becomes " +
+                "blocked by a Wall, destroy that Wall at end of combat.", "1", "1"),
             Card("Batterskull", "{5}", "Artifact — Equipment",
                 "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets " +
                 "+4/+4 and has vigilance and lifelink.\n{3}: Return this Equipment to its owner's hand.\nEquip {5}"),
@@ -1610,6 +1632,10 @@ namespace Commander.Tests
                 "enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)"),
             Card("Bearded Axe", "{2}{R}", "Artifact — Equipment",
                 "Equipped creature gets +1/+1 for each Dwarf, Equipment, and/or Vehicle you control.\nEquip {2}"),
+            Card("Beast Walkers", "{1}{W}{W}", "Creature — Human Beast Soldier",
+                "{G}: This creature gains banding until end of turn. (Any creatures with banding, and up to one without, can attack in a band. Bands are " +
+                "blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's " +
+                "combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)", "2", "2"),
             Card("Beast Within", "{2}{G}", "Instant",
                 "Destroy target permanent. Its controller creates a 3/3 green Beast creature token."),
             Card("Beastmaster Ascension", "{2}{G}", "Enchantment",
@@ -1658,6 +1684,14 @@ namespace Commander.Tests
             Card("Belt of Giant Strength", "{1}{G}", "Artifact — Equipment",
                 "Equipped creature has base power and toughness 10/10.\nEquip {10}. This ability costs {X} less to activate, where X is the power of the creature " +
                 "it targets."),
+            Card("Benalish Hero", "{W}", "Creature — Human Soldier",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)", "1", "1"),
+            Card("Benalish Infantry", "{2}{W}", "Creature — Human Soldier",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)", "1", "3"),
             Card("Benalish Marshal", "{W}{W}{W}", "Creature — Human Knight",
                 "Other creatures you control get +1/+1.", "3", "3"),
             Card("Bender's Waterskin", "{3}", "Artifact",
@@ -2590,6 +2624,11 @@ namespace Commander.Tests
             Card("Callidus Assassin", "{4}{U}{B}", "Creature — Human Shapeshifter Assassin",
                 "Flash\nPolymorphine — You may have this creature enter tapped as a copy of any creature on the battlefield, except it has \"When this creature " +
                 "enters, destroy up to one other target creature with the same name as this creature.\"", "3", "3"),
+            Card("Camel", "{W}", "Creature — Camel",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)\nAs long as this creature is attacking, prevent all damage Deserts would deal to " +
+                "this creature and to creatures banded with this creature.", "0", "1"),
             Card("Camellia, the Seedmiser", "{1}{B}{G}", "Legendary Creature — Squirrel Warlock",
                 "Menace\nOther Squirrels you control have menace.\nWhenever you sacrifice one or more Foods, create a 1/1 green Squirrel creature token.\n{2}, " +
                 "Forage: Put a +1/+1 counter on each other Squirrel you control. (To forage, exile three cards from your graveyard or sacrifice a Food.)", "3", "3"),
@@ -2776,6 +2815,11 @@ namespace Commander.Tests
             Card("Cathedral Acolyte", "{1}{G}", "Creature — Human Cleric",
                 "Each creature you control with a counter on it has ward {1}. (Whenever it becomes the target of a spell or ability an opponent controls, " +
                 "counter it unless that player pays {1}.)\n{T}: Put a +1/+1 counter on target creature that entered this turn.", "1", "2"),
+            Card("Cathedral of Serra", "", "Land",
+                "White legendary creatures you control have \"bands with other legendary creatures.\" (Any legendary creatures can attack in a band as " +
+                "long as at least one has \"bands with other legendary creatures.\" Bands are blocked as a group. If at least two legendary creatures you " +
+                "control, one of which has \"bands with other legendary creatures,\" are blocking or being blocked by the same creature, you divide that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Cathodion", "{3}", "Artifact Creature — Construct",
                 "When this creature dies, add {C}{C}{C}.", "3", "3"),
             Card("Cauldron of Souls", "{5}", "Artifact",
@@ -3076,6 +3120,9 @@ namespace Commander.Tests
                 "Kicker—Return a land you control to its owner's hand. (You may return a land you control to its owner's hand in addition to any other costs as " +
                 "you cast this spell.)\nTarget creature you control deals damage equal to its power to target creature an opponent controls. If this spell was " +
                 "kicked, the creature you control deals twice that much damage instead."),
+            Card("Choking Vines", "{X}{G}", "Instant",
+                "Cast this spell only during the declare blockers step.\nX target attacking creatures become blocked. Choking Vines deals 1 damage to each " +
+                "of those creatures. (This spell works on creatures that can't be blocked.)"),
             Card("Chord of Calling", "{X}{G}{G}{G}", "Instant",
                 "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's " +
                 "color.)\nSearch your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle."),
@@ -3567,6 +3614,10 @@ namespace Commander.Tests
                 "(Gain the next level as a sorcery to add its ability.)\nWhenever you attack, you may discard a card. If you do, draw a card.\n{1}{R}: Level " +
                 "2\nWhenever you discard a card, this Class deals 2 damage to each opponent.\n{1}{R}: Level 3\nWhen this Class becomes level 3, search your " +
                 "library for a card, put it into your hand, shuffle, then discard a card at random."),
+            Card("Cooperation", "{2}{W}", "Enchantment — Aura",
+                "Enchant creature\nEnchanted creature has banding. (Any creatures with banding, and up to one without, can attack in a band. Bands are " +
+                "blocked as a group. If any creatures with banding a player controls are blocking or being blocked by a creature, that player divides that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Copperline Gorge", "", "Land",
                 "This land enters tapped unless you control two or fewer other lands.\n{T}: Add {R} or {G}."),
             Card("Copy Artifact", "{1}{U}", "Enchantment",
@@ -3869,6 +3920,9 @@ namespace Commander.Tests
                 "its other types and has no mana cost. Embalm only as a sorcery.)"),
             Card("Cursed Totem", "{2}", "Artifact",
                 "Activated abilities of creatures can't be activated."),
+            Card("Curtain of Light", "{1}{W}", "Instant",
+                "Cast this spell only during combat after blockers are declared.\nTarget unblocked attacking creature becomes blocked. (This spell works " +
+                "on creatures that can't be blocked.)\nDraw a card."),
             Card("Cyberman Patrol", "{2}", "Artifact Creature — Cyberman",
                 "Artifact creatures you control have afflict 3. (Whenever a creature with afflict 3 becomes blocked, defending player loses 3 life.)", "2", "2"),
             Card("Cybership", "{6}", "Artifact — Vehicle",
@@ -4218,6 +4272,9 @@ namespace Commander.Tests
             Card("Daze", "{1}{U}", "Instant",
                 "You may return an Island you control to its owner's hand rather than pay this spell's mana cost.\nCounter target spell unless its controller " +
                 "pays {1}."),
+            Card("Dazzling Beauty", "{2}{W}", "Instant",
+                "Cast this spell only during the declare blockers step.\nTarget unblocked attacking creature becomes blocked. (This spell works on " +
+                "creatures that can't be blocked.)\nDraw a card at the beginning of the next turn's upkeep."),
             Card("Dazzling Denial", "{1}{U}", "Instant",
                 "Counter target spell unless its controller pays {2}. If you control a Bird, counter that spell unless its controller pays {4} instead."),
             Card("Dazzling Sphinx", "{3}{U}{U}", "Creature — Sphinx",
@@ -4647,6 +4704,10 @@ namespace Commander.Tests
                 "Menace, deathtouch\nWhen this creature enters, each player loses a third of their life, rounded up.", "4", "4"),
             Card("Dire Tactics", "{W}{B}", "Instant",
                 "Exile target creature. If you don't control a Human, you lose life equal to that creature's toughness."),
+            Card("Dire Wolves", "{2}{G}", "Creature — Wolf",
+                "This creature has banding as long as you control a Plains. (Any creatures with banding, and up to one without, can attack in a band. " +
+                "Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)", "2", "2"),
             Card("Dirge Bat", "{2}{B}{B}", "Creature — Bat",
                 "Mutate {4}{B}{B} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the " +
                 "creature on top plus all abilities from under it.)\nFlash\nFlying\nWhenever this creature mutates, destroy target creature or planeswalker an " +
@@ -4907,6 +4968,9 @@ namespace Commander.Tests
             Card("Dragon Throne of Tarkir", "{4}", "Legendary Artifact — Equipment",
                 "Equipped creature has defender and \"{2}, {T}: Other creatures you control gain trample and get +X/+X until end of turn, where X is this " +
                 "creature's power.\"\nEquip {3}"),
+            Card("Dragon Whelp", "{2}{R}{R}", "Creature — Dragon",
+                "Flying\n{R}: This creature gets +1/+0 until end of turn. If this ability has been activated four or more times this turn, sacrifice this " +
+                "creature at the beginning of the next end step.", "2", "3"),
             Card("Dragon-Cursed Halls", "", "Land",
                 "{T}: Add {C}.\n{1}, {T}: Until end of turn, target creature gains \"Whenever this creature deals combat damage to a player, create a Treasure " +
                 "token.\""),
@@ -5673,6 +5737,10 @@ namespace Commander.Tests
                 "cast your second spell each turn, create a 4/4 red Dragon Elemental creature token with flying and prowess.", "4", "4"),
             Card("Erkenbrand, Lord of Westfold", "{3}{R}", "Legendary Creature — Human Soldier",
                 "Whenever Erkenbrand or another Human you control enters, creatures you control get +1/+0 until end of turn.", "3", "3"),
+            Card("Errand of Duty", "{1}{W}", "Instant",
+                "Create a 1/1 white Knight creature token with banding. (Any creatures with banding, and up to one without, can attack in a band. Bands " +
+                "are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's " +
+                "combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Errant and Giada", "{1}{W}{U}", "Legendary Creature — Human Angel",
                 "Flash\nFlying\nYou may look at the top card of your library any time.\nYou may cast spells with flash or flying from the top of your " +
                 "library.", "2", "3"),
@@ -6039,6 +6107,10 @@ namespace Commander.Tests
                 "you may play those cards without paying their mana costs.", "5", "4"),
             Card("Fallowsage", "{3}{U}", "Creature — Merfolk Wizard",
                 "Whenever this creature becomes tapped, you may draw a card.", "2", "2"),
+            Card("False Orders", "{R}", "Instant",
+                "Cast this spell only during the declare blockers step.\nRemove target creature defending player controls from combat. Creatures it was " +
+                "blocking that had become blocked by only that creature this combat become unblocked. You may have it block an attacking creature of your " +
+                "choice."),
             Card("Family's Favor", "{2}{G}", "Enchantment",
                 "Whenever you attack, put a shield counter on target attacking creature. Until end of turn, it gains \"Whenever this creature deals combat damage " +
                 "to a player, remove a shield counter from it. If you do, draw a card.\" (If a creature with a shield counter on it would be dealt damage or " +
@@ -6086,6 +6158,9 @@ namespace Commander.Tests
             Card("Farmer Cotton", "{X}{G}{W}", "Legendary Creature — Halfling Peasant",
                 "When this creature enters, create X 1/1 white Halfling creature tokens and X Food tokens. (They're artifacts with \"{2}, {T}, Sacrifice " +
                 "this token: You gain 3 life.\")", "1", "1"),
+            Card("Farrelite Priest", "{1}{W}{W}", "Creature — Human Cleric",
+                "{1}: Add {W}. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end " +
+                "step.", "1", "3"),
             Card("Fast Forward", "{4}{R}", "Sorcery",
                 "This spell costs {1} less to cast for each opponent you attacked this turn.\nGoad all creatures your opponents control. (Until your next turn, " +
                 "those creatures attack each combat if able and attack a player other than you if able.)"),
@@ -6502,6 +6577,9 @@ namespace Commander.Tests
                 "Prevent all combat damage that would be dealt this turn."),
             Card("Fog Bank", "{1}{U}", "Creature — Wall",
                 "Defender (This creature can't attack.)\nFlying\nPrevent all combat damage that would be dealt to and dealt by this creature.", "0", "2"),
+            Card("Fog Patch", "{1}{G}", "Instant",
+                "Cast this spell only during the declare blockers step.\nAttacking creatures become blocked. (This spell works on creatures that can't be " +
+                "blocked.)"),
             Card("Foil", "{2}{U}{U}", "Instant",
                 "You may discard an Island card and another card rather than pay this spell's mana cost.\nCounter target spell."),
             Card("Folk Hero", "{1}{W}", "Legendary Enchantment — Background",
@@ -6581,6 +6659,11 @@ namespace Commander.Tests
             Card("Forked-Branch Garami", "{3}{G}{G}", "Creature — Spirit",
                 "Soulshift 4, soulshift 4 (When this creature dies, you may return up to two target Spirit cards with mana value 4 or less from your " +
                 "graveyard to your hand.)", "4", "4"),
+            Card("Formation", "{1}{W}", "Instant",
+                "Target creature gains banding until end of turn. (Any creatures with banding, and up to one without, can attack in a band. Bands are " +
+                "blocked as a group. If any creatures with banding a player controls are blocking or being blocked by a creature, that player divides that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)\nDraw a card at the " +
+                "beginning of the next turn's upkeep."),
             Card("Formless Genesis", "{2}{G}", "Kindred Sorcery — Shapeshifter",
                 "Changeling (This card is every creature type.)\nCreate an X/X colorless Shapeshifter creature token with changeling and deathtouch, where X is " +
                 "the number of land cards in your graveyard.\nRetrace (You may cast this card from your graveyard by discarding a land card in addition to " +
@@ -6597,6 +6680,10 @@ namespace Commander.Tests
             Card("Forth Eorlingas!", "{X}{R}{W}", "Sorcery",
                 "Create X 2/2 red Human Knight creature tokens with trample and haste.\nWhenever one or more creatures you control deal combat damage to one or " +
                 "more players this turn, you become the monarch."),
+            Card("Fortified Area", "{1}{W}{W}", "Enchantment",
+                "Wall creatures you control get +1/+0 and have banding. (Any creatures with banding, and up to one without, can attack in a band. Bands " +
+                "are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's " +
+                "combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Fortune, Loyal Steed", "{2}{W}", "Legendary Creature — Beast Mount",
                 "When Fortune enters, scry 2.\nWhenever Fortune attacks while saddled, at end of combat, exile it and up to one creature that saddled it " +
                 "this turn, then return those cards to the battlefield under their owner's control.\nSaddle 1", "2", "4"),
@@ -6838,6 +6925,10 @@ namespace Commander.Tests
             Card("Gempalm Polluter", "{5}{B}", "Creature — Zombie",
                 "Cycling {B}{B} ({B}{B}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have target player lose life equal to the number " +
                 "of Zombies on the battlefield.", "4", "3"),
+            Card("General Jarkeld", "{3}{W}", "Legendary Creature — Human Soldier",
+                "{T}: Choose two target blocked attacking creatures. If each of those creatures could be blocked by all creatures that the other is " +
+                "blocked by, each creature that's blocking exactly one of those attacking creatures stops blocking it and is blocking the other attacking " +
+                "creature. Activate only during the declare blockers step.", "1", "2"),
             Card("General Leo Cristophe", "{4}{W}", "Legendary Creature — Human Soldier",
                 "When General Leo Cristophe enters, return up to one target creature card with mana value 3 or less from your graveyard to the battlefield. " +
                 "Then put a +1/+1 counter on General Leo Cristophe for each creature you control.", "2", "2"),
@@ -6986,6 +7077,9 @@ namespace Commander.Tests
             Card("Gluttonous Guest", "{2}{B}", "Creature — Vampire",
                 "When this creature enters, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")\n" +
                 "Whenever you sacrifice a Blood token, you gain 1 life.", "1", "4"),
+            Card("Glyph of Destruction", "{R}", "Instant",
+                "Target blocking Wall you control gets +10/+0 until end of combat. Prevent all damage that would be dealt to it this turn. Destroy it at " +
+                "the beginning of the next end step."),
             Card("Gnat Miser", "{B}", "Creature — Rat Shaman",
                 "Each opponent's maximum hand size is reduced by one.", "1", "1"),
             Card("Goblin Assault", "{2}{R}", "Enchantment",
@@ -8157,6 +8251,10 @@ namespace Commander.Tests
                 "two 1/1 red Mercenary creature tokens with \"{T}: Target creature you control gets +1/+0 until end of turn. Activate only as a sorcery.\"", "2", "4"),
             Card("Helm of Awakening", "{2}", "Artifact",
                 "Spells cost {1} less to cast."),
+            Card("Helm of Chatzuk", "{1}", "Artifact",
+                "{1}, {T}: Target creature gains banding until end of turn. (Any creatures with banding, and up to one without, can attack in a band. " +
+                "Bands are blocked as a group. If any creatures with banding a player controls are blocking or being blocked by a creature, that player " +
+                "divides that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Helm of the Ghastlord", "{3}{U/B}", "Enchantment — Aura",
                 "Enchant creature\nAs long as enchanted creature is blue, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, draw a " +
                 "card.\"\nAs long as enchanted creature is black, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, that player " +
@@ -8595,6 +8693,20 @@ namespace Commander.Tests
             Card("I'm a Doctor, Not a . . .", "{G}", "Instant",
                 "Put a +1/+1 counter on target creature you control. Untap it. Until end of turn, it gets +1/+1 and becomes a Doctor. (It loses all other " +
                 "creature types.)"),
+            Card("Icatian Infantry", "{W}", "Creature — Human Soldier",
+                "{1}: This creature gains first strike until end of turn.\n{1}: This creature gains banding until end of turn. (Any creatures with " +
+                "banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are " +
+                "blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's " +
+                "being blocked by or is blocking.)", "1", "1"),
+            Card("Icatian Phalanx", "{4}{W}", "Creature — Human Soldier",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)", "2", "4"),
+            Card("Icatian Skirmishers", "{3}{W}", "Creature — Human Soldier",
+                "First strike; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any " +
+                "creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its " +
+                "controller, among any of the creatures it's being blocked by or is blocking.)\nWhenever this creature attacks, all creatures banded with " +
+                "it gain first strike until end of turn.", "1", "1"),
             Card("Ice Magic", "{1}{U}", "Instant",
                 "Tiered (Choose one additional cost.)\n• Blizzard — {0} — Return target creature to its owner's hand.\n• Blizzara — {2} — Target creature's owner " +
                 "puts it on their choice of the top or bottom of their library.\n• Blizzaga — {5}{U} — Target creature's owner shuffles it into their library."),
@@ -8864,6 +8976,9 @@ namespace Commander.Tests
             Card("Ingris Stingerquill", "{B}{R}{R}", "Legendary Creature — Elder Sphinx",
                 "Flying\nWhenever a creature you control attacks, that creature deals 1 damage to each opponent.\n{4}: Create a 2/2 colorless Wizard Soldier " +
                 "creature token named Cadet. Then creatures you control gain haste until end of turn.", "1", "4"),
+            Card("Initiates of the Ebon Hand", "{B}", "Creature — Cleric",
+                "{1}: Add {B}. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end " +
+                "step.", "1", "1"),
             Card("Ink Dissolver", "{1}{U}", "Creature — Merfolk Wizard",
                 "Kinship — At the beginning of your upkeep, you may look at the top card of your library. If it shares a creature type with this creature, " +
                 "you may reveal it. If you do, each opponent mills three cards.", "2", "1"),
@@ -9186,6 +9301,8 @@ namespace Commander.Tests
             Card("Jade Orb of Dragonkind", "{2}{G}", "Artifact",
                 "{T}: Add {G}. When you spend this mana to cast a Dragon creature spell, it enters with an additional +1/+1 counter on it and gains hexproof until " +
                 "your next turn. (It can't be the target of spells or abilities your opponents control.)"),
+            Card("Jade Statue", "{4}", "Artifact",
+                "{2}: This artifact becomes a 3/6 Golem artifact creature until end of combat. Activate only during combat."),
             Card("Jadelight Spelunker", "{X}{G}", "Creature — Merfolk Scout",
                 "When this creature enters, it explores X times. (To have it explore, reveal the top card of your library. Put that card into your hand if " +
                 "it's a land. Otherwise, put a +1/+1 counter on that creature, then put the card back or put it into your graveyard.)", "1", "1"),
@@ -9294,6 +9411,9 @@ namespace Commander.Tests
                 "Legendary creatures you control get +X/+X, where X is the number of legendary creatures you control.\nWhenever you cast a legendary spell from " +
                 "your hand, exile cards from the top of your library until you exile a legendary nonland card with lesser mana value. You may cast that card " +
                 "without paying its mana cost. Put the rest on the bottom of your library in a random order.", "5", "5"),
+            Card("Johan", "{3}{R}{G}{W}", "Legendary Creature — Human Wizard",
+                "At the beginning of combat on your turn, you may have Johan gain \"Johan can't attack\" until end of combat. If you do, attacking doesn't " +
+                "cause creatures you control to tap this combat if Johan is untapped.", "5", "4"),
             Card("Johtull Wurm", "{5}{G}", "Creature — Wurm",
                 "Whenever this creature becomes blocked, it gets -2/-1 until end of turn for each creature blocking it beyond the first.", "6", "6"),
             Card("Jolene, the Plunder Queen", "{2}{R}{G}", "Legendary Creature — Human Warrior",
@@ -9577,6 +9697,8 @@ namespace Commander.Tests
             Card("Key to the City", "{2}", "Artifact",
                 "{T}, Discard a card: Up to one target creature can't be blocked this turn.\nWhenever this artifact becomes untapped, you may pay {2}. If you " +
                 "do, draw a card."),
+            Card("Khan, Despot by Design", "{4}{R}", "Legendary Creature — Human Rogue",
+                "Trample\nWhen Khan enters, he deals 1 damage to each opponent and each creature your opponents control.", "5", "4"),
             Card("Kheru Spellsnatcher", "{3}{U}", "Creature — Snake Wizard",
                 "Morph {4}{U}{U} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this " +
                 "creature is turned face up, counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's " +
@@ -9640,12 +9762,37 @@ namespace Commander.Tests
                 "3 or greater.", "1", "3"),
             Card("Kitsune Palliator", "{2}{W}", "Creature — Fox Cleric",
                 "{T}: Prevent the next 1 damage that would be dealt to each creature and each player this turn.", "0", "2"),
+            Card("Kjeldoran Escort", "{2}{W}{W}", "Creature — Human Soldier",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)", "2", "3"),
             Card("Kjeldoran Javelineer", "{W}", "Creature — Human Soldier",
                 "Cumulative upkeep {1} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep " +
                 "cost for each age counter on it.)\n{T}: This creature deals damage equal to the number of age counters on it to target attacking or " +
                 "blocking creature.", "1", "2"),
+            Card("Kjeldoran Knight", "{W}{W}", "Creature — Human Knight",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)\n{1}{W}: This creature gets +1/+0 until end of turn.\n{W}{W}: This creature gets " +
+                "+0/+2 until end of turn.", "1", "1"),
+            Card("Kjeldoran Phalanx", "{5}{W}", "Creature — Human Soldier",
+                "First strike; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any " +
+                "creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its " +
+                "controller, among any of the creatures it's being blocked by or is blocking.)", "2", "5"),
             Card("Kjeldoran Royal Guard", "{3}{W}{W}", "Creature — Human Soldier",
                 "{T}: All combat damage that would be dealt to you by unblocked creatures this turn is dealt to this creature instead.", "2", "5"),
+            Card("Kjeldoran Skycaptain", "{4}{W}", "Creature — Human Soldier",
+                "Flying; first strike; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If " +
+                "any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its " +
+                "controller, among any of the creatures it's being blocked by or is blocking.)", "2", "2"),
+            Card("Kjeldoran Skyknight", "{2}{W}", "Creature — Human Knight",
+                "Flying; first strike; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If " +
+                "any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its " +
+                "controller, among any of the creatures it's being blocked by or is blocking.)", "1", "1"),
+            Card("Kjeldoran Warrior", "{W}", "Creature — Human Warrior",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)", "1", "1"),
             Card("Knight Exemplar", "{1}{W}{W}", "Creature — Human Knight",
                 "First strike (This creature deals combat damage before creatures without first strike.)\nOther Knight creatures you control get +1/+1 and have " +
                 "indestructible. (Damage and effects that say \"destroy\" don't destroy them.)", "2", "2"),
@@ -9655,6 +9802,10 @@ namespace Commander.Tests
             Card("Knight of the Reliquary", "{1}{G}{W}", "Creature — Human Knight",
                 "This creature gets +1/+1 for each land card in your graveyard.\n{T}, Sacrifice a Forest or Plains: Search your library for a land card, put it " +
                 "onto the battlefield, then shuffle.", "2", "2"),
+            Card("Knights of Thorn", "{3}{W}", "Creature — Human Knight",
+                "Protection from red; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If " +
+                "any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its " +
+                "controller, among any of the creatures it's being blocked by or is blocking.)", "2", "2"),
             Card("Knowledge Exploitation", "{5}{U}{U}", "Kindred Sorcery — Rogue",
                 "Prowl {3}{U} (You may cast this for its prowl cost if you dealt combat damage to a player this turn with a Rogue.)\nSearch target " +
                 "opponent's library for an instant or sorcery card. You may cast that card without paying its mana cost. Then that player shuffles."),
@@ -11007,6 +11158,12 @@ namespace Commander.Tests
             Card("Master of Predicaments", "{3}{U}{U}", "Creature — Sphinx",
                 "Flying\nWhenever this creature deals combat damage to a player, choose a card in your hand. That player guesses whether the card's mana " +
                 "value is greater than 4. If the player guessed wrong, you may cast the card without paying its mana cost.", "4", "4"),
+            Card("Master of the Hunt", "{2}{G}{G}", "Creature — Human",
+                "{2}{G}{G}: Create a 1/1 green Wolf creature token named Wolves of the Hunt. It has \"bands with other creatures named Wolves of the " +
+                "Hunt.\" (Any creatures named Wolves of the Hunt can attack in a band as long as at least one has \"bands with other creatures named " +
+                "Wolves of the Hunt.\" Bands are blocked as a group. If at least two creatures named Wolves of the Hunt you control, one of which has " +
+                "\"bands with other creatures named Wolves of the Hunt,\" are blocking or being blocked by the same creature, you divide that creature's " +
+                "combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)", "2", "2"),
             Card("Master of the Wild Hunt", "{2}{G}{G}", "Creature — Human Shaman",
                 "At the beginning of your upkeep, create a 2/2 green Wolf creature token.\n{T}: Tap all untapped Wolf creatures you control. Each Wolf " +
                 "tapped this way deals damage equal to its power to target creature. That creature deals damage equal to its power divided as its " +
@@ -11179,6 +11336,10 @@ namespace Commander.Tests
                 "Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then " +
                 "shuffle.)\nWhenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only " +
                 "once each turn.", "1", "4"),
+            Card("Mesa Pegasus", "{1}{W}", "Creature — Pegasus",
+                "Flying; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures " +
+                "with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among " +
+                "any of the creatures it's being blocked by or is blocking.)", "1", "1"),
             Card("Mesmeric Orb", "{2}", "Artifact",
                 "Whenever a permanent becomes untapped, that permanent's controller mills a card."),
             Card("Mesmeric Sliver", "{3}{U}", "Creature — Sliver",
@@ -11325,6 +11486,9 @@ namespace Commander.Tests
             Card("Minimus Containment", "{2}{W}", "Enchantment — Aura",
                 "Enchant nonland permanent\nEnchanted permanent is a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color,\" and it " +
                 "loses all other abilities. (If it was a creature, it's no longer a creature.)"),
+            Card("Minion of Leshrac", "{4}{B}{B}{B}", "Creature — Demon Minion",
+                "Protection from black\nAt the beginning of your upkeep, this creature deals 5 damage to you unless you sacrifice a creature other than " +
+                "this creature. If this creature deals damage to you this way, tap it.\n{T}: Destroy target creature or land.", "5", "5"),
             Card("Minion of the Mighty", "{R}", "Creature — Kobold",
                 "Menace\nPack tactics — Whenever this creature attacks, if you attacked with creatures with total power 6 or greater this combat, you may put a " +
                 "Dragon creature card from your hand onto the battlefield tapped and attacking.", "0", "1"),
@@ -11417,6 +11581,11 @@ namespace Commander.Tests
                 "Choose two —\n• Choose target player. They may discard up to X cards. Then they draw a card for each card discarded this way.\n• This " +
                 "spell deals X damage to target creature.\n• This spell deals X damage to target planeswalker.\n• Target creature gets +X/+0 and gains " +
                 "haste until end of turn."),
+            Card("Mishra's War Machine", "{7}", "Artifact Creature — Juggernaut",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)\nAt the beginning of your upkeep, this creature deals 3 damage to you unless you " +
+                "discard a card. If it deals damage to you this way, tap it.", "5", "5"),
             Card("Mishra, Claimed by Gix", "{2}{B}{R}", "Legendary Creature — Phyrexian Human Artificer",
                 "Whenever you attack, each opponent loses X life and you gain X life, where X is the number of attacking creatures. If Mishra, Claimed by Gix and " +
                 "a creature named Phyrexian Dragon Engine are attacking, and you both own and control them, exile them, then meld them into Mishra, Lost to " +
@@ -11687,6 +11856,11 @@ namespace Commander.Tests
                 "legendary artifact: Choose up to two creatures, then destroy the rest. Activate only as a sorcery."),
             Card("Mountain", "", "Basic Land — Mountain",
                 "({T}: Add {R}.)"),
+            Card("Mountain Stronghold", "", "Land",
+                "Red legendary creatures you control have \"bands with other legendary creatures.\" (Any legendary creatures can attack in a band as long " +
+                "as at least one has \"bands with other legendary creatures.\" Bands are blocked as a group. If at least two legendary creatures you " +
+                "control, one of which has \"bands with other legendary creatures,\" are blocking or being blocked by the same creature, you divide that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Mowu, Loyal Companion", "{3}{G}", "Legendary Creature — Dog",
                 "Vigilance, trample\nIf one or more +1/+1 counters would be put on Mowu, that many plus one +1/+1 counters are put on it instead.", "3", "3"),
             Card("Mox Amber", "{0}", "Legendary Artifact",
@@ -11754,6 +11928,8 @@ namespace Commander.Tests
             Card("Murderous Redcap", "{2}{B/R}{B/R}", "Creature — Goblin Assassin",
                 "When this creature enters, it deals damage equal to its power to any target.\nPersist (When this creature dies, if it had no -1/-1 counters on " +
                 "it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)", "2", "2"),
+            Card("Murk Dwellers", "{3}{B}", "Creature — Zombie",
+                "Whenever this creature attacks and isn't blocked, it gets +2/+0 until end of combat.", "2", "2"),
             Card("Murkfiend Liege", "{2}{G/U}{G/U}{G/U}", "Creature — Horror",
                 "Other green creatures you control get +1/+1.\nOther blue creatures you control get +1/+1.\nUntap all green and/or blue creatures you control " +
                 "during each other player's untap step.", "4", "4"),
@@ -11901,6 +12077,11 @@ namespace Commander.Tests
                 "Whenever a Warrior attacks, you may have its controller create a 1/1 white Warrior creature token that's tapped and attacking.\n{W}{U}{B}{R}{G}: " +
                 "Untap all attacking creatures. They gain trample, lifelink, and haste until end of turn. After this phase, there is an additional combat phase. " +
                 "Activate only during combat.", "3", "2"),
+            Card("Nalathni Dragon", "{2}{R}{R}", "Creature — Dragon",
+                "Flying; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures " +
+                "with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among " +
+                "any of the creatures it's being blocked by or is blocking.)\n{R}: This creature gets +1/+0 until end of turn. If this ability has been " +
+                "activated four or more times this turn, sacrifice this creature at the beginning of the next end step.", "1", "1"),
             Card("Nalia de'Arnise", "{1}{W}{B}", "Legendary Creature — Human Rogue",
                 "You may look at the top card of your library any time.\nYou may cast Cleric, Rogue, Warrior, and Wizard spells from the top of your library.\n" +
                 "At the beginning of combat on your turn, if you have a full party, put a +1/+1 counter on each creature you control and those creatures gain " +
@@ -11959,6 +12140,11 @@ namespace Commander.Tests
             Card("Natural Order", "{2}{G}{G}", "Sorcery",
                 "As an additional cost to cast this spell, sacrifice a green creature.\nSearch your library for a green creature card, put it onto the " +
                 "battlefield, then shuffle."),
+            Card("Nature's Blessing", "{2}{G}{W}", "Enchantment",
+                "{G}{W}, Discard a card: Put a +1/+1 counter on target creature or that creature gains banding, first strike, or trample. (This effect " +
+                "lasts indefinitely. Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any " +
+                "creatures with banding a player controls are blocking or being blocked by a creature, that player divides that creature's combat damage, " +
+                "not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Nature's Chosen", "{G}", "Enchantment — Aura",
                 "Enchant creature you control\n{0}: Untap enchanted creature. Activate only during your turn and only once each turn.\nTap enchanted " +
                 "creature: Untap target artifact, creature, or land. Activate only if enchanted creature is white and untapped and only once each turn."),
@@ -12315,6 +12501,10 @@ namespace Commander.Tests
             Card("Noble Benefactor", "{2}{U}", "Creature — Human Cleric",
                 "When this creature dies, each player may search their library for a card and put that card into their hand. Then each player who searched " +
                 "their library this way shuffles.", "2", "2"),
+            Card("Noble Elephant", "{3}{W}", "Creature — Elephant",
+                "Trample; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures " +
+                "with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among " +
+                "any of the creatures it's being blocked by or is blocking.)", "2", "2"),
             Card("Noble Heritage", "{1}{W}", "Legendary Enchantment — Background",
                 "Commander creatures you own have \"When this creature enters and at the beginning of your upkeep, each player may put two +1/+1 counters on a " +
                 "creature they control. For each opponent who does, you gain protection from that player until your next turn.\" (You can't be targeted, dealt " +
@@ -12759,6 +12949,10 @@ namespace Commander.Tests
                 "Target opponent reveals their hand. You choose a nonland card from it and exile that card.\nDelirium — If there are four or more card " +
                 "types among cards in your graveyard, search that player's graveyard, hand, and library for any number of cards with the same name as the " +
                 "exiled card, exile those cards, then that player shuffles."),
+            Card("Pikemen", "{1}{W}", "Creature — Human Soldier",
+                "First strike; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any " +
+                "creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its " +
+                "controller, among any of the creatures it's being blocked by or is blocking.)", "1", "1"),
             Card("Pilfered Plans", "{1}{U}{B}", "Sorcery",
                 "Target player mills two cards. Draw two cards."),
             Card("Pillar of the Paruns", "", "Land",
@@ -13356,6 +13550,9 @@ namespace Commander.Tests
             Card("Sarek, Federation Ambassador", "{1}{G}{W}{U}", "Legendary Creature — Vulcan Advisor",
                 "Federation — At the beginning of combat on your turn, draw a card for every five creature types among non-Borg creatures you control. If " +
                 "you draw three or more cards this way, put two +1/+1 counters on each creature you control.", "0", "5"),
+            Card("Sarkhan, Dragonsoul", "{4}{R}{R}", "Legendary Planeswalker — Sarkhan",
+                "+2: Sarkhan deals 1 damage to each opponent and each creature your opponents control.\n−3: Sarkhan deals 4 damage to target player or " +
+                "planeswalker.\n−9: Search your library for any number of Dragon creature cards, put them onto the battlefield, then shuffle.", loyalty: 5),
             Card("Sarkhan, Fireblood", "{1}{R}{R}", "Legendary Planeswalker — Sarkhan",
                 "+1: You may discard a card. If you do, draw a card.\n+1: Add two mana in any combination of colors. Spend this mana only to cast Dragon " +
                 "spells.\n−7: Create four 5/5 red Dragon creature tokens with flying.", loyalty: 3),
@@ -13439,6 +13636,11 @@ namespace Commander.Tests
                 "{T}: Add {C}. ({C} represents colorless mana.)\n{2}{C}, {T}: Draw a card. Activate only if you have no cards in hand."),
             Card("Seachrome Coast", "", "Land",
                 "This land enters tapped unless you control two or fewer other lands.\n{T}: Add {W} or {U}."),
+            Card("Seafarer's Quay", "", "Land",
+                "Blue legendary creatures you control have \"bands with other legendary creatures.\" (Any legendary creatures can attack in a band as long " +
+                "as at least one has \"bands with other legendary creatures.\" Bands are blocked as a group. If at least two legendary creatures you " +
+                "control, one of which has \"bands with other legendary creatures,\" are blocking or being blocked by the same creature, you divide that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
             Card("Seal from Existence", "{1}{W}{W}", "Enchantment",
                 "Ward {3} (Whenever this enchantment becomes the target of a spell or ability an opponent controls, counter it unless that player pays {3}.)\n" +
                 "When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield."),
@@ -13497,6 +13699,8 @@ namespace Commander.Tests
             Card("Sepulchral Primordial", "{5}{B}{B}", "Creature — Avatar",
                 "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhen this creature " +
                 "enters, for each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield under your control.", "5", "4"),
+            Card("Serene Master", "{1}{W}", "Creature — Human Monk",
+                "Whenever this creature blocks, exchange its power and the power of target creature it's blocking until end of combat.", "0", "2"),
             Card("Serpent of the Pass", "{5}{U}{U}", "Creature — Serpent",
                 "If there are three or more Lesson cards in your graveyard, you may cast this spell as though it had flash.\nThis spell costs {1} less to " +
                 "cast for each noncreature, nonland card in your graveyard.", "6", "5"),
@@ -13538,12 +13742,18 @@ namespace Commander.Tests
             Card("She-Hulk, Jade Defender", "{3}{G}", "Legendary Creature — Gamma Hero",
                 "Reach, trample\nPower-up — {4}{G}{G}: Destroy up to one target artifact or enchantment. Put a +1/+1 counter on She-Hulk. (Activate each " +
                 "power-up ability only once. Reduce the cost by her mana cost if she entered this turn.)", "4", "4"),
+            Card("Shelkin Brownie", "{1}{G}", "Creature — Ouphe",
+                "{T}: Target creature loses all \"bands with other\" abilities until end of turn.", "1", "1"),
             Card("Shelob, Dread Weaver", "{3}{B}", "Legendary Creature — Spider Demon",
                 "Whenever a nontoken creature an opponent controls dies, exile it.\n{2}{B}, Put a creature card exiled with Shelob into its owner's graveyard: Put " +
                 "two +1/+1 counters on Shelob. Draw a card.\n{X}{1}{B}: Put target creature card with mana value X exiled with Shelob onto the battlefield tapped " +
                 "under your control.", "3", "3"),
             Card("Sheoldred, the Apocalypse", "{2}{B}{B}", "Legendary Creature — Phyrexian Praetor",
                 "Deathtouch\nWhenever you draw a card, you gain 2 life.\nWhenever an opponent draws a card, they lose 2 life.", "4", "5"),
+            Card("Shield Bearer", "{1}{W}", "Creature — Human Soldier",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)", "0", "3"),
             Card("Shield Dancer", "{2}{W}", "Creature — Human Rebel",
                 "{2}{W}: The next time target attacking creature would deal combat damage to this creature this turn, that creature deals that damage to " +
                 "itself instead.", "1", "3"),
@@ -13725,6 +13935,11 @@ namespace Commander.Tests
                 "Add {B} for each creature card in your graveyard."),
             Card("Soothsaying", "{U}", "Enchantment",
                 "{3}{U}{U}: Shuffle your library.\n{X}: Look at the top X cards of your library, then put them back in any order."),
+            Card("Soraya the Falconer", "{1}{W}{W}", "Legendary Creature — Human",
+                "Bird creatures get +1/+1.\n{1}{W}: Target Bird creature gains banding until end of turn. (Any creatures with banding, and up to one " +
+                "without, can attack in a band. Bands are blocked as a group. If any creatures with banding a player controls are blocking or being " +
+                "blocked by a creature, that player divides that creature's combat damage, not its controller, among any of the creatures it's being " +
+                "blocked by or is blocking.)", "2", "2"),
             Card("Sorceress's Schemes", "{3}{R}", "Sorcery",
                 "Return target instant or sorcery card from your graveyard or exiled card with flashback you own to your hand. Add {R}.\nFlashback {4}{R} (You may " +
                 "cast this card from your graveyard for its flashback cost. Then exile it.)"),
@@ -13732,6 +13947,10 @@ namespace Commander.Tests
                 "+1: Target creature you control gains deathtouch and lifelink until end of turn. If it's a Vampire, put a +1/+1 counter on it.\n+1: You may " +
                 "sacrifice a Vampire. When you do, Sorin deals 3 damage to any target and you gain 3 life.\n−3: You may put a Vampire creature card from your " +
                 "hand onto the battlefield.", loyalty: 4),
+            Card("Sorrow's Path", "", "Land",
+                "{T}: Choose two target blocking creatures controlled by the same opponent. If each of those creatures could block all creatures that the " +
+                "other is blocking, remove both of them from combat. Each one then blocks all creatures the other was blocking.\nWhenever this land " +
+                "becomes tapped, it deals 2 damage to you and each creature you control."),
             Card("Sothera, the Supervoid", "{2}{B}{B}", "Legendary Enchantment",
                 "Whenever a creature you control dies, each opponent chooses a creature they control and exiles it.\nAt the beginning of your end step, if a " +
                 "player controls no creatures, sacrifice Sothera, then put a creature card exiled with it onto the battlefield under your control with two " +
@@ -13829,6 +14048,11 @@ namespace Commander.Tests
             Card("Splinter, Radical Rat", "{1}{W/B}{W/B}", "Legendary Creature — Mutant Ninja Rat",
                 "If a triggered ability of a Ninja creature you control triggers, that ability triggers an additional time.\n{1}{U}: Target Ninja can't be " +
                 "blocked this turn.", "2", "4"),
+            Card("Splintering Wind", "{2}{G}{G}", "Enchantment",
+                "{2}{G}: This enchantment deals 1 damage to target creature. Create a 1/1 green Splinter creature token. It has flying and \"Cumulative " +
+                "upkeep {G}.\" When it leaves the battlefield, it deals 1 damage to you and each creature you control. (At the beginning of its " +
+                "controller's upkeep, that player puts an age counter on it, then sacrifices it unless they pay its upkeep cost for each age counter on " +
+                "it.)"),
             Card("Splitskin Doll", "{1}{W}", "Artifact Creature — Toy",
                 "When this creature enters, draw a card. Then discard a card unless you control another creature with power 2 or less.", "2", "1"),
             Card("Sporesower Thallid", "{2}{G}{G}", "Creature — Fungus",
@@ -14062,6 +14286,10 @@ namespace Commander.Tests
             Card("Tablet of Discovery", "{2}{R}", "Artifact",
                 "When this artifact enters, mill a card. You may play that card this turn. (To mill a card, put the top card of your library into your " +
                 "graveyard.)\n{T}: Add {R}.\n{T}: Add {R}{R}. Spend this mana only to cast instant and sorcery spells."),
+            Card("Tahngarth, First Mate", "{2}{R}{G}", "Legendary Creature — Minotaur Warrior",
+                "Tahngarth can't be blocked by more than one creature.\nWhenever an opponent attacks with one or more creatures, if Tahngarth is tapped, " +
+                "you may have that opponent gain control of Tahngarth until end of combat. If you do, choose a player or planeswalker that opponent is " +
+                "attacking. Tahngarth is attacking that player or planeswalker.", "5", "5"),
             Card("Tajic, Blade of the Legion", "{2}{R}{W}", "Legendary Creature — Human Soldier",
                 "Indestructible\nBattalion — Whenever Tajic and at least two other creatures attack, Tajic gets +5/+5 until end of turn.", "2", "2"),
             Card("Tajic, Legion's Edge", "{1}{R}{W}", "Legendary Creature — Human Soldier",
@@ -14170,6 +14398,10 @@ namespace Commander.Tests
             Card("Teneb, the Harvester", "{3}{W}{B}{G}", "Legendary Creature — Dragon",
                 "Flying\nWhenever Teneb deals combat damage to a player, you may pay {2}{B}. If you do, put target creature card from a graveyard onto the " +
                 "battlefield under your control.", "6", "6"),
+            Card("Teremko Griffin", "{3}{W}", "Creature — Griffin",
+                "Flying; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures " +
+                "with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among " +
+                "any of the creatures it's being blocked by or is blocking.)", "2", "2"),
             Card("Termination Facilitator", "{1}{B}", "Creature — Human Assassin",
                 "{T}: Put a bounty counter on target creature or planeswalker. Activate only as a sorcery.\nWhenever a creature or planeswalker an opponent " +
                 "controls with a bounty counter on it is dealt damage, destroy it.", "1", "3"),
@@ -14425,6 +14657,10 @@ namespace Commander.Tests
                 "Whenever a land you control enters tapped, choose one —\n• Untap that land.\n• Tap target nonland permanent an opponent controls.", "1", "3"),
             Card("Timber Protector", "{4}{G}", "Creature — Treefolk Warrior",
                 "Other Treefolk creatures you control get +1/+1.\nOther Treefolk and Forests you control have indestructible.", "4", "6"),
+            Card("Timber Wolves", "{G}", "Creature — Wolf",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)", "1", "1"),
             Card("Time Sieve", "{U}{B}", "Artifact",
                 "{T}, Sacrifice five artifacts: Take an extra turn after this one."),
             Card("Time Warp", "{3}{U}{U}", "Sorcery",
@@ -14447,6 +14683,9 @@ namespace Commander.Tests
                 "color of your choice not in your commander's color identity, and your deck can have any basic land cards.\nWhenever you cast an instant " +
                 "or sorcery spell, create a 1/1 blue and red Otter creature token with prowess. (Whenever you cast a noncreature spell, it gets +1/+1 " +
                 "until end of turn.)", "3", "2"),
+            Card("Tolaria", "", "Legendary Land",
+                "{T}: Add {U}.\n{T}: Target creature loses banding and all \"bands with other\" abilities until end of turn. Activate only during any " +
+                "upkeep step."),
             Card("Tolarian Drake", "{2}{U}", "Creature — Drake",
                 "Flying\nPhasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it " +
                 "doesn't exist.)", "2", "4"),
@@ -14505,6 +14744,9 @@ namespace Commander.Tests
             Card("Transporter Malfunction", "{1}{R}", "Sorcery",
                 "Transporter Malfunction deals 3 damage to any target.\nBeam me up {3}{R}{R}{R} (You may cast this card from your graveyard for " +
                 "{3}{R}{R}{R} if you also return a creature you control to its owner's hand. Then exile this spell.)"),
+            Card("Trap Runner", "{2}{W}{W}", "Creature — Human Soldier",
+                "{T}: Target unblocked attacking creature becomes blocked. Activate only during combat after blockers are declared. (This ability works on " +
+                "creatures that can't be blocked.)", "2", "3"),
             Card("Trapjaw Tyrant", "{3}{W}{W}", "Creature — Dinosaur",
                 "Enrage — Whenever this creature is dealt damage, exile target creature an opponent controls until this creature leaves the battlefield.", "5", "5"),
             Card("Trash the Town", "{G}", "Instant",
@@ -14606,6 +14848,21 @@ namespace Commander.Tests
                 "Whenever one or more Elves you control attack, they gain deathtouch until end of turn.\nEach creature you control has \"Whenever a mana ability " +
                 "of this creature resolves, put a number of +1/+1 counters on it equal to the amount of mana this creature produced. This ability triggers only " +
                 "once each turn.\"", "5", "4"),
+            Card("Unholy Citadel", "", "Land",
+                "Black legendary creatures you control have \"bands with other legendary creatures.\" (Any legendary creatures can attack in a band as " +
+                "long as at least one has \"bands with other legendary creatures.\" Bands are blocked as a group. If at least two legendary creatures you " +
+                "control, one of which has \"bands with other legendary creatures,\" are blocking or being blocked by the same creature, you divide that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)"),
+            Card("Urza's Avenger", "{6}", "Artifact Creature — Shapeshifter",
+                "{0}: This creature gets -1/-1 and gains your choice of banding, flying, first strike, or trample until end of turn. (Any creatures with " +
+                "banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are " +
+                "blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's " +
+                "being blocked by or is blocking.)", "4", "4"),
+            Card("Urza's Engine", "{5}", "Artifact Creature — Juggernaut",
+                "Trample\n{3}: This creature gains banding until end of turn. (Any creatures with banding, and up to one without, can attack in a band. " +
+                "Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)\n{3}: Attacking creatures " +
+                "banded with this creature gain trample until end of turn.", "1", "5"),
             Card("Urza's Ruinous Blast", "{4}{W}", "Legendary Sorcery",
                 "(You may cast a legendary sorcery only if you control a legendary creature or planeswalker.)\nExile all nonland permanents that aren't " +
                 "legendary."),
@@ -14833,6 +15090,11 @@ namespace Commander.Tests
                 "{1}, {T}: Untap target artifact."),
             Card("Voltaic Servant", "{2}", "Artifact Creature — Construct",
                 "At the beginning of your end step, untap target artifact.", "1", "3"),
+            Card("Volunteer Reserves", "{1}{W}", "Creature — Human Soldier",
+                "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with " +
+                "banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any " +
+                "of the creatures it's being blocked by or is blocking.)\nCumulative upkeep {1} (At the beginning of your upkeep, put an age counter on " +
+                "this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)", "2", "4"),
             Card("Voracious Tome-Skimmer", "{U/B}{U/B}{U/B}", "Creature — Faerie Rogue",
                 "Flying\nWhenever you cast a spell during an opponent's turn, you may pay 1 life. If you do, draw a card.", "2", "3"),
             Card("Vorel of the Hull Clade", "{1}{G}{U}", "Legendary Creature — Human Merfolk",
@@ -14857,12 +15119,24 @@ namespace Commander.Tests
             Card("Wall Crawl", "{3}{G}", "Enchantment",
                 "When this enchantment enters, create a 2/1 green Spider creature token with reach, then you gain 1 life for each Spider you control.\nSpiders " +
                 "you control get +1/+1 and can't be blocked by creatures with defender."),
+            Card("Wall of Caltrops", "{1}{W}", "Creature — Wall",
+                "Defender (This creature can't attack.)\nWhenever this creature blocks a creature, if at least one other Wall creature is blocking that " +
+                "creature and no non-Wall creatures are blocking that creature, this creature gains banding until end of turn. (If any creatures with " +
+                "banding you control are blocking a creature, you divide that creature's combat damage, not its controller, among any of the creatures " +
+                "it's being blocked by.)", "2", "1"),
+            Card("Wall of Shields", "{3}", "Artifact Creature — Wall",
+                "Defender (This creature can't attack.)\nBanding (If any creatures with banding you control are blocking a creature, you divide that " +
+                "creature's combat damage, not its controller, among any of the creatures it's being blocked by.)", "0", "4"),
             Card("Wall of Stolen Identity", "{3}{U}", "Creature — Shapeshifter Wall",
                 "You may have this creature enter as a copy of any creature on the battlefield, except it's a Wall in addition to its other types and has " +
                 "defender. When you do, tap the copied creature and it doesn't untap during its controller's untap step for as long as you control this creature.", "0", "0"),
             Card("Wandering Graybeard", "{3}{W}{W}", "Creature — Giant Wizard",
                 "Kinship — At the beginning of your upkeep, you may look at the top card of your library. If it shares a creature type with this creature, " +
                 "you may reveal it. If you do, you gain 4 life.", "4", "4"),
+            Card("War Elephant", "{3}{W}", "Creature — Elephant",
+                "Trample; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures " +
+                "with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among " +
+                "any of the creatures it's being blocked by or is blocking.)", "2", "2"),
             Card("War Machine, Avenging Arsenal", "{4}{R}", "Legendary Artifact Creature — Human Hero",
                 "Flying\nWhenever War Machine attacks, attacking modified creatures you control gain double strike until end of turn. (Equipment, Auras you " +
                 "control, and counters are modifications.)", "3", "5"),
@@ -15053,6 +15327,9 @@ namespace Commander.Tests
                 "that player or a planeswalker they control. Exile the tokens at end of combat.)", "1", "1"),
             Card("Yahenni's Expertise", "{2}{B}{B}", "Sorcery",
                 "All creatures get -3/-3 until end of turn.\nYou may cast a spell with mana value 3 or less from your hand without paying its mana cost."),
+            Card("Ydwen Efreet", "{R}{R}{R}", "Creature — Efreet",
+                "Whenever this creature blocks, flip a coin. If you lose the flip, remove this creature from combat and it can't block this turn. " +
+                "Creatures it was blocking that had become blocked by only this creature this combat become unblocked.", "3", "6"),
             Card("Yeva, Nature's Herald", "{2}{G}{G}", "Legendary Creature — Elf Shaman",
                 "Flash (You may cast this spell any time you could cast an instant.)\nYou may cast green creature spells as though they had flash.", "4", "4"),
             Card("Yisan, the Wanderer Bard", "{2}{G}", "Legendary Creature — Human Rogue Bard",
@@ -21040,7 +21317,7 @@ namespace Commander.Tests
                 "equipped, it gains first strike and vigilance until end of turn instead.\nEquip abilities you activate cost {1} less to activate.", "2", "4"),
             Card("Óin the Brave", "{1}{R}", "Legendary Creature — Dwarf Warrior",
                 "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you " +
-                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3")
+                "have an enduring story, Óin gets +1/+0 and has haste.\n{1}, {T}, Discard a card: Draw a card.", "1", "3"),
         }.ToDictionary(c => c.Name);
 
         public static IEnumerable<string> Names => ByName.Keys;

@@ -165,8 +165,8 @@ namespace Commander.Core.Engine
             var next = State.GetPlayer((State.LastNormalTurnPlayerId + 1) % State.Players.Count);
             while (next.HasLost || IsTurnSkipped(next, isExtraTurn: false))
             {
-                // Effects that last until this player's next turn end when that turn would have begun.
-                if (next.HasLost) EndEffects(e => e.Duration == Duration.UntilYourNextTurn && e.ControllerId == next.PlayerId);
+                // Effects that last until this player's next turn, or some point in it, end when that turn would have begun (800.4m).
+                if (next.HasLost) EndTemporaryRules((duration, controllerId, _) => controllerId == next.PlayerId && duration != Duration.EndOfTurn && duration != Duration.Permanent);
                 next = State.GetPlayer((next.PlayerId + 1) % State.Players.Count);
             }
             BeginTurn(next);
@@ -210,6 +210,7 @@ namespace Commander.Core.Engine
                 State.GetPlayer(State.ActivePlayerId).BeginCombat();
                 StartControl(State.GetPlayer(State.ActivePlayerId), isCombat: true);
             }
+            if (step == TurnStep.PrecombatMain || step == TurnStep.PostcombatMain) State.MainPhasesThisTurn++;
             if (step == TurnStep.EndStep) EndTemporaryRules((duration, controllerId, _) => duration == Duration.UntilYourNextEndStep && controllerId == State.ActivePlayerId);
             State.HasTakenTurnBasedActions = false;
             State.CleanupNeedsPriority = false;
@@ -229,7 +230,8 @@ namespace Commander.Core.Engine
                 player.ManaPool.EndStep(isEndOfTurn, isEndOfCombat, type =>
                     kept.Any(k => k.BecomesMana == null && (k.OnlyFor == null || k.OnlyFor == type)) ? type : kept.FirstOrDefault(k => k.BecomesMana != null)?.BecomesMana);
                 var lost = before - player.ManaPool.Total;
-                if (lost > 0) foreach (var _ in State.FindRules(RuleType.UnspentManaHurts, player).ToList()) ChangeLife(player, -lost);
+                // Not more with two of them: both say the same about that mana.
+                if (lost > 0 && State.FindRules(RuleType.UnspentManaHurts, player).Any()) ChangeLife(player, -lost);
             }
         }
 

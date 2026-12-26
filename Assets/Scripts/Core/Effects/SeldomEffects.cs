@@ -147,29 +147,6 @@ namespace Commander.Core.Effects
             if (c.State.GetCard(ask.CardId.Value).Zone == ZoneType.Exile) c.Selected.Add(ask.CardId.Value);
         }
 
-        /// <summary>Opponents decide in turn order, and pay or are hurt after that.</summary>
-        public static IEnumerable<ChoiceRequest> HurtWhoDoesNot(EffectContext c, IReadOnlyList<(string Text, Cost Cost)> ways, Effect hurt)
-        {
-            var before = c.DecidingPlayerId;
-            var refused = new List<int>();
-            foreach (var player in PlayerSet.Opponents.Find(c))
-            {
-                var payment = new Outcome();
-                foreach (var (text, cost) in ways)
-                {
-                    foreach (var request in c.Game.Pay(player.PlayerId, cost.For(c), text + "?", c.Source, payment)) yield return request;
-                    if (payment.IsSuccess) break;
-                }
-                if (!payment.IsSuccess) refused.Add(player.PlayerId);
-            }
-            foreach (var id in refused)
-            {
-                c.DecidingPlayerId = id;
-                foreach (var request in hurt.Run(c)) yield return request;
-            }
-            c.DecidingPlayerId = before;
-        }
-
         /// <summary>"Each player chooses a creature type. Destroy all creatures that aren't of a type chosen this way."</summary>
         public static IEnumerable<ChoiceRequest> DestroyOtherTypes(EffectContext c, bool canRegenerate)
         {
@@ -191,9 +168,9 @@ namespace Commander.Core.Effects
             var steps = new Effect[]
             {
                 new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Life), (o, n) => new LoseLife(o, n)),
-                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Hand.Count), (o, n) => new DiscardCards(o, n)),
-                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Battlefield.Count(card => card.IsCreature)), (o, n) => new Sacrifice(o, n, CardFilter.Creature)),
-                new ForEachOwnAmount(PlayerSet.Everyone, (o, _) => Third(o.Battlefield.Count(card => card.Effective.HasType("Land"))), (o, n) => new Sacrifice(o, n, new CardFilter("land", "Land")))
+                new DiscardCards(PlayerSet.Everyone, null) { CountFor = (_, o) => Third(o.Hand.Count) },
+                new Sacrifice(PlayerSet.Everyone, 0, CardFilter.Creature) { CountFor = (_, o) => Third(o.Battlefield.Count(card => card.IsCreature)) },
+                new Sacrifice(PlayerSet.Everyone, 0, new CardFilter("land", "Land")) { CountFor = (_, o) => Third(o.Battlefield.Count(card => card.Effective.HasType("Land"))) }
             };
             foreach (var step in steps) foreach (var request in step.Run(c)) yield return request;
         }

@@ -49,7 +49,10 @@ namespace Commander.Core.Cards
                 case "that opponent has more life than another of your opponents":
                     return thatPlayer == null ? null : new Condition(text, c => thatPlayer.Find(c).Any(p => c.State.LivingPlayers.Any(o => o.PlayerId != c.ControllerId && o != p && o.Life < p.Life)));
                 case "that player had another land enter under their control this turn":
-                    return thatPlayer == null ? null : new Condition(text, c => thatPlayer.Find(c).Any(p => c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.PlayerId == p.PlayerId && e.Snapshot.Looks.HasType("Land") && e.Card != c.Trigger?.Card)));
+                    // Also one that enters at the same time, which this ability has not been told about yet.
+                    return thatPlayer == null ? null : new Condition(text, c => thatPlayer.Find(c).Any(p =>
+                        c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.PlayerId == p.PlayerId && e.Snapshot.Looks.HasType("Land") && e != c.Trigger) ||
+                        (c.Trigger?.Moment is IEnumerable<CardInstance> together && together.Any(o => o != c.Trigger.Card && o.ControllerId == p.PlayerId && o.Effective.HasType("Land")))));
                 case "that player attacked you during their last turn":
                     return thatPlayer == null ? null : new Condition(text, c => thatPlayer.Find(c).Any(p => c.State.PastTurns.LastOrDefault(t => t.PlayerId == p.PlayerId).Events?.Any(e =>
                         e.Type == TriggerType.Attacks && e.Card != null && e.Snapshot.Attacks.PlayerId == c.ControllerId) == true));

@@ -416,7 +416,7 @@ namespace Commander.Core.Cards
                     return isLess ? difference < 0 : difference > 0;
                 }));
             }),
-            new Reading<Condition>("there are no (?<type>[a-z]+) counters on ~", (p, m) => new Condition(m.Value, c => c.Source.GetCounters(m.Groups["type"].Value.ToLowerInvariant()) == 0)),
+            new Reading<Condition>("there are no (?<type>[a-z]+) counters on ~", (p, m) => new Condition(m.Value, c => c.CountOnSource(m.Groups["type"].Value.ToLowerInvariant()) == 0)),
             new Reading<Condition>("there are ten or more creature cards total in all graveyards", (p, m) => new Condition(m.Value, c => c.State.Players.Sum(o => o.Graveyard.Count(card => card.Face.IsCreature)) >= 10)),
             new Reading<Condition>("that creature had to attack this combat", (p, m) => p._scope.That == null ? null : new Condition(m.Value, c => c.Trigger?.Card is CardInstance card && c.State.Combat?.HadToAttack.Contains(card.InstanceId) == true)),
             new Reading<Condition>("you control an? (?<list>[^,.]+, an? [^,.]+, or an? [^,.]+)", (p, m) =>
@@ -436,7 +436,7 @@ namespace Commander.Core.Cards
             new Reading<Condition>("a graveyard has (?<n>twenty|ten) or more cards in it", (p, m) => new Condition(m.Value, c => c.State.Players.Any(o => o.Graveyard.Count >= (m.Groups["n"].Value == "ten" ? 10 : 20)))),
             new Reading<Condition>("it has the greatest power or is tied for greatest power among creatures on the battlefield", (p, m) => !((p._scope.That ?? p._scope.It) is CardSet cards) ? null : new Condition(m.Value, c =>
                 cards.Find(c).Where(o => o.Zone == ZoneType.Battlefield).Any(o => o.Power >= c.State.Battlefield.Where(b => b.IsCreature).Max(b => b.Power)))),
-            new Reading<Condition>("(?:~|it) has an (?<how>even|odd) number of counters on it", (p, m) => new Condition(m.Value, c => c.Source.Counters.Values.Sum() % 2 == (m.Groups["how"].Value == "even" ? 0 : 1))),
+            new Reading<Condition>("(?:~|it) has an (?<how>even|odd) number of counters on it", (p, m) => new Condition(m.Value, c => c.SourceCounters.Values.Sum() % 2 == (m.Groups["how"].Value == "even" ? 0 : 1))),
             new Reading<Condition>("(?:~|it|this creature|this token) isn't a token", (p, m) => new Condition(m.Value, c => !c.Source.IsToken)),
             new Reading<Condition>("you(?:'ve| have)? sacrificed an? (?<what>[^,.]+?) this turn", (p, m) => p.ParsePermanents(m.Groups["what"].Value) is not CardFilter filter ? null
                 : new Condition(m.Value, c => c.State.History.Any(e => e.Type == TriggerType.Sacrificed && e.PlayerId == c.ControllerId && e.Snapshot != null && filter.MatchesSnapshot(e.Snapshot, c)))),
@@ -480,7 +480,7 @@ namespace Commander.Core.Cards
             }),
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) that shares? a creature type with the sacrificed creature", (p, m) => p._scope.Sacrificed is not CardSet sacrificed ? null
                 : (card, c) => sacrificed.Recall(c).Any(o => LibraryPiles.Share(card.Effective, c.Remember(o).Looks, "creature type"))),
-            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) that saddled (?:it|~) this turn", (p, m) => (card, c) => c.Source.SaddledBy.Contains(card.InstanceId)),
+            new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) that saddled (?:it|~) this turn", (p, m) => (card, c) => c.Remember(c.Source).SaddledBy.Contains((card.InstanceId, card.ZoneChangeCount))),
             new Reading<Func<CardInstance, EffectContext, bool>>("(?<noun>.+?) that (?:are|is) (?<one>[A-Z][a-z]+)(?:,| and/or|, and/or) (?<two>[A-Z][a-z]+)", (p, m) =>
             {
                 var types = new[] { "one", "two" }.Select(g => Subtypes.Find(m.Groups[g].Value)).ToList();

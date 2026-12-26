@@ -407,17 +407,7 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Zada: one copy for each other creature that could be the target.</summary>
-        public static IEnumerable<ChoiceRequest> CopyForOthers(EffectContext c) => CopyForOthers(c, c.ControllerId);
-
-        /// <param name="c">The ability.</param>
-        /// <param name="playerId">Who copies the spell, for creatures of their own.</param>
-        public static IEnumerable<ChoiceRequest> CopyForOthers(EffectContext c, int playerId)
-        {
-            var spell = c.Trigger?.Item;
-            if (spell == null) return Enumerable.Empty<ChoiceRequest>();
-            var others = c.State.GetPlayer(playerId).Battlefield.Where(o => o.IsCreature && o.InstanceId != c.Source.InstanceId).Select(o => GameTarget.Card(o.InstanceId)).ToList();
-            return CopyOnStack.CopyFor(c, spell, playerId, others);
-        }
+        public static IEnumerable<ChoiceRequest> CopyForOthers(EffectContext c) => CopyOnStack.ForOthers(c, c.ControllerId);
 
         /// <summary>For Counterbalance and Powerbalance: the top card and the spell that was cast.</summary>
         public static IEnumerable<ChoiceRequest> CompareTop(EffectContext c, bool isCast)

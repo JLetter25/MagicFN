@@ -165,6 +165,7 @@ namespace Commander.Core.Engine
             WriteLog($"{card.Name} becomes a copy of {face.Name}.");
             var before = card.CopiedFace;
             card.CopiedFace = face;
+            card.ForgetUses(face.Behavior);
             if (lasts == Duration.Permanent && isOver == null) return;
             // "Until the next end step" is about the next one of anybody, which is this turn's as long as it has not begun.
             if (lasts == Duration.UntilYourNextEndStep) playerId = State.TurnOrderFrom(State.ActivePlayerId).Skip(State.Step < TurnStep.EndStep ? 0 : 1).FirstOrDefault()?.PlayerId ?? State.ActivePlayerId;
@@ -193,8 +194,10 @@ namespace Commander.Core.Engine
             var snapshot = from == ZoneType.Graveyard && destination != ZoneType.Graveyard ? before : null;
             RevealFaceDown(card, destination);
             var parts = card.MergedCards.ToList();
+            // What a card says about its counters must be there in the zone that it leaves.
+            var hasLostAbilities = card.Face.Behavior.KeepsCounters && card.Effective.HasLostAbilities;
             RemoveFromZone(card);
-            var kept = destination != ZoneType.Hand && destination != ZoneType.Library && !card.IsFaceDown && card.Face.Behavior.KeepsCounters ? card.Counters.ToList() : null;
+            var kept = destination != ZoneType.Hand && destination != ZoneType.Library && !card.IsFaceDown && card.Face.Behavior.KeepsCounters && !hasLostAbilities ? card.Counters.ToList() : null;
             card.ResetForZoneChange();
             foreach (var counters in kept ?? new List<KeyValuePair<string, int>>()) card.AddCounters(counters.Key, counters.Value);
             card.ZoneChangeCount++;
@@ -307,7 +310,8 @@ namespace Commander.Core.Engine
         /// <param name="card">The card it happens to, if any.</param>
         /// <param name="except">Permanents whose abilities do not count, or null.</param>
         private IEnumerable<ReplacementEffect> FindReplacements(ReplacementType type, int playerId, CardInstance card, IReadOnlyCollection<CardInstance> except = null) =>
-            State.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true).Where(s =>
+            // As a permanent enters, its own effect counts only if it is about nothing but that permanent (614.12).
+            State.FindStatics(s => s.Replacement?.Type == type).Where(s => except?.Contains(s.Source) != true || (s.Source == card && s.Ability.Replacement.Cards?.IsItself == true)).Where(s =>
             {
                 var replacement = s.Ability.Replacement;
                 if (replacement.OnlyPlayers) return false;
@@ -935,9 +939,7 @@ namespace Commander.Core.Engine
         private void AnnounceEntering(CardInstance card, object moment = null)
         {
             card.EnteredWith = moment ?? card;
-            // 702.131b: ascend works at once, also in the middle of an effect that asks about the blessing next.
-            var player = State.GetPlayer(card.ControllerId);
-            if (!player.HasCitysBlessing && player.Battlefield.Count >= PermanentsForBlessing && player.Battlefield.Any(c => c.HasKeyword(Keyword.Ascend))) CheckCitysBlessing(player);
+            CheckBlessingAndStory(State.GetPlayer(card.ControllerId));
             Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
         }
 

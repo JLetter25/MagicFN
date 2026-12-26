@@ -13,6 +13,10 @@ namespace Commander.Core.Engine
     {
         /// <summary>How much generic mana each of these takes off when a card is targeted. Less than 0 means that it costs more.</summary>
         private readonly List<Func<GameTarget, int>> _targetReductions = new List<Func<GameTarget, int>>();
+
+        /// <summary>How much generic mana it takes off when two targets are like this.</summary>
+        private readonly List<(Func<CardInstance, bool> Fits, int Less)> _reductionsForTwo = new List<(Func<CardInstance, bool>, int)>();
+
         /// <summary>How much generic mana each target takes off, whatever it is.</summary>
         private int _reductionForEachTarget;
         private GameTarget? _candidate;
@@ -30,6 +34,12 @@ namespace Commander.Core.Engine
             Context.CanPayWithTarget = CanPayWithTarget;
         }
 
+        private void AddReductionForTwo(Func<CardInstance, bool> fits, int less)
+        {
+            _reductionsForTwo.Add((fits, less));
+            Context.CanPayWithTarget = CanPayWithTarget;
+        }
+
         private void AddReductionForEachTarget(int reduction)
         {
             _reductionForEachTarget += reduction;
@@ -37,14 +47,24 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>True when the cost depends on the targets in any way.</summary>
-        internal bool CostsByTargets => CostsByNumber || _targetReductions.Count > 0;
+        internal bool CostsByTargets => CostsByNumber || _targetReductions.Count > 0 || _reductionsForTwo.Count > 0;
 
         /// <summary>True when the cost depends on how many targets there are, as with strive.</summary>
         internal bool CostsByNumber => Face?.Behavior.Strive != null || _reductionForEachTarget != 0;
 
         /// <summary>Whether it can still be paid for when no more targets are added than those that are needed.</summary>
         internal bool CanStopAddingTargets() =>
-            CanPayStrive(Targets.Concat(TargetSpecs.Skip(Targets.Count).TakeWhile(t => t.IsOptional).Select(_ => GameTarget.None)).ToList());
+            CanPayTargets(Targets.Concat(TargetSpecs.Skip(Targets.Count).TakeWhile(t => t.IsOptional).Select(_ => GameTarget.None)).ToList());
+
+        /// <summary>Why these cannot be all the targets, or null. None is open then, so what they cost together is known.</summary>
+        internal string FindTargetError(IReadOnlyList<GameTarget> targets)
+        {
+            var asksForEach = Context.CanPayWithTarget;
+            Context.CanPayWithTarget = null;
+            var error = Targeting.GetError(TargetSpecs, Targeting.FillUp(TargetSpecs, targets), Context);
+            Context.CanPayWithTarget = asksForEach;
+            return error ?? (CanPayTargets(targets) ? null : "There is not enough mana for these targets.");
+        }
 
         /// <summary>Until the targets are chosen, as many count as are best for the player.</summary>
         private int GetReductionForNumber()
@@ -78,14 +98,19 @@ namespace Commander.Core.Engine
         {
             get
             {
-                if (_targetReductions.Count == 0 || _isWorkingOutTargets) return 0;
+                if ((_targetReductions.Count == 0 && _reductionsForTwo.Count == 0) || _isWorkingOutTargets) return 0;
                 var chosen = Targets.Where(t => !t.IsNone).ToList();
                 if (_candidate != null) chosen.Add(_candidate.Value);
                 // Until the modes are chosen, the best one counts.
                 var open = Ability != null && Modes.Count == 0
                     ? Ability.Modes.Select(m => FindOpenTargets(m.Targets)).ToList()
-                    : new List<List<(bool, List<GameTarget>)>> { FindOpenTargets(TargetSpecs.Skip(Targets.Count + (_candidate == null ? 0 : 1))) };
-                return _targetReductions.Sum(r =>
+                    : new List<List<(bool, List<GameTarget> Targets)>> { FindOpenTargets(TargetSpecs.Skip(Targets.Count + (_candidate == null ? 0 : 1))) };
+                var forTwo = _reductionsForTwo.Sum(r =>
+                {
+                    bool Fits(GameTarget target) => target.CardId is int id && r.Fits(State.GetCard(id));
+                    return chosen.Count(Fits) + open.Select(o => o.Count(t => t.Targets.Any(Fits))).DefaultIfEmpty(0).Max() >= 2 ? r.Less : 0;
+                });
+                return forTwo + _targetReductions.Sum(r =>
                 {
                     var known = chosen.Select(r).OrderByDescending(Math.Abs).FirstOrDefault();
                     if (known < 0) return known;

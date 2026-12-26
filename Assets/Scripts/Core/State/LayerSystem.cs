@@ -123,6 +123,17 @@ namespace Commander.Core.State
             }
             if (card.Given != null) looks.AddAbilities(card.Given, card.Timestamp);
             DefineStats(card, state);
+            (looks.BasePower, looks.BaseToughness) = (looks.Power, looks.Toughness);
+            // Counters count in every zone in which a card has them.
+            AddStatCounters(card);
+        }
+
+        private static void AddStatCounters(CardInstance card)
+        {
+            var bonus = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
+            var (power, toughness) = card.FindOtherStatCounters();
+            card.Effective.Power += bonus + power;
+            card.Effective.Toughness += bonus + toughness;
         }
 
         public static void Recalculate(GameState state) => Recalculate(state, null);
@@ -152,10 +163,7 @@ namespace Commander.Core.State
             foreach (var card in permanents)
             {
                 (card.Effective.BasePower, card.Effective.BaseToughness) = (card.Effective.Power, card.Effective.Toughness);
-                var bonus = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
-                var (power, toughness) = card.FindOtherStatCounters();
-                card.Effective.Power += bonus + power;
-                card.Effective.Toughness += bonus + toughness;
+                AddStatCounters(card);
             }
             foreach (var equipment in permanents.Where(c => c.GetCounters(CounterType.Hone) > 0 && c.Effective.HasType("Equipment")))
             {

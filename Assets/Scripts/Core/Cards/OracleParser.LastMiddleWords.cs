@@ -25,8 +25,8 @@ namespace Commander.Core.Cards
             (@"\bprevent that damage, (remove that many [^ ]+ counters from it, then give each player a rad counter)", "prevent that damage and $1"),
             // Loyalty symbols in an effect, and not in front of an ability, mean the counters themselves.
             (@"\[\+(\d+)\], and you may activate\b", "put $1 loyalty counters on ~. You may activate"),
-            (@"\[\+(\d+)\](?!:)", "put $1 loyalty counters on ~"),
-            (@"\[[-\u2212](\d+)\](?!:)", "remove $1 loyalty counters from ~"),
+            (@"(?<=— |, then )\[\+(\d+)\](?!:)", "put $1 loyalty counters on ~"),
+            (@"(?<=— |, then )\[[-\u2212](\d+)\](?!:)", "remove $1 loyalty counters from ~"),
             (@"(?<=~ deals damage equal to the number of loyalty counters on )it\b", "~"),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 

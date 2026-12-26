@@ -231,7 +231,7 @@ namespace Commander.Core.Cards
                 var filter = m.Groups["discard"].Success ? null : p.ParsePermanents(m.Groups["what"].Value);
                 if (filter == null && !m.Groups["discard"].Success) return null;
                 var (who, isUp) = (p._who, m.Groups["how"].Value.Equals("up", StringComparison.OrdinalIgnoreCase));
-                return new Script(c => NearScripts.LoseHalf(c, who, filter, isUp));
+                return NearScripts.LoseHalf(who, filter, isUp);
             })
         };
 

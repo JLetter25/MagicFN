@@ -142,7 +142,7 @@ namespace Commander.Core.Cards
         /// <summary>"The mana value of the sacrificed artifact" is "the sacrificed artifact's mana value", and so on.</summary>
         private Amount ParsePlaytestExpression(string text)
         {
-            var match = Regex.Match(text, "^the (?<stat>power|toughness|mana value) of (?<what>the sacrificed (?:creature|permanent|artifact)|that (?:creature|card|permanent|spell|artifact|enchantment|land|token))$", Options);
+            var match = Regex.Match(text, "^the (?<stat>power|toughness|mana value) of (?<what>the sacrificed (?:creature|permanent|artifact)|the chosen card|that (?:creature|card|permanent|spell|artifact|enchantment|land|token))$", Options);
             return match.Success ? ParseExpression($"{match.Groups["what"].Value}'s {match.Groups["stat"].Value}") : null;
         }
     }

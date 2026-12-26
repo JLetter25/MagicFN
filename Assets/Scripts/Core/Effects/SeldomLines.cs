@@ -467,10 +467,8 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>For Mirrorwing Dragon: the copies belong to whoever cast the spell.</summary>
-        public static IEnumerable<ChoiceRequest> CopyForTheirOthers(EffectContext c)
-        {
-            return c.Trigger?.PlayerId is int playerId ? SceneScripts.CopyForOthers(c, playerId) : Enumerable.Empty<ChoiceRequest>();
-        }
+        public static IEnumerable<ChoiceRequest> CopyForTheirOthers(EffectContext c) =>
+            c.Trigger?.Item is StackItem spell ? CopyOnStack.ForOthers(c, spell.ControllerId) : Enumerable.Empty<ChoiceRequest>();
 
         public static IEnumerable<ChoiceRequest> PayUpkeep(EffectContext c, int price)
         {

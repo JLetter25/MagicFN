@@ -124,6 +124,9 @@ namespace Commander.Core.Cards
         /// <summary>For "This ability costs {1} less to activate for each color of the creature it targets."</summary>
         internal Func<CardInstance, EffectContext, int> CostsLessForTarget { get; set; }
 
+        /// <summary>For "This ability costs {2} less to activate if it targets two creatures you control."</summary>
+        internal (CardFilter Cards, int Less)? CostsLessForTwo { get; set; }
+
         /// <summary>For "Activate only as a sorcery." Loyalty and equip abilities always are.</summary>
         public bool IsSorcerySpeed { get; internal set; }
         public bool IsOncePerTurn { get; internal set; }
@@ -289,6 +292,8 @@ namespace Commander.Core.Cards
         Cycles,
         /// <summary>An ability was activated that is not a mana ability. The item is that ability.</summary>
         ActivatesAbility,
+        /// <summary>A mana ability was activated. It has no item, because it does not use the stack.</summary>
+        ActivatesManaAbility,
         /// <summary>A spell or ability was aimed at an opponent, something of theirs, or a card in their graveyard.</summary>
         CommitsCrime,
         BecomesMonarch,

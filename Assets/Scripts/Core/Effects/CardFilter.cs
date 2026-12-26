@@ -23,6 +23,9 @@ namespace Commander.Core.Effects
 
         public string Text { get; }
 
+        /// <summary>Whether it means only the permanent with the ability.</summary>
+        internal bool IsItself => Text == "this";
+
         /// <summary>Whether it asks for "a card" and nothing else.</summary>
         internal bool IsAnyCard => Text == "card" || Text == "cards";
 

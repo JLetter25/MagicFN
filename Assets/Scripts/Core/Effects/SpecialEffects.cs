@@ -49,7 +49,10 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>"Each opponent loses 3 life unless that player sacrifices a permanent or discards a card." Everyone decides separately.</summary>
+    /// <summary>
+    /// "Each opponent loses 3 life unless that player sacrifices a permanent or discards a card." Everybody decides in turn order, then what they
+    /// have chosen happens at the same time, and then it happens to all others.
+    /// </summary>
     internal sealed class EachUnless : Effect
     {
         private readonly PlayerSet _who;
@@ -66,19 +69,41 @@ namespace Commander.Core.Effects
             _otherwise = otherwise;
         }
 
+        /// <summary>For "for each blight counter on it, each opponent ...": how often they decide before anything happens.</summary>
+        public Amount Times { get; internal set; } = 1;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             var before = context.DecidingPlayerId;
-            foreach (var player in _who.Find(context))
+            var refused = new List<int>();
+            var ids = _who.Find(context).Select(p => p.PlayerId).ToList();
+            var ways = _ways.Select(w => (w.Text, Cost: w.Cost.For(context))).ToList();
+            string DescribeRefusal(int playerId)
             {
-                context.DecidingPlayerId = player.PlayerId;
-                var payment = new Outcome();
-                foreach (var (text, cost) in _ways)
+                context.DecidingPlayerId = playerId;
+                return _otherwise.DescribeForDeciding(context) ?? (ways.Count == 2 ? "Neither" : "None of these");
+            }
+            if (_ways.All(w => w.Cost.Mana == null))
+            {
+                foreach (var request in context.Game.PayTogether(ids, ways, Times.Evaluate(context), DescribeRefusal, context.Source, refused)) yield return request;
+            }
+            else
+            {
+                // Mana is made while somebody pays, so they pay one after the other.
+                foreach (var id in ids)
                 {
-                    foreach (var request in context.Game.Pay(player.PlayerId, cost.For(context), text + "?", context.Source, payment)) yield return request;
-                    if (payment.IsSuccess) break;
+                    var payment = new Outcome();
+                    foreach (var (text, cost) in ways)
+                    {
+                        foreach (var request in context.Game.Pay(id, cost, text + "?", context.Source, payment)) yield return request;
+                        if (payment.IsSuccess) break;
+                    }
+                    if (!payment.IsSuccess) refused.Add(id);
                 }
-                if (payment.IsSuccess) continue;
+            }
+            foreach (var id in refused)
+            {
+                context.DecidingPlayerId = id;
                 foreach (var request in _otherwise.Run(context)) yield return request;
             }
             context.DecidingPlayerId = before;

@@ -194,6 +194,9 @@ namespace Commander.Core.State
         internal List<(CardSnapshot Card, ZoneType From, ZoneType To)> Moves { get; } = new List<(CardSnapshot, ZoneType, ZoneType)>();
         internal int CombatsThisTurn { get; set; }
 
+        /// <summary>"Second main phase" counts all main phases of the turn, also additional ones (505.1b).</summary>
+        internal int MainPhasesThisTurn { get; set; }
+
         /// <summary>For "dealt combat damage this game by a creature named ...": the names, and whom they have hurt.</summary>
         internal HashSet<(string Name, int PlayerId)> CombatDamageThisGame { get; } = new HashSet<(string Name, int PlayerId)>();
 
@@ -271,11 +274,11 @@ namespace Commander.Core.State
         {
             Restarts++;
             foreach (var player in Players) player.Restart(Rules.StartingLife);
-            (Combat, PendingChoice, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, DecisionType.None, 0);
+            (Combat, PendingChoice, Resolving, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, null, DecisionType.None, 0);
             (TurnNumber, ActivePlayerId, StartingPlayerId, LastActivePlayerId, LastNormalTurnPlayerId, NextPriorityPlayerId, Step) = (0, 0, 0, -1, 0, 0, TurnStep.Setup);
             (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, IsExtraTurn, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false, false);
             (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null);
-            (CombatsThisTurn, ExcessDamage, MoreUpkeeps, MoreEndSteps) = (0, 0, 0, 0);
+            (CombatsThisTurn, MainPhasesThisTurn, ExcessDamage, MoreUpkeeps, MoreEndSteps) = (0, 0, 0, 0, 0);
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
             {

@@ -41,7 +41,6 @@ Changes are first listed under Unreleased. To make a version:
     Entreat the Angels, Jade Orb of Dragonkind and Sunken Palace work completely.
   - Whoever takes a spell has not cast it. The One Ring, Approach of the Second Sun, Apex of Power, storm and rebound ask who has. A copy was not cast either (Unbreakable Formation).
   - "Choose new targets": only a new target becomes a target again, for ward and the like, and two targets can change places.
-  - Zada, Mirrorwing Dragon, Ivy and Frontline Heroism copy a spell only for what it could target. Twinning Staff adds one copy, and not one for each.
   - A copy of a split card or an adventure that has already left the stack has the side that was cast.
   - Mana that gives something to a spell also pays for abilities and for "unless you pay" (Path of Ancestry, Hall of the Bandit Lord).
   - Miracle and foretell costs that other cards give may have an {X}, and what makes them cheaper also counts for it (Aminatou, Dream Devourer).
@@ -55,6 +54,34 @@ Changes are first listed under Unreleased. To make a version:
   - When you cannot be made to sacrifice anything (Sigarda, Tamiyo), nobody offers it to you any more, such as for Desecration Demon. What can't be sacrificed gives no mana
     that way (Assault Suit), and a Saga that can't be sacrificed stays.
   - Bots do not exile valuable permanents to pay for an ability.
+- **Finished cards ranked 8,201 to 9,300 were compared with their official rulings,** and what did not match is fixed:
+  - **Everybody decides before anything happens.** When several players choose, such as for Torment of Hailfire, Painful Quandary, Pox Plague, Rottenmouth Viper or Tempt with
+    Discovery, they choose in turn order, and then all of it happens at the same time. Creatures that several players sacrifice see each other die, and lands that several
+    players search for enter together. Before, each player was finished before the next one chose.
+  - "At the beginning of your second main phase" (survival, Estinien, Ninja Pizza) and "after this main phase, there is an additional combat phase" (Relentless Assault, Seize the Day,
+    Full Throttle) count the main phases of the turn. Before, they also worked in the first or in no main phase at all.
+  - A copy of a spell for each creature has only that creature as its target, and none is made where that is not allowed (Zada, Mirrorwing Dragon, Ivy, Frontline Heroism). The additional copy
+    of Twinning Staff may get new targets.
+  - Effects of a player who has left the game last until their next turn would have begun.
+  - What a permanent says about itself counts as it enters (Mowu, Loyal Companion), and exploit sees the creature that is sacrificed for it (Colonel Autumn).
+  - "If it is tapped", "if it is equipped" and counters are remembered as they were when the card has left (Cynical Loner, Anthropological Mission, Plasma Caster).
+  - A Mount remembers who saddled it when it has left (Fortune, Loyal Steed).
+  - Flashback for "each card in your graveyard" is only for the cards that are there at that time (Past in Flames, Will of the Jeskai).
+  - Matter Reshaper and Fecund Greenshell put the card into your hand also when you do not want it on the battlefield.
+  - Mana abilities count for "whenever you activate an ability" (Elrond, Avalanche of Sector 7, Neerdiv), unless the card leaves them out.
+  - An alternative cost of exiling a card with mana value X works (Disrupting Shoal), and so does an exiled card that is face down for Pull from Eternity: it is no target.
+  - Two Yurloks do not add up. Confounding Conundrum looks at each land that enters. Wayta makes a spell cheaper that targets two of your creatures.
+  - Breeches chooses its targets after the flip. "That card" after a target is the card that was moved (Yuna's Whistle, Cait Sith). Adaptive Training Post copies the right spell.
+  - "Creatures that player controls can't block" also counts for creatures that come later (Headliner Scarlett).
+  - An enduring story begins before the game looks at what triggers, so Bifur triggers twice when the story begins with Bifur.
+  - What reduces generic mana also counts for {2/W} and similar symbols (Reaper King). A card without a mana cost no longer causes an error with Ethereal Valkyrie or Namor.
+  - A card with madness that you discarded and did not cast counts as discarded this turn (Shadow of the Grave).
+  - A spell or ability with X in its target is only offered when some X that you can pay fits (Lazav, the Multifarious).
+  - A permanent that becomes a copy again can use the abilities again that work once each turn (Lazav, Likeness Looter).
+  - A spell is no target for itself when it gets new targets (Redirect). Hexproof from abilities does not stop a spell that resolves (Volatile Stormdrake), and "can't be the
+    targets of blue spells" does stop one that is on the stack already (Autumn's Veil).
+  - Skullbriar has its counters in every zone and loses them together with its abilities. Myth Unbound helps everybody who casts your commander.
+- **Scavenge** is a new keyword.
 
 ## 0.15.0 - 2026-12-26
 

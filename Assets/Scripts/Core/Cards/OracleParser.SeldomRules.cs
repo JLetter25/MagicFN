@@ -222,7 +222,10 @@ namespace Commander.Core.Cards
                 if (what == null) return null;
                 _scope.Mention(CardSet.TriggerCard);
                 _scope.ThatPlayer = PlayerSet.TriggerPlayer;
-                return One(new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.Opponent, Fits = (e, c) => e.Card.ControllerId == e.PlayerId && what.Matches(e.Card, c) });
+                return new[] { TriggerType.ActivatesAbility, TriggerType.ActivatesManaAbility }.Select(type => new TriggerCondition(type)
+                {
+                    Player = Side.Opponent, Fits = (e, c) => (e.Snapshot?.ControllerId ?? e.Card.ControllerId) == e.PlayerId && what.MatchesSnapshot(e.Snapshot, c)
+                }).ToList();
             }
             match = AimedBySpells.Match(text);
             if (match.Success)
@@ -243,8 +246,8 @@ namespace Commander.Core.Cards
                 var color = ParseColor(match.Groups["color"].Value);
                 var found = color == null ? null : ParseEvent($"you cast a {match.Groups["what"].Value}spell");
                 if (found == null) return null;
-                _scope.ThatMuch = new Amount("its mana symbols", c => c.Trigger?.Card == null ? 0 : c.Trigger.Card.Face.ManaCost.CountSymbols(color.Value));
-                return Demand(found, (e, _) => e.Card.Face.ManaCost.CountSymbols(color.Value) > 0);
+                _scope.ThatMuch = new Amount("its mana symbols", c => c.Trigger?.Card?.Face.ManaCost?.CountSymbols(color.Value) ?? 0);
+                return Demand(found, (e, _) => e.Card.Face.ManaCost?.CountSymbols(color.Value) > 0);
             }
             match = TwoKindsOfSpell.Match(text);
             if (match.Success)
@@ -261,7 +264,8 @@ namespace Commander.Core.Cards
             if (UsesGraveyard.IsMatch(text))
             {
                 var cast = ParseEvent("you cast a spell from your graveyard");
-                return cast?.Append(new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, c) => (e.Item?.Ability as ActivatedAbility)?.Zone == ZoneType.Graveyard && e.Card.OwnerId == c.ControllerId }).ToList();
+                return cast?.Append(new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, c) => (e.Item?.Ability as ActivatedAbility)?.Zone == ZoneType.Graveyard && e.Card.OwnerId == c.ControllerId })
+                    .Append(new TriggerCondition(TriggerType.ActivatesManaAbility) { Player = Side.You, Fits = (e, c) => e.CameFrom == ZoneType.Graveyard && e.Card.OwnerId == c.ControllerId }).ToList();
             }
             match = ManyHurt.Match(text);
             if (match.Success)
@@ -349,7 +353,7 @@ namespace Commander.Core.Cards
             {
                 new StaticAbility(m.Value)
                 {
-                    CostChange = new CostChange(new CardFilter("your commander") { Where = (card, _) => card.IsCommander }, Side.You, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) { TimesFor = (c, card) => c.Controller.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? tax / GameEngine.CommanderTaxStep : 0 }
+                    CostChange = new CostChange(new CardFilter("your commander") { Where = (card, c) => card.IsCommander && card.OwnerId == c.Source.ControllerId }, Side.Any, ManaCost.Parse($"{{{m.Groups["n"].Value}}}")) { TimesFor = (c, card) => c.Controller.CommanderTaxByCardId.TryGetValue(card.InstanceId, out var tax) ? tax / GameEngine.CommanderTaxStep : 0 }
                 }
             }),
             new StaticRule(@"spells (?<who>you|your opponents) cast cost \{(?<n>\d+)\} (?<how>less|more) to cast for each target", (p, m) => new[]

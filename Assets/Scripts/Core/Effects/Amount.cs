@@ -19,6 +19,9 @@ namespace Commander.Core.Effects
 
         public string Text { get; }
 
+        /// <summary>The same number for everybody and at any time.</summary>
+        internal bool IsFixed => int.TryParse(Text, out _);
+
         public static Amount X => new Amount("X", c => c.X);
 
         /// <summary>What the effect before this one did, as in "Draw that many cards."</summary>

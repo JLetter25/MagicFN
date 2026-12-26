@@ -88,7 +88,7 @@ namespace Commander.Core.Effects
             var spell = StackTargets.OfTrigger(c);
             if (spell == null) yield break;
             // Of several tokens one is chosen (707.10e). Those that the spell could not target are no choice.
-            var tokens = c.Selected.Select(c.State.GetCard).Where(o => o.IsToken && c.Game.CouldCopyTarget(spell, c.ControllerId, GameTarget.Card(o.InstanceId))).ToList();
+            var tokens = c.Selected.Select(c.State.GetCard).Where(o => o.IsToken && c.Game.CouldOnlyTarget(spell, c.ControllerId, GameTarget.Card(o.InstanceId))).ToList();
             var target = tokens.FirstOrDefault();
             if (tokens.GroupBy(o => (o.Name, o.Power, o.Toughness)).Count() > 1)
             {
@@ -97,7 +97,7 @@ namespace Commander.Core.Effects
                 target = c.State.GetCard(ask.CardId.Value);
             }
             if (target == null) yield break;
-            foreach (var request in CopyOnStack.CopyFor(c, spell, c.ControllerId, new[] { GameTarget.Card(target.InstanceId) })) yield return request;
+            foreach (var request in new CopyOnStack(StackTargets.OfTrigger) { OnlyTarget = _ => target }.Run(c)) yield return request;
         }
 
         /// <summary>For Midnight Crusader Shuttle.</summary>
@@ -252,7 +252,7 @@ namespace Commander.Core.Effects
             var card = c.State.GetCard(ask.CardId.Value);
             c.Game.ExileFaceDown(new[] { card.InstanceId }, c.ControllerId);
             if (card.Zone != ZoneType.Exile || card.Face.IsLand) yield break;
-            SeldomRare.AllowForetoldCard(c, card, c.ControllerId, card.Face.ManaCost.Minus(ManaCost.Parse("{" + less + "}"), false));
+            SeldomRare.AllowForetoldCard(c, card, c.ControllerId, card.Face.ManaCost?.Minus(ManaCost.Parse("{" + less + "}")));
             // It can also be cast for a foretell cost of its own.
             SeldomRare.AllowForetoldCard(c, card, c.ControllerId, card.Face.Behavior.ForetellCost);
         }
@@ -299,7 +299,9 @@ namespace Commander.Core.Effects
         /// <summary>For Fortune, Loyal Steed.</summary>
         public static IEnumerable<ChoiceRequest> RideAway(EffectContext c)
         {
-            var riders = c.Source.SaddledBy.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Battlefield && o.IsCreature).ToList();
+            // Also when the Mount itself is gone.
+            var riders = c.Remember(c.Source).SaddledBy.Distinct().Select(r => (Card: c.State.GetCard(r.CardId), r.ZoneChanges))
+                .Where(r => r.Card.ZoneChangeCount == r.ZoneChanges && r.Card.Zone == ZoneType.Battlefield && r.Card.IsCreature).Select(r => r.Card).ToList();
             var going = CardSet.Source.Find(c).Where(o => o.Zone == ZoneType.Battlefield).Select(o => o.InstanceId).ToList();
             if (riders.Count > 0)
             {

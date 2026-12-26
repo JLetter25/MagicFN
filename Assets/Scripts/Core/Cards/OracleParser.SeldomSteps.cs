@@ -46,7 +46,8 @@ namespace Commander.Core.Cards
             match = BlocksEquipped.Match(text);
             if (match.Success)
             {
-                conditions.Add((card, c) => c.Source.AttachedToId is int host && c.State.Combat?.FindBlockedBy(card.InstanceId).Any(a => a.CardId == host) == true);
+                // Once it is a target, moving the Equipment to another creature changes nothing.
+                conditions.Add((card, c) => (c.SourceThen != null ? c.SourceThen.HostId : c.Source.AttachedToId) is int host && c.State.Combat?.FindBlockedBy(card.InstanceId).Any(a => a.CardId == host) == true);
                 text = match.Groups["noun"].Value;
                 return true;
             }

@@ -102,7 +102,8 @@ namespace Commander.Core.Effects
         /// <summary>For "until this enchantment leaves the battlefield".</summary>
         public bool UntilSourceLeaves { get; internal set; }
 
-        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context) && _cards.Find(context).Any(c => c.CanBeExiled);
+        /// <summary>A hand without cards can be exiled too.</summary>
+        internal override bool IsPossible(EffectContext context) => _cards.IsThere(context) && _cards.Find(context) is var cards && (cards.Count == 0 || cards.Any(c => c.CanBeExiled));
 
         protected override void Apply(EffectContext context)
         {
@@ -562,6 +563,9 @@ namespace Commander.Core.Effects
             _filter = filter;
         }
 
+        /// <summary>For "each player sacrifices half the creatures they control": a number that is different for every player.</summary>
+        internal Func<EffectContext, PlayerState, int> CountFor { get; set; }
+
         /// <summary>Only the controller of a permanent can sacrifice it.</summary>
         private IEnumerable<CardInstance> FindCertain(EffectContext context) =>
             _cards.Find(context).Where(c => (IsByTheirControllers || c.ControllerId == context.ControllerId) && c.CanBeSacrificed);
@@ -583,10 +587,11 @@ namespace Commander.Core.Effects
             }
             else
             {
-                var count = _count.Evaluate(context);
+                var many = _count.Evaluate(context);
                 context.AmountByPlayer.Clear();
                 foreach (var player in _who.Find(context).ToList())
                 {
+                    var count = CountFor?.Invoke(context, player) ?? many;
                     context.AmountByPlayer[player.PlayerId] = 0;
                     for (var i = 0; i < count; i++)
                     {

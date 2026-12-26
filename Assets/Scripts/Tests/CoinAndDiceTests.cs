@@ -71,6 +71,8 @@ namespace Commander.Tests
             var (game, _) = AttackWithBear("Krark's Thumb");
             game.LoadDice(2, 1, 2);
             game.Say("Tails");
+            Assert.That(game.State.PendingChoice.Prompt, Is.EqualTo("Impulsive Maneuvers: Krark's Thumb gives you one coin that wins and one that loses for Bear. Which one counts?"));
+            game.Say("The one that wins");
             var flip = game.LastEvent<CoinFlipped>();
             Assert.That(flip.Coins.Select(c => (c.IsHeads, c.IsIgnored)), Is.EqualTo(new[] { (true, true), (false, false) }));
             Assert.That(flip.HasWon.Value, Is.True);

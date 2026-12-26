@@ -41,6 +41,7 @@ namespace Commander.Core.Engine
         private static readonly Regex OwnSide = new Regex(@"\byou (control|own)\b|\byours?\b", Options);
         private static readonly Regex SweepsCreatures = new Regex(@"\b(destroy|exile) all (other )?creatures|\bdamage to each (other )?creature|\ball creatures get -", Options);
 
+        private static readonly Regex PutsAway = new Regex(@"^Put (?:it|that card) (?:into your graveyard|on the bottom)", Options);
         private static readonly Regex BetterWay = new Regex(@"\b(without paying|kicker|offspring|overload)\b", Options);
 
         private readonly int _playerId;
@@ -451,9 +452,10 @@ namespace Commander.Core.Engine
                     // Everybody takes damage who has the highest number, so a small one is enough for new cards.
                     if (choice.Prompt.Contains("secretly")) return options.OrderBy(o => o.Value).ElementAt(Math.Min(options.Count - 1, player.Life > 2 * LowLife ? 2 : 1));
 
-                    // Life is the one thing it must not spend all of.
-                    var isLife = choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
-                    return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= player.Life - LowLife);
+                    // Life is the one thing it must not spend all of, and it buys no more cards than there are.
+                    var isLife = options.Any(o => o.Label.EndsWith(" life", StringComparison.Ordinal)) ||
+                        choice.CardId is int payer && state.TryGetCard(payer, out var paying) && paying.Face.OracleText.IndexOf("pay X life", StringComparison.OrdinalIgnoreCase) >= 0;
+                    return options.OrderByDescending(o => o.Value).FirstOrDefault(o => !isLife || o.Value <= Math.Min(player.Life - LowLife, player.Library.Count - 1));
 
                 case ChoiceType.Miracle: return options[0];
 
@@ -487,7 +489,7 @@ namespace Commander.Core.Engine
                 case ChoiceType.YesOrNo:
                     // Scry and surveil, and lands that cost life to enter untapped.
                     var leavesOnTop = options.FirstOrDefault(o => o.Label == "Leave it on top");
-                    if (leavesOnTop != null && options.Any(o => o.Label.StartsWith("Put it", StringComparison.Ordinal))) return leavesOnTop;
+                    if (leavesOnTop != null && options.FirstOrDefault(o => o != leavesOnTop) is ChoiceOption other && PutsAway.IsMatch(other.Label)) return leavesOnTop;
                     return choice.Prompt.StartsWith("Pay ", StringComparison.Ordinal) && player.Life <= LowLife ? options.Last() : options[0];
 
                 case ChoiceType.Payment:

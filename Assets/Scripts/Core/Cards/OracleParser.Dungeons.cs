@@ -40,7 +40,7 @@ namespace Commander.Core.Cards
             var gives = Regex.Match(plain, "^sacrifice an? (?<what>.+)$", Options);
             var filter = effect != null && gives.Success ? ParsePermanents(gives.Groups["what"].Value) : null;
             var cost = effect == null ? null : filter != null ? new Cost { Sacrifice = filter } : ParseCost(plain);
-            return cost == null ? null : new EachUnless(who, new[] { (Capitalize(ToBaseVerb(text) ?? text), cost) }, effect);
+            return cost == null ? null : new EachUnless(who, new[] { (AskedOf(text), cost) }, effect);
         }
 
         private static readonly Regex ForEachOpponentUnless = new Regex("^for each opponent, (?<what>you [^,.]+?) unless that player (?<cost>(?:sacrifices|discards) [^.]+)$", Options);

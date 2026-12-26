@@ -25,7 +25,7 @@ namespace Commander.Core.Effects
                 {
                     var options = from.SelectMany(player.GetZone).Where(o => !chosen.Contains(o) && filter.Matches(o, c)).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: {to.Describe()} {Wording.One(filter.Text)}.", options, "{0}", isUpTo ? "Nothing more" : null);
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: {to.Describe(Wording.One(filter.Text))}.", options, "{0}", isUpTo ? "Nothing more" : null);
                     yield return ask;
                     if (ask.CardId == null) break;
                     chosen.Add(c.State.GetCard(ask.CardId.Value));
@@ -45,7 +45,7 @@ namespace Commander.Core.Effects
             {
                 var options = player.GetZone(zone).Where(o => filter.Matches(o, c)).ToList();
                 if (options.Count == 0) continue;
-                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: choose {filter.Text} of {player.Name}.", options, "{0}", isUpTo ? "None" : null);
+                var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: choose {Wording.One(filter.Text)} of {player.Name}.", options, "{0}", isUpTo ? "None" : null);
                 yield return ask;
                 if (ask.CardId == null) continue;
                 c.Selected.Add(ask.CardId.Value);

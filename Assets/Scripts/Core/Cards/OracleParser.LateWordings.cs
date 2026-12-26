@@ -187,7 +187,7 @@ namespace Commander.Core.Cards
         private static readonly Regex EntersWithMore = new Regex(@"^(?:that creature|that permanent|it) enters with (?<n>an|one|two|three|X) additional (?<type>[+-]1/[+-]1|[a-z]+) counters? on it$", Options);
         private static readonly Regex UsesLibraryDifferentNames = new Regex(@"^search your library for (?:up to (?<n>[a-z]+)|(?<any>any number of)) (?<what>.+? cards)(?: not named ~)?(?<different> that (?:each )?have different names)?, reveal them, (?:put them into your hand, then shuffle|(?<top>then shuffle and put those cards on top in any order))$", Options);
         private static readonly Regex UnattachesOwn = new Regex(@"^unattach an Equipment from a creature you control$", Options);
-        private static readonly Regex AttackingToo = new Regex(@"^(?<rest>put .+? onto the battlefield)(?<tapped> tapped and)? attacking(?: (?:that opponent|that player))?$", Options);
+        private static readonly Regex AttackingToo = new Regex(@"^(?<rest>put .+? onto the battlefield)(?<tapped> tapped and)? attacking(?<whom> that opponent| that player)?$", Options);
         private static readonly Regex BecomesSized = new Regex(@"^(?<cards>.+?) becomes an artifact creature with (?:base )?power and toughness each equal to its mana value(?<when> until your next turn| until end of turn)?$", Options);
         private static readonly Regex GreaterOrLess = new Regex(@"^(?<cards>.+?) gets (?<one>[+-]X/[+-]X) or (?<two>[+-]X/[+-]X) until end of turn$", Options);
 
@@ -263,7 +263,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 var isPower = match.Groups["stat"].Value.Equals("power", StringComparison.OrdinalIgnoreCase);
-                return new Act(c => LateScripts.SwapLife(c, isPower));
+                return new Act(c => LateScripts.SwapLife(c, c.Controller, isPower));
             }
             match = WhileCounted.Match(text);
             if (match.Success)
@@ -305,10 +305,11 @@ namespace Commander.Core.Cards
             match = AttackingToo.Match(text);
             if (match.Success)
             {
+                var whom = match.Groups["whom"].Success ? _scope.ThatPlayer : null;
                 var put = ParseClause(match.Groups["rest"].Value + (match.Groups["tapped"].Success ? " tapped" : ""));
-                if (put == null) return null;
+                if (put == null || (match.Groups["whom"].Success && whom == null)) return null;
                 _scope.Mention(CardSet.Selected);
-                return new Sequence(put, new JoinAttack(CardSet.Selected));
+                return new Sequence(put, new JoinAttack(CardSet.Selected) { Whom = whom });
             }
             match = BecomesSized.Match(text);
             if (match.Success)
@@ -360,7 +361,7 @@ namespace Commander.Core.Cards
                 var who = PlayerSet.ControllerOf(cards);
                 p._scope.ThatPlayer = who;
                 var then = p.ParseEffect(m.Groups["then"].Value);
-                return then == null ? null : new AskPlayer(who, "Sacrifice {0}?", new Sacrifice(cards) { IsByTheirControllers = true }, then) { About = cards };
+                return then == null ? null : new AskPlayer(who, new Question("Sacrifice <0>?", ("it", (c, _) => NameAll(cards, c))), new Sacrifice(cards) { IsByTheirControllers = true }, then);
             }),
             // "They may pay {2}. If they don't, you may copy that spell."
             new Rule(@"(?<who>That player|They|Its controller|Target player|Target opponent) may (?<pay>pay [^.]+|sacrifice (?!it\b|that\b)[^.]+|discard [^.]+)\. If (?:they|(?:the|that) player) (?:don't|doesn't), (?<then>.+)", (p, m) =>
@@ -375,11 +376,12 @@ namespace Commander.Core.Cards
                 var who = p.ParsePlayers(m.Groups["who"].Value);
                 var cost = who == null ? null : p.ParseCost(m.Groups["pay"].Value);
                 if (cost == null || cost.HasX) return null;
+                var question = p.AskWhether(who, m.Groups["pay"].Value);
                 var before = p._scope.ThatPlayer;
                 p._scope.ThatPlayer = who;
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 p._scope.ThatPlayer = before;
-                return then == null ? null : p.Then(m, new OptionalMay("P" + m.Groups["pay"].Value.Substring(1) + "?", then) { Who = who, Cost = cost });
+                return then == null ? null : p.Then(m, new OptionalMay(question, then) { Who = who, Cost = cost });
             }),
             new Rule(@"(?:Then )?you may choose (?<what>an? [^.]+? you control)\. If you do, (?<then>.+)", (p, m) =>
             {
@@ -389,7 +391,7 @@ namespace Commander.Core.Cards
                 var then = p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Sequence(new ChooseCards(PlayerSet.You, filter, ZoneType.Battlefield, 1) { IsUpTo = true }, new Conditional(new Condition("one was chosen", c => c.Selected.Count > 0), then));
             }),
-            new Rule(@"put them into their owner's graveyard, then ~ deals that much damage to each opponent\.", (p, m) => new Act(LateScripts.EmptyExploration)),
+            new Rule(@"put them into their owner's graveyard, then ~ deals that much damage to each opponent\.", (p, m) => new Script(LateScripts.EmptyExploration)),
             new Rule(@"You may pay any amount of \{(?<color>[WUBRGC])\}\. When you do, (?<then>.+)", (p, m) =>
             {
                 var before = p._scope.ThatMuch;

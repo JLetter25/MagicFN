@@ -380,7 +380,10 @@ namespace Commander.Core.State
         /// <summary>The opponent who was promised the gift, or null.</summary>
         internal int? GiftedPlayerId { get; set; }
 
-        /// <summary>For "Dinosaur spells you cast have prowl": what it has beside its own abilities, as a spell and as the permanent that it becomes.</summary>
+        /// <summary>
+        /// What it has beside its own abilities: for "Dinosaur spells you cast have prowl", as a spell and as the permanent that it becomes, and for a card
+        /// in exile that has gained something, for as long as it stays there.
+        /// </summary>
         internal Cards.CardBehavior Given { get; set; }
 
         /// <summary>For "if it doesn't have suspend, it gains suspend". It keeps it for as long as it stays in exile.</summary>
@@ -699,6 +702,9 @@ namespace Commander.Core.State
                 return turn == null || IsOnAdventure ? FaceUpFaces : FaceUpFaces.Concat(new[] { turn.IsDisguise ? SpecialFace.FaceDownWithWard : SpecialFace.FaceDown });
             }
         }
+
+        /// <summary>What a side is called, for whoever chooses one: "Stomp" and not "Bonecrusher Giant".</summary>
+        internal string NameSide(int faceIndex) => SpecialFace.IsFaceDown(faceIndex) ? GetFace(0).Name + " face down" : GetFace(faceIndex).Name;
 
         private IEnumerable<int> FaceUpFaces
         {

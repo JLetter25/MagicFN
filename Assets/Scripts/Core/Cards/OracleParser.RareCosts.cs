@@ -62,6 +62,7 @@ namespace Commander.Core.Cards
             cost.TakesCounterX = match.Groups["count"].Value == "X";
             cost.TakesCounterCount = cost.TakesCounterX ? 0 : ParseWord(match.Groups["count"].Value.ToLowerInvariant());
             cost.TakesCounterType = match.Groups["type"].Success ? match.Groups["type"].Value : null;
+            cost.TakesCountersFromOne = Regex.IsMatch(match.Groups["from"].Value, "^(?:an?|another) ", Options);
             cost.TakesCountersFrom = match.Groups["from"].Value == "~" ? new CardFilter("this") { Where = (card, c) => card == c.Source } : ParsePermanents(Regex.Replace(match.Groups["from"].Value, "^(?:an?) ", "", Options));
             return cost.TakesCountersFrom != null && (cost.TakesCounterX || cost.TakesCounterCount > 0);
         }

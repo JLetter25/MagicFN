@@ -22,9 +22,11 @@ namespace Commander.Core.Effects
             foreach (var card in _cards.Find(context))
             {
                 if (context.State.Combat == null || card.ControllerId != context.State.ActivePlayerId) yield break;
+                // Such as a Food that something else creates together with an attacking token.
+                if (!card.IsCreature) continue;
                 if (Whom != null)
                 {
-                    if (Whom.Find(context).FirstOrDefault(p => p.PlayerId != card.ControllerId) is Core.State.PlayerState player) context.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));
+                    if (Whom.Find(context).FirstOrDefault(p => p.PlayerId != card.ControllerId) is PlayerState player) context.Game.PutIntoAttack(card.InstanceId, GameTarget.Player(player.PlayerId));
                     continue;
                 }
                 var options = context.State.TurnOrderFrom(card.ControllerId).Where(p => p.PlayerId != card.ControllerId).Select(p => new ChoiceOption(p.Name) { Target = GameTarget.Player(p.PlayerId) })
@@ -35,6 +37,42 @@ namespace Commander.Core.Effects
                 context.Game.PutIntoAttack(card.InstanceId, ask.Answer.Target);
             }
         }
+
+        /// <summary>For "attacking that player or a planeswalker they control". It is only asked when they have one.</summary>
+        internal static IEnumerable<ChoiceRequest> PlayerOrWalker(EffectContext context, CardInstance card, PlayerState player)
+        {
+            if (context.State.Combat == null || !card.IsCreature || context.State.ActivePlayerId != context.ControllerId) yield break;
+            var target = GameTarget.Player(player.PlayerId);
+            var walkers = player.Battlefield.Where(o => o.IsPlaneswalker).ToList();
+            if (walkers.Count > 0)
+            {
+                var ask = ChoiceRequest.ForCards(context.ControllerId, $"{context.Source.Name}: whom does {card.Name} attack?", walkers, "{0}", player.Name);
+                yield return ask;
+                if (ask.CardId is int id) target = GameTarget.Card(id);
+            }
+            context.Game.PutIntoAttack(card.InstanceId, target);
+        }
+    }
+
+    /// <summary>For tokens that an effect creates together for several players or permanents, such as one that attacks each opponent.</summary>
+    internal static class SharedTokens
+    {
+        /// <summary>Which token belongs to whom. When something else creates more of them, everybody gets as many of every kind.</summary>
+        public static IReadOnlyList<(CardInstance Token, T For)> Among<T>(EffectContext context, IEnumerable<int> created, IReadOnlyList<T> receivers) =>
+            created.Select(context.State.GetCard).GroupBy(t => t.Definition).SelectMany(kind =>
+            {
+                var tokens = kind.ToList();
+                return tokens.Select((token, i) => (token, receivers[i * receivers.Count / tokens.Count]));
+            }).ToList();
+
+        /// <summary>"For each opponent, create a token that attacks that opponent this turn if able."</summary>
+        public static void LetAttack(EffectContext context, IEnumerable<int> created, IReadOnlyList<PlayerState> opponents)
+        {
+            foreach (var own in Among(context, created, opponents).GroupBy(t => t.For, t => t.Token))
+            {
+                context.Game.AddContinuousEffect(new ContinuousEffect(own.ToList(), new Modification { Keywords = new[] { Keyword.MustAttackPlayer + own.Key.PlayerId } }, Duration.EndOfTurn, context.ControllerId));
+            }
+        }
     }
 
     /// <summary>"Whenever you attack, for each opponent, create a creature token that's tapped and attacking that player."</summary>
@@ -43,18 +81,20 @@ namespace Commander.Core.Effects
         private readonly Models.CardDefinition _token;
         public CreateAttackerForEachOpponent(Models.CardDefinition token) => _token = token;
 
+        /// <summary>For "or a planeswalker they control".</summary>
+        internal bool OrTheirPlaneswalker { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             context.Selected.Clear();
-            foreach (var opponent in PlayerSet.Opponents.Find(context))
+            var (opponents, created) = (PlayerSet.Opponents.Find(context), new List<int>());
+            if (opponents.Count == 0) yield break;
+            foreach (var request in context.CreateTokens(context.ControllerId, _token, opponents.Count, isTapped: true, created)) yield return request;
+            foreach (var (token, opponent) in SharedTokens.Among(context, created, opponents))
             {
-                var created = new List<int>();
-                foreach (var request in context.CreateTokens(context.ControllerId, _token, 1, isTapped: true, created)) yield return request;
-                foreach (var id in created)
-                {
-                    context.Game.PutIntoAttack(id, GameTarget.Player(opponent.PlayerId));
-                    context.Selected.Add(id);
-                }
+                if (OrTheirPlaneswalker) foreach (var request in JoinAttack.PlayerOrWalker(context, token, opponent)) yield return request;
+                else context.Game.PutIntoAttack(token.InstanceId, GameTarget.Player(opponent.PlayerId));
+                context.Selected.Add(token.InstanceId);
             }
         }
     }

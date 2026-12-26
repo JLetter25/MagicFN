@@ -45,6 +45,115 @@ namespace Commander.Core.Effects
         }
     }
 
+    /// <summary>
+    /// For "move any number of counters" when there is more than one place to take them from or to put them: the player says which, where to and how
+    /// many, as often as they like. All of them move at the end, so that Hardened Scales adds one only once.
+    /// </summary>
+    internal static class CounterMoves
+    {
+        /// <param name="from">Where they may come from.</param>
+        /// <param name="to">Where they may go.</param>
+        /// <param name="type">The kind that moves, or null for any.</param>
+        /// <param name="mustMove">For "move one or more counters".</param>
+        public static IEnumerable<ChoiceRequest> Choose(EffectContext c, IReadOnlyList<CardInstance> from, IReadOnlyList<CardInstance> to, string type = null, bool mustMove = false)
+        {
+            var picked = new List<(int FromId, int ToId, string CounterType, int Count)>();
+            while (true)
+            {
+                var options = FindOptions(c, from, to, type, picked);
+                if (options.Count == 0) break;
+                var (one, other, kind, left) = options[0];
+                var isOnlyOne = options.Count == 1 && picked.Count == 0;
+                if (!isOnlyOne)
+                {
+                    var ask = AskWhich(c, options, from.Count == 1, to.Count == 1, mustMove && picked.Count == 0);
+                    yield return ask;
+                    if (ask.Value < 0) break;
+                    (one, other, kind, left) = options[ask.Value];
+                }
+                var least = isOnlyOne && !mustMove ? 0 : 1;
+                var count = left;
+                if (left > least)
+                {
+                    var ask = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how many {kind} counters move{(from.Count == 1 ? "" : $" from {one.Name}")} onto {other.Name}?",
+                        Enumerable.Range(least, left - least + 1).Reverse().Select(n => new ChoiceOption(n == 0 ? "None" : n.ToString(), value: n)), other.InstanceId);
+                    yield return ask;
+                    count = ask.Value;
+                }
+                picked.Add((one.InstanceId, other.InstanceId, kind, count));
+            }
+            c.Game.MoveCounters(picked);
+        }
+
+        /// <summary>
+        /// The player chooses how many counters of each kind a permanent loses, and all of them are removed at once. <see cref="EffectContext.LastAmount"/>
+        /// is how many it really were.
+        /// </summary>
+        /// <param name="most">No more than that.</param>
+        /// <param name="isExact">For "remove a counter": as many as possible, so that the player only chooses which.</param>
+        public static IEnumerable<ChoiceRequest> Remove(EffectContext c, CardInstance card, int most, bool isExact = false)
+        {
+            var kinds = card.Counters.Where(p => p.Value > 0).Select(p => (Name: p.Key, Count: p.Value)).ToList();
+            var picked = new List<(string Name, int Count)>();
+            if (most == 1 && kinds.Count > 0)
+            {
+                var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which counter do you remove from {card.Name}?",
+                    kinds.Select((k, i) => new ChoiceOption($"Remove {Wording.AddArticle(k.Name)} counter", value: i)).Concat(new[] { new ChoiceOption("Remove none", value: -1) }.Where(_ => !isExact)), card.InstanceId);
+                yield return ask;
+                if (ask.Value >= 0) picked.Add((kinds[ask.Value].Name, 1));
+            }
+            for (var i = 0; i < kinds.Count && most > 1; i++)
+            {
+                var left = most - picked.Sum(p => p.Count);
+                var highest = Math.Min(left, kinds[i].Count);
+                var least = !isExact ? 0 : Math.Min(highest, Math.Max(0, left - kinds.Skip(i + 1).Sum(k => k.Count)));
+                var count = highest;
+                if (least < highest)
+                {
+                    var limit = kinds.Count > 1 && left < kinds.Skip(i).Sum(k => k.Count) ? $" You can remove {left}{(picked.Count > 0 ? " more" : "")} in all." : "";
+                    var ask = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how many {kinds[i].Name} counters do you remove from {card.Name}?{limit}",
+                        Enumerable.Range(least, highest - least + 1).Reverse().Select(n => new ChoiceOption(n == 0 ? "None" : n.ToString(), value: n)), card.InstanceId);
+                    yield return ask;
+                    count = ask.Value;
+                }
+                if (count > 0) picked.Add((kinds[i].Name, count));
+            }
+            c.LastAmount = 0;
+            foreach (var (name, count) in picked)
+            {
+                var before = card.GetCounters(name);
+                c.Game.AddCounters(card.InstanceId, name, -count);
+                c.LastAmount += before - card.GetCounters(name);
+            }
+        }
+
+        private static List<(CardInstance From, CardInstance To, string Kind, int Left)> FindOptions(EffectContext c, IReadOnlyList<CardInstance> from, IReadOnlyList<CardInstance> to, string type,
+            IReadOnlyCollection<(int FromId, int ToId, string CounterType, int Count)> picked)
+        {
+            var found = new List<(CardInstance, CardInstance, string, int)>();
+            foreach (var one in from)
+            {
+                foreach (var kind in one.Counters.Where(p => p.Value > 0 && (type == null || p.Key == type)).Select(p => p.Key))
+                {
+                    var left = one.GetCounters(kind) - picked.Where(p => p.FromId == one.InstanceId && p.CounterType == kind).Sum(p => p.Count);
+                    if (left > 0) found.AddRange(to.Where(o => o != one && !picked.Any(p => p.FromId == one.InstanceId && p.ToId == o.InstanceId && p.CounterType == kind) && c.Game.CanGetCounters(o.InstanceId, kind)).Select(o => (one, o, kind, left)));
+                }
+            }
+            return found;
+        }
+
+        private static ChoiceRequest AskWhich(EffectContext c, IReadOnlyList<(CardInstance From, CardInstance To, string Kind, int Left)> options, bool isFromOne, bool isToOne, bool mustMove)
+        {
+            string Name((CardInstance From, CardInstance To, string Kind, int Left) option) =>
+                (isToOne ? $"{Wording.Count(option.Left, option.Kind + " counter")}{(isFromOne ? "" : " from " + option.From.Name)}" : $"Move {option.Kind} counters onto {option.To.Name}");
+            var answers = options.Select((o, i) => new ChoiceOption(Name(o), isToOne ? o.From.InstanceId : o.To.InstanceId, i)).ToList();
+            if (!mustMove) answers.Add(new ChoiceOption("Move no more", value: -1));
+            var what = isToOne ? $"which counters move onto {options[0].To.Name}?" : $"onto what do counters move? {Wording.Count(options[0].Left, "counter")} {(options[0].Left == 1 ? "is" : "are")} left.";
+            // Permanents that differ can be clicked on the table.
+            return new ChoiceRequest(isToOne ? ChoiceType.Mode : ChoiceType.Card, c.ControllerId, $"{c.Source.Name}: {what}", answers, c.Source.InstanceId);
+        }
+    }
+
     /// <summary>"It gains "When this creature dies, exile it."", without an end. A spell keeps it as the permanent it becomes.</summary>
     internal sealed class GainForGood : SimpleEffect
     {
@@ -60,6 +169,15 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var cards = _cards.Find(context).ToList();
+            // Lasting effects change only permanents and spells. A card in exile keeps what it gained until it moves again.
+            foreach (var card in cards.Where(c => c.Zone == ZoneType.Exile))
+            {
+                var given = new CardBehavior();
+                if (card.Given != null) given.Include(card.Given);
+                given.Include(_abilities);
+                card.Given = given;
+                context.State.Touch();
+            }
             // From the stack to the battlefield is exactly one move.
             var spells = cards.Where(c => c.Zone == ZoneType.Stack).ToDictionary(c => c, c => c.ZoneChangeCount + 1);
             context.Game.AddContinuousEffect(new ContinuousEffect(cards, new Modification { Abilities = _abilities }, Duration.Permanent, context.ControllerId)
@@ -285,7 +403,7 @@ namespace Commander.Core.Effects
                 yield return ask;
                 kept.Add(c.State.GetCard(ask.CardId.Value));
             }
-            foreach (var card in kept) c.Game.AddCounters(card.InstanceId, type, 1);
+            foreach (var card in kept) c.Game.AddCounters(card.InstanceId, type, 1, card.ControllerId);
             c.Game.Sacrifice(c.State.Battlefield.Where(o => o.IsCreature && !kept.Contains(o)).Select(o => o.InstanceId).ToList());
             foreach (var card in kept.Where(o => o.Zone == ZoneType.Battlefield))
             {

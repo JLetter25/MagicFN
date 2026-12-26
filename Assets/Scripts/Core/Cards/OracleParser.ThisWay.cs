@@ -54,7 +54,7 @@ namespace Commander.Core.Cards
             var noun = ParseNoun(Regex.Replace(text.Trim(), "^cards$", "card", Options));
             if (noun == null || noun.HasZone || noun.IsSpell || noun.HasOpenLimit || noun.Filter.Side != Side.Any) return null;
             // A token is never a card, wherever it went.
-            if (Regex.IsMatch(text, "\\bcards?$", Options)) noun.Filter.IsToken = false;
+            if (Regex.IsMatch(text, "\\bcards?$", Options)) (noun.Filter.IsToken, noun.Filter.IsAboutCard) = (false, true);
             return noun.Filter;
         }
 

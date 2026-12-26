@@ -151,6 +151,14 @@ namespace Commander.Core.State
         /// <summary>The source as it was when an ability was put on the stack.</summary>
         internal CardSnapshot SourceSnapshot { get; set; }
 
+        /// <summary>The source as it is now, or as it was when it left (113.7a).</summary>
+        internal CardSnapshot FindSource(GameState state)
+        {
+            var card = state.GetCard(SourceCardId);
+            if (SourceSnapshot == null || SourceSnapshot.ZoneChangeCount == card.ZoneChangeCount) return new CardSnapshot(card);
+            return card.LastKnown?.ZoneChangeCount == SourceSnapshot.ZoneChangeCount ? card.LastKnown : SourceSnapshot;
+        }
+
         /// <summary>How often each targeted card had changed zones, because a card that has moved is a new object.</summary>
         internal IReadOnlyList<int> TargetZoneChanges { get; set; } = Array.Empty<int>();
 
@@ -216,6 +224,19 @@ namespace Commander.Core.State
         /// <summary>The card as it was at that moment, because it may have left the battlefield.</summary>
         public CardSnapshot Snapshot { get; internal set; }
 
+        /// <summary>Whether it happened to this very card, and not to what it was before it went somewhere else (400.7).</summary>
+        internal bool IsAbout(CardInstance card) => Card == card && Snapshot?.ZoneChangeCount == card.ZoneChangeCount;
+
+        /// <summary>Whether both happened to the same object, and not to what a card was before and after it went somewhere else (400.7).</summary>
+        internal bool IsAboutSame(TriggerEvent other) => Card == other.Card && Snapshot?.ZoneChangeCount == other.Snapshot?.ZoneChangeCount;
+
+        /// <summary>
+        /// Whether the card is still where the event left it (400.7). For what leaves the battlefield, the event remembers the
+        /// card as it was right before that.
+        /// </summary>
+        internal bool IsCardStillThere => Card != null && Snapshot != null && Card.ZoneChangeCount ==
+            Snapshot.ZoneChangeCount + (Type == TriggerType.Dies || Type == TriggerType.LeavesBattlefield || Type == TriggerType.Sacrificed ? 1 : 0);
+
         /// <summary>Whose step it is, or who cast, drew, gained life, attacked or was dealt damage.</summary>
         public int? PlayerId { get; internal set; }
         public int Amount { get; internal set; }
@@ -225,6 +246,8 @@ namespace Commander.Core.State
 
         /// <summary>For permanents that leave the battlefield: whether they died.</summary>
         internal bool IsDeath { get; set; }
+
+        /// <summary>For damage and attacks.</summary>
         internal bool IsToPlaneswalker { get; set; }
         internal bool IsCombatDamage { get; set; }
 
@@ -234,14 +257,23 @@ namespace Commander.Core.State
         /// <summary>For cards put into a graveyard, lands that were played, and permanents that entered: where they were.</summary>
         internal ZoneType? CameFrom { get; set; }
 
+        /// <summary>For a permanent that entered: whether it is a land that a player played.</summary>
+        internal bool IsPlayed { get; set; }
+
         /// <summary>For a card that was drawn. It is not <see cref="Card"/>, because the others may not know which one it is.</summary>
         internal CardInstance Drawn { get; set; }
 
         /// <summary>For a discarded card that went into a library instead, where nobody saw which card it is. So it has no name and no type (701.9c).</summary>
         internal bool IsUnknown { get; set; }
 
-        /// <summary>For a permanent that is dealt damage: what dealt it. Other events say what it is for them.</summary>
+        /// <summary>For a permanent that is dealt damage: what dealt it. For a creature that is blocked: the blocker. Other events say what it is for them.</summary>
         internal CardInstance Source { get; set; }
+
+        /// <summary>The same as it was at that moment. A source of damage that was gone by then counts as it was when it left (113.7a).</summary>
+        internal CardSnapshot SourceThen { get; set; }
+
+        /// <summary>Whether <see cref="Source"/> has not gone somewhere since (400.7).</summary>
+        internal bool IsSourceStillThere => Source != null && SourceThen?.ZoneChangeCount == Source.ZoneChangeCount;
 
         /// <summary>For a permanent that is dealt damage outside of combat: the spell or ability that did it.</summary>
         internal StackItem SourceItem { get; set; }

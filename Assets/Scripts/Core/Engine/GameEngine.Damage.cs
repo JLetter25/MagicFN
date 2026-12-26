@@ -539,12 +539,12 @@ namespace Commander.Core.Engine
 
             // Looked up first, because the damage itself may change them.
             var dealtToPlayers = new Dictionary<int, int>();
-            var dealtToCards = new Dictionary<CardInstance, (int Amount, int Excess, CardInstance Source, int? DoneBy)>();
+            var dealtToCards = new Dictionary<CardInstance, (int Amount, int Excess, CardInstance Source, CardSnapshot Then)>();
             var lost = _lostTogether = new Dictionary<int, int>();
             _rescued.Clear();
-            var sources = damage.Parts.Where(p => p.Amount > 0 && IsStillThere(p.Target)).GroupBy(p => p.Source).Select(own => (Card: own.Key, own.First().LastKnown, own.First().Keywords,
+            var sources = damage.Parts.Where(p => p.Amount > 0 && IsStillThere(p.Target)).GroupBy(p => p.Source).Select(own => (Card: own.Key, Then: own.First().LastKnown ?? new CardSnapshot(own.Key), own.First().Keywords,
                 Hits: own.GroupBy(p => p.Target).Select(same => (Target: same.Key, Amount: same.Sum(p => p.Amount))).ToList())).ToList();
-            foreach (var (card, lastKnown, keywords, hits) in sources)
+            foreach (var (card, then, keywords, hits) in sources)
             {
                 bool Has(string keyword) => keywords.Any(k => Keyword.Is(k, keyword)) || GivesDamageKeyword(card, keyword);
                 var excess = new Dictionary<GameTarget, int>();
@@ -563,33 +563,45 @@ namespace Commander.Core.Engine
                 {
                     dealtToPlayers.TryGetValue(hit.Target.PlayerId.Value, out var already);
                     dealtToPlayers[hit.Target.PlayerId.Value] = already + hit.Amount;
-                    if (isCombatDamage) State.CombatDamageThisGame.Add((lastKnown?.Name ?? card.Name, hit.Target.PlayerId.Value));
+                    if (isCombatDamage) State.CombatDamageThisGame.Add((then.Name, hit.Target.PlayerId.Value));
                 }
 
                 // Lifelink is part of the damage itself and does not use the stack.
                 var total = hits.Sum(h => h.Amount);
                 damage.Dealt.Total += total;
-                if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(lastKnown?.ControllerId ?? card.ControllerId), total);
+                if (Has(Keyword.Lifelink)) ChangeLife(State.GetPlayer(then.ControllerId), total);
                 foreach (var type in isCombatDamage ? new[] { TriggerType.DealsDamage, TriggerType.DealsCombatDamage } : new[] { TriggerType.DealsDamage })
                 {
-                    Trigger(new TriggerEvent(type) { Card = card, Amount = total, IsAllDamage = true, Moment = moment, IsCombatDamage = isCombatDamage });
+                    Trigger(new TriggerEvent(type) { Card = card, Snapshot = then, Amount = total, IsAllDamage = true, Moment = moment, IsCombatDamage = isCombatDamage });
                     foreach (var hit in hits)
                     {
                         var isToBattle = hit.Target.CardId is int id && State.GetCard(id).IsBattle;
-                        Trigger(new TriggerEvent(type) { Card = card, PlayerId = hit.Target.PlayerId, Amount = hit.Amount, IsToBattle = isToBattle, IsToPlaneswalker = hit.Target.CardId is int planeswalkerId && State.GetCard(planeswalkerId).IsPlaneswalker, Moment = moment });
+                        Trigger(new TriggerEvent(type)
+                        {
+                            Card = card, Snapshot = then, PlayerId = hit.Target.PlayerId, Amount = hit.Amount, IsCombatDamage = isCombatDamage, IsToBattle = isToBattle,
+                            IsToPlaneswalker = hit.Target.CardId is int planeswalkerId && State.GetCard(planeswalkerId).IsPlaneswalker, Moment = moment
+                        });
                     }
                 }
                 foreach (var hit in hits.Where(h => h.Target.CardId != null))
                 {
                     var harmed = State.GetCard(hit.Target.CardId.Value);
                     dealtToCards.TryGetValue(harmed, out var sum);
-                    dealtToCards[harmed] = (sum.Amount + hit.Amount, sum.Excess + excess[hit.Target], sum.Source ?? card, sum.DoneBy ?? card.ControllerId);
-                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, IsCombatDamage = isCombatDamage, DoneBy = card.ControllerId, SourceItem = isCombatDamage ? null : State.Resolving });
+                    dealtToCards[harmed] = (sum.Amount + hit.Amount, sum.Excess + excess[hit.Target], sum.Source ?? card, sum.Then ?? then);
+                    Trigger(new TriggerEvent(TriggerType.IsDealtDamage)
+                    {
+                        Card = harmed, PlayerId = harmed.ControllerId, Amount = hit.Amount, Excess = excess[hit.Target], Moment = moment, Source = card, SourceThen = then, IsCombatDamage = isCombatDamage,
+                        DoneBy = then.ControllerId, SourceItem = isCombatDamage ? null : State.Resolving
+                    });
                 }
             }
             foreach (var (harmed, sum) in dealtToCards.Select(p => (p.Key, p.Value)))
             {
-                Trigger(new TriggerEvent(TriggerType.IsDealtDamage) { Card = harmed, PlayerId = harmed.ControllerId, Amount = sum.Amount, Excess = sum.Excess, IsAllDamage = true, Moment = moment, Source = sum.Source, IsCombatDamage = isCombatDamage, DoneBy = sum.DoneBy });
+                Trigger(new TriggerEvent(TriggerType.IsDealtDamage)
+                {
+                    Card = harmed, PlayerId = harmed.ControllerId, Amount = sum.Amount, Excess = sum.Excess, IsAllDamage = true, Moment = moment, Source = sum.Source, SourceThen = sum.Then,
+                    IsCombatDamage = isCombatDamage, DoneBy = sum.Then.ControllerId
+                });
             }
             _lostTogether = null;
             foreach (var pair in lost) Trigger(new TriggerEvent(TriggerType.LoseLife) { PlayerId = pair.Key, Amount = pair.Value, Moment = moment });

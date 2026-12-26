@@ -91,7 +91,7 @@ namespace Commander.Core.Cards
                 p._scope.IsAboutCastSpell && p.ParseSentence(m.Groups["else"].Value) is Effect otherwise ? new Script(c =>
                 {
                     var spell = StackTargets.OfTrigger(c);
-                    return (spell?.Targets.Any(t => !t.IsNone) == true ? new CopyOnStack(StackTargets.OfTrigger) { MayChooseTargets = true } : otherwise).Run(c);
+                    return (spell != null && StackTargets.HasPermanentOrPlayer(spell, c.State) ? new CopyOnStack(StackTargets.OfTrigger) { MayChooseTargets = true } : otherwise).Run(c);
                 }) : null),
             new Rule(@"(?<first>create an? [^.""]+? token(?: with [a-z, ]+?)?), then copy that spell\. The copy targets that token\.", (p, m) =>
                 p._scope.IsAboutCastSpell && p.ParseSentence(m.Groups["first"].Value) is Effect create ? new Script(c => SeldomTwist.CopyForToken(c, create)) : null),

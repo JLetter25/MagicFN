@@ -155,6 +155,9 @@ namespace Commander.Core.Effects
         /// <summary>For "you may play it", which can also be a land.</summary>
         internal bool IncludesLands { get; set; }
 
+        /// <summary>For "cast them if able". Only the order is up to the player then, and what still costs something.</summary>
+        internal bool IsForced { get; set; }
+
         /// <summary>For "you may cast it transformed".</summary>
         internal bool IsTransformed { get; set; }
 
@@ -167,13 +170,16 @@ namespace Commander.Core.Effects
         /// <summary>A limit that is only known now, for "with mana value less than or equal to that damage".</summary>
         public Amount MaximumManaValue { get; set; }
 
+        /// <summary>For "with mana value equal to": it has to be exactly that.</summary>
+        internal bool IsExactManaValue { get; set; }
+
         /// <summary>For "any number of spells with total mana value 6 or less": what all of them may have together.</summary>
         internal Amount TotalManaValue { get; set; }
 
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // The side that is cast counts, which has a mana value of its own.
-            var spells = MaximumManaValue?.Evaluate(context) is int maximum ? new CardFilter(_spells?.Text ?? "spells") { Where = (card, c) => card.ManaValue <= maximum && _spells?.Matches(card, c) != false } : _spells;
+            var spells = MaximumManaValue?.Evaluate(context) is int maximum ? new CardFilter(_spells?.Text ?? "spells") { Where = (card, c) => (IsExactManaValue ? card.ManaValue == maximum : card.ManaValue <= maximum) && _spells?.Matches(card, c) != false } : _spells;
             var cards = _cards.Find(context).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
             var most = Most?.Evaluate(context) ?? int.MaxValue;
             var left = TotalManaValue?.Evaluate(context) ?? int.MaxValue;
@@ -186,23 +192,23 @@ namespace Commander.Core.Effects
             {
                 PlayPermission Permit(CardInstance card) => new PlayPermission
                 {
-                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, Spends = Spends, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
+                    PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, CostsLess = CostsLess, IsFree = IsFree, IsForced = IsForced, PaysLifeInstead = PaysLifeInstead, ExilesAfterwards = ExilesAfterwards || ExilesWhich?.Invoke(card) == true, InsteadOfMana = InsteadOfMana, IsTransformed = IsTransformed, Name = Name, Spends = Spends, Extra = Extra, Gift = Gift, GoesUnderLibrary = GoesUnderLibrary
                 };
-                foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count && context.Game.CanPlayLand(player.PlayerId, c.Card.InstanceId)).Select(c => c.Card).ToList() : new List<CardInstance>())
+                foreach (var land in IncludesLands ? cards.Where(c => c.Card.ZoneChangeCount == c.Count).Select(c => c.Card).ToList() : new List<CardInstance>())
                 {
-                    var play = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: play {land.Name}?", land.InstanceId, "Play " + land.Name, "Don't play it");
-                    yield return play;
-                    if (!play.IsYes) continue;
-                    foreach (var request in context.Game.PlayLand(player.PlayerId, land.InstanceId)) yield return request;
-                    yield break;
+                    var played = new Outcome();
+                    foreach (var request in context.Game.OfferLand(player.PlayerId, land.InstanceId, context.Source.Name, played)) yield return request;
+                    if (played.IsSuccess) yield break;
                 }
                 while (most > 0)
                 {
-                    var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count).Select(c => c.Card)
-                        .Where(c => context.Game.CanCast(player.PlayerId, c.InstanceId, Permit(c), spells)).ToList();
+                    // The answers name the sides that can be cast: "Cast Stomp", if Bonecrusher Giant cannot be.
+                    var options = cards.Where(c => c.Card.ZoneChangeCount == c.Count).Select(c => (c.Card, Sides: context.Game.FindSidesToCast(player.PlayerId, c.Card.InstanceId, Permit(c.Card), spells)))
+                        .Where(c => c.Sides.Count > 0).Select(c => new ChoiceOption("Cast " + string.Join(" or ", c.Sides.Select(c.Card.NameSide).Distinct()), c.Card.InstanceId)).ToList();
                     if (options.Count == 0) break;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{context.Source.Name}: cast {(IsTransformed ? options[0].GetFace(1).Name : "a spell")}{(IsFree ? " without paying its mana cost" : "")}?", options,
-                        IsTransformed ? "Cast " + options[0].GetFace(1).Name : "Cast {0}", "Cast nothing");
+                    var question = IsForced ? "which spell do you cast now?" : $"cast {(IsTransformed ? context.State.GetCard(options[0].CardId.Value).NameSide(1) : "a spell")}{(IsFree ? " without paying its mana cost" : "")}?";
+                    if (!IsForced) options.Add(new ChoiceOption("Cast nothing"));
+                    var ask = new ChoiceRequest(ChoiceType.Card, player.PlayerId, $"{context.Source.Name}: {question}", options);
                     yield return ask;
                     if (ask.CardId == null) break;
                     var card = context.State.GetCard(ask.CardId.Value);
@@ -365,6 +371,9 @@ namespace Commander.Core.Effects
         /// <summary>For "The copy targets that token." Nothing is copied when that is not there or can't be the target.</summary>
         internal Func<EffectContext, CardInstance> OnlyTarget { get; set; }
 
+        /// <summary>What is copied, for a question. Null when it is not there.</summary>
+        internal string Describe(EffectContext context) => _find(context) is StackItem item ? item.Kind == StackItemKind.Ability ? item.Name + "'s ability" : item.Name : null;
+
         internal override bool IsPossible(EffectContext context) => _find(context) is StackItem item && (OnlyTarget == null ||
             (OnlyTarget(context) is CardInstance aim && context.Game.CouldOnlyTarget(item, context.ControllerId, GameTarget.Card(aim.InstanceId))));
 
@@ -465,6 +474,10 @@ namespace Commander.Core.Effects
         /// <summary>For "copy this spell": the spell itself, also when an ability of it does it that triggered as it was cast.</summary>
         public static StackItem ThisSpell(EffectContext context) =>
             context.Item?.Kind == StackItemKind.Ability && context.Trigger?.Item != null ? context.Trigger.Item : context.Item;
+
+        /// <summary>Whether it targets a permanent or a player, and not only a spell or a card in a graveyard. A permanent that has left since then counts as well.</summary>
+        public static bool HasPermanentOrPlayer(StackItem item, GameState state) => item.Targets.Where((t, i) => t.PlayerId != null ||
+            (t.CardId is int id && (state.GetCard(id).Zone == ZoneType.Battlefield || (item.TargetSpecs[i].Zone == ZoneType.Battlefield && item.TargetSpecs[i].AlsoInGraveyards == null)))).Any();
 
         public static bool HasSingleTarget(StackItem item) => item.Targets.Count(t => !t.IsNone) == 1;
     }

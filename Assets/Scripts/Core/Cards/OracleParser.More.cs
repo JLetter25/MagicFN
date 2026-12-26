@@ -38,7 +38,7 @@ namespace Commander.Core.Cards
                 var then = p.ParseSentence(m.Groups["then"].Value);
                 if (then == null) return null;
                 Effect effect = new Sequence(new DestroyPermanent(c) { SelectsCards = true }, new Conditional(new Condition("it was destroyed", x => x.Selected.Count > 0), then));
-                return p.Then(m, m.Groups["may"].Success ? new OptionalMay("Destroy it?", effect) : effect);
+                return p.Then(m, m.Groups["may"].Success ? new OptionalMay(PutAsQuestion(PlayerSet.You, "destroy " + m.Groups["cards"].Value), effect) : effect);
             })),
             new Rule(@"(?<first>Destroy [^.]+)\. If that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness\. Round up each time\.", (p, m) =>
             {
@@ -57,6 +57,7 @@ namespace Commander.Core.Cards
             new Rule(@"(?:(?<may>You may )(?<first>[^.]+)|(?<first>[^.]+))\. When you do, (?<then>.+)", (p, m) =>
             {
                 var may = m.Groups["may"].Success;
+                var question = p.AskWhether(PlayerSet.You, m.Groups["first"].Value);
                 var cost = may ? p.ParseCost(m.Groups["first"].Value) : null;
                 var first = cost != null ? new Nothing() : p.ParseSentence(m.Groups["first"].Value);
                 if (first == null) return null;
@@ -65,7 +66,7 @@ namespace Commander.Core.Cards
                 var whenYouDo = p.ParseWhenYouDo(m.Groups["then"].Value);
                 if (whenYouDo == null) return null;
                 var both = WhenDone(first, whenYouDo);
-                return !may ? both : new OptionalMay(Capitalize(m.Groups["first"].Value.Substring(0, 1)) + m.Groups["first"].Value.Substring(1) + "?", both) { Cost = cost };
+                return !may ? both : new OptionalMay(question, both) { Cost = cost };
             }),
             new Rule(@"Repeat the following process (?<n>#) times\. (?<then>.+)", (p, m) =>
             {
@@ -465,8 +466,8 @@ namespace Commander.Core.Cards
                 });
             }),
             new Rule(@"put (?<n>#) (?<type>[+-]1/[+-]1|first strike|double strike|[a-z]+) counters? on each of (?<cards>.+)", (p, m) => p.On(m, c => p.With(m, n => new AddCounters(c, m.Groups["type"].Value, n)))),
-            new Rule("for each opponent, create (?:a|one) (?<what>.+? creature token(?: with [^\"]+?)?) that's tapped and attacking that player(?: or a planeswalker they control)?", (p, m) =>
-                p.ParseTokenDefinition(m.Groups["what"].Value) is Func<EffectContext, CardDefinition> token ? new CreateAttackerForEachOpponent(token(null)) : null),
+            new Rule("for each opponent, create (?:a|one) (?<what>.+? creature token(?: with [^\"]+?)?) that's tapped and attacking that player(?<walkers> or a planeswalker they control)?", (p, m) =>
+                p.ParseTokenDefinition(m.Groups["what"].Value) is Func<EffectContext, CardDefinition> token ? new CreateAttackerForEachOpponent(token(null)) { OrTheirPlaneswalker = m.Groups["walkers"].Success } : null),
             new Rule("for each (?<what>[^,]+? you control(?: that entered this turn)?), create a (?<tapped>tapped and attacking )?token that's a copy of (?:that [a-z]+|it)", (p, m) =>
             {
                 if (!(p.ParsePermanents(m.Groups["what"].Value) is CardFilter filter)) return null;
@@ -506,7 +507,11 @@ namespace Commander.Core.Cards
                 return p.On(m, c => new ChangeUntilEot(c, _ => new Modification { AddTypes = types }) { Duration = m.Groups["eot"].Success ? Duration.EndOfTurn : Duration.Permanent });
             }),
             new Rule(@"(?<cards>.+?) becomes? an? (?<p>\d+|X)/(?<t>\d+|X) (?<words>[A-Za-z ,\-]*?)creatures?(?: with (?<keywords>[a-z, ]+?))?(?<still>(?:\.|,)? (?:that's|that are|it's|they're) still (?:an? )?[a-z]+)?(?<eot> until end of turn)(?<still>\. (?:it's|they're) still (?:an? )?[a-z]+)?", (p, m) => p.ParseAnimation(m)),
-            new Rule("it's an enchantment", (p, m) => p._scope.It == null ? null : new ChangeUntilEot(p._scope.It, _ => new Modification { ReplacesTypes = true, AddTypes = new[] { "Enchantment" } }) { Duration = Duration.Permanent }),
+            new Rule("it's an (?<type>artifact|enchantment)", (p, m) =>
+            {
+                var types = new[] { Capitalize(m.Groups["type"].Value) };
+                return p._scope.It == null ? null : new ChangeUntilEot(p._scope.It, _ => new Modification { ReplacesTypes = true, AddTypes = types }) { Duration = Duration.Permanent };
+            }),
             new Rule("(?<cards>.+?) loses? (?<keywords>[a-z, ]+?)(?: and can't have [a-z, ]+?)? until end of turn", (p, m) =>
             {
                 var keywords = Regex.IsMatch(m.Groups["keywords"].Value, "abilities|types", Options) ? null : ParseKeywords(m.Groups["keywords"].Value);

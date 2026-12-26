@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Commander.Core.Cards;
 using Commander.Core.Effects;
 using Commander.Core.Models;
@@ -57,9 +58,9 @@ namespace Commander.Core.Engine
             spell.Context.AnnouncedTimes = name => spell.FindTimesPaid().TryGetValue(name, out var times) ? times : 0;
             var mana = permission?.InsteadOfMana ?? option?.InsteadOfMana ?? face.ManaCost;
             if (option?.IsWithoutMana == true || permission?.IsFree == true) mana = ManaCost.Parse("{0}");
-            if (permission?.PaysLifeInstead == true && face.ManaCost != null)
+            if ((permission?.PaysLifeInstead == true || permission?.PaysEnergyInstead == true) && face.ManaCost != null)
             {
-                spell.Costs = spell.Costs.Concat(new[] { new Cost { Life = face.ManaCost.ManaValue } }).ToList();
+                spell.Costs = spell.Costs.Concat(new[] { permission.PaysLifeInstead ? new Cost { Life = face.ManaCost.ManaValue } : new Cost { Energy = face.ManaCost.ManaValue } }).ToList();
                 mana = ManaCost.Parse("{0}");
             }
             if (mana != null) spell.ApplyCostChanges(mana);
@@ -516,7 +517,7 @@ namespace Commander.Core.Engine
                 if (cost.UntapsSource && !Card.IsTapped) return $"{Card.Name} is not tapped.";
                 if (cost.UntapsSource && Card.HasKeyword(Keyword.CannotBecomeUntapped)) return $"{Card.Name} can't become untapped.";
                 if (cost.UntapsSource && ActionRules.IsHeldBySummoningSickness(State, Card)) return $"{Card.Name} has summoning sickness.";
-                if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
+                if (cost.TakesCounterCount > 0 && CountCostCounters(cost) < cost.TakesCounterCount) return "There are not enough counters to remove.";
                 if (cost.Evidence > 0 && FindEvidence().Sum(c => c.ManaValue) < cost.Evidence) return "The cards in your graveyard do not have enough mana value.";
                 if (cost.SacrificesSource && !CanSacrifice(Card)) return $"{Card.Name} can't be sacrificed.";
                 if (cost.SacrificesSource && IsOnlyPayment && (Card.Zone != ZoneType.Battlefield || Card.ControllerId != Player.PlayerId)) return $"{Card.Name} is not yours to sacrifice.";
@@ -644,9 +645,24 @@ namespace Commander.Core.Engine
         public List<(int CardId, string Type)> CostCounters { get; } = new List<(int, string)>();
 
         /// <summary>The counters that can still be picked for a cost, and how many of each there are.</summary>
-        public IEnumerable<(CardInstance Card, string Type, int Count)> FindCostCounters(Cost cost) => Player.Battlefield.Where(c => cost.TakesCountersFrom.Matches(c, Context))
-            .SelectMany(c => c.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key)
-                .Select(n => (Card: c, Type: n.Key, Count: CountFree(c, n.Key) - CostCounters.Count(p => p.CardId == c.InstanceId && p.Type == n.Key)))).Where(n => n.Count > 0);
+        public IEnumerable<(CardInstance Card, string Type, int Count)> FindCostCounters(Cost cost)
+        {
+            var needed = cost.TakesCounterX ? X : cost.TakesCounterCount;
+            // The first counter decides for all when they come from one permanent, which therefore has to have enough.
+            return Player.Battlefield.Where(c => cost.TakesCountersFrom.Matches(c, Context) &&
+                    (!cost.TakesCountersFromOne || (CostCounters.Count > 0 ? CostCounters[0].CardId == c.InstanceId : CountCounters(cost, c) >= needed)))
+                .SelectMany(c => c.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key)
+                    .Select(n => (Card: c, Type: n.Key, Count: CountFree(c, n.Key) - CostCounters.Count(p => p.CardId == c.InstanceId && p.Type == n.Key)))).Where(n => n.Count > 0);
+        }
+
+        /// <summary>How many counters a cost can take.</summary>
+        private int CountCostCounters(Cost cost)
+        {
+            var counts = Player.Battlefield.Where(c => cost.TakesCountersFrom.Matches(c, Context)).Select(c => CountCounters(cost, c)).DefaultIfEmpty(0);
+            return cost.TakesCountersFromOne ? counts.Max() : counts.Sum();
+        }
+
+        private int CountCounters(Cost cost, CardInstance card) => card.Counters.Where(n => cost.TakesCounterType == null || cost.TakesCounterType == n.Key).Sum(n => CountFree(card, n.Key));
 
         /// <summary>The counters on a card that can be used up, without those that <see cref="Around"/> needs.</summary>
         private int CountFree(CardInstance card, string type) => card.GetCounters(type) - (Around?.CountNeeded(card, type) ?? 0);
@@ -673,8 +689,15 @@ namespace Commander.Core.Engine
 
         private bool CrewsWithToughness(CardInstance card) => State.FindRules(RuleType.CrewsWithToughness, Player).Any(r => r.Fits(r.Ability.Rule.Cards, card) && (r.Ability.Rule.Keyword == null || Card.Effective.HasType("Vehicle")));
 
-        /// <summary>The creatures that can still be tapped for crew.</summary>
-        public IEnumerable<CardInstance> FindCrew() => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && GetCrewPower(c) > 0 && IsFree(c));
+        /// <summary>The creatures that can still be tapped for crew. Those without power only come along when there is enough power without them.</summary>
+        public IEnumerable<CardInstance> FindCrew(bool isEnough = false) => Player.Battlefield.Where(c => c != Card && c.IsCreature && !c.IsTapped && IsFree(c) && GetCrewPower(c) is var power && (isEnough ? power >= 0 : power > 0));
+
+        /// <summary>Whether it can make a difference that more creatures are tapped than the power needs, because an ability looks at who crewed or at what is tapped.</summary>
+        public bool MattersWhoElseTaps(IEnumerable<CardInstance> rest) => Player.Battlefield.Any(c =>
+            c.Effective.Statics.Any(s => LooksAtCrew.IsMatch(s.Text)) || c.Effective.Activated.Any(a => LooksAtCrew.IsMatch(a.Text)) ||
+            c.Effective.Triggers.Any(t => LooksAtCrew.IsMatch(t.Text) && (c == Card || t.When.Subject != TriggerSubject.Source || rest.Contains(c))));
+
+        private static readonly Regex LooksAtCrew = new Regex(@"\b(?:(?:crewed|saddled) (?:it|by)|crews a vehicle|saddles a mount|becomes? (?:un)?tapped|tapped creatures?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         /// <summary>The cards that can still be picked for a cost of any number of cards.</summary>
         public IEnumerable<CardInstance> FindToGather(Cost cost)
@@ -766,7 +789,7 @@ namespace Commander.Core.Engine
             limits.AddRange(Costs.Where(c => c.IsGraveyardExileX).Select(c => GetCostOptions(c, CostKind.ExileFromGraveyard).Count()));
             limits.AddRange(Costs.Where(c => c.IsBlightX).Select(c => GetCostOptions(c, CostKind.Blight).Select(o => o.Toughness).DefaultIfEmpty(0).Max()));
             limits.AddRange(Costs.Where(c => c.IsDiscardX).Select(c => GetCostOptions(c, CostKind.Discard).Count()));
-            limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => FindCostCounters(c).Sum(n => n.Count)));
+            limits.AddRange(Costs.Where(c => c.TakesCounterX).Select(c => CountCostCounters(c)));
             limits.AddRange(Costs.Where(c => c.IsEnergyX).Select(c => FreeEnergy));
             limits.AddRange(Costs.Where(c => c.RemovesCounterX).Select(c => CountFree(Card, c.RemovesCounterType)));
             limits.AddRange(Costs.Where(c => c.IsOfValueX).Select(c => GetCostOptions(c, c.Sacrifice != null ? CostKind.Sacrifice : c.Exile != null ? CostKind.Exile : CostKind.Discard).Select(o => o.ManaValue).DefaultIfEmpty(0).Max()));

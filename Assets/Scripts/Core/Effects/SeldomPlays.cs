@@ -267,7 +267,7 @@ namespace Commander.Core.Effects
             foreach (var made in created.Select(c.State.GetCard))
             {
                 var power = exiled.Where(o => o.ControllerId == made.ControllerId).Sum(o => o.Power);
-                if (power > 0) c.Game.AddCounters(made.InstanceId, CounterType.PlusOnePlusOne, power);
+                if (power > 0) c.Game.AddCounters(made.InstanceId, CounterType.PlusOnePlusOne, power, made.ControllerId);
             }
         }
 
@@ -276,7 +276,7 @@ namespace Commander.Core.Effects
         {
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                var count = c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage && e.Card == c.Source && e.DoneBy == player.PlayerId).Sum(e => e.Amount);
+                var count = c.State.History.Where(e => e.Type == TriggerType.IsDealtDamage && !e.IsAllDamage && c.HappenedToSource(e) && e.DoneBy == player.PlayerId).Sum(e => e.Amount);
                 if (count == 0) continue;
                 foreach (var request in new DrawCards(new PlayerSet(player.Name, _ => new[] { player }), count).Run(c)) yield return request;
             }
@@ -338,7 +338,7 @@ namespace Commander.Core.Effects
             c.Votes.Clear();
             foreach (var player in c.State.TurnOrderFrom(c.ControllerId).ToList())
             {
-                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: is {(player == c.Controller ? "yourself" : player.Name)} a friend or a foe?", c.Source.InstanceId, "Friend", "Foe");
+                var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: {(player == c.Controller ? "are you" : $"is {player.Name}")} a friend or a foe?", c.Source.InstanceId, "Friend", "Foe");
                 yield return ask;
                 c.Votes.Add((player.PlayerId, ask.IsYes ? 1 : 0));
             }
@@ -418,29 +418,8 @@ namespace Commander.Core.Effects
             if (!there.Contains(host)) yield break;
             foreach (var request in c.Game.PutOntoBattlefield(host.InstanceId, host.OwnerId, false)) yield return request;
             if (host.Zone != ZoneType.Battlefield) yield break;
-            foreach (var aura in there.Where(o => o != host && SceneScripts.CanBeAttached(o, host, c)))
-            {
-                foreach (var request in c.Game.PutOntoBattlefield(aura.InstanceId, aura.OwnerId, false))
-                {
-                    var option = aura.Zone != ZoneType.Battlefield && request?.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
-                    if (option != null) request.Answer = option;
-                    else yield return request;
-                }
-                if (aura.Zone == ZoneType.Battlefield && aura.AttachedToId != host.InstanceId) c.Game.Attach(aura.InstanceId, host.InstanceId);
-            }
-        }
-
-        /// <summary>"Return target creature card from your graveyard to the battlefield with a finality counter on it."</summary>
-        public static IEnumerable<ChoiceRequest> ReturnWithCounter(EffectContext c, CardSet cards, string counter, bool isYours)
-        {
-            c.Selected.Clear();
-            foreach (var card in cards.Find(c).ToList())
-            {
-                foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, isYours ? c.ControllerId : card.OwnerId, false)) yield return request;
-                if (card.Zone != ZoneType.Battlefield) continue;
-                c.Game.AddCounters(card.InstanceId, counter, 1);
-                c.Selected.Add(card.InstanceId);
-            }
+            // What was an Aura only because of bestow is a creature now, and comes back as one.
+            foreach (var request in SceneScripts.PutAttached(c, there.Where(o => o != host).Select(o => (o, host)).ToList(), o => o.OwnerId)) yield return request;
         }
 
         /// <summary>For Hive Mind and Curse of Echoes: the other players copy a spell, and may choose new targets.</summary>

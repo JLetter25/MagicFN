@@ -796,7 +796,7 @@ namespace Commander.Tests
             game.Put(0, Real("Sarinth Steelseeker"));
             var bear = game.PutOnTop(0, TestGame.Bear);
             game.Cast(0, MockDecks.Card("Rock", "{2}", "Artifact"), "CC");
-            game.ResolveStack("Leave it on top", "Yes");
+            game.ResolveStack("Put it into your graveyard");
             Assert.That(bear.Zone, Is.EqualTo(ZoneType.Graveyard));
         }
 

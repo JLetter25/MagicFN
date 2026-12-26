@@ -41,11 +41,17 @@ namespace Commander.Core.Engine
         /// <summary>Called for every card that an effect puts onto the battlefield, before anything looks at it there. Null most of the time.</summary>
         Action<CardInstance> AsItEnters { get; set; }
 
+        /// <summary>For "return it to the battlefield with a +1/+1 counter on it": with which counters a card enters that an effect puts there now (122.6a). Null most of the time.</summary>
+        Func<CardInstance, IEnumerable<(string Type, int Amount)>> CountersForEntering { get; set; }
+
         /// <summary>While something enters that "has no abilities": they do not change how it enters (614.12). False most of the time.</summary>
         bool IsEnteringWithoutAbilities { get; set; }
 
         /// <summary>For "It's an Aura enchantment with enchant creature you control": what the card that enters now can enchant. Null most of the time.</summary>
         TargetSpec EntersEnchanting { get; set; }
+
+        /// <summary>For "put them onto the battlefield attached to that creature": what the Aura or Equipment that enters now is attached to, if anything. Null most of the time.</summary>
+        Func<CardInstance, CardInstance> EntersAttachedTo { get; set; }
 
         GameState State { get; }
 
@@ -83,6 +89,9 @@ namespace Commander.Core.Engine
         /// cannot have counters, nothing happens (122.5).
         /// </summary>
         int MoveCounters(int fromId, int toId, string counterType, int count = 1);
+
+        /// <summary>Moves counters between several permanents at once. What comes to one of them from everywhere is put there together.</summary>
+        int MoveCounters(IReadOnlyList<(int FromId, int ToId, string CounterType, int Count)> moves);
 
         /// <summary>False while something says that it cannot get counters of this kind.</summary>
         bool CanGetCounters(int cardId, string counterType);
@@ -152,7 +161,10 @@ namespace Commander.Core.Engine
         IEnumerable<ChoiceRequest> PutFaceDown(int cardId, int controllerId, bool isCloaked, bool isTapped = false);
 
         /// <summary>The same for several cards that enter at the same moment.</summary>
-        IEnumerable<ChoiceRequest> PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked);
+        /// <param name="cards">What enters, and who gets it.</param>
+        /// <param name="isCloaked">Whether they have ward {2}.</param>
+        /// <param name="faceIndex">What the effect says that they are, or null when they are manifested or cloaked. See <see cref="PutFaceDownAs"/>.</param>
+        IEnumerable<ChoiceRequest> PutFaceDownTogether(IReadOnlyList<(int CardId, int ControllerId)> cards, bool isCloaked, int? faceIndex = null);
 
         /// <summary>Puts a card onto the battlefield face down as what the effect says that it is, such as a Forest land or a 2/2 Cyberman artifact creature.</summary>
         /// <param name="cardId">The card.</param>
@@ -233,7 +245,7 @@ namespace Commander.Core.Engine
 
         /// <param name="playerId">Whose turn it will be.</param>
         /// <param name="asItBegins">What is said about "that turn". It is forgotten when the turn is skipped.</param>
-        void AddExtraTurn(int playerId, Action asItBegins = null);
+        void AddExtraTurn(int playerId, Action<ExtraTurn> asItBegins = null);
 
         /// <summary>For "you control target player during that player's next turn".</summary>
         void ControlNextTurn(int playerId, TurnControl control);
@@ -282,21 +294,23 @@ namespace Commander.Core.Engine
         /// <param name="of">For "cards exiled with ~" on the emblem of a planeswalker: that one. Null when it makes no difference.</param>
         void CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn = false, CardInstance of = null);
 
-        /// <summary>Whether a player could cast a card now, in the middle of an effect.</summary>
+        /// <summary>Which sides of a card a player could cast now, in the middle of an effect. None when it cannot be cast.</summary>
         /// <param name="playerId">Who would cast it.</param>
         /// <param name="cardId">The card, in any zone.</param>
         /// <param name="permission">How it can be cast, for example without paying its mana cost.</param>
         /// <param name="spells">What the spell has to be, or null for any.</param>
-        bool CanCast(int playerId, int cardId, PlayPermission permission, CardFilter spells);
+        IReadOnlyList<int> FindSidesToCast(int playerId, int cardId, PlayPermission permission, CardFilter spells);
 
         /// <summary>Casts a card in the middle of an effect. The player can still decide against it.</summary>
         IEnumerable<ChoiceRequest> Cast(int playerId, int cardId, PlayPermission permission, CardFilter spells, Outcome outcome);
 
-        /// <summary>Whether a player could play a card as a land in the middle of an effect. That is only allowed in their own turn.</summary>
-        bool CanPlayLand(int playerId, int cardId);
-
-        /// <summary>Plays a land in the middle of an effect, which counts as the land for the turn.</summary>
-        IEnumerable<ChoiceRequest> PlayLand(int playerId, int cardId);
+        /// <summary>
+        /// Asks whether a player plays a card as a land in the middle of an effect. That counts as the land for the turn, so nobody is asked when they
+        /// could not play one now.
+        /// </summary>
+        /// <param name="asker">The card that allows it.</param>
+        /// <param name="outcome">Says whether it was played.</param>
+        IEnumerable<ChoiceRequest> OfferLand(int playerId, int cardId, string asker, Outcome outcome);
         void RemoveFromCombat(int cardId);
 
         /// <summary>Exiles cards face down.</summary>

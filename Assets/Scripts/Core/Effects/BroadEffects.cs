@@ -159,25 +159,12 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> MoveAny(EffectContext c, CardSet to)
         {
             var target = to.Find(c).FirstOrDefault();
-            var most = c.Source.GetCounters(CounterType.PlusOnePlusOne);
-            if (target == null || !c.IsSourceStillThere || most == 0) yield break;
-            var ask = new ChoiceRequest(ChoiceType.X, c.ControllerId, $"{c.Source.Name}: how many +1/+1 counters move onto {target.Name}?",
-                Enumerable.Range(0, most + 1).Select(n => new ChoiceOption(n.ToString(), value: n)), c.Source.InstanceId);
-            yield return ask;
-            if (ask.Value == 0) yield break;
-            c.Game.MoveCounters(c.Source.InstanceId, target.InstanceId, CounterType.PlusOnePlusOne, ask.Value);
+            if (target == null || !c.IsSourceStillThere) yield break;
+            foreach (var request in CounterMoves.Choose(c, new[] { c.Source }, new[] { target }, CounterType.PlusOnePlusOne)) yield return request;
         }
 
         /// <summary>"Return this card from your graveyard to the battlefield attached to target creature."</summary>
-        public static IEnumerable<ChoiceRequest> ReturnAttached(EffectContext c, CardSet to)
-        {
-            var host = to.Find(c).FirstOrDefault();
-            if (host == null || c.Source.Zone != ZoneType.Graveyard || !c.IsSourceStillThere) yield break;
-            // An Aura that cannot enchant the creature stays where it is. (303.4i)
-            var enchant = c.Source.Enchant;
-            if (enchant?.Cards?.Matches(host, c) == false || host.IsProtectedFrom(c.Source)) yield break;
-            foreach (var request in c.Game.PutOntoBattlefield(c.Source.InstanceId, c.ControllerId, false)) yield return request;
-            if (c.Source.Zone == ZoneType.Battlefield) c.Game.Attach(c.Source.InstanceId, host.InstanceId);
-        }
+        public static IEnumerable<ChoiceRequest> ReturnAttached(EffectContext c, CardSet to) =>
+            c.Source.Zone == ZoneType.Graveyard && c.IsSourceStillThere ? SceneScripts.PutAttached(c, new[] { c.Source }, to) : Enumerable.Empty<ChoiceRequest>();
     }
 }

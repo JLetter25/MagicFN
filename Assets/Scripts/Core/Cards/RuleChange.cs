@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Effects;
 using Commander.Core.Models;
@@ -487,6 +488,18 @@ namespace Commander.Core.Cards
 
         /// <summary>For PlayFromZone: only spells that something else lets the player cast from there for their mana cost.</summary>
         internal bool OnlyIfCastable { get; set; }
+
+        /// <summary>
+        /// For PlayFromZone: the rule for spells from wherever the player casts them, as in "you may pay {0} rather than pay the mana cost for spells you cast".
+        /// From anywhere but the hand and the command zone, something else has to let the player cast them.
+        /// </summary>
+        internal IEnumerable<RuleChange> ForEveryZone() => new[] { ZoneType.Hand, ZoneType.Command, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library }.Select(zone =>
+        {
+            var rule = (RuleChange)MemberwiseClone();
+            rule.Zone = zone;
+            rule.OnlyIfCastable = rule.OfAnyOwner = zone != ZoneType.Hand && zone != ZoneType.Command;
+            return rule;
+        });
 
         /// <summary>For PlayFromZone in an effect: "you may cast a creature spell from your graveyard this turn" is about one card each time it happens.</summary>
         internal bool IsForOneCard { get; set; }

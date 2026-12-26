@@ -171,7 +171,7 @@ namespace Commander.Core.Cards
             if (match.Success)
             {
                 return Demand(ParseEvent(match.Groups["rest"].Value.Replace("enter under an opponent's control", "your opponents control enter")),
-                    (e, c) => !c.State.History.Any(p => p.Type == TriggerType.PlaysLand && p.Card == e.Card));
+                    (e, _) => !e.IsPlayed);
             }
             match = Regex.Match(text, "^one or more opponents lose life$", Options);
             if (match.Success) return One(new TriggerCondition(TriggerType.LoseLife) { Player = Side.Opponent, IsOncePerMoment = true });
@@ -192,8 +192,8 @@ namespace Commander.Core.Cards
                 conditions.Add((card, c) => other.Recall(c).Any(o => TypesOfPermanents.Any(t => card.Effective.HasType(t) && c.Remember(o).Looks.HasType(t))));
             }
             else if (match.Groups["own"].Success) conditions.Add((card, c) => !c.Controller.Battlefield.Any(o => o != card && o.HasNameOf(card)));
-            // Its blocker may have been sacrificed for the ability, so the fight itself is asked and not the table.
-            else conditions.Add((card, c) => c.State.Combat?.Attackers.Any(a => a.CardId == card.InstanceId) == true && c.State.History.Any(e => e.Type == TriggerType.IsBlockedBy && e.Card == card && e.Source == c.Source));
+            // Its blocker may have been sacrificed for the ability.
+            else conditions.Add((card, c) => c.State.Combat?.Attackers.Any(a => a.CardId == card.InstanceId) == true && c.Remember(c.Source).BlockedIds.Contains(card.InstanceId));
             text = match.Groups["noun"].Value;
             return true;
         }
@@ -289,9 +289,6 @@ namespace Commander.Core.Cards
                 return first == null || last == null ? null : new Sequence(first,
                     new ChangeRules(new[] { new StaticAbility("Players have hexproof.") { Rule = new RuleChange(RuleType.PlayerHasKeyword) { Player = Side.Any, Keyword = Keyword.Hexproof } } }, Duration.EndOfTurn), last);
             }),
-            new Rule(@"Exile target permanent you control\. Return that card to the battlefield under its owner's control at the beginning of the next end step\. If it enters as a creature, it enters with an additional \+1/\+1 counter on it\.", (p, m) =>
-                p.On(Regex.Match("target permanent you control", "(?<cards>.+)"), cards => new Sequence(new ExilePermanent(cards) { SelectsCards = true },
-                    new SetUpTrigger("Return it to the battlefield.", new TriggerCondition(TriggerType.EndStep), new Script(c => RemainingScripts.ReturnGrown(c, (CounterType.PlusOnePlusOne, "Creature"))))))),
             new Rule(@"Exile any number of target creatures and/or planeswalkers you control\. At the beginning of the next end step, return each of them to the battlefield under its owner's control\. Each of them enters with an additional \+1/\+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker\.", (p, m) =>
                 p.On(Regex.Match("any number of target creatures and/or planeswalkers you control", "(?<cards>.+)"), cards => new Sequence(new ExilePermanent(cards) { SelectsCards = true },
                     new SetUpTrigger("Return them to the battlefield.", new TriggerCondition(TriggerType.EndStep), new Script(c => RemainingScripts.ReturnGrown(c, (CounterType.PlusOnePlusOne, "Creature"), (CounterType.Loyalty, "Planeswalker"))))))),

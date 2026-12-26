@@ -130,6 +130,11 @@ namespace Commander.Tests
                     "III — Exile this Saga, then return it to the battlefield transformed under your control."),
                 Card("Likeness of the Seeker", "", "Enchantment Creature — Human Monk",
                     "Whenever this creature becomes blocked, untap up to three lands you control.", "3", "3")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Bala Ged Recovery", "{2}{G}", "Sorcery",
+                    "Return target card from your graveyard to your hand."),
+                Card("Bala Ged Sanctuary", "", "Land",
+                    "This land enters tapped.\n{T}: Add {G}.")),
             TestCards.TwoFaced("transform",
                 Card("Balamb Garden, SeeD Academy", "", "Land — Town",
                     "This land enters tapped.\n{T}: Add {G} or {U}.\n{5}{G}{U}, {T}: Transform this land. This ability costs {1} less to activate for each other " +
@@ -231,6 +236,11 @@ namespace Commander.Tests
                     "{T}: Add {G}.\n{1}{G}, {T}, Discard a card: Return this creature to its owner's hand.", "2", "2"),
                 Card("Fetch Quest", "{5}{G}{G}", "Sorcery — Adventure",
                     "Mill seven cards. Then put a creature, enchantment, or land card from among the milled cards onto the battlefield.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Branchloft Pathway", "", "Land",
+                    "{T}: Add {G}."),
+                Card("Boulderloft Pathway", "", "Land",
+                    "{T}: Add {W}.")),
             TestCards.TwoFaced("transform",
                 Card("Brass's Tunnel-Grinder", "{2}{R}", "Legendary Artifact",
                     "When Brass's Tunnel-Grinder enters, discard any number of cards, then draw that many cards plus one.\nAt the beginning of your end step, if " +
@@ -682,6 +692,11 @@ namespace Commander.Tests
                 Card("Gleam of Death", "{3}{U}", "Sorcery — Adventure",
                     "Mill six cards, then put all instant and sorcery cards from among them into your hand. (Then exile this card. You may cast the artifact later " +
                     "from exile.)")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Glasspool Mimic", "{2}{U}", "Creature — Shapeshifter Rogue",
+                    "You may have this creature enter as a copy of a creature you control, except it's a Shapeshifter Rogue in addition to its other types.", "0", "0"),
+                Card("Glasspool Shore", "", "Land",
+                    "This land enters tapped.\n{T}: Add {U}.")),
             TestCards.TwoFaced("split",
                 Card("Glassworks", "{2}{R}", "Enchantment — Room",
                     "When you unlock this door, this Room deals 4 damage to target creature an opponent controls.\n(You may cast either half. That door unlocks " +
@@ -861,6 +876,11 @@ namespace Commander.Tests
                     "Flash\nWhen this creature enters, you may change the target of target instant or sorcery spell with a single target to this creature.", "1", "4"),
                 Card("Hydroelectric Laboratory", "", "Land",
                     "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {U}.")),
+            TestCards.TwoFaced("adventure",
+                Card("Hypnotic Sprite", "{U}{U}", "Creature — Faerie",
+                    "Flying", "2", "1"),
+                Card("Mesmeric Glare", "{2}{U}", "Instant — Adventure",
+                    "Counter target spell with mana value 3 or less. (Then exile this card. You may cast the creature later from exile.)")),
             TestCards.TwoFaced("transform",
                 Card("Ill-Tempered Loner", "{2}{R}{R}", "Creature — Human Werewolf",
                     "Whenever this creature is dealt damage, it deals that much damage to any target.\n{1}{R}: This creature gets +2/+0 until end of " +
@@ -1058,6 +1078,11 @@ namespace Commander.Tests
                     "Enchant creature\nEnchanted creature has flying, lifelink, and protection from Vampires, and it gets +X/+X, where X is the number of " +
                     "permanents you control that are Spirits and/or enchantments.\nIf Katilda's Rising Dawn would be put into a graveyard from anywhere, exile " +
                     "it instead.")),
+            TestCards.TwoFaced("modal_dfc",
+                Card("Kazandu Mammoth", "{1}{G}{G}", "Creature — Elephant",
+                    "Landfall — Whenever a land you control enters, this creature gets +2/+2 until end of turn.", "3", "3"),
+                Card("Kazandu Valley", "", "Land",
+                    "This land enters tapped.\n{T}: Add {G}.")),
             TestCards.TwoFaced("transform",
                 Card("Kefka, Court Mage", "{2}{U}{B}{R}", "Legendary Creature — Human Wizard",
                     "Whenever Kefka enters or attacks, each player discards a card. Then you draw a card for each card type among cards discarded this way.\n{8}: " +
@@ -1446,6 +1471,11 @@ namespace Commander.Tests
                     "{T}: Add one mana of any color.", "2", "3"),
                 Card("Seasonal Ritual", "{G}", "Sorcery — Adventure",
                     "Add one mana of any color. (Then exile this card. You may cast the creature later from exile.)")),
+            TestCards.TwoFaced("adventure",
+                Card("Runescale Stormbrood", "{3}{R}", "Creature — Dragon",
+                    "Flying\nWhenever you cast a noncreature spell or a Dragon spell, this creature gets +2/+0 until end of turn.", "2", "4"),
+                Card("Chilling Screech", "{1}{U}", "Instant — Omen",
+                    "Counter target spell with mana value 2 or less. (Then shuffle this card into its owner's library.)")),
             TestCards.TwoFaced("flip",
                 Card("Rune-Tail, Kitsune Ascendant", "{2}{W}", "Legendary Creature — Fox Monk",
                     "When you have 30 or more life, flip Rune-Tail.", "2", "2"),
@@ -2028,7 +2058,7 @@ namespace Commander.Tests
                     "My First Friend — When Zenos yae Galvus enters, choose a creature an opponent controls. Until end of turn, creatures other than Zenos yae Galvus " +
                     "and the chosen creature get -2/-2.\nWhen the chosen creature leaves the battlefield, transform Zenos yae Galvus.", "4", "4"),
                 Card("Shinryu, Transcendent Rival", "", "Legendary Creature — Dragon",
-                    "Flying\nAs this creature transforms into Shinryu, choose an opponent.\nBurning Chains — When the chosen player loses the game, you win the game.", "8", "8")),
+                    "Flying\nAs this creature transforms into Shinryu, choose an opponent.\nBurning Chains — When the chosen player loses the game, you win the game.", "8", "8"))
         }.ToDictionary(c => c.CardFaces[0].Name);
 
         /// <summary>The names of the front faces.</summary>

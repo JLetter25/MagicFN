@@ -97,7 +97,7 @@ namespace Commander.Core.Cards
                 var win = p.ParseSentence(m.Groups["win"].Value);
                 p._scope.ThatPlayer = PlayerSet.Deciding;
                 var lose = win == null ? null : p.ParseSentence(m.Groups["lose"].Value);
-                return lose == null ? null : new ForEachPlayer(PlayerSet.Opponents, new FlipCoin(win, lose));
+                return lose == null ? null : new FlipForPlayers(PlayerSet.Opponents, win, lose);
             }),
 
             // ------------------------------------------------------------ Because of something "this way"
@@ -214,7 +214,7 @@ namespace Commander.Core.Cards
                 var exchange = p.ParseSentence("exchange life totals with target opponent");
                 p._scope.ThatMuch = Amount.ThatMany;
                 var then = exchange == null ? null : p.ParseSentence(m.Groups["then"].Value);
-                return then == null ? null : new OptionalMay("Exchange life totals?", new Script(c => SeldomPlays.AfterLosing(c, exchange, then)));
+                return then == null ? null : new OptionalMay("Exchange life totals with target opponent?", new Script(c => SeldomPlays.AfterLosing(c, exchange, then)));
             }),
             new Rule(@"you may reveal your hand\. If (?<if>cards with at least (?<n>[a-z]+) different mana values are revealed this way), (?<then>[^.]+)\.", (p, m) =>
             {
@@ -340,24 +340,7 @@ namespace Commander.Core.Cards
                 Effect then = m.Value.IndexOf("When you do", StringComparison.OrdinalIgnoreCase) > 0 ? p.ParseWhenYouDo(m.Groups["then"].Value) : p.ParseEffect(m.Groups["then"].Value);
                 return then == null ? null : new Script(c => SeldomMoves.Forage(c, then));
             }),
-            new Rule(@"Exile enchanted creature and all Auras attached to it\. At the beginning of the next end step, return that card to the battlefield under its owner's control\. If you do, return the other cards exiled this way to the battlefield under their owners' control attached to that creature\.", (p, m) => new Script(SeldomPlays.Flicker)),
-            new Rule(@"(?<how>Return|Put) target (?<what>[^.]*?card[^.]*?) (?:from (?<from>your graveyard|a graveyard|an opponent's graveyard) )(?:to|onto) the battlefield(?<under> under (?:your|their|its owner's) control)? with an? (?<type>[+-]1/[+-]1|[a-z]+) counter on it\.(?<rest>.*)", (p, m) =>
-            {
-                var card = p.ParseCards($"target {m.Groups["what"].Value} from {m.Groups["from"].Value}");
-                if (card == null) return null;
-                var isYours = !Regex.IsMatch(m.Groups["under"].Value, "their|owner", Options);
-                p._scope.Mention(CardSet.Selected);
-                return p.Then(m, new Script(c => SeldomPlays.ReturnWithCounter(c, card, m.Groups["type"].Value.ToLowerInvariant(), isYours)));
-            }),
-            new Rule(@"(?<first>.+? to the battlefield[^.]*)\. (?:It enters with (?<n>#) additional \+1/\+1 counters? on it if it's (?<if>[^.,]+)|If an? (?<if2>[a-z ]+?) enters this way, it enters with (?<n2>an|#) additional \+1/\+1 counters? on it)\.", (p, m) =>
-            {
-                var first = p.ParseSentence(m.Groups["first"].Value);
-                var isFirst = m.Groups["if"].Success;
-                var filter = first == null ? null : p.ParsePermanents(isFirst ? Regex.Replace(m.Groups["if"].Value, "^an? ", "", Options) : m.Groups["if2"].Value);
-                var n = p.ParseNumber(m.Groups[isFirst ? "n" : "n2"].Value) ?? 1;
-                var it = p._scope.It ?? p._scope.That;
-                return filter == null || it == null ? null : new Sequence(first, new AddCounters(new CardSet("it", c => it.Find(c).Where(o => o.Zone == ZoneType.Battlefield && filter.Matches(o, c))), CounterType.PlusOnePlusOne, n));
-            })
+            new Rule(@"Exile enchanted creature and all Auras attached to it\. At the beginning of the next end step, return that card to the battlefield under its owner's control\. If you do, return the other cards exiled this way to the battlefield under their owners' control attached to that creature\.", (p, m) => new Script(SeldomPlays.Flicker))
         };
 
         private DieTable ParseDieTable(string text, Func<string, string> reword = null)

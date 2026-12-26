@@ -177,13 +177,13 @@ namespace Commander.Core.Engine
             if (!HasCardsToReturn()) yield break;
             var game = (IGameEffects)this;
             // What an effect says about something else that it puts onto the battlefield is not about these.
-            var before = (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting);
-            (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = (null, false, null);
+            var before = (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo);
+            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo) = (null, null, false, null, null);
             while (HasCardsToReturn())
             {
                 foreach (var request in ReturnNextExiledCards()) yield return request;
             }
-            (game.AsItEnters, game.IsEnteringWithoutAbilities, game.EntersEnchanting) = before;
+            (game.AsItEnters, game.CountersForEntering, game.IsEnteringWithoutAbilities, game.EntersEnchanting, game.EntersAttachedTo) = before;
         }
 
         private IEnumerable<ChoiceRequest> ReturnToBattlefield(IReadOnlyList<CardInstance> cards)
@@ -282,8 +282,9 @@ namespace Commander.Core.Engine
         /// </param>
         /// <param name="changes">The exceptions of a token that is a copy, for the counters among them.</param>
         /// <param name="plusOneCounters">For a token that something creates with this many +1/+1 counters.</param>
-        private IEnumerable<ChoiceRequest> EnterBattlefield(CardInstance card, int controllerId, bool isTapped, int faceIndex,
-            StackItem spell = null, string text = null, CardCharacteristics copiedFace = null, List<CardInstance> entered = null, CopyChanges changes = null, int plusOneCounters = 0)
+        /// <param name="isPlayed">For a land that a player plays.</param>
+        private IEnumerable<ChoiceRequest> EnterBattlefield(CardInstance card, int controllerId, bool isTapped, int faceIndex, StackItem spell = null, string text = null,
+            CardCharacteristics copiedFace = null, List<CardInstance> entered = null, CopyChanges changes = null, int plusOneCounters = 0, bool isPlayed = false)
         {
             var player = State.GetPlayer(controllerId);
             if (copiedFace == null) faceIndex = FindFaceForEntering(card, faceIndex, wasCast: spell != null);
@@ -390,7 +391,7 @@ namespace Commander.Core.Engine
                         (price.IsDiscard || !c.HasKeyword(Keyword.CannotBeSacrificed))).ToList();
                     if (possible.Count == 0) break;
                     var word = price.IsDiscard ? "discard" : "sacrifice";
-                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: {word} {price.Cards.Text} for it to enter, or it goes to the graveyard.", possible, (price.IsDiscard ? "Discard" : "Sacrifice") + " {0}", price.IsOptional ? $"Put {face.Name} into the graveyard" : null);
+                    var ask = ChoiceRequest.ForCards(controllerId, $"{face.Name}: {word} {Wording.One(price.Cards.Text)}{(price.Count == 1 ? "" : $" ({given.Count + 1} of {price.Count})")} for it to enter, or it goes to the graveyard.", possible, (price.IsDiscard ? "Discard" : "Sacrifice") + " {0}", price.IsOptional ? $"Put {face.Name} into the graveyard" : null);
                     yield return ask;
                     if (ask.CardId == null) break;
                     given.Add(State.GetCard(ask.CardId.Value));
@@ -445,12 +446,12 @@ namespace Commander.Core.Engine
                 }
             }
 
-            int? attachTo = null;
+            int? attachTo = ((IGameEffects)this).EntersAttachedTo?.Invoke(card)?.InstanceId;
             int? enchantedPlayerId = null;
             // Some effects make an Aura of a card that is none.
             var enchantGiven = card.IsToken ? null : ((IGameEffects)this).EntersEnchanting;
             var enchant = enchantGiven ?? (face.HasType("Aura") ? face.Behavior.Enchant : null);
-            if (enchant != null)
+            if (enchant != null && attachTo == null)
             {
                 // A copy of an Aura was not cast as one, so its spell has no target.
                 if (spell != null && copiedFace == null && enchantGiven == null)
@@ -558,6 +559,7 @@ namespace Commander.Core.Engine
             if (devoured.Count > 0)
             {
                 SacrificeCards(devoured);
+                if (State.IsMoveOpen) yield return null;
                 moreCounters.Add((CounterType.PlusOnePlusOne, devoured.Count * rule.Devours));
             }
 
@@ -605,7 +607,7 @@ namespace Commander.Core.Engine
                 WriteLog($"{card.Name} is attached to {State.GetPlayer(enchantedId).Name}.");
             }
             // Animate Dead is attached to a card in a graveyard at first.
-            if (attachTo != null && enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
+            if (attachTo != null && enchant != null && enchant.Zone != ZoneType.Battlefield) card.AttachedToId = attachTo;
             else if (attachTo != null) Attach(card, State.GetCard(attachTo.Value));
             // It enters with all of its counters at once, so "that many plus one" happens only once for each kind.
             var gets = FindPrintedCounters(card);
@@ -627,6 +629,7 @@ namespace Commander.Core.Engine
             }
             foreach (var gift in spell?.ManaGifts ?? Array.Empty<ManaGift>()) GiveAfterPlaying(card, gift, controllerId);
             gets.AddRange(moreCounters);
+            gets.AddRange(FindCountersOfEffect(card));
             if (plusOneCounters > 0) gets.Add((CounterType.PlusOnePlusOne, plusOneCounters));
             gets.AddRange(FindCountersForEntering(card, entered));
             foreach (var request in ChooseAsItEnters(card, rule, gets, entered)) yield return request;
@@ -659,7 +662,7 @@ namespace Commander.Core.Engine
             // It enters attacking, so it does already when something looks at it as it enters.
             if (_entersAttacking is (int attackerId, GameTarget attacked) && attackerId == card.InstanceId) ((IGameEffects)this).PutIntoAttack(attackerId, attacked);
             if (CastingOption.Includes(spell?.CastingOption, "Sneak") && spell.PaidCards.FirstOrDefault(p => p.Kind == CostKind.ReturnToHand).Card is CardSnapshot unblocked) ((IGameEffects)this).PutIntoAttack(card.InstanceId, unblocked.Attacks);
-            if (entered == null) AnnounceEntering(card);
+            if (entered == null) AnnounceEntering(card, isPlayed: isPlayed);
             else entered.Add(card);
             if (HasChapters(card))
             {
@@ -766,6 +769,9 @@ namespace Commander.Core.Engine
             }
         }
 
+        /// <summary>For "return it to the battlefield with a +1/+1 counter on it".</summary>
+        private IEnumerable<(string Type, int Amount)> FindCountersOfEffect(CardInstance card) => ((IGameEffects)this).CountersForEntering?.Invoke(card) ?? Enumerable.Empty<(string Type, int Amount)>();
+
         /// <summary>For "Each other creature you control enters with an additional +1/+1 counter on it."</summary>
         /// <param name="card">Has just entered.</param>
         /// <param name="together">What entered at the same time. Those permanents were not there yet to have a say.</param>
@@ -799,11 +805,12 @@ namespace Commander.Core.Engine
 
         /// <param name="card">Has just entered.</param>
         /// <param name="moment">The same for everything that entered together, or null.</param>
-        private void AnnounceEntering(CardInstance card, object moment = null)
+        /// <param name="isPlayed">Whether it is a land that was played.</param>
+        private void AnnounceEntering(CardInstance card, object moment = null, bool isPlayed = false)
         {
             card.EnteredWith = moment ?? card;
             CheckBlessingAndStory(State.GetPlayer(card.ControllerId));
-            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom });
+            Trigger(new TriggerEvent(TriggerType.EntersBattlefield) { Card = card, PlayerId = card.ControllerId, Moment = moment, CameFrom = card.CameFrom, IsPlayed = isPlayed });
         }
 
         // What an Aura that was not cast can enter attached to. Nothing is targeted, so hexproof does not matter, but protection does (303.4f).

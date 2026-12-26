@@ -70,6 +70,21 @@ namespace Commander.Core.Cards
             "Foxes", "Fox", "Oxen", "Ox", "Mice", "Mouse", "Sphinxes", "Sphinx", "Phoenixes", "Phoenix", "Octopuses", "Octopus", "Nautiluses", "Nautilus", "Classes", "Class", "Armies", "Army", "Heroes", "Hero", "Fungi", "Fungus"
         };
 
+        private static readonly string[] Things = { "card", "creature", "permanent", "land", "artifact", "enchantment", "token", "planeswalker", "spell", "battle", "instant", "attacker", "commander" };
+        private static readonly string[] SameForSeveral = { "Kithkin", "Eldrazi", "Samurai", "Djinn", "Equipment" };
+
+        /// <summary>"Elves" for "Elf" and "creatures" for "creature". Some words, such as "Merfolk" and "Plains", are the same for one and for several.</summary>
+        internal static string Pluralize(string word)
+        {
+            var irregular = Array.IndexOf(IrregularPlurals, word);
+            if (irregular >= 0) return IrregularPlurals[irregular - irregular % 2];
+            if (word == "sorcery") return "sorceries";
+            return word.EndsWith("s", StringComparison.Ordinal) || word.EndsWith("folk", StringComparison.Ordinal) || SameForSeveral.Contains(word) ? word : word + "s";
+        }
+
+        /// <summary>Whether the word is about several things: "creatures" and "Elves", but not "Plains" or "colorless".</summary>
+        internal static bool IsPlural(string word) => Find(word) is string one ? one != word : word == "sorceries" || Things.Any(thing => word == thing + "s");
+
         public static bool IsCreatureType(string type) => Creatures.Contains(type);
 
         /// <summary>The card type that has this subtype. Any other word stays as it is.</summary>

@@ -186,10 +186,11 @@ namespace Commander.Core.State
         internal List<StackItem> MutableStack => _stack;
         internal List<ContinuousEffect> MutableContinuousEffects { get; } = new List<ContinuousEffect>();
         /// <summary>Whether the turn that is being played was added by an effect.</summary>
-        public bool IsExtraTurn { get; internal set; }
+        public bool IsExtraTurn => ThisExtraTurn != null;
 
-        /// <summary>Whose turns they are, and what has been said about each of them, such as "During that turn, damage can't be prevented."</summary>
-        internal List<(int PlayerId, Action AsItBegins)> MutableExtraTurns { get; } = new List<(int PlayerId, Action AsItBegins)>();
+        /// <summary>The turn that is being played, if an effect has added it, or null.</summary>
+        internal ExtraTurn ThisExtraTurn { get; set; }
+        internal List<ExtraTurn> MutableExtraTurns { get; } = new List<ExtraTurn>();
         /// <summary>What abilities of permanents have exiled, for "the exiled card" and "until ~ leaves the battlefield".</summary>
         internal List<LinkedExile> LinkedExiles { get; } = new List<LinkedExile>();
 
@@ -318,8 +319,8 @@ namespace Commander.Core.State
             foreach (var player in Players) player.Restart(Rules.StartingLife);
             (Combat, PendingChoice, Resolving, Paying, AssigningCardId, Decision, DecisionPlayerId) = (null, null, null, null, null, DecisionType.None, 0);
             (TurnNumber, ActivePlayerId, StartingPlayerId, LastActivePlayerId, LastNormalTurnPlayerId, NextPriorityPlayerId, Step) = (0, 0, 0, -1, 0, 0, TurnStep.Setup);
-            (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, IsExtraTurn, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false, false);
-            (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null);
+            (IsTurnEnding, IsCombatEnding, HasTakenTurnBasedActions, CleanupNeedsPriority, HasOfferedOpeningCards, IsLoneUpkeep) = (false, false, false, false, false, false);
+            (IsGameOver, WinnerId, AttacksChosenBy, ChosenAttackers, StepAfterExtraPhases, ThisExtraTurn, IsNight, MonarchId, InitiativeId, KeptByRestart) = (false, null, null, null, null, null, null, null, null, null);
             (CombatsThisTurn, MainPhasesThisTurn, ExcessDamage, MoreUpkeeps, MoreEndSteps) = (0, 0, 0, 0, 0);
             SpellsLastTurn = new Dictionary<int, int>();
             foreach (var list in new System.Collections.IList[]
@@ -604,10 +605,10 @@ namespace Commander.Core.State
             .SelectMany(r => (r.Ability.Rule.ZoneOf is int owner ? new[] { owner } : LivingPlayers.Where(r.IsAbout).Select(p => p.PlayerId))
                 .Select(id => (id, r.Ability.Rule.IsRevealed ? (int?)null : r.ControllerId)));
 
-        /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
         /// <summary>False when an effect says that this player can't gain life. One that replaces it with nothing does not count (119.7, 614.17).</summary>
         internal bool CanGainLife(PlayerState player) => !FindRules(RuleType.CannotGainLife, player).Any(r => !r.Ability.Rule.IsInstead);
 
+        /// <summary>Whether everybody sees the cards in the hand of this player.</summary>
         public bool IsHandRevealed(int playerId) => FindRules(RuleType.HandIsRevealed, GetPlayer(playerId)).Any();
 
         /// <summary>The player who is the monarch, or null as long as nobody has become it.</summary>

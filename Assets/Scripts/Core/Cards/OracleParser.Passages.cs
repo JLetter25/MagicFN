@@ -20,9 +20,17 @@ namespace Commander.Core.Cards
         private static CardSet TogetherWithTrigger(TriggerType type, CardFilter cards)
         {
             // "Whenever one or more creatures deal combat damage to a player" happens for each player, so it is not about those that dealt it to others.
-            IEnumerable<CardInstance> All(EffectContext c) => FindTogether(c, type, cards).Where(e => (type != TriggerType.DealsCombatDamage && type != TriggerType.DealsDamage) || e.PlayerId == c.Trigger.PlayerId).Select(e => e.Card).Distinct();
-            return new CardSet("the ones that did", c => All(c).Where(card => card.Zone == ZoneType.Battlefield || type == TriggerType.Dies || type == TriggerType.PutIntoGraveyard), All);
+            return Together("the ones that did", type == TriggerType.Dies || type == TriggerType.PutIntoGraveyard ? (ZoneType?)null : ZoneType.Battlefield,
+                c => FindTogether(c, type, cards).Where(e => (type != TriggerType.DealsCombatDamage && type != TriggerType.DealsDamage) || e.PlayerId == c.Trigger.PlayerId));
         }
+
+        /// <summary>The cards of several events. An effect finds those that have not gone somewhere else since (400.7).</summary>
+        /// <param name="text">For descriptions.</param>
+        /// <param name="zone">Where an effect finds them, or null for anywhere.</param>
+        /// <param name="find">The events.</param>
+        private static CardSet Together(string text, ZoneType? zone, Func<EffectContext, IEnumerable<TriggerEvent>> find) => new CardSet(text,
+            c => find(c).Where(e => e.IsCardStillThere && (zone == null || e.Card.Zone == zone)).Select(e => e.Card).Distinct(),
+            c => find(c).Where(e => e.Card != null).Select(e => e.Card).Distinct());
 
         private static IEnumerable<TriggerEvent> FindTogether(EffectContext c, TriggerType type, CardFilter cards)
         {
@@ -30,6 +38,20 @@ namespace Commander.Core.Cards
             // Something that happened alone has no moment.
             return c.Trigger.Moment == null ? new[] { c.Trigger } : c.State.History.Where(e => e.Type == type && Equals(e.Moment, c.Trigger.Moment) && (cards == null || cards.MatchesSnapshot(e.Snapshot, c)));
         }
+
+        /// <summary>
+        /// The attacks that were declared together with the one of the trigger, whoever has left combat since. Creatures that
+        /// something puts into combat later did not attack. After "attacks and isn't blocked" those that were not blocked.
+        /// </summary>
+        /// <param name="c">The ability.</param>
+        /// <param name="who">Which creatures, or null for all of them.</param>
+        /// <param name="orWalkers">Whether an attack on a planeswalker counts as well. Attacks on battles never do. Null counts all of them.</param>
+        /// <param name="onSamePlayer">Whether only those on the player of the trigger count.</param>
+        private static IEnumerable<TriggerEvent> FindAttacks(EffectContext c, CardFilter who, bool? orWalkers, bool onSamePlayer) => FindTogether(c, c.Trigger?.Type ?? TriggerType.Attacks, who).Where(e => e.Card != null &&
+            (orWalkers == null || e.DoneTo != null || (orWalkers.Value && e.IsToPlaneswalker)) && (!onSamePlayer || e.PlayerId == c.Trigger.PlayerId));
+
+        /// <summary>For "that many": how many creatures attacked the same player at that moment, also when some of them are gone by now.</summary>
+        private static Amount CountAttackers(CardFilter who, bool orWalkers) => new Amount("that many", c => FindAttacks(c, who, orWalkers, onSamePlayer: true).Count());
 
         private static Amount CountTogether(TriggerType type, CardFilter cards) => type == TriggerType.DealsCombatDamage || type == TriggerType.DealsDamage
             ? new Amount("the damage they dealt", c => FindTogether(c, type, cards).Where(e => e.PlayerId != null && e.PlayerId == c.Trigger.PlayerId).Sum(e => e.Amount))

@@ -109,9 +109,17 @@ namespace Commander.Core.Effects
             _effect = effect;
         }
 
+        /// <summary>Whether the effect uses the number of votes itself, and does everything at once.</summary>
+        internal bool IsTogether { get; set; }
+
         protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var before = context.DecidingPlayerId;
+            if (IsTogether)
+            {
+                if (context.Votes.Any(v => v.Choice == _choice)) foreach (var request in _effect.Run(context)) yield return request;
+                yield break;
+            }
             foreach (var vote in context.Votes.Where(v => v.Choice == _choice).ToList())
             {
                 context.DecidingPlayerId = vote.PlayerId;

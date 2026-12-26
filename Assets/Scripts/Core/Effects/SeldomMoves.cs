@@ -36,20 +36,20 @@ namespace Commander.Core.Effects
         /// <summary>"Return target Aura or Equipment card from your graveyard to the battlefield attached to a creature you control."</summary>
         public static IEnumerable<ChoiceRequest> ReturnAttached(EffectContext c, CardSet cards, CardFilter host)
         {
+            var chosen = new List<(CardInstance Card, CardInstance Host)>();
             foreach (var card in cards.Find(c).ToList())
             {
                 var hosts = host.FindIn(ZoneType.Battlefield, c).Where(o => SceneScripts.CanBeAttached(card, o, c)).ToList();
                 if (hosts.Count == 0)
                 {
-                    // An Aura that cannot be attached stays where it is (303.4i).
-                    if (!card.Face.HasType("Aura")) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
+                    chosen.Add((card, null));
                     continue;
                 }
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: what is {card.Name} attached to?", hosts, "Attach it to {0}");
                 yield return ask;
-                var chosen = c.State.GetCard(ask.CardId.Value);
-                foreach (var request in SceneScripts.PutAttached(c, new[] { card }, new CardSet("it", _ => new[] { chosen }))) yield return request;
+                chosen.Add((card, c.State.GetCard(ask.CardId.Value)));
             }
+            foreach (var request in SceneScripts.PutAttached(c, chosen)) yield return request;
         }
 
         /// <summary>"Target creature becomes the color or colors of your choice until end of turn."</summary>

@@ -183,10 +183,9 @@ namespace Commander.Core.Effects
         {
             // "The number of coins that came up heads", or "the number of flips you won".
             var flips = new CoinFlips(c, isCalled: c.Source.Face.OracleText.IndexOf("came up heads", StringComparison.OrdinalIgnoreCase) < 0);
-            foreach (var request in flips.Call(count)) yield return request;
-            var good = 0;
-            for (var i = 0; i < count; i++) if (flips.Flip()) good++;
-            c.LastAmount = good;
+            var coins = Enumerable.Range(0, count).Select(_ => new Coin(c.Controller)).ToList();
+            foreach (var request in flips.Call(count).Concat(flips.Flip(coins))) yield return request;
+            c.LastAmount = coins.Count(o => o.IsGood);
         }
     }
 }

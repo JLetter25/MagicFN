@@ -37,6 +37,9 @@ namespace Commander.Core.State
         /// <summary>For "pay life equal to its mana value rather than pay its mana cost".</summary>
         public bool PaysLifeInstead { get; set; }
 
+        /// <summary>For "by paying an amount of {E} equal to its mana value rather than paying its mana cost".</summary>
+        internal bool PaysEnergyInstead { get; set; }
+
         /// <summary>For a defeated Siege, which is cast with its other side up.</summary>
         internal bool IsTransformed { get; set; }
 
@@ -47,7 +50,7 @@ namespace Commander.Core.State
         internal bool IsInsteadOfMana { get; set; }
 
         /// <summary>Whether it takes the place of the mana cost. A spell can have only one cost that does. (118.9a)</summary>
-        internal bool IsInstead => IsFree || InsteadOfMana != null || PaysLifeInstead || IsInsteadOfMana;
+        internal bool IsInstead => IsFree || InsteadOfMana != null || PaysLifeInstead || PaysEnergyInstead || IsInsteadOfMana;
 
         /// <summary>"Spells you cast this way cost {2} less to cast."</summary>
         internal Effects.Amount CostsLess { get; set; }
@@ -100,6 +103,20 @@ namespace Commander.Core.State
 
         /// <summary>For "for as long as you control this creature". Once this is true the permission ends, and it never comes back.</summary>
         internal Func<bool> IsOver { get; set; }
+
+        /// <summary>Another cost for what a second permission allows. Everything else that this one says about the spell counts as well.</summary>
+        /// <param name="other">The second permission, or null when the card can be cast from there by itself.</param>
+        internal PlayPermission For(PlayPermission other)
+        {
+            if (other == null) return this;
+            var (ownExtra, own) = (Extra, AllowsManaValue);
+            Extra = ownExtra == null ? other.Extra : other.Extra == null ? ownExtra : ownExtra.With(other.Extra);
+            if (other.AllowsManaValue != null) AllowsManaValue = (faceIndex, value) => own?.Invoke(faceIndex, value) != false && other.AllowsManaValue(faceIndex, value);
+            if (Spends == ManaUse.AsItIs) Spends = other.Spends;
+            IsAnyTime |= other.IsAnyTime;
+            (ExilesAfterwards, GoesUnderLibrary, IsTransformed, CostsLess, Gift, AlsoUses) = (other.ExilesAfterwards, other.GoesUnderLibrary, other.IsTransformed, other.CostsLess, other.Gift, other);
+            return this;
+        }
 
         public bool IsFor(CardInstance card) => card.InstanceId == CardId && card.ZoneChangeCount == ZoneChanges && IsUsable?.Invoke() != false;
     }

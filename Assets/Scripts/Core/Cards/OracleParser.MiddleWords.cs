@@ -91,7 +91,7 @@ namespace Commander.Core.Cards
                 parser = new OracleParser("", "", key.IsSpell ? "Instant" : "Creature") { _seldomLines = new HashSet<string> { key.Text } };
                 parser.ParseLine(key.Text);
             }
-            WriteNames(parser._behavior, "that card");
+            parser.WriteNames("that card");
             if (parser._behavior.UnimplementedLines.Count > 0) return null;
             foreach (var option in parser._behavior.CastingOptions) option.Given = parser._behavior;
             return parser._behavior;
@@ -183,7 +183,7 @@ namespace Commander.Core.Cards
             if (Flanks.IsMatch(line))
             {
                 _behavior.Triggers.Add(new TriggeredAbility(line, new TriggerCondition(TriggerType.IsBlockedBy, TriggerSubject.Source) { Fits = (e, _) => e.Source != null && !HasFlanking(e.Source) },
-                    new Mode(line, new ModifyStatsUntilEot(new CardSet("the blocking creature", c => c.Trigger?.Source is CardInstance blocker && blocker.Zone == ZoneType.Battlefield ? new[] { blocker } : Array.Empty<CardInstance>()), -1, -1))));
+                    new Mode(line, new ModifyStatsUntilEot(CardSet.TriggerSource, -1, -1))));
                 return true;
 
                 bool HasFlanking(CardInstance card) => card.Effective.Triggers.Any(t => Flanks.IsMatch(t.Text));
@@ -546,8 +546,8 @@ namespace Commander.Core.Cards
                 _scope.HurtInEvent = true;
                 return new List<TriggerCondition>
                 {
-                    new TriggerCondition(TriggerType.IsDealtDamage) { IsForEachSource = true, Fits = (e, c) => e.Amount == exactly && e.Source != null && e.Source != c.Source && e.Source.ControllerId == c.ControllerId },
-                    new TriggerCondition(TriggerType.DealsDamage) { OnlyToPlayers = true, Fits = (e, c) => e.Amount == exactly && e.Card != c.Source && e.Card.ControllerId == c.ControllerId }
+                    new TriggerCondition(TriggerType.IsDealtDamage) { IsForEachSource = true, Fits = (e, c) => e.Amount == exactly && e.Source != null && e.Source != c.Source && e.SourceThen.ControllerId == c.ControllerId },
+                    new TriggerCondition(TriggerType.DealsDamage) { OnlyToPlayers = true, Fits = (e, c) => e.Amount == exactly && e.Card != c.Source && e.Snapshot.ControllerId == c.ControllerId }
                 };
             }
             if (UntapsInStep.IsMatch(text))
@@ -575,9 +575,8 @@ namespace Commander.Core.Cards
                 _scope.Mention(CardSet.TriggerCard);
                 return ParseType(type) == null ? null : One(new TriggerCondition(TriggerType.Dies, TriggerSubject.Matching, new CardFilter("another creature", "Creature") { ExcludesSource = true })
                 {
-                    // A creature that has left since was controlled by whoever controlled it last.
-                    Fits = (e, c) => c.State.History.Any(o => o.Type == TriggerType.IsDealtDamage && o.Card == e.Card && o.Snapshot?.ZoneChangeCount == e.Snapshot?.ZoneChangeCount && o.Source != null &&
-                        o.Source.ControllerId == c.ControllerId && o.Source.Effective.HasType(type))
+                    // As it was when it dealt the damage, because it may be gone since.
+                    Fits = (e, c) => c.State.History.Any(o => o.Type == TriggerType.IsDealtDamage && o.IsAboutSame(e) && o.SourceThen?.ControllerId == c.ControllerId && o.SourceThen.Looks.HasType(type))
                 });
             }
             match = HurtsWalker.Match(text);
@@ -585,15 +584,15 @@ namespace Commander.Core.Cards
             {
                 var filter = ParsePermanents(Regex.Replace(match.Groups["who"].Value, "^an? ", "", Options));
                 _scope.Mention(CardSet.TriggerCard);
-                return filter == null ? null : One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Matching, new CardFilter("planeswalker") { Where = (card, _) => card.IsPlaneswalker }) { IsForEachSource = true, Fits = (e, c) => e.Source != null && filter.Matches(e.Source, c) });
+                return filter == null ? null : One(new TriggerCondition(TriggerType.IsDealtDamage, TriggerSubject.Matching, new CardFilter("planeswalker") { Where = (card, _) => card.IsPlaneswalker }) { IsForEachSource = true, Fits = (e, c) => filter.MatchesSnapshot(e.SourceThen, c) });
             }
             if (OpponentHurtsYours.IsMatch(text))
             {
                 _scope.ControllerOfSource = true;
                 return new List<TriggerCondition>
                 {
-                    new TriggerCondition(TriggerType.IsDealtDamage) { IsForEachSource = true, Player = Side.You, Fits = (e, c) => e.Source != null && e.Source.ControllerId != c.ControllerId },
-                    new TriggerCondition(TriggerType.DealsDamage) { OnlyToPlayers = true, Fits = (e, c) => e.PlayerId == c.ControllerId && e.Card.ControllerId != c.ControllerId }
+                    new TriggerCondition(TriggerType.IsDealtDamage) { IsForEachSource = true, Player = Side.You, Fits = (e, c) => e.SourceThen != null && e.SourceThen.ControllerId != c.ControllerId },
+                    new TriggerCondition(TriggerType.DealsDamage) { OnlyToPlayers = true, Fits = (e, c) => e.PlayerId == c.ControllerId && e.Snapshot.ControllerId != c.ControllerId }
                 };
             }
             if (HurtsThis.IsMatch(text))

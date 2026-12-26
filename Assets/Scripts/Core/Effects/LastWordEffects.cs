@@ -48,7 +48,7 @@ namespace Commander.Core.Effects
         {
             var cards = who.Find(c).SelectMany(p => p.Exile).Where(o => o.GetCounters(type) > 0).ToList();
             if (cards.Count == 0) yield break;
-            var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: remove a {type} counter from a card in exile?", cards, "Remove it from {0}", "Don't remove one");
+            var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: remove {Wording.AddArticle(type)} counter from a card in exile?", cards, "Remove it from {0}", "Don't remove one");
             yield return ask;
             if (ask.CardId == null) yield break;
             c.Game.AddCounters(ask.CardId.Value, type, -1);

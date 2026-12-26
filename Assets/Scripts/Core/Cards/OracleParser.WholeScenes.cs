@@ -20,7 +20,7 @@ namespace Commander.Core.Cards
 
         private static readonly (Regex From, string To)[] SceneRewords = new[]
         {
-            (@"\bput that card onto the battlefield with an additional \+1/\+1 counter on it, then shuffle\.", "put that card onto the battlefield, then shuffle. Put a +1/+1 counter on that creature."),
+            (@"\bput that card onto the battlefield with an additional \+1/\+1 counter on it, then shuffle\.", "put that card onto the battlefield, then shuffle. It enters with an additional +1/+1 counter on it."),
             (@"\bShuffle (this card|~) into your library from your graveyard(?:, then draw|\. Draw) a card\.", "Shuffle $1 from your graveyard into your library. Draw a card."),
             (@"\b(look at|reveal) that many cards from the top of your library\b", "$1 the top that many cards of your library"),
             (@"\bFor as long as that creature has (an? [a-z]+ counter) on it, it's (an? [A-Z][a-z]+ in addition to its other types)\.", "It's $2 for as long as it has $1 on it."),
@@ -52,7 +52,6 @@ namespace Commander.Core.Cards
 
         // ---------------------------------------------------------------- One sentence
 
-        private static readonly Regex EntersGrown = new Regex($@"^if (?:that card|it) has mana value (?<max>\d+) or less, it enters with (?<n>{Number}) additional \+1/\+1 counters? on it$", Options);
         private static readonly Regex DivideGained = new Regex("^distribute up to as many as the life gained (?<type>[+-]1/[+-]1) counters among any number of other target creatures$", Options);
         private static readonly Regex HandSizeWhile = new Regex("^you have no maximum hand size while you control ~$", Options);
         private static readonly Regex EveryOwnColor = new Regex("^(?<cards>.+? you control) gain protection from each of that creature's colors until end of turn$", Options);
@@ -117,14 +116,7 @@ namespace Commander.Core.Cards
                     return new AddMana(count).Run(c);
                 });
             }
-            var match = EntersGrown.Match(text);
-            if (match.Success)
-            {
-                var number = ParseNumber(match.Groups["n"].Value);
-                var most = int.Parse(match.Groups["max"].Value);
-                return !(_scope.It is CardSet it) ? null : new Conditional(new Condition("it has that mana value", c => it.Find(c).Any(o => o.Zone == ZoneType.Battlefield && o.ManaValue <= most)), new AddCounters(it, CounterType.PlusOnePlusOne, number));
-            }
-            match = DivideGained.Match(text);
+            var match = DivideGained.Match(text);
             if (match.Success)
             {
                 var before = _scope.ThatMuch;
@@ -316,7 +308,7 @@ namespace Commander.Core.Cards
                     Where = (card, c) => (card.IsAura || card.IsEquipment) && card.AttachedToId is int id && c.State.GetCard(id) is CardInstance host && host.IsCreature && host.ControllerId == c.ControllerId
                 }));
                 p._scope.Targets.Add(TargetSpec.YourCreature);
-                return new OptionalMay("Attach it to the other creature?", new Act(c =>
+                return new OptionalMay("Attach target Aura or Equipment attached to a creature you control to target creature you control?", new Act(c =>
                 {
                     var (card, host) = (CardSet.Target(first).Find(c).FirstOrDefault(), CardSet.Target(first + 1).Find(c).FirstOrDefault());
                     if (card != null && host != null && SceneScripts.CanBeAttached(card, host, c)) c.Game.Attach(card.InstanceId, host.InstanceId);

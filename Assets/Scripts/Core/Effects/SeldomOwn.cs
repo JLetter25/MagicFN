@@ -69,9 +69,9 @@ namespace Commander.Core.Effects
             if (opponent == null) yield break;
             for (var (stakes, flips) = (1, 1); ; stakes *= 2, flips++)
             {
-                var coin = new CoinFlips(c);
-                foreach (var request in coin.Call()) yield return request;
-                var (winner, loser) = coin.Flip() ? (c.Controller, opponent) : (opponent, c.Controller);
+                var (coins, coin) = (new CoinFlips(c), new Coin(c.Controller));
+                foreach (var request in coins.Call().Concat(coins.Flip(coin))) yield return request;
+                var winner = coin.IsGood ? c.Controller : opponent;
                 // In the order of the text: what happens to you comes first.
                 foreach (var player in new[] { c.Controller, opponent }) c.Game.ChangeLife(player.PlayerId, player == winner ? stakes : -stakes);
                 if (flips == maximum) yield break;

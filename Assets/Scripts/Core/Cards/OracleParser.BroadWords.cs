@@ -174,7 +174,7 @@ namespace Commander.Core.Cards
         {
             var parser = new OracleParser("", "", "Creature");
             parser.ParseLine(text);
-            WriteNames(parser._behavior, "that card");
+            parser.WriteNames("that card");
             return parser._behavior.UnimplementedLines.Count == 0 ? parser._behavior : null;
         }
 
@@ -305,7 +305,7 @@ namespace Commander.Core.Cards
             }
             var match = BroadQualifier.Match(text);
             if (!match.Success) return false;
-            if (match.Groups["hurt"].Success) conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.DealsDamage && e.Card == card && e.PlayerId == c.ControllerId && !e.IsAllDamage));
+            if (match.Groups["hurt"].Success) conditions.Add((card, c) => c.State.History.Any(e => e.Type == TriggerType.DealsDamage && e.IsAbout(card) && e.PlayerId == c.ControllerId && !e.IsAllDamage));
             else if (match.Groups["new"].Success) conditions.Add((card, c) => !c.State.History.Any(e => e.Type == TriggerType.EntersBattlefield && e.Card == card));
             else if (match.Groups["owned"].Success) conditions.Add((card, c) => card.OwnerId == c.ControllerId && card.ControllerId == c.ControllerId);
             else if (match.Groups["name"].Success)
@@ -461,7 +461,7 @@ namespace Commander.Core.Cards
             {
                 _scope.Targets.Add(new TargetSpec("any target that was dealt damage this turn", new CardFilter("any target that was dealt damage", "Creature", "Planeswalker", "Battle")
                 {
-                    Where = (card, c) => c.State.History.Any(e => e.Type == TriggerType.IsDealtDamage && e.Card == card)
+                    Where = (card, c) => c.State.History.Any(e => e.Type == TriggerType.IsDealtDamage && e.IsAbout(card))
                 })
                 {
                     Players = Side.Any, PlayersWho = (player, c) => c.State.History.Any(e => e.Type == TriggerType.PlayerIsDealtDamage && e.PlayerId == player.PlayerId)
@@ -561,7 +561,7 @@ namespace Commander.Core.Cards
                 });
             }
             if (Regex.IsMatch(text, "^flip a coin$", Options)) return new FlipCoin(null, null);
-            if (Regex.IsMatch(text, "^you may have it connive$", Options) && ParseClause("it connives") is Effect connives) return new OptionalMay("Let it connive?", connives);
+            if (Regex.IsMatch(text, "^you may have it connive$", Options) && AskWhether(PlayerSet.You, "have it connive") is var whether && ParseClause("it connives") is Effect connives) return new OptionalMay(whether, connives);
             match = JustRolls.Match(text);
             if (match.Success)
             {

@@ -53,7 +53,7 @@ namespace Commander.Core.Cards
         private static readonly Regex HasKeywordNow = new Regex("^it has (?<keyword>madness)$", Options);
 
         /// <summary>The creatures that were tapped to crew this Vehicle since the turn began.</summary>
-        internal static IEnumerable<CardSnapshot> FindCrewOf(EffectContext c) => c.State.History.Where(e => e.Type == TriggerType.ActivatesAbility && e.Item?.SourceCardId == c.Source.InstanceId && e.Item.Ability is ActivatedAbility crew && crew.Cost.TapPower > 0)
+        internal static IEnumerable<CardSnapshot> FindCrewOf(EffectContext c) => c.State.History.Where(e => e.Type == TriggerType.ActivatesAbility && c.HappenedToSource(e) && e.Item?.Ability is ActivatedAbility crew && crew.Cost.TapPower > 0)
             .SelectMany(e => e.Item.PaidCards).Where(p => p.Kind == CostKind.Tap).Select(p => p.Card);
 
         private Condition ParseStoryCondition(string text)

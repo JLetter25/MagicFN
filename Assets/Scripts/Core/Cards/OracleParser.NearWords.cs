@@ -323,8 +323,9 @@ namespace Commander.Core.Cards
                 var others = new PlayerSet("each opponent of that player", c => that.Find(c).Take(1).SelectMany(p => c.State.TurnOrderFrom(p.PlayerId).Where(o => o.PlayerId != p.PlayerId)).ToList());
                 var may = Regex.Match(match.Groups["does"].Value, "^may (?<does>.+)$", Options);
                 if (!may.Success) return ParseParts(others, match.Groups["does"].Value) ?? ParsePredicate(others, match.Groups["does"].Value);
+                var question = AskWhether(others, may.Groups["does"].Value);
                 var does = ParsePredicate(PlayerSet.Deciding, may.Groups["does"].Value);
-                return does == null ? null : new AskPlayer(others, Capitalize(may.Groups["does"].Value) + "?", does, new Sequence());
+                return does == null ? null : new AskPlayer(others, question, does, new Sequence());
             }
             return null;
         }

@@ -125,7 +125,9 @@ namespace Commander.Core.Cards
                 var exile = p.ParseSentence("Exile " + m.Groups["what"].Value);
                 var (target, spell) = (p._scope.Targets.Count - 1, p._scope.It);
                 var then = exile == null || target < 0 ? null : p.ParseEffect(Wording.Capitalize(m.Groups["then"].Value));
-                return then == null ? null : new AskPlayer(PlayerSet.ControllerOf(CardSet.Target(target)), "Exile {0}?", exile, then) { About = CardSet.Target(target), Answers = ("Exile it", "Keep it") };
+                if (then == null) return null;
+                var question = new Question("Exile <0>?", ("that spell", (c, asked) => NameOne(CardSet.Target(target), c, asked)));
+                return new AskPlayer(PlayerSet.ControllerOf(CardSet.Target(target)), question, exile, then) { Answers = ("Exile it", "Keep it") };
             }),
             new Rule(@"Target (?<what>creature[^.]*?) deals damage to itself equal to its power\.(?: If that creature has (?<if>[a-z ]+), it deals twice that much damage to itself instead\.)?", (p, m) =>
             {

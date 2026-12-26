@@ -283,7 +283,7 @@ namespace Commander.Core.Engine
         /// <summary>What decides whether something is a legal target of a spell or ability that is on the stack already.</summary>
         private EffectContext CreateTargetContext(StackItem item, CardInstance source, int? controllerId = null)
         {
-            var context = new EffectContext(State, source, controllerId ?? item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid, TargetsOf = item };
+            var context = new EffectContext(State, source, controllerId ?? item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = name => item.TimesPaid != null && item.TimesPaid.TryGetValue(name, out var times) ? times : 0, TargetsOf = item };
             // How a spell was cast can decide how many targets it has, as with "if it was kicked, instead choose any number of targets".
             if (item.Kind == StackItemKind.Spell) context.AnnouncedOption = () => item.CastingOption;
             item.Memory?.RestoreAmounts(context);

@@ -504,13 +504,8 @@ namespace Commander.Core.Engine
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped)
         {
-            var entered = new List<CardInstance>();
-            foreach (var card in FindCards(cardIds).Where(c => !c.IsToken).SelectMany(WithExiledParts).Distinct().ToList())
-            {
-                foreach (var request in EnterBattlefield(card, findController(card), isTapped, 0, entered: entered)) yield return request;
-            }
-            RememberPutOntoBattlefield(entered);
-            foreach (var card in entered) AnnounceEntering(card, entered);
+            var cards = FindCards(cardIds).Where(c => !c.IsToken).SelectMany(WithExiledParts).Distinct().ToList();
+            return EnterTogether(cards, (card, entered) => EnterBattlefield(card, findController(card), isTapped, 0, entered: entered), RememberPutOntoBattlefield);
         }
 
         void IGameEffects.Destroy(IReadOnlyList<int> cardIds, bool canRegenerate) => DestroyCards(FindCards(cardIds), canRegenerate);

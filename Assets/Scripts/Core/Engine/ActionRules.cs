@@ -206,6 +206,7 @@ namespace Commander.Core.Engine
             }
             if (blocker.IsTapped) return $"{blocker.Name} is tapped.";
             if (blocker.HasKeyword(Keyword.CannotBlock) || blocker.HasKeyword(Keyword.Decayed)) return $"{blocker.Name} can't block.";
+            if (blocker.HasKeyword(Keyword.Unleash) && blocker.GetCounters(CounterType.PlusOnePlusOne) > 0) return $"{blocker.Name} is unleashed and can't block.";
 
             var attack = state.Combat?.Attackers.FirstOrDefault(a => a.CardId == block.AttackerId);
             if (attack == null || attack.DefendingPlayerId != playerId) return "That creature is not attacking you.";
@@ -226,13 +227,12 @@ namespace Commander.Core.Engine
             {
                 if (rule.Ability.Rule.OtherCards == null || !rule.Fits(rule.Ability.Rule.OtherCards, blocker)) return $"{blocker.Name} can't block {attacker.Name}.";
             }
-            var walk = attacker.Effective.Keywords.Select(Keyword.GetLandwalkType).FirstOrDefault(t => t != null &&
-                state.GetPlayer(blocker.ControllerId).Battlefield.Any(c => c.Effective.HasType(t)));
-            if (attacker.HasKeyword(Keyword.NonbasicLandwalk) && state.GetPlayer(blocker.ControllerId).Battlefield.Any(c => c.Effective.HasType("Land") && !c.Effective.HasType("Basic")))
+            foreach (var walk in attacker.Effective.Keywords.Where(Keyword.IsLandwalk))
             {
-                return $"{attacker.Name} can't be blocked by somebody with a nonbasic land.";
+                if (!state.GetPlayer(blocker.ControllerId).Battlefield.Any(c => Keyword.IsWalkedOn(walk, c))) continue;
+                if (state.FindRules(RuleType.BlocksDespiteLandwalk).Any(r => Keyword.Is(r.Ability.Rule.Keyword ?? walk, walk) && r.Fits(r.Ability.Rule.Cards, blocker))) continue;
+                return $"{attacker.Name} can't be blocked by somebody with {Keyword.DescribeWalkedOn(walk)}.";
             }
-            if (walk != null) return $"{attacker.Name} can't be blocked by somebody with {Wording.AddArticle(walk)}.";
             if (attacker.HasKeyword(Keyword.Shadow) != blocker.HasKeyword(Keyword.Shadow)) return "Creatures with shadow only fight among themselves.";
             if (attacker.HasKeyword(Keyword.Horsemanship) && !blocker.HasKeyword(Keyword.Horsemanship)) return $"{attacker.Name} has horsemanship.";
             if (attacker.HasKeyword(Keyword.Skulk) && blocker.Power > attacker.Power) return $"{attacker.Name} has skulk.";
@@ -776,7 +776,7 @@ namespace Commander.Core.Engine
             if (face.IsLand || !rules.Any(r => r.Ability.Rule.OnlyIfCastable)) yield break;
 
             // Another cost for what can be cast from there anyway. Only one such cost can be paid, so not for what already has one.
-            bool IsUsual(PlayPermission p) => p.ForSpells && !p.IsFree && !p.PaysLifeInstead && p.InsteadOfMana == null;
+            bool IsUsual(PlayPermission p) => p.ForSpells && !p.IsInstead;
             var usual = own.Where(IsUsual).Concat(rules.Where(r => !r.Ability.Rule.OnlyIfCastable).Select(r => PermitBy(player, r, card)).Where(IsUsual)).ToList();
             if (IsCastableByItself(player, card)) usual.Add(null);
             foreach (var active in rules.Where(r => r.Ability.Rule.OnlyIfCastable))
@@ -826,6 +826,7 @@ namespace Commander.Core.Engine
                 Gift = rule.Gift,
                 Extra = rule.Extra,
                 Name = rule.WayToCast,
+                IsInsteadOfMana = rule.IsInsteadOfMana,
                 OnceFrom = rule.IsOncePerTurn ? active.Source : null,
                 As = rule.IsOneOfEachType ? rule.Cards.Text : null,
                 From = active.Source.Name,
@@ -851,7 +852,7 @@ namespace Commander.Core.Engine
             {
                 ways.AddRange(GetWaysToCast(state, player, card, action.FaceIndex, permission, action.TapsForMana)
                     .Where(w => isTime || permission.IsAnyTime || w.Option?.IsAnyTime == true)
-                    .Where(w => action.Option == null || action.Option == permission.Name || action.Option == (w.Option?.Name ?? permission.Name ?? CastSpell.Normally)));
+                    .Where(w => action.Option == null || action.Option == permission.Name || action.Option == (w.Option?.Name ?? permission.Name ?? CastSpell.Normally) || action.Option == CastingOption.JoinNames(permission.Name, w.Option?.Name)));
             }
             return ways;
         }
@@ -862,8 +863,7 @@ namespace Commander.Core.Engine
         /// </summary>
         public static IEnumerable<Announcement> GetWaysToCast(GameState state, PlayerState player, CardInstance card, int faceIndex, PlayPermission permission, bool tapsForMana)
         {
-            var isAlternative = permission.IsFree || permission.InsteadOfMana != null || permission.PaysLifeInstead;
-            return FindOptions(state, player, card, card.GetFace(faceIndex), false).Where(o => !isAlternative || o == null || (o.InsteadOfMana == null && !o.IsWithoutMana))
+            return FindOptions(state, player, card, card.GetFace(faceIndex), false).Where(o => !permission.IsInstead || o?.IsInstead != true)
                 .Select(o => Announcement.ForSpell(state, player, card, faceIndex, o, tapsForMana, permission));
         }
 
@@ -889,26 +889,16 @@ namespace Commander.Core.Engine
             });
         }
 
-        /// <summary>"Each instant and sorcery spell you cast has casualty 1." The permanent that says so copies the spell.</summary>
-        private static IEnumerable<CastingOption> FindGivenCasualty(GameState state, PlayerState player, CardInstance card, CardCharacteristics face)
-        {
-            var index = card.GetFace(0) == face ? 0 : 1;
-            var given = state.FindRules(RuleType.SpellsHaveKeyword, player).Where(r => r.Ability.Rule.Keyword == "Casualty" && FitsSpell(state, player, r, card, index)).Select(r => r.Ability.Rule.Number).ToList();
-            if (given.Count == 0) yield break;
-            var power = given.Min();
-            yield return new CastingOption(OracleParser.GivenCasualtyName)
-            {
-                Extra = new Cost { SacrificeCount = 1, Sacrifice = new CardFilter($"creature with power {power} or greater", "Creature") { Where = (c, _) => c.Power >= power } }
-            };
-        }
+        /// <summary>What permanents and effects give to a card while it is cast from this zone, once for each of them.</summary>
+        internal static IEnumerable<CardBehavior> FindGivenBehaviors(GameState state, PlayerState player, CardInstance card, int faceIndex, ZoneType castFrom) => state.FindRules(RuleType.SpellsHaveAbilities, player)
+            .Where(r => (r.Ability.Rule.Zone ?? castFrom) == castFrom && FitsSpell(state, player, r, card, faceIndex)).Select(r => card.AsSpell(faceIndex, () => r.Ability.Rule.Gives(card))).Where(given => given != null);
 
         /// <summary>"Each Sliver spell you cast has replicate": ways to cast a card that something else gives to it.</summary>
         internal static IEnumerable<CastingOption> FindGivenOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face)
         {
             if (face.IsLand) return Enumerable.Empty<CastingOption>();
             var index = card.PlayableFaces.FirstOrDefault(i => card.GetFace(i) == face);
-            var options = state.FindRules(RuleType.SpellsHaveAbilities, player).Where(r => (r.Ability.Rule.Zone ?? card.Zone) == card.Zone && FitsSpell(state, player, r, card, index))
-                .Select(r => r.Ability.Rule.Gives(card)).Where(given => given != null).SelectMany(given => given.CastingOptions);
+            var options = FindGivenBehaviors(state, player, card, index, card.Zone).SelectMany(given => given.CastingOptions);
             if (card.Zone != ZoneType.Graveyard) return options;
             var usable = state.FindRules(RuleType.GraveyardSpellsUse, player).Where(r => FitsSpell(state, player, r, card, index)).Select(r => r.Ability.Rule.Keyword).ToList();
             if (usable.Count == 0) return options;
@@ -916,20 +906,43 @@ namespace Commander.Core.Engine
             return all.Concat(face.Behavior.CastingOptions.Concat(all).Where(o => !o.IsFromGraveyard && usable.Contains(o.Name)).Select(o => o.FromGraveyard()).ToList());
         }
 
+        /// <summary>No more ways to cast one card are offered than this.</summary>
+        private const int MostWaysToCast = 64;
+
+        /// <summary>
+        /// The ways to pay for a spell, where null is just the mana cost. Additional costs such as kicker and casualty can all be paid
+        /// together, also with one cost that takes the place of the mana cost. (601.2b)
+        /// </summary>
         private static IEnumerable<CastingOption> FindOptions(GameState state, PlayerState player, CardInstance card, CardCharacteristics face, bool isFlashback)
         {
             var context = new EffectContext(state, card, player.PlayerId);
             // The back of a card can only be cast in its own way.
             var isBack = card.OnlyFace == null && card.Definition.Layout == "transform" && card.GetFace(0).Behavior.BackOption != null && face == card.GetFace(1);
-            var options = isBack ? new[] { card.GetFace(0).Behavior.BackOption }
-                : (face.Behavior.NeedsOption ? Array.Empty<CastingOption>() : new CastingOption[] { null }).Concat(face.Behavior.CastingOptions).Concat(FindSplices(player, card, face)).Concat(FindGivenCasualty(state, player, card, face)).Concat(FindGivenOptions(state, player, card, face));
-            return options.Where(o => (o?.IsFromGraveyard == true) == isFlashback && o?.Condition?.IsMet(context) != false).SelectMany(o =>
+            var own = isBack ? new List<CastingOption> { card.GetFace(0).Behavior.BackOption } : face.Behavior.CastingOptions;
+            bool IsNeeded(CastingOption option) => isBack || option.IsOneOf;
+            // The options in one of these lists exclude each other.
+            var choices = own.Where(o => !IsNeeded(o)).Concat(FindGivenOptions(state, player, card, face)).Where(IsOpen).Select(FindVariants).ToList();
+            if (!isBack) choices.Add(FindSplices(player, card, face).ToList());
+
+            var ways = isBack || face.Behavior.NeedsOption ? own.Where(IsNeeded).Where(IsOpen).SelectMany(FindVariants).Select(o => new List<CastingOption> { o }).ToList()
+                : new List<List<CastingOption>> { new List<CastingOption>() };
+            foreach (var choice in choices.Where(c => c.Count > 0))
             {
-                if (o?.Variants == null) return new List<CastingOption> { o };
-                var variants = o.Variants(context).ToList();
-                foreach (var variant in variants) variant.Given = o.Given;
+                ways.AddRange(ways.SelectMany(way => choice.Select(option => way.Append(option).ToList())).Where(way => CanJoin(way)).Take(Math.Max(0, MostWaysToCast - ways.Count)).ToList());
+            }
+            return ways.Where(way => way.Any(o => o.IsFromGraveyard) == isFlashback).OrderBy(way => way.Count).Select(way => way.Count == 0 ? null : CastingOption.Join(way)).ToList();
+
+            bool IsOpen(CastingOption option) => option.Condition?.IsMet(context) != false;
+
+            bool CanJoin(List<CastingOption> way) => way.Count(o => o.IsFromGraveyard) <= (isFlashback ? 1 : 0) && CastingOption.Join(way) != null;
+
+            List<CastingOption> FindVariants(CastingOption option)
+            {
+                if (option.Variants == null) return new List<CastingOption> { option };
+                var variants = option.Variants(context).ToList();
+                foreach (var variant in variants) variant.Given = option.Given;
                 return variants;
-            });
+            }
         }
 
         /// <summary>Instants and flash work at any time, and everything else when a sorcery could be cast.</summary>

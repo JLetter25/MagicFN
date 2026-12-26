@@ -232,7 +232,7 @@ namespace Commander.Tests
                 if (!isCounted && card.Face.Behavior.Toughness == null) Assert.That(told.Count, Is.GreaterThan(1), text);
             }
             foreach (var type in card.Effective.Types.Except(card.Face.Types)) Assert.That(text, Does.Contain(type));
-            foreach (var keyword in card.Effective.Keywords.Where(k => Keyword.Simple.Contains(k)).Except(card.Face.Behavior.Keywords, StringComparer.OrdinalIgnoreCase))
+            foreach (var keyword in card.Effective.Keywords.Where(k => Keyword.Simple.Contains(k) || Keyword.IsLandwalk(k)).Except(card.Face.Behavior.Keywords, StringComparer.OrdinalIgnoreCase))
             {
                 Assert.That(text.ToLowerInvariant(), Does.Contain(keyword.ToLowerInvariant()));
             }

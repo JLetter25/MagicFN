@@ -186,10 +186,10 @@ namespace Commander.Core.Cards
                     Add(new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new Sacrifice(PlayerSet.TriggerPlayer, number, new CardFilter("permanent")));
                     return true;
                 case "affinity for artifacts":
-                    _behavior.CostsLess = Amount.CountOf(new CardFilter("artifacts you control", "Artifact") { Side = Side.You });
+                    AddDiscount(text, Amount.CountOf(new CardFilter("artifacts you control", "Artifact") { Side = Side.You }));
                     return true;
                 default:
-                    _behavior.CostsLess = ParseCount("opponent");
+                    AddDiscount(text, ParseCount("opponent"));
                     return true;
             }
         }
@@ -218,10 +218,10 @@ namespace Commander.Core.Cards
                     _hasX |= cost.HasX;
                     return true;
                 }
-                var either = _behavior.CastingOptions.Count > 0 ? null : ParseEitherCost(match.Groups["cost"].Value);
+                var either = ParseEitherCost(match.Groups["cost"].Value);
                 if (either == null) return false;
                 _behavior.NeedsOption = true;
-                _behavior.CastingOptions.AddRange(either.Select(c => new CastingOption(Capitalize(c.Text.Substring(0, 1)) + c.Text.Substring(1)) { Extra = c }));
+                _behavior.CastingOptions.AddRange(either.Select(c => new CastingOption(Capitalize(c.Text.Substring(0, 1)) + c.Text.Substring(1)) { Extra = c, IsOneOf = true }));
                 return true;
             }
             match = Regex.Match(line, @"^~ costs \{(?<n>\d+|X)\} less to cast(?: for each (?<each>[^.,]+)|, where X is (?<x>[^.]+)| (?:if|as long as) (?<if>[^.]+))\.$", Options);

@@ -65,7 +65,6 @@ namespace Commander.Core.Cards
         private static readonly Regex UncounterableIf = new Regex(@"^If (?<if>[^,.]+), ~ can't be countered and the damage can't be prevented\.$", Options);
         private static readonly Regex GivenElsewhere = new Regex(
             @"^(?:Each )?(?<what>[A-Za-z ,]+? cards?) in (?<where>your hand|your graveyard|each player's hand) (?:has|have) (?<ability>(?:[a-z]*cycling|unearth|dredge|miracle) [^.]+)\.$", Options);
-        private static readonly Regex GivenCasualty = new Regex(@"^(?:Each )?(?<what>[A-Za-z ,]*?spells?) you cast (?:has|have) casualty (?<n>\d+)\.$", Options);
         private static readonly Regex GivenRipple = new Regex(@"^Spells you cast have ripple (?<n>\d+)\.$", Options);
         private static readonly Regex GivenDemonstrate = new Regex(@"^(?<what>[A-Za-z ,]*?spells) you cast have demonstrate\.$", Options);
 
@@ -155,21 +154,6 @@ namespace Commander.Core.Cards
                 });
                 return true;
             }
-            match = GivenCasualty.Match(line);
-            if (match.Success)
-            {
-                var spells = ParseSpells(match.Groups["what"].Value);
-                if (spells == null) return false;
-                var filter = spells.Value.Filter ?? new CardFilter("spells");
-                _behavior.Statics.Add(new StaticAbility(line) { Rule = new RuleChange(RuleType.SpellsHaveKeyword) { Player = Side.You, Cards = filter, Keyword = "Casualty", Number = int.Parse(match.Groups["n"].Value) } });
-                var when = new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, filter)
-                {
-                    // A spell with casualty of its own copies itself.
-                    Player = Side.You, Fits = (e, _) => e.Item?.CastingOption == GivenCasualtyName
-                };
-                _behavior.Triggers.Add(new TriggeredAbility(line, when, new Mode(line, new CopyOnStack(StackTargets.OfTrigger) { MayChooseTargets = true })));
-                return true;
-            }
             match = GivenRipple.Match(line);
             if (match.Success)
             {
@@ -184,9 +168,6 @@ namespace Commander.Core.Cards
             _behavior.Triggers.Add(new TriggeredAbility(line, new TriggerCondition(TriggerType.CastSpell, TriggerSubject.Matching, cast.Value.Filter ?? new CardFilter("spells")) { Player = Side.You }, new Mode(line, new Demonstrate())));
             return true;
         }
-
-        /// <summary>The way to cast a spell with casualty from a permanent, which has to be told apart from the casualty of the card itself.</summary>
-        internal const string GivenCasualtyName = "Casualty for another card";
 
         /// <summary>A keyword that only works in a hand or graveyard. It is read as if it stood on a creature card.</summary>
         private static CardBehavior ParseGiven(string text)
@@ -438,7 +419,7 @@ namespace Commander.Core.Cards
         private static readonly Regex MovesAnyNumber = new Regex(@"^you may move any number of \+1/\+1 counters from ~ onto (?<cards>(?:another )?target creature)$", Options);
         private static readonly Regex ReturnsBoth = new Regex("^return ~ and (?<card>target land card from your graveyard) to the battlefield tapped$", Options);
         private static readonly Regex CountersLoyalty = new Regex("^counter target loyalty ability of a planeswalker$", Options);
-        private static readonly Regex GrowsPerBlocker = new Regex(@"^(?<cards>it|that creature) gets \+(?<p>\d+)/\+(?<t>\d+) until end of turn for each creature blocking it$", Options);
+        private static readonly Regex GrowsPerBlocker = new Regex(@"^(?<cards>~|it|that creature|that [A-Z][a-z]+) gets (?<p>[+-]\d+)/(?<t>[+-]\d+) until end of turn for each creature blocking it(?<beyond> beyond the first)?$", Options);
         private static readonly Regex HalfXRadiation = new Regex("^you get half X rad counters, rounded up$", Options);
         private static readonly Regex DrawsPower = new Regex("^(?<who>target player|you) draws? 2ˣ cards$", Options);
         private static readonly Regex AttachedReturn = new Regex("^return ~ from your graveyard to the battlefield attached to (?<cards>target creature)$", Options);
@@ -538,10 +519,11 @@ namespace Commander.Core.Cards
             match = GrowsPerBlocker.Match(text);
             if (match.Success)
             {
-                var (p, t) = (int.Parse(match.Groups["p"].Value), int.Parse(match.Groups["t"].Value));
+                var (p, t, first) = (int.Parse(match.Groups["p"].Value), int.Parse(match.Groups["t"].Value), match.Groups["beyond"].Success ? 1 : 0);
                 return On(match, cards =>
                 {
-                    int Blockers(EffectContext c) => c.State.Combat == null ? 0 : cards.Find(c).Take(1).Sum(o => c.State.Combat.Attackers.Where(a => a.CardId == o.InstanceId).Sum(a => a.BlockerIds.Count));
+                    // Counted once, when it resolves (702.23b).
+                    int Blockers(EffectContext c) => c.State.Combat == null ? 0 : cards.Find(c).Take(1).Sum(o => c.State.Combat.Attackers.Where(a => a.CardId == o.InstanceId).Sum(a => Math.Max(0, a.BlockerIds.Count - first)));
                     return new ModifyStatsUntilEot(cards, new Amount("the blockers", c => p * Blockers(c)), new Amount("the blockers", c => t * Blockers(c)));
                 });
             }

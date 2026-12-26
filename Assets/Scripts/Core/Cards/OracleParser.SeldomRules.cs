@@ -74,11 +74,10 @@ namespace Commander.Core.Cards
             match = KickerAndOr.Match(line);
             if (match.Success)
             {
-                var (one, two) = (match.Groups["one"].Value, match.Groups["two"].Value);
-                foreach (var (name, mana) in new[] { (one, one), (two, two), ($"{one} and {two}", one + two) })
+                foreach (var mana in new[] { match.Groups["one"].Value, match.Groups["two"].Value })
                 {
                     if (!ManaCost.Parse(mana).IsSupported) return false;
-                    _behavior.CastingOptions.Add(new CastingOption(KickedWith + name) { Extra = Cost.OfMana(mana) });
+                    _behavior.CastingOptions.Add(new CastingOption(KickedWith + mana) { Extra = Cost.OfMana(mana) });
                 }
                 return true;
             }

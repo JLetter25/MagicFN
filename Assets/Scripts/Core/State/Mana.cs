@@ -34,6 +34,9 @@ namespace Commander.Core.State
 
         /// <summary>Whether what is paid contains {X}.</summary>
         internal bool HasX { get; set; }
+
+        /// <summary>How the spell is cast, such as "Kicker", or null.</summary>
+        internal string Option { get; set; }
         internal CardInstance SpellCard { get; }
 
         /// <summary>The colors of the spell, with what effects do to them.</summary>
@@ -47,7 +50,8 @@ namespace Commander.Core.State
         internal bool IsAbilityOfPermanent => AbilitySource?.Zone == ZoneType.Battlefield;
 
         /// <summary>For spells and sources of abilities that a filter describes. It only looks at the card itself, so it does not matter whose point of view it is.</summary>
-        internal bool IsSpellThat(Effects.CardFilter fits) => SpellCard != null && fits.MatchesSpell(SpellCard, _faceIndex, new Effects.EffectContext(SpellCard.Game, SpellCard, SpellCard.ControllerId));
+        internal bool IsSpellThat(Effects.CardFilter fits) => SpellCard != null &&
+            SpellCard.WhenCastWith(Option, () => fits.MatchesSpell(SpellCard, _faceIndex, new Effects.EffectContext(SpellCard.Game, SpellCard, SpellCard.ControllerId)));
         internal bool IsAbilityOf(Effects.CardFilter fits) => AbilitySource != null && fits.Matches(AbilitySource, new Effects.EffectContext(AbilitySource.Game, AbilitySource, AbilitySource.ControllerId));
     }
 
@@ -421,6 +425,17 @@ namespace Commander.Core.State
         private static bool IsFor(string symbol, string color) => symbol.Split('/') is var parts && parts.Contains(color) && !parts.Contains("P");
 
         public ManaCost Plus(ManaCost other) => other == null ? this : new ManaCost(Text + other.Text);
+
+        /// <summary>For players who read what several costs are together: with one number for all generic mana, such as "{X}{2}{R}{R}" for "{X}{R}{R}{1}{1}".</summary>
+        internal string Total
+        {
+            get
+            {
+                var symbols = SymbolText.Matches(Text).Cast<Match>().Select(m => m.Groups[1].Value).Where(s => !int.TryParse(s, out _)).ToList();
+                var generic = Generic > 0 || symbols.Count == 0 ? new[] { Generic.ToString() } : Array.Empty<string>();
+                return string.Concat(symbols.Where(IsX).Concat(generic).Concat(symbols.Where(s => !IsX(s))).Select(s => "{" + s + "}"));
+            }
+        }
 
         /// <summary>
         /// Takes a reduction off this cost. Colored mana that the cost does not contain reduces the generic part

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Commander.Core.Cards;
 using Commander.Core.Models;
@@ -48,13 +49,14 @@ namespace Commander.Core.State
         public const string Convoke = "Convoke";
         public const string Delve = "Delve";
         public const string Improvise = "Improvise";
-
-        public const string NonbasicLandwalk = "Nonbasic landwalk";
         public const string SplitSecond = "Split second";
         public const string Rebound = "Rebound";
         public const string Daybound = "Daybound";
         public const string Nightbound = "Nightbound";
         public const string Riot = "Riot";
+
+        /// <summary>It may enter with a +1/+1 counter, and can't block as long as it has one (702.98).</summary>
+        public const string Unleash = "Unleash";
         public const string Phasing = "Phasing";
         public const string Buyback = "Buyback";
 
@@ -116,7 +118,7 @@ namespace Commander.Core.State
         {
             Daybound, Nightbound, Flying, Reach, Menace, FirstStrike, DoubleStrike, Deathtouch, Trample, TrampleOverPlaneswalkers, Lifelink, Infect, Wither, Vigilance, Haste,
             Defender, Hexproof, Shroud, Indestructible, Flash, Fear, Intimidate, Shadow, Skulk, Horsemanship, Changeling, Convoke, Delve, Improvise,
-            NonbasicLandwalk, SplitSecond, Rebound, Riot, Phasing, UmbraArmor, Ascend, Paradigm, Decayed, SpaceSculptor, "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk"
+            SplitSecond, Rebound, Riot, Unleash, Phasing, UmbraArmor, Ascend, Paradigm, Decayed, SpaceSculptor
         };
 
         /// <summary>
@@ -133,12 +135,24 @@ namespace Commander.Core.State
             DamageByToughness, CannotBeSacrificed, NoCombatDamage
         };
 
-        /// <summary>"Swamp" for swampwalk, or null for anything else.</summary>
-        internal static string GetLandwalkType(string keyword)
-        {
-            if (!keyword.EndsWith("walk", StringComparison.OrdinalIgnoreCase) || Is(keyword, NonbasicLandwalk)) return null;
-            return keyword.Substring(0, 1).ToUpperInvariant() + keyword.Substring(1, keyword.Length - 5).ToLowerInvariant();
-        }
+        private static readonly string[] KindsOfLand = { "Snow", "Legendary", "Basic", "Nonbasic", "Artifact" };
+        private static readonly string[] WalkedOn = { "Land", "Plains", "Island", "Swamp", "Mountain", "Forest", "Desert" };
+
+        /// <summary>"Swampwalk", "Legendary landwalk", "Snow swampwalk" and so on, in the way cards write them (702.14a).</summary>
+        internal static readonly string[] Landwalks = WalkedOn.Skip(1).Select(type => type + "walk")
+            .Concat(KindsOfLand.SelectMany(kind => WalkedOn.Select(type => $"{kind} {type.ToLowerInvariant()}walk"))).ToArray();
+
+        internal static bool IsLandwalk(string keyword) => keyword.EndsWith("walk", StringComparison.OrdinalIgnoreCase);
+
+        private static IEnumerable<string> GetWalkedOn(string landwalk) => landwalk.Substring(0, landwalk.Length - "walk".Length).Split(' ').Select(Wording.Capitalize);
+
+        /// <summary>Whether a creature with this landwalk can't be blocked by whoever controls this permanent (702.14c).</summary>
+        internal static bool IsWalkedOn(string landwalk, CardInstance permanent) => permanent.Effective.HasType("Land") &&
+            GetWalkedOn(landwalk).All(word => word == "Nonbasic" ? !permanent.Effective.HasType("Basic") : permanent.Effective.HasType(word));
+
+        /// <summary>"A Swamp", "a legendary land", "a snow Swamp".</summary>
+        internal static string DescribeWalkedOn(string landwalk) =>
+            Wording.AddArticle(string.Join(" ", GetWalkedOn(landwalk).Select(word => Subtypes.LandTypes.Contains(word) ? word : word.ToLowerInvariant())));
 
         internal static bool Is(string text, string keyword) => string.Equals(text, keyword, StringComparison.OrdinalIgnoreCase);
 
@@ -193,6 +207,9 @@ namespace Commander.Core.State
                 case "instants": return (c, _) => c.Effective.HasType("Instant");
                 case "sorceries": return (c, _) => c.Effective.HasType("Sorcery");
                 case "planeswalkers": return (c, _) => c.Effective.HasType("Planeswalker");
+                case "lands": return (c, _) => c.Effective.HasType("Land");
+                case "snow": return (c, _) => c.Effective.HasType("Snow");
+                case "noncreature permanents": return (c, _) => c.Zone == ZoneType.Battlefield && !c.Effective.HasType("Creature");
                 case "ring-bearers": return (c, _) => c.Game.Players.Any(p => p.RingBearer == c);
                 case OwnColors: return (_, __) => false; // Depends on the protected card, so CardInstance.HasQualityKeyword asks for it.
                 case "demons": return (c, _) => c.Effective.HasType("Demon");
@@ -217,6 +234,14 @@ namespace Commander.Core.State
                     }
                     var marked = System.Text.RegularExpressions.Regex.Match(quality, "^permanents with ([a-z]+) counters on them$");
                     if (marked.Success) return (c, _) => c.Zone == ZoneType.Battlefield && c.GetCounters(marked.Groups[1].Value) > 0;
+                    // "Protection from non-Spirit creatures" and "from legendary creatures"
+                    var creatures = System.Text.RegularExpressions.Regex.Match(quality, "^(non-)?([A-Za-z]+) creatures$");
+                    if (creatures.Success)
+                    {
+                        var (isNot, word) = (creatures.Groups[1].Success, creatures.Groups[2].Value);
+                        var kind = word == "legendary" ? "Legendary" : char.IsUpper(word[0]) ? Cards.Subtypes.Find(word) : null;
+                        return kind == null ? (Func<CardInstance, int, bool>)null : (c, _) => c.Effective.HasType("Creature") && c.Effective.HasType(kind) != isNot;
+                    }
                     // "Protection from Wizards"
                     var type = quality.Length > 0 && char.IsUpper(quality[0]) ? Cards.Subtypes.Find(quality) : null;
                     return type == null ? (Func<CardInstance, int, bool>)null : (c, _) => c.Effective.HasType(type);

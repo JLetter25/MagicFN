@@ -661,7 +661,7 @@ namespace Commander.Core.State
     /// <summary>For a spell: "exile it instead of putting it into its owner's graveyard" and what else is said so.</summary>
     internal sealed class SpellEnd
     {
-        /// <summary>Exile, or the library for "on the bottom of its owner's library".</summary>
+        /// <summary>Exile, the library for "on the bottom of its owner's library", or the hand.</summary>
         public ZoneType Zone { get; set; } = ZoneType.Exile;
 
         /// <summary>For "as it resolves": not when the spell is countered.</summary>

@@ -342,6 +342,7 @@ namespace Commander.Core.Cards
             var colors = new List<ManaType>();
             var notColors = new List<ManaType>();
             var hasNoun = false;
+            var isOnlyForSpells = false;
 
             // Here "legendary" is one of two kinds, and in "legendary creature" something that has to be true as well.
             text = Regex.Replace(text, "\\blegendary (?=and/or |or )", "either-legendary ", Options);
@@ -391,6 +392,10 @@ namespace Commander.Core.Cards
                         continue;
                     case "spell":
                     case "spells": noun.IsSpell = true; hasNoun = true; continue;
+                    case "kicked":
+                        isOnlyForSpells = true;
+                        conditions.Add((card, _) => Condition.IsKicked(card.OptionAsSpell));
+                        continue;
                     case "colorless": conditions.Add((card, _) => card.Effective.Colors.Count == 0); continue;
                     case "multicolored": conditions.Add((card, _) => card.Effective.Colors.Count > 1); continue;
                     case "monocolored": conditions.Add((card, _) => card.Effective.Colors.Count == 1); continue;
@@ -442,7 +447,7 @@ namespace Commander.Core.Cards
             }
 
             alternatives.RemoveAll(a => a.Types.Count == 0 && a.NoneOf.Count == 0);
-            if (!hasNoun) return false;
+            if (!hasNoun || (isOnlyForSpells && !noun.IsSpell)) return false;
             // "Target spell or nonland permanent" is in two zones at once.
             if (noun.IsSpell && !lastWord.StartsWith("spell", StringComparison.Ordinal)) return false;
             if (noun.IsCard && !lastWord.StartsWith("card", StringComparison.Ordinal)) return false;
@@ -797,7 +802,7 @@ namespace Commander.Core.Cards
         /// <summary>What follows "for each" and "the number of".</summary>
         private Amount ParseCount(string text)
         {
-            if (Regex.IsMatch(text, "^times? (?:it|~|this spell) was kicked$", Options)) return TimesPaid;
+            if (Regex.IsMatch(text, "^times? (?:it|~|this spell) was kicked$", Options)) return TimesPaid(Keyword.Kicker);
             if (ParseVoteCount(text) is Amount votes) return votes;
             text = text.Trim();
             switch (text.ToLowerInvariant())
@@ -1059,7 +1064,7 @@ namespace Commander.Core.Cards
         private static IReadOnlyList<string> ParseKeyword(string text)
         {
             text = text.Trim();
-            var simple = Keyword.Simple.FirstOrDefault(k => Keyword.Is(k, text));
+            var simple = (Keyword.IsLandwalk(text) ? Keyword.Landwalks : Keyword.Simple).FirstOrDefault(k => Keyword.Is(k, text));
             if (simple != null) return new[] { simple };
 
             if (text.Equals("protection from each color", StringComparison.OrdinalIgnoreCase)) return new[] { "white", "blue", "black", "red", "green" }.Select(c => Keyword.ProtectionFrom + c).ToArray();

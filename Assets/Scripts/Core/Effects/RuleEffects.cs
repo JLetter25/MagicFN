@@ -54,6 +54,9 @@ namespace Commander.Core.Effects
         // For airbend, foretell and plot.
         internal ManaCost InsteadOfMana { get; set; }
         internal string Name { get; set; }
+
+        /// <summary>For flashback with a cost like the mana cost: no other cost can take the place of the mana cost as well. (118.9a)</summary>
+        internal bool IsInsteadOfMana { get; set; }
         internal bool IsSorcerySpeed { get; set; }
 
         /// <summary>For warp: not in the turn in which it is given.</summary>
@@ -95,7 +98,7 @@ namespace Commander.Core.Effects
                     context.Game.AllowPlaying(new PlayPermission
                     {
                         PlayerId = player.PlayerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = !OnlySpells, ForSpells = !OnlyLands, From = context.Source.Name, Duration = _duration,
-                        Spends = Spends, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
+                        Spends = Spends, ExilesAfterwards = ExilesAfterwards, GoesUnderLibrary = GoesUnderLibrary, IsFree = IsFree, InsteadOfMana = InsteadOfMana, IsInsteadOfMana = IsInsteadOfMana, Name = Name, IsSorcerySpeed = IsSorcerySpeed,
                         PaysLifeInstead = PaysLifeInstead, CostsLess = CostsLess, Extra = MoreForOpponents != null && player.PlayerId != context.ControllerId ? new Cost { Mana = MoreForOpponents } : null, OnceFrom = limit == null ? null : context.Source, OnceKey = limit, IsUsable = isUsable,
                         FirstTurn = IsForLaterTurns ? context.State.TurnNumber + 1 : 0
                     });

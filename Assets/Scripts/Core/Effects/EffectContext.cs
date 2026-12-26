@@ -22,7 +22,7 @@ namespace Commander.Core.Effects
             ManaValue = card.ManaValue;
             ZoneChangeCount = card.ZoneChangeCount;
             IsFaceDown = card.IsFaceDown;
-            CastingOption = card.CastingOption;
+            CastingOption = card.OptionAsSpell ?? card.CastingOption;
             GiftedPlayerId = card.GiftedPlayerId;
             TimesPaid = card.TimesPaid;
             TimesTurnedOver = card.TimesTurnedOver;
@@ -45,6 +45,7 @@ namespace Commander.Core.Effects
             IsSaddled = card.IsSaddled;
             SaddledBy = card.SaddledBy.ToList();
             IsMonstrous = card.IsMonstrous;
+            IsTributePaid = card.IsTributePaid;
             IsTapped = card.IsTapped;
             Keywords = card.Effective.Keywords.ToList();
             Counters = card.Counters.ToDictionary(c => c.Key, c => c.Value);
@@ -66,7 +67,7 @@ namespace Commander.Core.Effects
         internal bool IsFaceDown { get; }
         internal string CastingOption { get; }
         internal int? GiftedPlayerId { get; }
-        internal int TimesPaid { get; }
+        internal IReadOnlyDictionary<string, int> TimesPaid { get; }
         internal int TimesTurnedOver { get; }
         internal int NotedNumber { get; }
         internal (int CardId, int ZoneChanges)? NotedCard { get; }
@@ -78,6 +79,7 @@ namespace Commander.Core.Effects
         internal bool IsSaddled { get; }
         internal IReadOnlyList<(int CardId, int ZoneChanges)> SaddledBy { get; }
         internal bool IsMonstrous { get; }
+        internal bool IsTributePaid { get; }
         internal bool IsTapped { get; }
         internal int? EnchantedPlayerId { get; }
         internal int? HostId { get; }
@@ -409,11 +411,18 @@ namespace Commander.Core.Effects
         /// <summary>While targets and costs of a spell are being chosen, and not later when it resolves.</summary>
         internal bool IsAnnouncing { get; set; }
 
-        /// <summary>How often multikicker is paid, while a spell is announced or new targets are chosen for one. Null otherwise.</summary>
-        internal Func<int> AnnouncedTimes { get; set; }
+        /// <summary>How often a cost such as multikicker is paid, while a spell is announced or new targets are chosen for one. Null otherwise.</summary>
+        internal Func<string, int> AnnouncedTimes { get; set; }
 
         /// <summary>The way in which a spell is being cast, while it is announced. Null otherwise.</summary>
         internal Func<string> AnnouncedOption { get; set; }
+
+        /// <summary>The face that is being cast, while a spell is announced. Null otherwise.</summary>
+        internal int? AnnouncedFaceIndex { get; set; }
+
+        /// <summary>The colors of the source, or those of the spell while it is announced and still lies somewhere else.</summary>
+        internal IReadOnlyCollection<ManaType> SpellColors =>
+            AnnouncedFaceIndex is int face ? Source.AsSpell(face, () => Source.Effective.Colors) : Source.Effective.Colors;
 
         /// <summary>For costs that depend on the target: whether they can be paid when this card is chosen.</summary>
         internal System.Func<GameTarget, bool> CanPayWithTarget { get; set; }

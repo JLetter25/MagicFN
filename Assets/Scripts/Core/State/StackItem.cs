@@ -166,8 +166,8 @@ namespace Commander.Core.State
         /// <summary>What was sacrificed, discarded, exiled and so on to pay for it, as it was before that.</summary>
         internal IReadOnlyList<(CostKind Kind, CardSnapshot Card)> PaidCards { get; set; } = Array.Empty<(CostKind, CardSnapshot)>();
 
-        /// <summary>How often an extra cost such as multikicker or replicate was paid.</summary>
-        internal int TimesPaid { get; set; }
+        /// <summary>How often extra costs such as multikicker and replicate were paid, by their names. Null when nothing like that was.</summary>
+        internal IReadOnlyDictionary<string, int> TimesPaid { get; set; }
 
         /// <summary>For compleated: for how many Phyrexian symbols life was paid.</summary>
         internal int PhyrexianPaidWithLife { get; set; }

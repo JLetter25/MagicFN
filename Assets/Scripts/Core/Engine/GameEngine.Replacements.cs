@@ -65,7 +65,7 @@ namespace Commander.Core.Engine
             if (counterType.StartsWith("-", StringComparison.Ordinal)) return true;
             if (counterType == CounterType.Defense) return card.ProtectorId != card.ControllerId;
             // It becomes a creature when the last one is gone.
-            if (counterType == CounterType.Time) return card.CastingOption == "Impending";
+            if (counterType == CounterType.Time) return CastingOption.Includes(card.CastingOption, "Impending");
             return CounterType.Unwanted.Contains(counterType);
         }
 

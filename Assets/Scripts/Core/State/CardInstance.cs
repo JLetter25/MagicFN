@@ -311,6 +311,9 @@ namespace Commander.Core.State
         /// <summary>Whether it has become monstrous, which can happen only once.</summary>
         public bool IsMonstrous { get; internal set; }
 
+        /// <summary>The opponent that was chosen for its tribute has put the counters on it as it entered. (702.104)</summary>
+        internal bool IsTributePaid { get; set; }
+
         /// <summary>Renown has already put its counters on it. (702.112)</summary>
         public bool IsRenowned { get; internal set; }
 
@@ -387,8 +390,8 @@ namespace Commander.Core.State
         /// <summary>For an emblem that is about "cards exiled with" a planeswalker: which one, also after it has left (ruling of Tibalt).</summary>
         internal (int CardId, int ZoneChanges)? EmblemOf { get; set; }
 
-        /// <summary>For permanents: how often multikicker or squad was paid.</summary>
-        internal int TimesPaid { get; set; }
+        /// <summary>For permanents: how often multikicker, squad and the like were paid. Null when nothing like that was.</summary>
+        internal IReadOnlyDictionary<string, int> TimesPaid { get; set; }
 
         /// <summary>For permanents: true when it was cast, and not put onto the battlefield by an effect.</summary>
         internal bool WasCast => CastById != null;
@@ -635,6 +638,28 @@ namespace Commander.Core.State
 
         /// <summary>The mana value that it would have as a spell with a certain X, while somebody looks whether that spell can be cast (202.3e). Null otherwise.</summary>
         internal int? ValueAsSpell { get; set; }
+
+        private string _optionToCast;
+        private bool _isBeingCast;
+
+        /// <summary>For "a kicked spell": how it was cast while it is on the stack, or how it is about to be cast while its cost is worked out. Null for its mana cost and nothing else.</summary>
+        internal string OptionAsSpell => _isBeingCast ? _optionToCast
+            : Zone == ZoneType.Stack ? Game?.Stack.LastOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == InstanceId)?.CastingOption : null;
+
+        /// <summary>Asks something about the spell that this card becomes when it is cast in one way, such as "Kicker + Casualty".</summary>
+        internal T WhenCastWith<T>(string option, Func<T> ask)
+        {
+            var before = (_isBeingCast, _optionToCast);
+            (_isBeingCast, _optionToCast) = (true, option);
+            try
+            {
+                return ask();
+            }
+            finally
+            {
+                (_isBeingCast, _optionToCast) = before;
+            }
+        }
 
         public int ManaValue
         {
@@ -883,7 +908,7 @@ namespace Commander.Core.State
             Given = null;
             HasGainedSuspend = false;
             HasSuspendHaste = false;
-            TimesPaid = 0;
+            TimesPaid = null;
             CastById = null;
             CastFrom = null;
             ManaSpent = null;
@@ -899,6 +924,7 @@ namespace Commander.Core.State
             IsSaddled = false;
             SaddledBy.Clear();
             IsMonstrous = false;
+            IsTributePaid = false;
             IsRenowned = false;
             IsHarnessed = false;
             IsSuspected = false;

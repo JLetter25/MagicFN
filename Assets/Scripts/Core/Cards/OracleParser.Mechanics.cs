@@ -233,7 +233,7 @@ namespace Commander.Core.Cards
                 case "impending":
                     if (number < 1 || _isSpell) return false;
                     AddAlternative("Impending", cost);
-                    var isImpending = new Condition("its impending cost was paid", c => c.Source.CastingOption == "Impending" && c.Source.GetCounters(CounterType.Time) > 0);
+                    var isImpending = new Condition("its impending cost was paid", c => CastingOption.Includes(c.Source.CastingOption, "Impending") && c.Source.GetCounters(CounterType.Time) > 0);
                     _behavior.Enters = _behavior.Enters ?? new EntersRule();
                     _behavior.Enters.MoreCounters.Add((CounterType.Time, new Amount("impending", c => Condition.CastWith("Impending").IsMet(c) ? number : 0)));
                     _behavior.Statics.Add(new StaticAbility(text) { AppliesTo = TriggerSubject.Source, Condition = isImpending, Change = new Modification { RemoveTypes = new[] { "Creature" } } });

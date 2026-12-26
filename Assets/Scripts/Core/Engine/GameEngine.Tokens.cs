@@ -187,7 +187,7 @@ namespace Commander.Core.Engine
             var entered = new List<CardInstance>();
             foreach (var (player, kind) in tokens)
             {
-                if (kind.Original == null && FindOpenMirrors(entered).Count == 0) MakeTogether(player, kind, entered, counters);
+                if (kind.Original == null && FindOpenMirrors(entered).Count == 0 && !AsksAboutTokens()) MakeTogether(player, kind, entered, counters);
                 else foreach (var request in MakeOneByOne(player, kind, entered, counters)) yield return request;
             }
             created.AddRange(entered.Select(c => c.InstanceId));

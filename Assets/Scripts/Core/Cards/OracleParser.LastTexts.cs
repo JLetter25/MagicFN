@@ -284,7 +284,8 @@ namespace Commander.Core.Cards
             new Rule(@"Choose any target, then choose another target for each time ~ was kicked\. ~ deals (?<n>#) damage to each of them\.", (p, m) => p.With(m, n =>
             {
                 var start = p._scope.Targets.Count;
-                var kicked = new Amount("the times it was kicked", c => c.AnnouncedTimes?.Invoke() ?? TimesPaid.Evaluate(c));
+                var times = TimesPaid(Keyword.Kicker);
+                var kicked = new Amount("the times it was kicked", c => c.AnnouncedTimes?.Invoke(Keyword.Kicker) ?? times.Evaluate(c));
                 for (var i = 0; i < MaximumTargets; i++)
                 {
                     var target = TargetSpec.AnyTarget;

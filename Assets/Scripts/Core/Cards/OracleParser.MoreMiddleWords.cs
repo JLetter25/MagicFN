@@ -601,7 +601,12 @@ namespace Commander.Core.Cards
         {
             new Reading<List<TriggerCondition>>("you cast an? (?<what>.*?spell) that shares a creature type with ~", (p, m) => Demand(p.ParseEvent($"you cast a {m.Groups["what"].Value}"), (e, c) => e.Card?.SharesCreatureType(c.Source) == true)),
             new Reading<List<TriggerCondition>>("the chosen player (?<does>.+)", (p, m) => !p._choosesPlayer ? null : Demand(p.ParseEvent($"a player {m.Groups["does"].Value}"), (e, c) => e.PlayerId is int who && c.Remember(c.Source).ChosenPlayerIds.Contains(who))),
-            new Reading<List<TriggerCondition>>("(?<who>~|a creature you control) evolves", (p, m) => Demand(p.ParseEvent($"one or more +1/+1 counters are put on {m.Groups["who"].Value}"), (e, c) => e.IsByEvolve)),
+            // The creature's own keyword has put counters on it (702.100d, 702.149c).
+            new Reading<List<TriggerCondition>>("(?<who>~|a creature you control) (?:(?<evolve>evolves)|trains)", (p, m) =>
+            {
+                var keyword = m.Groups["evolve"].Success ? "evolve" : "training";
+                return Demand(p.ParseEvent($"one or more +1/+1 counters are put on {m.Groups["who"].Value}"), (e, c) => e.ByKeyword == keyword);
+            }),
             new Reading<List<TriggerCondition>>("one or more creatures you control become the target of an activated ability", (p, m) => One(new TriggerCondition(TriggerType.BecomesTarget, TriggerSubject.Matching, CardFilter.YourCreatures)
             {
                 IsOncePerMoment = true, Fits = (e, c) => e.Item != null && e.Item.Ability is ActivatedAbility

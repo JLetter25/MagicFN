@@ -20,6 +20,15 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **You see what an ability does before you use it.** Click a card, and a list opens right beside it instead of at the edge of the screen. Each line has the cost with mana symbols, what it does in the words of the
+  card, and what comes of it now, such as how much loyalty is left. Point at a line, and everything it could be aimed at lights up. Abilities that you cannot use now are there as well, with the reason.
+- **You see what each option does before you choose it.** Every way to cast a spell, such as kicker, overload or flashback, has its whole price and what is different with it. Modes that cannot be chosen are shown with
+  the reason instead of missing. While you choose a target, the table says what will happen to it.
+- What keywords mean is a small line below, which goes away with "Explain words" in the settings.
+- **Unspent mana is hard to miss.** It is shown right above the buttons, too, and turns yellow when it would be lost if you go on. Mana that can only be spent on some things has a golden ring, with an explanation. The
+  mana of your opponents is larger and says that it is mana.
+- Rules text in questions has round mana symbols instead of {2}{U}.
+- Online play has a new version number (15), so everybody needs the new version to play together.
 - **Better arrows for attacks and blocks.** An arrow grows straight out of a socket in the middle of the edge of its card, instead of beginning somewhere beside it, and comes down on its target, where light spreads.
   A block ends in a shield before the attacker, and an attack that is blocked steps back. Arrows to the same target end next to each other in the order of their cards.
 - **A play mat in all colors of your deck.** Until you choose a mat, a deck with several colors gets the mats of all of them as one picture, each flowing into the next, and so do the bots. Before, it got only one of its
@@ -36,6 +45,15 @@ Changes are first listed under Unreleased. To make a version:
   - Warp works only from your hand (702.185a), and no longer for a commander in the command zone or for the card in exile that was warped before.
   - Offering takes the mana cost of what you sacrifice off everything that the spell costs, also off commander tax (702.48c).
   - Emerge, harmonize and offering say what you pay in the end, let you choose between creatures with the same name, and do not ask twice for the same creature.
+  - Melee counts whom you attacked, also when that creature is gone, and not whom a creature attacks that has entered attacking (702.121a).
+  - Nothing connives 0 (701.50e), and when several creatures connive at once, you choose which one is next (701.50c). Nobody can blight who has no creature that can get the counters (701.68b), and
+    nothing evolves that is no creature (702.100c).
+  - Something that makes the first equip ability in your turn free no longer does so in the turns of others.
+  - **An ability that names the Equipment, Aura or other permanent which gives it means that one and nothing else** (201.5a). Blazing Torch and Ninja's Kunai deal their damage themselves, Trusty Boomerang comes
+    back instead of the creature, and Rakdos Riteknife gets the blood counters. Two permanents with the same name on one creature are no longer mixed up, and copies of the tokens of Gutter Grime and Saproling Burst
+    count on the right one.
+  - The tokens of Rekindling Phoenix and Deathpact Angel find the card that they return, the Wolf of Sound the Call grows with each card of that name, and Food Fight counts itself.
+  - Costs that name one card say so without an article, such as "Sacrifice Blazing Torch", and the game does not ask which one.
   - **What was really lost counts, and not what somebody was meant to lose** (608.2c). Gray Merchant of Asphodel, Exsanguinate, Kokusho, the Evening Star, extort, Debt to the Deathless and others give you
     twice as much life with Bloodletter of Aclazotz, and nothing for a player whose life total cannot change.
   - Life that is paid in the middle of an effect is paid, and not only lost (119.4). So Font of Agonies sees what you pay for Sylvan Library, Killing Wave, Lim-Dûl's Vault, Plague of Vermin and Protection
@@ -49,6 +67,10 @@ Changes are first listed under Unreleased. To make a version:
   - "If this is the second time this ability has resolved this turn" begins to count again for a permanent that has left and come back (400.7), such as Omnath, Locus of Creation.
   - Eumidian Wastewaker draws no card for a token that is a land. Wheel of Potential asks only players who can draw that many cards (121.3), and the cascade of Bigger on the Inside knows the X of a spell
     that has left the stack.
+- **Every official keyword has a test of its own now,** written from the rules and the rulings of its cards. What is left out are only Attractions, and what belongs to other formats.
+- 35 more cards work completely: those with fading, such as Parallax Wave and Saproling Burst, Equipment and Auras that name themselves in what they give, such as Shuriken, Spare Dagger, Shifting Shadow,
+  Hold for Ransom and Heliod's Punishment, cards that exile a hand face down, such as Bottled Cloister, Ignorant Bliss, Moonring Mirror, Knowledge Vault and Duplicity, and Aegis of the Legion, Savior of Ollenbock,
+  Dragonkin Berserker, Frenzied Raider, Steamflogger Boss, Mind Carver, Bride's Gown, Groom's Finery, Precipitous Drop, and Wolverine, Fierce Fighter.
 
 ## 0.18.0 - 2026-12-26
 

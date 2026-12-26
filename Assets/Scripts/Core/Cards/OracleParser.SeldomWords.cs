@@ -96,15 +96,28 @@ namespace Commander.Core.Cards
         private CardSet ParseSeldomCards(string text)
         {
             var match = GiverByName.Match(text);
-            return match.Success ? ParseGiver(match.Groups["name"].Value) : null;
+            return match.Success ? _scope.Mention(ParseGiver(match.Groups["name"].Value)) : null;
         }
 
-        private static CardSet ParseGiver(string name) => new CardSet(name, c => FindGiver(name, c) is CardInstance giver ? new[] { giver } : Array.Empty<CardInstance>());
+        private static CardSet ParseGiver(string name) => new CardSet(name, c => FindGiver(name, c) is CardInstance giver ? new[] { giver } : Array.Empty<CardInstance>(),
+            c => (c.Giver is (int, int) giver ? c.State.GetCard(giver.CardId) : FindGiver(name, c)) is CardInstance card ? new[] { card } : Array.Empty<CardInstance>());
 
-        /// <summary>The permanent that gave an ability in which its name is written: what was unattached for it, or of several with that name the one attached to the owner.</summary>
-        private static CardInstance FindGiver(string name, EffectContext context) => context.Paid.Any(p => p.Kind == CostKind.Unattach)
-            ? context.State.Battlefield.FirstOrDefault(o => context.Paid.Any(p => p.Kind == CostKind.Unattach && p.Card.CardId == o.InstanceId))
-            : context.State.Battlefield.Where(o => o.IsNamed(name)).OrderByDescending(o => o.AttachedToId == context.Source.InstanceId).FirstOrDefault();
+        /// <summary>
+        /// The permanent that gave an ability in which its name is written (201.5a). What the ability itself has sacrificed, exiled or returned is meant where it is now. For a token it
+        /// is what has created it, and for everything else the one with that name, first of all the one that is attached to the owner of the ability.
+        /// </summary>
+        private static CardInstance FindGiver(string name, EffectContext context)
+        {
+            if ((context.Giver ?? context.Source.Face.Behavior.Giver) is (int, int) by)
+            {
+                var giver = context.State.GetCard(by.CardId);
+                var hasMovedByThis = giver.ZoneChangeCount == by.ZoneChanges + 1 && EffectContext.IsPublic(giver.Zone) &&
+                    (context.Paid.Any(p => p.Card.CardId == giver.InstanceId) || context.MovedCards.Any(m => m.Card.CardId == giver.InstanceId));
+                // Once that permanent is gone, no other one takes its place.
+                return giver.ZoneChangeCount == by.ZoneChanges || hasMovedByThis ? giver : null;
+            }
+            return context.State.Battlefield.Where(o => o.IsNamed(name)).OrderByDescending(o => o.AttachedToId == context.Source.InstanceId).FirstOrDefault();
+        }
 
         private Condition ParseSeldomCondition(string text)
         {

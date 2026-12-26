@@ -40,8 +40,9 @@ namespace Commander.Table3D
     /// <summary>Something the game asks you, sorted for showing it.</summary>
     public sealed class TableQuestion
     {
-        internal TableQuestion(QuestionLook look, IReadOnlyList<TableAction> cards, IReadOnlyList<TableAction> others, IReadOnlyList<ShownCard> shown)
+        internal TableQuestion(QuestionLook look, IReadOnlyList<TableAction> cards, IReadOnlyList<TableAction> others, IReadOnlyList<ShownCard> shown, IReadOnlyList<ActionDetails> closed)
         {
+            Closed = closed;
             Shown = shown;
             Look = look;
             Cards = cards;
@@ -59,6 +60,9 @@ namespace Commander.Table3D
         /// <summary>Cards that you look at but cannot choose. A single one is what the question is about.</summary>
         public IReadOnlyList<ShownCard> Shown { get; }
 
+        /// <summary>What the card could do otherwise, but not now.</summary>
+        public IReadOnlyList<ActionDetails> Closed { get; }
+
         /// <returns>Null when you are not asked anything.</returns>
         internal static TableQuestion Find(Table table)
         {
@@ -71,7 +75,7 @@ namespace Commander.Table3D
                 : cards.Count > 0 || others.Any(a => a.PlayerId != null) ? QuestionLook.OnTable : QuestionLook.Answers;
             var answered = new HashSet<int>(cards.Select(a => a.CardId.Value));
             var shown = table.GetShownCards().Where(s => !answered.Contains(s.Card.CardIds[0])).ToList();
-            return new TableQuestion(look, cards, others, shown);
+            return new TableQuestion(look, cards, others, shown, table.GetClosedAnswers());
         }
 
         /// <summary>True for a card that can be seen and selected on the table.</summary>

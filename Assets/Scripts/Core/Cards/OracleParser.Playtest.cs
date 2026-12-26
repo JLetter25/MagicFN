@@ -88,6 +88,10 @@ namespace Commander.Core.Cards
             {
                 return new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, _) => e.Item?.Ability is ActivatedAbility used && used.IsPowerUp };
             }
+            if (text.Equals("you activate a boast ability", StringComparison.OrdinalIgnoreCase))
+            {
+                return new TriggerCondition(TriggerType.ActivatesAbility) { Player = Side.You, Fits = (e, _) => e.Item?.Ability is ActivatedAbility used && used.IsBoast };
+            }
             if (!text.Equals("you activate an exhaust ability", StringComparison.OrdinalIgnoreCase)) return null;
             return new TriggerCondition(TriggerType.ActivatesExhaustAbility) { Player = Side.You };
         }

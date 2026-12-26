@@ -214,6 +214,9 @@ namespace Commander.Core.Cards
         /// <summary>"Damage isn't removed from ~ during cleanup steps."</summary>
         DamageStays,
 
+        /// <summary>"If damage would be dealt to ~, instead that damage is dealt, but all other damage already dealt to him is healed." (701.69)</summary>
+        HealsFirst,
+
         /// <summary>"Enchanted creature can attack as though it had haste."</summary>
         AttacksWithoutHaste,
         /// <summary>The attacking player may have the damage of these creatures go to what they attack, as though they weren't blocked.</summary>
@@ -307,9 +310,6 @@ namespace Commander.Core.Cards
 
         /// <summary>"~ can't have more than seven dream counters on it": the rest is removed as a state-based action (704.5r).</summary>
         CounterLimit,
-
-        /// <summary>"If damage would be dealt to ~, instead that damage is dealt, but all other damage already dealt to it is healed" (701.69).</summary>
-        DamageHeals,
 
         /// <summary>Creatures with toughness greater than their power count with their toughness when they are tapped for station.</summary>
         StationsWithToughness

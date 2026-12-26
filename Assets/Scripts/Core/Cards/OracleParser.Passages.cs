@@ -174,6 +174,7 @@ namespace Commander.Core.Cards
         // ---------------------------------------------------------------- Lines made of parts
 
         private static readonly Regex AboutTheHost = new Regex("^As long as (?<if>it's [^,.]+), it (?<does>gets|has)(?: an additional)? (?<what>[^.]+)\\.$", Options);
+        private static readonly Regex HostAgain = new Regex("^It (?=(?:gets|has|loses|can|can't|doesn't|is|must|attacks|blocks) )", Options);
 
         /// <summary>"During your turn, ..." and two abilities on one line, which are the same as two lines.</summary>
         private bool TryLineInParts(string line)
@@ -196,9 +197,9 @@ namespace Commander.Core.Cards
             if (line.Contains("\"")) return false;
 
             var sentences = SplitSentences(line).ToArray();
-            // "Equipped creature gets +1/+1. As long as it's red, it has trample.": it is the creature, and not the Equipment.
+            // "Equipped creature gets +1/+1. As long as it's red, it has trample. It can't be blocked.": it is the creature, and not the Equipment.
             var host = Regex.Match(line, "^(?:Equipped|Enchanted) (?:creature|permanent|land)", Options);
-            if (host.Success) sentences = sentences.Select(s => AboutTheHost.Replace(s, host.Value + " ${does} ${what} as long as ${if}.")).ToArray();
+            if (host.Success) sentences = sentences.Select(s => HostAgain.Replace(AboutTheHost.Replace(s, host.Value + " ${does} ${what} as long as ${if}."), host.Value + " ")).ToArray();
             if (sentences.Length > 1) return TryAll(sentences);
             // "Saproling creatures and other Treefolk creatures get +1/+1."
             var groups = Regex.Match(line, @"^(?<one>[A-Z][a-z]+ creatures(?: you control)?) and (?<two>other [^,.]+? creatures(?: you control)?) (?<does>(?:get|have) .+)$");

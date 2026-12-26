@@ -302,7 +302,7 @@ namespace Commander.Core.Cards
                 !p._scope.IsAboutCastSpell ? null : new Script(c => SeldomPlays.LetOthersCopy(c, m.Groups["may"].Success))),
             new Rule(@"each of those players may choose new targets for their copy", (p, m) => p._scope.IsAboutCastSpell ? new Nothing() : null),
             new Rule(@"for each 1 life you lost, exile a permanent you control or a card from your hand or graveyard", (p, m) => new Script(SeldomPlays.LoseToMastery)),
-            new Rule(@"put all cards exiled with ~ into their owners' (?<where>hands|graveyards)", (p, m) =>
+            new Rule(@"put (?:all|the) cards exiled with (?:~|it) into their (?:owners' (?<where>hands|graveyards)|owner's (?<where>hand|graveyard))", (p, m) =>
                 new Act(c => c.Game.MoveCards(CardSet.ExiledWithSource.Find(c).Select(o => o.InstanceId).ToList(), m.Groups["where"].Value.StartsWith("hand", StringComparison.OrdinalIgnoreCase) ? ZoneType.Hand : ZoneType.Graveyard))),
             new Rule(@"return each other card exiled with ~ to its owner's hand", (p, m) => new Act(c => c.Game.MoveCards(CardSet.ExiledWithSource.Find(c).Where(o => !c.Selected.Contains(o.InstanceId)).Select(o => o.InstanceId).ToList(), ZoneType.Hand))),
             new Rule(@"return (?<n>an?|all) (?<what>[a-z ]*?cards?) exiled with ~ to the battlefield(?<yours> under your control| under (?:its owner's|their owners') control)?", (p, m) =>

@@ -207,7 +207,7 @@ namespace Commander.Core.Engine
                 var names = ways.Select(w => (ways.Any(o => o.Face != w.Face) ? w.Face.Name + ": " : "") + DescribeWay(w)).ToList();
                 // Two permissions for the same price can still do different things, but not when the same card gives them.
                 var labels = ways.Select((w, i) => names[i] + (w.Permission?.From is string from && names.Count(n => n == names[i]) > 1 ? $" ({from})" : "")).ToList();
-                var options = labels.Select((l, i) => new ChoiceOption(l, value: i)).Where((_, i) => labels.IndexOf(labels[i]) == i).ToList();
+                var options = labels.Select((l, i) => new ChoiceOption(l, value: i) { Way = ways[i] }).Where((_, i) => labels.IndexOf(labels[i]) == i).ToList();
                 if (options.Count > 1)
                 {
                     var ask = new ChoiceRequest(ChoiceType.CastingOption, player.PlayerId, $"How do you want to cast {spell.Face.Name}?", options.Concat(cancel), card.InstanceId);
@@ -535,7 +535,7 @@ namespace Commander.Core.Engine
         {
             var name = a.Face?.Name ?? a.Card.Name;
             ChoiceRequest Request(ChoiceType type, string prompt, IEnumerable<ChoiceOption> options) => new ChoiceRequest(type, a.Player.PlayerId,
-                $"{name}: {prompt}", canCancel ? options.Concat(new[] { CreateCancel() }) : options, a.Card.InstanceId);
+                $"{name}: {prompt}", canCancel ? options.Concat(new[] { CreateCancel() }) : options, a.Card.InstanceId) { Outcome = ActionFacts.DescribeOutcome(a) };
 
             // "Choose X": how many modes there are is known only after X.
             var xComesFirst = a.Ability?.ChoosesXModes == true;
@@ -565,7 +565,7 @@ namespace Commander.Core.Engine
             a.Modes = impliedModes ?? new List<int>();
             while (impliedModes == null && a.Modes.Count < a.Ability.GetMaximumModes(a.Context))
             {
-                var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m)).ToList();
+                var options = a.GetPossibleModes().Where(m => a.Ability.MayRepeatModes || !a.Modes.Contains(m)).Select(m => new ChoiceOption(a.Ability.Modes[m].Text, value: m) { Mode = a.Ability.Modes[m] }).ToList();
                 if (options.Count == 0) break;
                 if (a.Ability.ChoosesAtRandom && a.Ability.ChoosesItselfIf?.IsMet(a.Context) != true)
                 {
@@ -578,6 +578,7 @@ namespace Commander.Core.Engine
                 // Somebody else cannot take back what this player has begun.
                 var ask = a.Context.ModeChooserId is int chooserId ? new ChoiceRequest(ChoiceType.Mode, chooserId, $"{name}: choose what it does. \"You\" is {a.Player.Name}.", options, a.Card.InstanceId)
                     : Request(ChoiceType.Mode, $"choose what it does{number}.", options);
+                (ask.Outcome, ask.Closed) = (null, ActionFacts.FindClosedModes(a));
                 yield return ask;
                 if (ask.Answer.IsCancel) yield break;
                 if (ask.Value < 0) break;
@@ -796,7 +797,7 @@ namespace Commander.Core.Engine
                 {
                     var cards = a.LeaveOutNeeded(kind.Kind, a.GetCostOptions(cost, kind.Kind).ToList());
                     if (cards.Count == 0) yield break;
-                    if (cost.IsNamed && a.WasPicked && cards.Count == 1)
+                    if (cost.IsNamed && (a.WasPicked || a.Ability is ActivatedAbility) && cards.Count == 1)
                     {
                         a.CostCards.Add((kind.Kind, cards[0].InstanceId));
                         continue;

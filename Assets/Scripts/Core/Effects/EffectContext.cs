@@ -218,7 +218,7 @@ namespace Commander.Core.Effects
             (_movesBefore, EventsBefore) = (State.Moves.Count, State.History.Count);
             Item = item;
             ModeChooserId = item.ModeChooserId;
-            Origin = item.Origin;
+            (Origin, Giver) = (item.Origin, item.Giver);
             Targets = targets;
             foreach (var target in targets)
             {
@@ -306,6 +306,9 @@ namespace Commander.Core.Effects
 
         /// <summary>For an ability that the source only has because of another card: that card. See <see cref="Characteristics.FindOrigin"/>.</summary>
         internal (int CardId, int ZoneChanges)? Origin { get; set; }
+
+        /// <summary>See <see cref="Ability.Giver"/>.</summary>
+        internal (int CardId, int ZoneChanges)? Giver { get; set; }
 
         /// <summary>The spell or ability on the stack whose targets are checked or changed. Null while it is still being announced.</summary>
         internal StackItem TargetsOf { get; set; }

@@ -805,7 +805,8 @@ namespace Commander.Core.Cards
             match = Regex.Match(line, @"^~'s (?:(?<both>power and toughness are each)|power is) equal to (?<what>[^.]+?)(?<more> and its toughness is equal to that number plus (?<plus>\d+))?\.$", Options);
             if (match.Success)
             {
-                var amount = ParseExpression(match.Groups["what"].Value);
+                // "The number of fade counters on it": nothing but the creature itself can be meant.
+                var amount = ParseExpression(Regex.Replace(match.Groups["what"].Value, "(?<= counters on )it$", "~", Options));
                 if (amount == null) return false;
                 _behavior.Power = amount;
                 if (match.Groups["both"].Success) _behavior.Toughness = amount;

@@ -289,10 +289,14 @@ namespace Commander.Core.Cards
             {
                 Player = Side.You, OnlyEquip = true, Amount = ManaCost.Parse(m.Groups["cost"].Value).Generic, Cards = new CardFilter("Equipment") { ExcludesSource = m.Groups["other"].Success }
             })),
-            new StaticRule(@"you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (?<when>each turn|during each of your turns)", (p, m) => Only(m, new RuleChange(RuleType.AbilitiesCostLess)
+            new StaticRule(@"you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (?<when>each turn|during each of your turns)", (p, m) => new[]
             {
-                Player = Side.You, OnlyEquip = true, IsFree = true, IsOncePerTurn = true, Cards = new CardFilter("Equipment"), Amount = 0
-            })),
+                new StaticAbility(m.Value)
+                {
+                    Condition = m.Groups["when"].Value.Equals("each turn", StringComparison.OrdinalIgnoreCase) ? null : Condition.YourTurn,
+                    Rule = new RuleChange(RuleType.AbilitiesCostLess) { Player = Side.You, OnlyEquip = true, IsFree = true, IsOncePerTurn = true, Cards = new CardFilter("Equipment"), Amount = 0 }
+                }
+            }),
             new StaticRule(@"activated abilities of (?<who>.+?) cost \{X\} less to activate, where X is (?<x>.+?)(?<limit>\. This effect can't reduce the mana in that cost to less than one mana)?", (p, m) =>
             {
                 var cards = p.ParseRuleCards(m.Groups["who"].Value);

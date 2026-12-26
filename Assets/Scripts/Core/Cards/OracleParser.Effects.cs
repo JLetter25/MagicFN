@@ -956,10 +956,10 @@ namespace Commander.Core.Cards
             new Rule("untap (?<cards>.+)", (p, m) => p.On(m, c => new UntapPermanent(c))),
             new Rule("transform (?<cards>~|it)|(?<cards>~|it) transforms", (p, m) => p.On(m, c => new Transform(c))),
             new Rule("sacrifice (?<cards>~|it|them|that token|those tokens|that creature|that permanent)", (p, m) => p.On(m, c => new Sacrifice(c))),
-            new Rule("attach (?<what>~|it) to (?<cards>.+)", (p, m) =>
+            new Rule("attach (?<what>~|it|the permanent named .+?) to (?<cards>.+)", (p, m) =>
             {
                 // In "attach ~ to it", "it" is still what was mentioned before.
-                var what = m.Groups["what"].Value == "~" ? p._scope.This : p.ParseCards("it");
+                var what = m.Groups["what"].Value == "~" ? p._scope.This : GiverByName.Match(m.Groups["what"].Value) is var giver && giver.Success ? ParseGiver(giver.Groups["name"].Value) : p.ParseCards("it");
                 // "Return ~ to the battlefield, then attach it to that creature": what entered or attacked, and not the card that came back.
                 if (p._scope.EventCard?.Text == CardSet.TriggerCard.Text && what?.Text == CardSet.Selected.Text && m.Groups["cards"].Value.Equals("that creature", StringComparison.OrdinalIgnoreCase))
                     return new AttachTo(what, CardSet.TriggerCard);

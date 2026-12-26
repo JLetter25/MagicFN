@@ -11,6 +11,14 @@ namespace Commander.Core.Effects
     /// <summary>What the ability words do that only a few cards have, such as kinship and radiance.</summary>
     internal static class AbilityWordScripts
     {
+        /// <summary>"Hold for Ransom's controller sacrifices it and draws a card." Who that is has to be known before it is sacrificed.</summary>
+        public static IEnumerable<ChoiceRequest> SacrificeAndDraw(EffectContext c, CardSet cards)
+        {
+            var controllers = PlayerSet.ControllerOf(cards).Find(c).ToList();
+            foreach (var request in new Sacrifice(cards) { IsByTheirControllers = true }.Run(c)) yield return request;
+            foreach (var request in new DrawCards(new PlayerSet("its controller", _ => controllers), 1).Run(c)) yield return request;
+        }
+
         /// <summary>"You may look at the top card of your library. If it shares a creature type with this creature, you may reveal it. If you do, ..."</summary>
         public static IEnumerable<ChoiceRequest> Kinship(EffectContext c, Effect then)
         {

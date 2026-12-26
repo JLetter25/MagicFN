@@ -74,7 +74,7 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>"{W}{W}{W}", "12 x {G}" or "3 mana in any colors": what a mana ability adds now.</summary>
-        private static string DescribeMana(GameState state, CardInstance card, ManaOption option)
+        internal static string DescribeMana(GameState state, CardInstance card, ManaOption option)
         {
             // How much it is can depend on what is sacrificed for it, which nobody has chosen yet.
             if (option.CountOf != null && option.Sacrifice != null) return $"{ManaCost.Format(option.Produces)} x {option.CountOf.Text}";

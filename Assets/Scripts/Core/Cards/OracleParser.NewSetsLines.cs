@@ -95,8 +95,6 @@ namespace Commander.Core.Cards
                 });
                 return Only(m, new RuleChange(RuleType.SpellsHaveAbilities) { Player = Side.Any, Cards = new CardFilter("spells"), Gives = card => given });
             }),
-            new StaticRule("if damage would be dealt to ~, instead that damage is dealt, but all other damage already dealt to it is healed", (p, m) =>
-                Only(m, new RuleChange(RuleType.DamageHeals) { Cards = new CardFilter("it") { Where = (card, c) => card == c.Source } })),
             new StaticRule("if you would put one or more counters on (?<what>an? [^,.]+?), put twice that many of each of those kinds of counters on that (?:creature|permanent) instead", (p, m) =>
                 p.ParseRuleCards(m.Groups["what"].Value) is CardFilter cards ? Replace(m, new ReplacementEffect(ReplacementType.PlaceCounters) { Player = Side.You, Cards = cards, Times = 2, IsAboutWhoPuts = true }) : null),
             new StaticRule("(?:enchanted|equipped) (?:permanent|creature|artifact|land)'s activated abilities can't be activated(?<mana> unless they're mana abilities)?", (p, m) => Only(m, new RuleChange(RuleType.CannotActivate)

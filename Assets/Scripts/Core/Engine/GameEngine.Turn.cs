@@ -240,10 +240,8 @@ namespace Commander.Core.Engine
             if (isEndOfCombat) EndTemporaryRules((duration, _, __) => duration == Duration.EndOfCombat);
             foreach (var player in State.Players.Where(p => p.ManaPool.Total > 0))
             {
-                var kept = State.FindRules(RuleType.KeepsMana, player).Select(r => r.Ability.Rule).ToList();
                 var before = player.ManaPool.Total;
-                player.ManaPool.EndStep(isEndOfTurn, isEndOfCombat, type =>
-                    kept.Any(k => k.BecomesMana == null && (k.OnlyFor == null || k.OnlyFor == type)) ? type : kept.FirstOrDefault(k => k.BecomesMana != null)?.BecomesMana);
+                player.ManaPool.EndStep(isEndOfTurn, isEndOfCombat, FloatingMana.FindKeeping(State, player));
                 var lost = before - player.ManaPool.Total;
                 // Not more with two of them: both say the same about that mana.
                 if (lost > 0 && State.FindRules(RuleType.UnspentManaHurts, player).Any()) ChangeLife(player, -lost);

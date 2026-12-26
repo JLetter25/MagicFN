@@ -296,7 +296,7 @@ namespace Commander.Core.Cards
                     }, Duration.Permanent, c.ControllerId));
                 });
             }),
-            new Rule("exile up to (?<n>[a-z]+) other target creatures from the battlefield and/or creature cards from graveyards", (p, m) =>
+            new Rule("exile up to (?<n>[a-z]+) other target creatures? from the battlefield (?:and/)?or creature cards? from (?:a graveyard|graveyards)", (p, m) =>
             {
                 var (first, count) = (p._scope.Targets.Count, WordIn(m, "n"));
                 for (var i = 0; i < count; i++)

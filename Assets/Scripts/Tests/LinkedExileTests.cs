@@ -122,5 +122,154 @@ namespace Commander.Tests
             Assert.That(game.Player(0).Library.Take(2).Select(c => c.Name), Is.EqualTo(new[] { "First", "Second" }));
             Assert.That(game.Player(0).Library[2], Is.SameAs(below));
         }
+
+        // ---------------------------------------------------------------- Hands that are exiled face down
+
+        /// <summary>The names of these cards without the Forests of the library and the first hand.</summary>
+        private static string Names(System.Collections.Generic.IEnumerable<CardInstance> cards) => string.Join(", ", cards.Select(c => c.Name).Where(n => n != "Forest").OrderBy(n => n));
+
+        /// <summary>Puts a card with this name into the hand of player 0.</summary>
+        private static CardInstance Hold(TestGame game, string name) => game.Put(0, MockDecks.Creature(name, "{G}", "Elf", 1, 1), ZoneType.Hand);
+
+        private static CardInstance OnTop(TestGame game, string name) => game.PutOnTop(0, MockDecks.Creature(name, "{G}", "Elf", 1, 1));
+
+        [Test]
+        public void MoonringMirrorSwapsTheHandForWhatItHasMirrored()
+        {
+            // "If you choose to use Moonring Mirror's second ability, you return all the cards you own exiled by both of its abilities, but not any of the
+            // cards you just exiled from your hand."
+            var game = new TestGame(2).Main();
+            game.Put(0, RealCards.Real("Moonring Mirror"));
+            var (mirrored, drawn) = (OnTop(game, "Mirrored"), OnTop(game, "Drawn"));
+            game.Resolve(0, TestCards.Sorcery("Draw a card."), "G");
+            game.ResolveStack();
+            Assert.That((drawn.Zone, mirrored.Zone, mirrored.IsHidden), Is.EqualTo((ZoneType.Hand, ZoneType.Exile, true)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            OnTop(game, "Mirrored later");
+            OnTop(game, "Drawn for the turn");
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.ResolveStack("Yes");
+            Assert.That((Names(game.Player(0).Hand), drawn.Zone, drawn.IsHidden), Is.EqualTo(("Mirrored", ZoneType.Exile, true)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            // What was exiled from the hand a turn ago comes back together with what was mirrored since.
+            game.ResolveStack("Yes");
+            Assert.That(Names(game.Player(0).Hand), Is.EqualTo("Drawn, Mirrored later"));
+            Assert.That(mirrored.Zone, Is.EqualTo(ZoneType.Exile));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void IgnorantBlissGivesTheHandBackAtTheNextEndStep(bool isInEndStep)
+        {
+            var game = new TestGame(2).Main();
+            var card = Hold(game, "Card");
+            if (isInEndStep) game.AdvanceTo(TurnStep.EndStep);
+            OnTop(game, "Drawn");
+            game.Resolve(0, RealCards.Real("Ignorant Bliss"), "RC");
+            Assert.That((card.Zone, card.IsHidden, game.Player(0).Hand.Count), Is.EqualTo((ZoneType.Exile, true, 0)));
+            if (isInEndStep)
+            {
+                // "If you cast this during the End step, you won't return the cards to your hand or draw a card until the next turn's End step."
+                game.AdvanceTo(TurnStep.PrecombatMain, 1);
+                Assert.That((card.Zone, game.Player(0).Hand.Count), Is.EqualTo((ZoneType.Exile, 0)));
+            }
+            game.AdvanceTo(TurnStep.EndStep);
+            game.ResolveStack();
+            Assert.That(Names(game.Player(0).Hand), Is.EqualTo("Card, Drawn"));
+        }
+
+        [Test]
+        public void IgnorantBlissKeepsTheCardsWhenItsAbilityIsCountered()
+        {
+            // "If the delayed triggered ability is countered (for example, with Voidslime), the cards remain exiled forever."
+            var game = new TestGame(2).Main();
+            var card = Hold(game, "Card");
+            game.Resolve(0, RealCards.Real("Ignorant Bliss"), "RC");
+            game.AdvanceTo(TurnStep.EndStep);
+            game.Resolve(0, TestCards.Instant("Counter target activated or triggered ability."), "G", GameTarget.Ability(game.State.Stack.Single().Id));
+            game.ResolveStack();
+            Assert.That((card.Zone, game.Player(0).Hand.Count), Is.EqualTo((ZoneType.Exile, 0)));
+        }
+
+        [Test]
+        public void DuplicityLosesTheSecondHandWithItsController()
+        {
+            var game = new TestGame(2).Main();
+            var kept = Hold(game, "Kept");
+            for (var i = 5; i > 0; i--) OnTop(game, $"Top {i}");
+            var duplicity = game.Resolve(0, RealCards.Real("Duplicity"), "UUCCC");
+            game.ResolveStack();
+            Assert.That(game.Player(0).Exile.Select(c => (c.Name, c.IsHidden)), Is.EquivalentTo(Enumerable.Range(1, 5).Select(i => ($"Top {i}", true))));
+            game.AdvanceTo(TurnStep.EndStep);
+            game.ResolveStack("Kept");
+            Assert.That(kept.Zone, Is.EqualTo(ZoneType.Graveyard), "One card is discarded at the end of each turn.");
+            var second = Hold(game, "Second");
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.ResolveStack("Yes");
+            Assert.That((second.Zone, Names(game.Player(0).Hand)), Is.EqualTo((ZoneType.Exile, "Top 1, Top 2, Top 3, Top 4, Top 5")));
+            // "Taking control of another player's Duplicity will trigger the ability that causes the cards they exiled to be put into their owner's graveyard."
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            game.Pass();
+            game.Resolve(1, TestCards.Instant("Gain control of target enchantment."), "G", TestGame.On(duplicity));
+            game.ResolveStack();
+            Assert.That((duplicity.ControllerId, second.Zone), Is.EqualTo((1, ZoneType.Graveyard)));
+        }
+
+        [Test]
+        public void KnowledgeVaultGivesItsCardsForTheHand()
+        {
+            // "You can activate the second ability any time you have priority, including in response to itself. However, you will only be able to sacrifice
+            // the Vault as the first such ability resolves."
+            var game = new TestGame(2).Main();
+            var vault = game.Put(0, RealCards.Real("Knowledge Vault"));
+            var held = Hold(game, "Held");
+            var stored = OnTop(game, "Stored");
+            game.GiveMana(0, "CC");
+            game.Use(0, vault, "Exile the top card");
+            game.ResolveStack();
+            Assert.That((stored.Zone, stored.IsHidden), Is.EqualTo((ZoneType.Exile, true)));
+            game.Use(0, vault, "Sacrifice");
+            game.Use(0, vault, "Sacrifice");
+            Assert.That(vault.Zone, Is.EqualTo(ZoneType.Battlefield), "Nothing is sacrificed before the ability resolves.");
+            game.ResolveStack();
+            Assert.That((vault.Zone, held.Zone, stored.Zone), Is.EqualTo((ZoneType.Graveyard, ZoneType.Graveyard, ZoneType.Hand)));
+        }
+
+        [Test]
+        public void KnowledgeVaultLosesItsCardsWhenItIsDestroyed()
+        {
+            var game = new TestGame(2).Main();
+            var vault = game.Put(0, RealCards.Real("Knowledge Vault"));
+            var held = Hold(game, "Held");
+            var stored = OnTop(game, "Stored");
+            game.GiveMana(0, "CC");
+            game.Use(0, vault, "Exile the top card");
+            game.ResolveStack();
+            game.Resolve(0, Disenchant, "WW", TestGame.On(vault));
+            game.ResolveStack();
+            Assert.That((held.Zone, stored.Zone), Is.EqualTo((ZoneType.Hand, ZoneType.Graveyard)));
+        }
+
+        [Test]
+        public void KyrenArchiveGivesItsCardsForTheHand()
+        {
+            var game = new TestGame(2).Main();
+            var archive = game.Put(0, RealCards.Real("Kyren Archive"));
+            game.AdvanceTo(TurnStep.PrecombatMain, 1);
+            var stored = OnTop(game, "Stored");
+            game.AdvanceTo(TurnStep.Upkeep, 0);
+            game.ResolveStack("Yes");
+            Assert.That((stored.Zone, stored.IsHidden), Is.EqualTo((ZoneType.Exile, true)));
+            game.AdvanceTo(TurnStep.PrecombatMain, 0);
+            var held = game.Player(0).Hand.ToList();
+            Assert.That(held, Is.Not.Empty);
+            game.GiveMana(0, "CCCCC");
+            game.Use(0, archive, "Put all cards");
+            Assert.That((held.All(c => c.Zone == ZoneType.Graveyard), archive.Zone), Is.EqualTo((true, ZoneType.Graveyard)), "Both are part of the cost.");
+            game.ResolveStack();
+            Assert.That(Names(game.Player(0).Hand), Is.EqualTo("Stored"));
+        }
     }
 }

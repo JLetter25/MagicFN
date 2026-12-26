@@ -90,6 +90,9 @@ namespace Commander.Core.State
         /// <summary>For an ability that its source only has because of another card: that card.</summary>
         internal (int CardId, int ZoneChanges)? Origin => Memory?.Origin ?? SourceSnapshot?.Looks.FindOrigin(Ability);
 
+        /// <summary>See <see cref="Cards.Ability.Giver"/>.</summary>
+        internal (int CardId, int ZoneChanges)? Giver => Memory?.Giver ?? Ability?.Giver;
+
         /// <summary>One per target in the chosen modes, in order.</summary>
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = Array.Empty<GameTarget>();
 
@@ -328,8 +331,8 @@ namespace Commander.Core.State
         /// <summary>The same for everything that happened at the same moment, for "whenever one or more ...".</summary>
         internal object Moment { get; set; }
 
-        /// <summary>For CounterPlaced: the creature's own evolve ability did it.</summary>
-        internal bool IsByEvolve { get; set; }
+        /// <summary>For CounterPlaced: the creature's own ability that did it, if that is a keyword, such as evolve or training.</summary>
+        internal string ByKeyword { get; set; }
 
         /// <summary>For RollsDie.</summary>
         internal Effects.DieRoll Die { get; set; }

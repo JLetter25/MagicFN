@@ -268,6 +268,11 @@ namespace Commander.Table3D
                 return;
             }
             if (SelectForCombat(card)) return;
+            if (IsCardMenuOpen && _selected.CardIds[0] == card.CardIds[0])
+            {
+                CloseCardMenu(); // A second click takes the list away again.
+                return;
+            }
             if (actions.Count == 0 && _game.GetManaActions(card).Count == 0 && _game.ExplainWhyNotPlay(card) is string reason)
             {
                 _selected = null;
@@ -280,7 +285,8 @@ namespace Commander.Table3D
                 SetStatus($"{card.Name} is not one of the answers. Click a glowing card, or a button.");
                 return;
             }
-            _selected = card.IsFaceUp ? card : null;
+            _selected = card.IsFaceUp && (IsPile(card) || HasMenu(card)) ? card : null;
+            SetStatus(_selected != null || !card.IsFaceUp ? "" : $"{card.Name} has nothing to do right now.");
             if (actions.Count > 0) _game.Hold(); // Reading the list must not cost the time to respond.
             Refresh();
         }

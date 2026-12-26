@@ -113,7 +113,7 @@ namespace Commander.Core.Effects
         /// <summary>"You may blight 1. If you do, ...": what follows can be about the creature with the counter.</summary>
         public static IEnumerable<ChoiceRequest> BlightFor(EffectContext c, int count, Effect then)
         {
-            var options = c.Controller.Battlefield.Where(o => o.IsCreature).ToList();
+            var options = LateScripts.FindForBlight(c, c.Controller).ToList();
             if (options.Count == 0) yield break;
             var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: blight {count}? Which creature gets {Wording.Count(count, "-1/-1 counter")}?", options, "{0}", "Don't");
             yield return ask;

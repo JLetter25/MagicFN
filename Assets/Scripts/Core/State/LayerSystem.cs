@@ -281,7 +281,7 @@ namespace Commander.Core.State
                     if (change.RemovesAbilities) looks.RemoveAbilities();
                     foreach (var keyword in change.RemoveKeywords) looks.RemoveKeyword(keyword, change.RemovesForGood);
                     foreach (var keyword in change.Keywords.Where(k => !Keyword.IsRestriction(k) && effect.Lasting?.NeverGives(card, k) != true)) looks.AddKeyword(keyword);
-                    if (change.Abilities != null) looks.AddAbilities(change.Abilities, effect.Timestamp);
+                    if (change.Abilities != null) looks.AddAbilities(context?.Source.Give(change.Abilities) ?? change.Abilities, effect.Timestamp);
                     if (change.ActivatedOf != null) foreach (var other in change.ActivatedOf(context).ToList()) looks.AddActivated(other, effect.Timestamp, change.OnlyLoyaltyOf, change.OnceEachOf, change.AlsoTriggeredOf);
                     if (change.KeywordsOf != null) foreach (var keyword in change.KeywordsOf(context).Distinct().ToList()) looks.AddKeyword(keyword);
                     break;

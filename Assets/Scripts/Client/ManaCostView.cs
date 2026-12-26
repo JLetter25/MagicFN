@@ -24,6 +24,19 @@ namespace Commander.Client
             return index < 0 ? symbol : $"<color={Colors[index].Color}>{symbol}</color>";
         });
 
+        /// <summary>A round symbol for mana, and a word for what is not mana, such as tapping.</summary>
+        public static Label CreateSymbol(string symbol)
+        {
+            var word = symbol == "T" ? "Tap" : symbol == "Q" ? "Untap" : symbol == "E" ? "Energy" : null;
+            var label = new Label(word ?? symbol.Replace("/", "")) { pickingMode = PickingMode.Ignore };
+            label.AddToClassList("mana");
+            label.EnableInClassList("mana--long", word == null && label.text.Length > 1);
+            label.EnableInClassList("mana--word", word != null);
+            // Symbols that can be paid in several ways, such as {W/U}, have the color of the first one.
+            if (word == null && "WUBRG".IndexOf(symbol[0]) >= 0) label.AddToClassList("mana-" + symbol[0]);
+            return label;
+        }
+
         public void Show(string cost)
         {
             if (cost == _cost) return;
@@ -31,11 +44,7 @@ namespace Commander.Client
             Clear();
             foreach (Match match in Symbol.Matches(cost ?? ""))
             {
-                // Symbols that can be paid in several ways, such as {W/U}, have the color of the first one.
-                var text = match.Groups[1].Value;
-                var label = this.Add(new Label(text.Replace("/", "")), "mana");
-                label.EnableInClassList("mana--long", label.text.Length > 1);
-                if ("WUBRG".IndexOf(text[0]) >= 0) label.AddToClassList("mana-" + text[0]);
+                Add(CreateSymbol(match.Groups[1].Value));
             }
         }
     }

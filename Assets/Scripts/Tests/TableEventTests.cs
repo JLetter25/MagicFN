@@ -51,6 +51,22 @@ namespace Commander.Tests
             Assert.That(Tell(test, test.Events).Lines.Select(l => l.Text), Has.Member("2 x Breezekeeper phase in"));
         }
 
+        [Test]
+        public void TheStoryTellsWhatACardTurnsInto()
+        {
+            var test = new TestGame(2).Main();
+            var cards = new[] { "Dowsing Dagger", "Dowsing Dagger" }.Select(n => test.Put(0, RealTwoFacedCards.Real(n))).ToList();
+            var vigilante = test.Put(0, RealCards.Real("Nantuko Vigilante"), ZoneType.Hand);
+            test.GiveMana(0, "CCCGC");
+            test.Submit(new CastSpell(0, vigilante.InstanceId, faceIndex: vigilante.PlayableFaces.Last()));
+            test.ResolveStack();
+            test.Events.Clear();
+            foreach (var card in cards) ((IGameEffects)test.Engine).Transform(card.InstanceId);
+            test.Use(0, vigilante, "morph cost");
+            Assert.That(Tell(test, test.Events).Lines.Select(l => l.Text), Has.Member("2 x Dowsing Dagger become Lost Vale").And.Member("You turn Nantuko Vigilante face up"));
+            Assert.That(Tell(test, test.Events, viewer: 1).Lines.Select(l => l.Text), Has.Member("Bot 0 turns Nantuko Vigilante face up"));
+        }
+
         // ---------------------------------------------------------------- Hidden cards
 
         [Test]

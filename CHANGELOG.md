@@ -20,6 +20,11 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **A combat that is added to your turn is no longer skipped** (500.8). After Aggravated Assault in your second main phase, the only button was End Turn, and it went past the added combat without asking you to
+  attack, as long as you had anything left to play. That was so since version 0.4.0, and for every card that adds a combat after a main phase, such as Relentless Assault or Moraug, Fury of Akoum. Now the button
+  says Go to Combat whenever a combat is still to come, End Turn stands above it, and the table says how many combats you have. It also says Go to Combat when a creature only comes as combat begins, such as with
+  Helm of the Host.
+- When a card asks whether it transforms, such as Dowsing Dagger, the question says what is on the other side. The side panel tells what became of it, also when somebody turns a card face up.
 - **You see what an ability does before you use it.** Click a card, and a list opens right beside it instead of at the edge of the screen. Each line has the cost with mana symbols, what it does in the words of the
   card, and what comes of it now, such as how much loyalty is left. Point at a line, and everything it could be aimed at lights up. Abilities that you cannot use now are there as well, with the reason.
 - **You see what each option does before you choose it.** Every way to cast a spell, such as kicker, overload or flashback, has its whole price and what is different with it. Modes that cannot be chosen are shown with
@@ -54,6 +59,15 @@ Changes are first listed under Unreleased. To make a version:
     count on the right one.
   - The tokens of Rekindling Phoenix and Deathpact Angel find the card that they return, the Wolf of Sound the Call grows with each card of that name, and Food Fight counts itself.
   - Costs that name one card say so without an article, such as "Sacrifice Blazing Torch", and the game does not ask which one.
+  - "Blocks or becomes blocked by a creature" is about the other creature both times (Mirror Shield, Barrow-Blade). When the creature with the Mirror Shield blocked, it destroyed itself.
+  - What was paid for a spell and which colors it had is still known after it was countered (608.2h): Ancient Cellarspawn, Tellah, Great Sage, Mana Cannons and others. Toph, Greatest Earthbender knows what was
+    paid for her when she has died in response. Narset, Enlightened Exile and Jaws of Defeat look at creatures that are gone as they were on the battlefield.
+  - A power below 0 takes away from the total of several creatures (107.1b), such as with Genesis of the Daleks.
+  - Counters that can't be removed, such as with Fear of Sleep Paralysis, are neither offered nor moved, and nobody can pay with them. Eventide's Shadow removes all counters at the same time.
+  - With two commanders you choose which one Command Beacon, Netherborn Altar and Stinging Study mean. Nobody is asked any more whether a commander that comes out of the command zone goes right back there.
+  - Firemane Commando counts what was attacked, also when an attacker has died since, and Roar of Resistance the creatures that attack planeswalkers. Verity Circle looks at how a creature was tapped.
+  - Saw in Half copies only what has died, and Kardur, Doomscourge makes creatures attack without goading them. Kaya's emblem leaves out cards that are exiled face down. Mana that Upwelling keeps still comes from
+    a Treasure.
   - **What was really lost counts, and not what somebody was meant to lose** (608.2c). Gray Merchant of Asphodel, Exsanguinate, Kokusho, the Evening Star, extort, Debt to the Deathless and others give you
     twice as much life with Bloodletter of Aclazotz, and nothing for a player whose life total cannot change.
   - Life that is paid in the middle of an effect is paid, and not only lost (119.4). So Font of Agonies sees what you pay for Sylvan Library, Killing Wave, Lim-Dûl's Vault, Plague of Vermin and Protection

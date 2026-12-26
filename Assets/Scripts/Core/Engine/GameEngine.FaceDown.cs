@@ -65,7 +65,7 @@ namespace Commander.Core.Engine
             card.IsManifested = false;
             card.Timestamp = State.NextId++;
             State.Touch();
-            Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{player.Name} turns {card.Name} face up.");
+            Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex, null), $"{player.Name} turns {card.Name} face up.");
             // These counters are put on it while it is turned, so nobody can respond before they are there (708.11).
             var counters = (withCounter ? 1 : 0) + front.Behavior.CountersWhenTurnedUp;
             if (counters > 0) ((IGameEffects)this).AddCounters(cardId, CounterType.PlusOnePlusOne, counters);

@@ -735,7 +735,7 @@ namespace Commander.Core.Engine
             if (card.IsDoubleFaced) card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
             card.TimesTurnedOver++;
             card.Timestamp = State.NextId++;
-            Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");
+            Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex, before), $"{before} transforms into {card.Name}.");
             Trigger(new TriggerEvent(TriggerType.Transforms) { Card = card, PlayerId = card.ControllerId });
         }
 

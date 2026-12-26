@@ -1355,8 +1355,11 @@ namespace Commander.Tests
             if (name == "Chocobo Racetrack") PlayLand(game, game.Put(0, Forest, ZoneType.Hand));
             var bird = game.Named(0, "Bird")[0];
             Assert.That((bird.Power, bird.Toughness), Is.EqualTo((2, 2)));
-            foreach (var player in new[] { 0, 1, 0 }) game.Resolve(0, Sorcery(player == 0 ? "Search your library for a basic land card, put it onto the battlefield tapped, then shuffle." : "Target opponent draws a card.", "{0}"), "", player == 0 ? new GameTarget[0] : new[] { At(1) });
-            Finish(game);
+            foreach (var player in new[] { 0, 1, 0 })
+            {
+                game.Resolve(0, Sorcery(player == 0 ? "Search your library for a basic land card, put it onto the battlefield tapped, then shuffle." : "Target opponent draws a card.", "{0}"), "", player == 0 ? new GameTarget[0] : new[] { At(1) });
+                Finish(game);
+            }
             Assert.That(bird.Power, Is.EqualTo(4));
             GoTo(game, TurnStep.PrecombatMain, 1);
             Assert.That(bird.Power, Is.EqualTo(2));
@@ -1433,6 +1436,27 @@ namespace Commander.Tests
             Finish(game);
             Assert.That((snake.Zone, ox.Zone, ox.HasKeyword(Keyword.Hexproof)), Is.EqualTo((end, ZoneType.Battlefield, true)));
             Assert.That(game.State.Step, Is.EqualTo(TurnStep.DeclareBlockers), "Before any damage.");
+        }
+
+        /// <summary>"Whenever equipped creature blocks or becomes blocked by a creature, that creature loses all abilities until end of turn."</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void BarrowBladeSilencesWhoeverFightsItsCreature(bool isAttacking)
+        {
+            var game = new TestGame().Main();
+            var ox = game.Put(0, Creature(1, 1, "Vigilance"));
+            Equip(game, 0, Real("Barrow-Blade"), ox);
+            var (one, two) = (game.Put(1, Creature(1, 5, "First strike")), game.Put(1, Creature(1, 5, "Lifelink")));
+            if (isAttacking) game.Fight(ox, At(1), one, two);
+            else
+            {
+                game.Main(1);
+                game.Fight(one, At(0), ox);
+            }
+            Finish(game);
+            Assert.That((one.HasKeyword(Keyword.FirstStrike), two.HasKeyword(Keyword.Lifelink), ox.HasKeyword(Keyword.Vigilance), ox.Power), Is.EqualTo((false, !isAttacking, true, 2)));
+            GoTo(game, TurnStep.Upkeep, isAttacking ? 1 : 2);
+            Assert.That(one.HasKeyword(Keyword.FirstStrike), Is.True);
         }
 
         [Test]

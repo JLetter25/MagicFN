@@ -101,6 +101,7 @@ namespace Commander.Table3D
             {
                 case TableEventKind.CardMoved: return a.FromZone == b.FromZone && a.ToZone == b.ToZone && IsLand(a.Card) == IsLand(b.Card) && IsCreature(a.Card) == IsCreature(b.Card) && a.Text == b.Text;
                 case TableEventKind.TokenMade: return a.Card?.Name == b.Card?.Name;
+                case TableEventKind.Turned: return a.Text == b.Text && a.Card?.Name == b.Card?.Name;
                 case TableEventKind.AbilityTriggered: return isSameTarget && a.Card?.Name == b.Card?.Name && a.Text == b.Text;
                 case TableEventKind.Attack:
                 case TableEventKind.Block:
@@ -150,6 +151,8 @@ namespace Commander.Table3D
                     return total == 0 ? null : $"{one.Card?.Name} {(total > 0 ? "gets" : "loses")} {(number == 1 ? "a" : number.ToString())} {one.Text} {(number == 1 ? "counter" : "counters")}";
                 case TableEventKind.ControlChanged: return $"{Who(one.PlayerId, "take")} control of {names}";
                 case TableEventKind.Phased: return $"{names} {(group.Count == 1 ? "phases" : "phase")} {one.Text}";
+                case TableEventKind.Turned when one.Text.Length == 0: return $"{Who(one.PlayerId, "turn")} {names} face up";
+                case TableEventKind.Turned: return $"{(group.Count == 1 ? one.Text + " becomes" : $"{group.Count} x {one.Text} become")} {one.Card?.Name}";
                 case TableEventKind.CardMoved: return one.IsRoutine ? null : TellMove(group, names);
                 case TableEventKind.Chance:
                     var reason = TableChance.DescribeReason(group, Whom);

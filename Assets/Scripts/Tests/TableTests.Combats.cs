@@ -128,7 +128,8 @@ namespace Commander.Tests
             var bear = test.Put(0, TestGame.Bear);
             var game = new TableGame(test.Engine);
             Use(game, dagger, "Dowsing Dagger");
-            Assert.That(game.Prompt, Is.EqualTo("Dowsing Dagger: choose target opponent."));
+            Assert.That((game.Prompt, game.Outcome), Is.EqualTo(("Dowsing Dagger: choose target opponent.",
+                "When Dowsing Dagger enters, target opponent creates two 0/2 green Plant creature tokens with defender.")));
             Answer(game, "P2");
             Assert.That(test.Player(2).Battlefield.Count(c => c.Name == "Plant" && c.IsToken && c.HasKeyword(Keyword.Defender) && c.Toughness == 2), Is.EqualTo(2));
 
@@ -140,6 +141,7 @@ namespace Commander.Tests
             WaitForYou(game);
             Attack(game, 1, bear);
             Assert.That(game.Prompt, Is.EqualTo("Dowsing Dagger: Transform Dowsing Dagger?"));
+            Assert.That(game.Explanation, Does.EndWith("The other side is Lost Vale, a land. It says: \"{T}: Add three mana of any one color.\""));
             Answer(game, "Yes");
             Assert.That((dagger.Name, dagger.IsTapped, dagger.AttachedToId == null, bear.Power, test.Player(1).Life), Is.EqualTo(("Lost Vale", false, true, 2, 36)));
             Assert.That(game.GetView().Seats[0].BackRow.Any(c => c.CardIds.Contains(dagger.InstanceId)), Is.True, "It lies with the lands.");

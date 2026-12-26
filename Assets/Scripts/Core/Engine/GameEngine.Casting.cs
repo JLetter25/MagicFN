@@ -84,6 +84,7 @@ namespace Commander.Core.Engine
             if (option.TapsSource) DoAs(player.PlayerId, () => SetTapped(card, true));
             PayLife(player, option.LifeCost);
             if (extra != null) PayCosts(extra);
+            if (State.IsMoveOpen) yield return null;
             if (option.AnyCombinationOf != null)
             {
                 for (var i = 0; i < mana.Count; i++)
@@ -260,6 +261,8 @@ namespace Commander.Core.Engine
             item.PhyrexianPaidWithLife = spell.PhyrexianPaidWithLife;
             item.AsCast = card.Face.Behavior.AsCast.Select(a => a.Evaluate(new EffectContext(this, item, item.Targets))).ToList();
             PayCosts(spell, item);
+            // What was paid with is gone before anything triggers because of the spell.
+            if (State.IsMoveOpen) yield return null;
             Raise(new SpellCast(item), $"{player.Name} casts {item.Describe()}{DescribeTargets(item)}" +
                 (isFromCommandZone ? $" from the command zone (tax {spell.Tax})" : "") + (gifted == null ? "." : $", with a gift for {gifted.Name}."));
             State.SpellsCast.Add((player.PlayerId, card.Name));
@@ -338,9 +341,10 @@ namespace Commander.Core.Engine
                 // With X, or an amount that depends on what is paid, it is no option of the automatic payment, but still a mana ability.
                 var changes = ManaChanges.Find(State, player, card, ability.Cost.TapsSource, ability.Cost.SacrificesSource ? card : null);
                 var (before, from) = (new CardSnapshot(card), card.Zone);
-                var made = new List<ManaUnit>();
-                _making = (made, ManaPlanner.CreateMana(card), player.PlayerId);
+                var (made, like) = (new List<ManaUnit>(), ManaPlanner.CreateMana(card));
                 PayCosts(announcement, direct);
+                if (State.IsMoveOpen) yield return null;
+                _making = (made, like, player.PlayerId);
                 try
                 {
                     foreach (var request in _effects.Resolve(direct, this)) yield return request;
@@ -371,6 +375,7 @@ namespace Commander.Core.Engine
             var isPermanent = card.Zone == ZoneType.Battlefield;
             if (ability.IsExhaust || ability.IsOnlyOnceEver) card.Exhaust(ability);
             PayCosts(announcement, item);
+            if (State.IsMoveOpen) yield return null;
             _crafterId = null;
             Raise(new AbilityActivated(item), $"{player.Name} uses {item.Describe()}{DescribeTargets(item)}");
             Trigger(new TriggerEvent(TriggerType.ActivatesAbility) { Card = card, Snapshot = item.SourceSnapshot, PlayerId = player.PlayerId, Item = item, IsFromBattlefield = isPermanent });
@@ -919,7 +924,7 @@ namespace Commander.Core.Engine
             foreach (var card in CardsFor(CostKind.Untap)) SetTapped(card, false);
             foreach (var card in CardsFor(CostKind.Unattach)) ((IGameEffects)this).Unattach(card.InstanceId);
             var toLibrary = CardsFor(CostKind.ToLibrary);
-            if (toLibrary.Count > 0) MoveOrAsk(toLibrary, ZoneType.Library, toBottom: false);
+            if (toLibrary.Count > 0) MoveTogether(toLibrary, ZoneType.Library);
             foreach (var counter in a.CostCounters.GroupBy(c => c)) ChangeCounters(State.GetCard(counter.Key.CardId), counter.Key.Type, -counter.Count());
             foreach (var card in CardsFor(CostKind.Blight)) PutCounters(card, CounterType.MinusOneMinusOne, a.Costs.Max(c => c.IsBlightX ? a.X : c.Blight), a.Player.PlayerId);
             foreach (var cost in a.Costs.Where(c => c.MillCount > 0)) MillCards(a.Player.Library.Take(((IGameEffects)this).FindMillCount(a.Player.PlayerId, cost.MillCount)).ToList());
@@ -945,12 +950,12 @@ namespace Commander.Core.Engine
             if (returned.Count > 0)
             {
                 WriteLog($"{a.Player.Name} returns {string.Join(", ", returned.Select(c => c.Name))}.");
-                MoveOrAsk(returned, ZoneType.Hand, toBottom: false);
+                MoveTogether(returned, ZoneType.Hand);
             }
             if (a.Costs.Any(c => c.PutsSourceOnBottom))
             {
                 WriteLog($"{a.Player.Name} puts {a.Card.Name} on the bottom of its owner's library.");
-                MoveOrAsk(new List<CardInstance> { a.Card }, ZoneType.Library, toBottom: true);
+                MoveCard(a.Card, ZoneType.Library, toBottom: true);
             }
             foreach (var given in a.Costs.Where(c => c.Gives != null).Select(c => c.Gives.Value)) ((IGameEffects)this).ChangeLife(given.Player.PlayerId, given.Life);
             var sacrificed = CardsFor(CostKind.Sacrifice);
@@ -1009,6 +1014,7 @@ namespace Commander.Core.Engine
                 }
                 PayCosts(payment, outcome: outcome);
                 WriteLog($"{player.Name} pays {cost.Text} for {source.Name}.");
+                if (State.IsMoveOpen) yield return null;
                 yield break;
             }
         }

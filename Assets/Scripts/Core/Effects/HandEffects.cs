@@ -22,7 +22,7 @@ namespace Commander.Core.Effects
         /// <summary>False when the cards are exiled.</summary>
         public bool Discards { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             context.Selected.Clear();
             foreach (var player in _who.Find(context).ToList())

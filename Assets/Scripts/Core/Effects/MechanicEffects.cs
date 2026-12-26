@@ -14,7 +14,7 @@ namespace Commander.Core.Effects
         private readonly PlayerSet _who;
         public RingTempts(PlayerSet who) => _who = who;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var player in _who.Find(context))
             {
@@ -56,7 +56,7 @@ namespace Commander.Core.Effects
     /// <summary>Ninjutsu: the card enters tapped and attacks whatever the creature that was returned was attacking.</summary>
     internal sealed class Ninjutsu : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (!context.IsSourceStillThere || context.Paid.Count == 0) yield break;
             var target = context.Paid[0].Card.Attacks;
@@ -140,7 +140,7 @@ namespace Commander.Core.Effects
     /// <summary>Encore: a copy for each opponent, which has to attack that opponent.</summary>
     internal sealed class Encore : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var original = context.Remember(context.Source);
             var all = new List<int>();
@@ -172,7 +172,7 @@ namespace Commander.Core.Effects
             _host = host;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var host in _host.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList())
             {
@@ -192,7 +192,7 @@ namespace Commander.Core.Effects
         private readonly Effect _gift;
         public GiveGift(Effect gift) => _gift = gift;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var id = context.Item?.GiftedPlayerId ?? context.Item?.SourceSnapshot?.GiftedPlayerId ?? context.Source.GiftedPlayerId;
             var chosen = id == null ? null : context.State.GetPlayer(id.Value);

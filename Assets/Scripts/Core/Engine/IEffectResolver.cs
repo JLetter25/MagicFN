@@ -126,6 +126,9 @@ namespace Commander.Core.Engine
         /// <summary>A card that was not cast for its madness cost goes to the graveyard. Effects still find it there as the card that was discarded (400.7k).</summary>
         void DeclineMadness(int cardId);
 
+        /// <summary>Puts a card into its owner's library with this many cards on top of it: two for "third from the top". With fewer cards there, it is the last one (401.7).</summary>
+        void PutBeneath(int cardId, int cardsAbove);
+
         /// <summary>May have to ask something, for example whether to pay life for a land that enters tapped.</summary>
         IEnumerable<ChoiceRequest> PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex = 0);
 
@@ -169,7 +172,11 @@ namespace Commander.Core.Engine
         void CounterSpell(int cardId);
         void CounterStackItem(int stackItemId);
 
-        /// <summary>Creates tokens in a moment when nobody can be asked anything. Effects use the other one, because some cards let the player choose other tokens.</summary>
+        /// <summary>
+        /// Creates tokens in a moment when nobody can be asked anything, such as when they come along with something that is replaced. When the player
+        /// may have others instead, they are created right after that. Effects use the other one.
+        /// </summary>
+        /// <returns>What has been created already.</returns>
         IReadOnlyList<int> CreateTokens(int playerId, CardDefinition token, int count, bool isTapped);
 
         /// <summary>Creates tokens of one or more kinds, also for several players. All of them enter at the same moment.</summary>

@@ -113,7 +113,7 @@ namespace Commander.Core.Cards
             if (NoneLost.IsMatch(text)) return new Condition(text, c => !c.State.History.Skip(c.EventsBefore).Any(e => e.Type == TriggerType.LoseLife && e.Amount > 0));
             if (DrewNothing.IsMatch(text)) return new Condition(text, c => !c.State.History.Skip(c.EventsBefore).Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == c.ControllerId));
             match = HasKeywordNow.Match(text);
-            if (match.Success) return _scope.It is CardSet card ? new Condition(text, c => c.Trigger?.IsUnseen != true && card.Recall(c).Any(o => o.Face.Behavior.Madness != null)) : null;
+            if (match.Success) return _scope.It is CardSet card ? new Condition(text, c => c.Trigger?.IsUnknown != true && card.Recall(c).Any(o => o.Face.Behavior.Madness != null)) : null;
             return null;
         }
 

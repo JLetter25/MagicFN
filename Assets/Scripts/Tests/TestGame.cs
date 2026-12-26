@@ -28,6 +28,7 @@ namespace Commander.Tests
             var seats = libraries.Select((cards, i) => new PlayerSeat("P" + i, new CardDefinition[0], cards)).ToList();
             options ??= new GameOptions { AutoAssignDamage = true };
             options.StartingPlayerId = 0;
+            options.HoldsMoves |= System.Environment.GetEnvironmentVariable("HOLD") == "1";
             Engine = new GameEngine(1, seats, options, effects);
             Engine.EventRaised += Events.Add;
             Engine.Start();

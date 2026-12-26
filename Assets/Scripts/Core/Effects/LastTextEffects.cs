@@ -73,6 +73,7 @@ namespace Commander.Core.Effects
             if (card.Zone != ZoneType.Battlefield || back.Zone != ZoneType.Graveyard || back.OwnerId != card.ControllerId) yield break;
             var player = card.ControllerId;
             c.Game.Sacrifice(new[] { there });
+            if (c.State.IsMoveOpen) yield return null;
             foreach (var request in c.Game.PutOntoBattlefield(buried, player, false)) yield return request;
         }
 

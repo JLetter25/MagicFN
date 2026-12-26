@@ -211,7 +211,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 83 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 88 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -270,6 +270,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
   possible of what creatures are told (`ActionRules`), costs are worked out without the card that is cast (`GameState.Without`), permanents that enter together do not see each other as they
   enter (`GameState.Before`), counters are moved with `IGameEffects.MoveCounters`, and `DealDamage` says how much was really dealt. It changes only `Core` and tests, and guests are asked
   nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+- Pull request 88 lets the player whom something happens to choose between several effects that change it (616.1, `ReplacementOrderTests`). Cards that move and permanents that are destroyed are
+  a `HeldEvent` until everything about them is decided (`GameEngine.Moves.cs`, `GameEngine.Replacements.cs`). Effects override `Do` instead of `Run`, see "Good to know". The questions are new kinds
+  that are sent as text, so `Protocol.Version` stays 11. They were looked at with the skill `run-magicfn`. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -339,6 +342,9 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   the parts that are not understood and how many cards miss only that. `WordingFamilyTests` plays the real cards.
 - **Effects draw cards only through `Draws.Take`,** which asks what happens instead (dredge, Notion Thief, "draws two cards instead"). `IGameEffects.DrawCards` just draws. Who puts counters or taps something is
   the player who is told to (`GameEngine.DoAs`), or else whoever controls the spell, the ability or the source of the damage.
+- **Cards that move may have to wait** for a decision, such as a commander on its way to a hand, or two effects that replace the graveyard. An effect overrides `Do`, and `Effect.Run` lets
+  all of it happen before the next effect. Inside one effect, write `if (c.State.IsMoveOpen) yield return null;` before you look at cards that it has just moved, destroyed or discarded. `HOLD=1 dotnet test`
+  lets every move wait and shows where that is missing.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
 - "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On

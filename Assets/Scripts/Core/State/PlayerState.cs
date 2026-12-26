@@ -41,7 +41,7 @@ namespace Commander.Core.State
         internal void ChangeCounters(string type, int amount)
         {
             var before = GetCounters(type);
-            _counters[type] = Math.Max(0, before + amount);
+            _counters[type] = Math.Max(0, Numbers.Add(before, amount));
             if (type == CounterType.Energy && amount < 0) EnergyLostThisTurn += before - _counters[type];
         }
 
@@ -240,7 +240,7 @@ namespace Commander.Core.State
             _commanderTax[cardId] = (_commanderTax.TryGetValue(cardId, out var tax) ? tax : 0) + amount;
 
         internal void AddCommanderDamage(int cardId, int amount) =>
-            _commanderDamage[cardId] = (_commanderDamage.TryGetValue(cardId, out var damage) ? damage : 0) + amount;
+            _commanderDamage[cardId] = Numbers.Add(_commanderDamage.TryGetValue(cardId, out var damage) ? damage : 0, amount);
 
         public override string ToString() => Name;
     }

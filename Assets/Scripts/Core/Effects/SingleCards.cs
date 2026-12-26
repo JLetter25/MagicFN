@@ -146,6 +146,7 @@ namespace Commander.Core.Effects
             var own = gone.FirstOrDefault(o => o.ControllerId == c.ControllerId);
             c.Game.Sacrifice(Ids(gone));
             if (own == null) yield break;
+            if (c.State.IsMoveOpen) yield return null;
             var back = c.Controller.Graveyard.Where(o => o != own && o.Face.IsPermanent).ToList();
             if (back.Count == 0) yield break;
             var pick = Pick(c, c.Controller, "return a permanent card from your graveyard to the battlefield?", back, "Return {0}", "Return nothing");
@@ -547,6 +548,7 @@ namespace Commander.Core.Effects
             var player = c.State.GetPlayer(target.ControllerId);
             var types = PermanentTypes.Where(target.Effective.HasType).ToList();
             c.Game.Destroy(new[] { target.InstanceId });
+            if (c.State.IsMoveOpen) yield return null;
             var revealed = new List<CardInstance>();
             CardInstance found = null;
             foreach (var card in player.Library.ToList())
@@ -616,10 +618,31 @@ namespace Commander.Core.Effects
             for (var i = 0; i < Math.Min(theirs.Count, tokens.Count); i++) new Fight(These(new[] { tokens[i] }), These(new[] { theirs[i] })).Run(c).ToList();
         }
 
+        public static IEnumerable<ChoiceRequest> BloodMoney(EffectContext c)
+        {
+            var all = c.State.Battlefield.Where(o => o.IsCreature).ToList();
+            c.Game.Destroy(Ids(all));
+            if (c.State.IsMoveOpen) yield return null;
+            var count = all.Count(o => !o.IsToken && o.Zone != ZoneType.Battlefield);
+            foreach (var request in c.CreateTokens(c.ControllerId, Tokens.FindArtifact("Treasure"), count, isTapped: true)) yield return request;
+        }
+
+        public static IEnumerable<ChoiceRequest> ThawDarkDepths(EffectContext c)
+        {
+            if (!c.IsSourceStillThere || c.Source.ControllerId != c.ControllerId) yield break;
+            c.Game.Sacrifice(new[] { c.Source.InstanceId });
+            if (c.State.IsMoveOpen) yield return null;
+            if (c.Source.Zone == ZoneType.Battlefield) yield break;
+            var token = Tokens.Creature("Avatar", 20, 20, new[] { "B" }, "Flying, indestructible", new[] { "Legendary" });
+            token.Name = "Marit Lage";
+            foreach (var request in c.CreateTokens(c.ControllerId, token, 1)) yield return request;
+        }
+
         public static IEnumerable<ChoiceRequest> Terastodon(EffectContext c, CardDefinition token)
         {
             var targets = Enumerable.Range(0, 3).SelectMany(i => CardSet.Target(i).Find(c)).Distinct().Select(o => (Card: o, o.ControllerId)).ToList();
             c.Game.Destroy(Ids(targets.Select(t => t.Card)));
+            if (c.State.IsMoveOpen) yield return null;
             var found = targets.Where(t => t.Card.Zone == ZoneType.Graveyard || (t.Card.IsToken && t.Card.Zone != ZoneType.Battlefield)).GroupBy(t => t.ControllerId).Select(g => (g.Key, g.Count())).ToList();
             foreach (var request in c.CreateTokens(token, found)) yield return request;
         }
@@ -632,6 +655,7 @@ namespace Commander.Core.Effects
             if (target == null) yield break;
             var player = c.State.GetPlayer(target.ControllerId);
             c.Game.MoveCard(target.InstanceId, ZoneType.Hand);
+            if (c.State.IsMoveOpen) yield return null;
             var lands = player.Battlefield.Where(o => o.Effective.HasType("Land") && o.CanBeSacrificed).ToList();
             if (lands.Count == 0) yield break;
             var ask = Pick(c, player, "sacrifice a land to copy this spell?", lands, "Sacrifice {0}", "Sacrifice nothing");
@@ -731,6 +755,7 @@ namespace Commander.Core.Effects
             yield return ask;
             var card = c.State.GetCard(ask.CardId.Value);
             foreach (var request in c.Game.DiscardByEffect(c.ControllerId, new[] { card.InstanceId })) yield return request;
+            if (c.State.IsMoveOpen) yield return null;
             // The card is found where it went, but not on top of a library (400.7j).
             if (!c.Remember(c.Source).Counters.TryGetValue("chorus", out var n) || n < 4 || !EffectContext.IsPublic(card.Zone)) yield break;
             foreach (var request in new CastNow(These(new[] { card })).Run(c)) yield return request;

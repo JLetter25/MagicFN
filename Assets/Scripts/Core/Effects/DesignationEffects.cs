@@ -9,7 +9,7 @@ namespace Commander.Core.Effects
     /// <summary>"You may sacrifice a creature", and the creature that did it "exploits" the other one.</summary>
     internal sealed class Exploit : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var creatures = context.Controller.Battlefield.Where(c => c.IsCreature && c.CanBeSacrificed).ToList();
             if (creatures.Count == 0) yield break;
@@ -30,7 +30,7 @@ namespace Commander.Core.Effects
 
         public UnlockDoor(CardSet rooms) => _rooms = rooms;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var room in _rooms.Find(context).Where(r => r.IsRoom).ToList())
             {

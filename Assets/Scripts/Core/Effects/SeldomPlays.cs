@@ -81,6 +81,7 @@ namespace Commander.Core.Effects
                 var ask = ChoiceRequest.ForCards(c.ControllerId, $"{c.Source.Name}: which one do you return?", options, "Return {0} to its owner's hand");
                 yield return ask;
                 c.Game.MoveCard(ask.CardId.Value, ZoneType.Hand);
+                if (c.State.IsMoveOpen) yield return null;
                 isDone = !c.State.TryGetCard(ask.CardId.Value, out var card) || card.Zone != ZoneType.Battlefield;
             }
             foreach (var request in (isDone ? yes : no).Run(c)) yield return request;

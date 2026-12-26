@@ -53,7 +53,7 @@ namespace Commander.Core.Effects
             return count <= 0 || _who.Find(context).Any(p => FindFor(p, context, IsFromSelected ? context.FindSelected() : null).Take(count).Count() == count);
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var among = IsFromSelected ? context.FindSelected() : null;
             context.Selected.Clear();
@@ -76,7 +76,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    public sealed class DestroyPermanent : SimpleEffect
+    public sealed class DestroyPermanent : Effect
     {
         private readonly CardSet _cards;
         public DestroyPermanent(CardSet cards) => _cards = cards;
@@ -88,12 +88,14 @@ namespace Commander.Core.Effects
         public bool SelectsCards { get; internal set; }
 
         internal override bool IsPossible(EffectContext context) => _cards.Find(context).Any(c => c.Zone == ZoneType.Battlefield);
+        internal override bool HasChoice => false;
 
-        protected override void Apply(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = _cards.Find(context).Where(c => c.Zone == ZoneType.Battlefield).Select(c => (Card: c, Count: c.ZoneChangeCount)).ToList();
             context.Game.Destroy(cards.Select(c => c.Card.InstanceId).ToList(), !CannotRegenerate);
-            if (!SelectsCards) return;
+            if (!SelectsCards) yield break;
+            if (context.State.IsMoveOpen) yield return null;
             context.Selected.Clear();
             context.Selected.AddRange(cards.Where(c => c.Card.ZoneChangeCount != c.Count).Select(c => c.Card.InstanceId));
             context.LastAmount = context.Selected.Count;
@@ -162,7 +164,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsPossible(EffectContext context) => _cards.IsThere(context);
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var cards = _cards.Find(context);
             if (_zone != ZoneType.Battlefield)
@@ -287,7 +289,7 @@ namespace Commander.Core.Effects
             (context.DecidingPlayerId, context.DecidingPlayers) = (one, all);
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var tokens = FindTokens(context).ToList();
             // Not before that, because "a number of tokens equal to that card's mana value" is about what was selected so far.
@@ -344,7 +346,7 @@ namespace Commander.Core.Effects
         public bool IsTapped { get; internal set; }
         internal override bool IsForGroup => _who.IsDeciding;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // Looked up first, because the card to copy may itself be one of the selected ones.
             var originals = _cards.Recall(context).Select(context.Remember).ToList();
@@ -400,7 +402,7 @@ namespace Commander.Core.Effects
     /// <summary>Permanents and players of your choice get another counter of each kind they already have.</summary>
     public sealed class Proliferate : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var times = context.State.FindStatics(context.Controller, s => s.Replacement?.Type == Cards.ReplacementType.Proliferate).Aggregate(1, (n, s) => n * s.Replacement.Times);
             for (var i = 0; i < times; i++) foreach (var request in RunOnce(context)) yield return request;
@@ -600,7 +602,7 @@ namespace Commander.Core.Effects
 
         internal override bool IsForGroup => _who?.IsDeciding == true;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var chosen = new List<int>();
             if (_cards != null)
@@ -712,7 +714,7 @@ namespace Commander.Core.Effects
         /// <summary>For a card that has just died: it returns from there, and to its owner.</summary>
         internal bool FromGraveyard { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {

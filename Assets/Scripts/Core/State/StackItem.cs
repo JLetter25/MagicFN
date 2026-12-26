@@ -217,8 +217,8 @@ namespace Commander.Core.State
         /// <summary>For a card that was drawn. It is not <see cref="Card"/>, because the others may not know which one it is.</summary>
         internal CardInstance Drawn { get; set; }
 
-        /// <summary>For a card that was discarded onto a library: nobody else knows which one it is.</summary>
-        internal bool IsUnseen { get; set; }
+        /// <summary>For a discarded card that went into a library instead, where nobody saw which card it is. So it has no name and no type (701.9c).</summary>
+        internal bool IsUnknown { get; set; }
 
         /// <summary>For a permanent that is dealt damage: what dealt it. Other events say what it is for them.</summary>
         internal CardInstance Source { get; set; }

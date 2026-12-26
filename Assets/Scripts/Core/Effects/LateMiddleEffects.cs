@@ -395,8 +395,7 @@ namespace Commander.Core.Effects
         /// <summary>Feather, the Redeemed, and River Song's Diary. Nothing happens to a spell that does not resolve.</summary>
         public static void ExileAsItResolves(EffectContext c, bool onlyOwn, bool returns)
         {
-            if (!(c.Trigger?.Item is StackItem spell) || spell.Kind != StackItemKind.Spell || !c.State.Stack.Contains(spell)) return;
-            c.State.GetCard(spell.SourceCardId).Ends.Add(new SpellEnd { OnlyAsItResolves = true, OnlyOwn = onlyOwn, Then = card =>
+            SeldomRare.EndDifferently(c, new SpellEnd { OnlyOwn = onlyOwn, Then = card =>
             {
                 if (!returns)
                 {

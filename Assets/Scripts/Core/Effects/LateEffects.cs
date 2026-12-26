@@ -17,7 +17,7 @@ namespace Commander.Core.Effects
         public TakeSpell(Func<EffectContext, StackItem> find) => _find = find;
         public bool MayChooseTargets { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var item = _find(context);
             if (item == null || !context.State.Stack.Contains(item)) yield break;
@@ -41,7 +41,7 @@ namespace Commander.Core.Effects
             _type = type;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var before = context.State.ContinuousEffects.ToList();
             foreach (var request in _effect.Run(context)) yield return request;

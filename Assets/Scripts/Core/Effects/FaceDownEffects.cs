@@ -32,7 +32,7 @@ namespace Commander.Core.Effects
         /// <summary>Whose library it is, or null for that of the player who does it.</summary>
         public PlayerSet From { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = _count.Evaluate(context);
             var made = new List<int>();
@@ -73,6 +73,7 @@ namespace Commander.Core.Effects
                         foreach (var request in context.Game.PutFaceDown(card.InstanceId, player.PlayerId, IsCloak)) yield return request;
                         if (card.Zone == ZoneType.Battlefield) made.Add(card.InstanceId);
                         if (other != null) context.Game.MoveCard(other.InstanceId, ZoneType.Graveyard);
+                        if (context.State.IsMoveOpen) yield return null;
                     }
                 }
             }
@@ -93,7 +94,7 @@ namespace Commander.Core.Effects
             _isFaceUp = isFaceUp;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Find(context).ToList())
             {

@@ -44,6 +44,10 @@ namespace Commander.Core.State
         Miracle,
         /// <summary>Whether a permanent goes on top of its owner's library instead of into the graveyard.</summary>
         LibraryInstead,
+        /// <summary>Which of several things happens to a card instead of going to a graveyard.</summary>
+        InsteadOfGraveyard,
+        /// <summary>Which of several things is lost instead of a permanent that would be destroyed.</summary>
+        InsteadOfDestruction,
 
         /// <summary>How much of its combat damage a creature deals to one of those that it fights.</summary>
         CombatDamage,

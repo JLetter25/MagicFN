@@ -62,5 +62,11 @@ namespace Commander.Core.Engine
         /// Tests leave it off, because they have to find such mistakes.
         /// </summary>
         public bool SkipsFaults { get; set; }
+
+        /// <summary>
+        /// For tests: cards that move and permanents that are destroyed always wait, as if somebody had to decide about them. That shows
+        /// effects that look at them too early. Otherwise the game is the same.
+        /// </summary>
+        public bool HoldsMoves { get; set; }
     }
 }

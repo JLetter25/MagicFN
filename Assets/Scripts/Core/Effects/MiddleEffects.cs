@@ -781,6 +781,7 @@ namespace Commander.Core.Effects
                 chosen.Add(ask.CardId.Value);
             }
             c.Game.Sacrifice(chosen);
+            if (c.State.IsMoveOpen) yield return null;
             var sacrificed = c.State.History.Skip(before).Count(e => e.Type == TriggerType.Sacrificed && chosen.Contains(e.Card.InstanceId));
             var (found, rest) = (new List<int>(), new List<int>());
             foreach (var card in c.Controller.Library.ToList())

@@ -48,17 +48,16 @@ namespace Commander.Core.Engine
 
         private static readonly List<(TriggerType When, Effect Does)> NothingToDo = new List<(TriggerType When, Effect Does)>();
 
-        void IGameEffects.DoAsItHappens(CardInstance card, Effect does) => State.AsItHappened.Enqueue((card, card.ZoneChangeCount, does));
+        void IGameEffects.DoAsItHappens(CardInstance card, Effect does)
+        {
+            var moves = card.ZoneChangeCount;
+            State.AsItHappened.Enqueue((card.ControllerId, () => card.Zone == ZoneType.Battlefield && card.ZoneChangeCount == moves ? does.Run(ContextOf(card, card.ControllerId)) : Enumerable.Empty<ChoiceRequest>()));
+        }
 
         /// <summary>For "As this Aura is turned face up, you may attach it to a creature." It comes before everything else, and nobody can respond.</summary>
         IEnumerable<ChoiceRequest> IGameEffects.DoWhatHappened()
         {
-            while (State.AsItHappened.Count > 0)
-            {
-                var (card, moves, does) = State.AsItHappened.Dequeue();
-                if (card.Zone != ZoneType.Battlefield || card.ZoneChangeCount != moves) continue;
-                foreach (var request in does.Run(ContextOf(card, card.ControllerId))) yield return request;
-            }
+            while (State.AsItHappened.Count > 0) foreach (var request in State.AsItHappened.Dequeue().Do()) yield return request;
         }
 
         /// <summary>For what a card does by itself, without the stack.</summary>
@@ -156,9 +155,7 @@ namespace Commander.Core.Engine
                 case TriggerSubject.Attached: return happened.Card != null && happened.Card.InstanceId == source.AttachedToId;
                 // What left a graveyard may be anywhere now, and look like something else there.
                 // A creature whose own ability triggered as it entered may be gone by the time that ability is put on the stack.
-                // Of a card that nobody has seen nothing is known (701.9c).
-                case TriggerSubject.Matching when happened.IsUnseen: return false;
-                case TriggerSubject.Matching: return happened.Card != null && (when.Type == TriggerType.LeavesGraveyard || when.Type == TriggerType.CausesTrigger
+                case TriggerSubject.Matching: return happened.Card != null && !happened.IsUnknown && (when.Type == TriggerType.LeavesGraveyard || when.Type == TriggerType.CausesTrigger
                     ? when.Cards.MatchesSnapshot(happened.Snapshot, context) : when.Cards.Matches(happened.Card, context));
                 // "Whenever you attack" happens once per combat, and has no card.
                 default: return when.Type != TriggerType.Attacks || happened.Card == null;
@@ -337,48 +334,14 @@ namespace Commander.Core.Engine
             }
         }
 
+        /// <summary>The final part of a spell that has resolved and has not put itself anywhere (608.2n).</summary>
         private void FinishSpell(CardInstance card, StackItem item)
         {
             if (card.HasKeyword(Keyword.Paradigm)) StartParadigm(card, item.ControllerId);
-            if (card.IsToken)
-            {
-                RemoveCopy(card);
-            }
-            else if (card.HasKeyword(Keyword.Paradigm))
-            {
-                MoveCard(card, ZoneType.Exile, text: $"{card.Name} is exiled.");
-            }
-            else if (item.CastingOption == Keyword.Buyback && !card.IsExiledFromStack)
-            {
-                MoveCard(card, ZoneType.Hand, text: $"{card.Name} returns to its owner's hand.");
-            }
-            else if (item.IsFromHandOf(item.ControllerId) && (card.HasKeyword(Keyword.Rebound) || IsGivenRebound(item, card)))
-            {
-                MoveCard(card, ZoneType.Exile, text: $"{card.Name} rebounds.");
-                ReboundLater(card, item.ControllerId);
-            }
-            else if (card.Face.HasType("Adventure"))
-            {
-                MoveCard(card, ZoneType.Exile, text: $"{card.GetFace(0).Name} goes on an adventure.");
-                card.IsOnAdventure = card.Zone == ZoneType.Exile;
-            }
-            else if (card.Face.HasType("Omen"))
-            {
-                MoveCard(card, ZoneType.Library);
-                Shuffle(State.GetPlayer(card.OwnerId));
-            }
-            else if (card.Ends.FirstOrDefault(e => e.OnlyAsItResolves && !(e.OnlyOwn && card.OwnerId != item.ControllerId)) is SpellEnd end && !card.IsExiledFromStack)
-            {
-                MoveCard(card, end.Zone, toBottom: end.Zone == ZoneType.Library, text: end.Zone == ZoneType.Exile ? $"{card.Name} is exiled." : null);
-                if (card.Zone != ZoneType.Exile) return;
-                if (end.CounterType != null) ((IGameEffects)this).AddCounters(card.InstanceId, end.CounterType, 1);
-                if (end.With != null) State.LinkedExiles.Add(new LinkedExile(end.With, card, false));
-                end.Then?.Invoke(card);
-            }
-            else
-            {
-                MoveCard(card, ZoneType.Graveyard);
-            }
+            if (card.IsToken) RemoveCopy(card);
+            // "Exile this spell" is something that the spell does, and not something that happens instead of something else (702.192a).
+            else if (card.HasKeyword(Keyword.Paradigm)) MoveCard(card, ZoneType.Exile, text: $"{card.Name} is exiled.");
+            else Begin(new CardMove(new[] { card }, ZoneType.Graveyard) { Resolved = item });
         }
 
         /// <summary>"That spell gains rebound."</summary>
@@ -388,7 +351,6 @@ namespace Commander.Core.Engine
         /// <summary>"At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost."</summary>
         private void ReboundLater(CardInstance card, int playerId)
         {
-            if (card.Zone != ZoneType.Exile) return;
             const string text = "Rebound";
             State.DelayedTriggers.Add(new DelayedTrigger
             {
@@ -446,14 +408,14 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>For something that is countered or has no legal targets.</summary>
-        private void RemoveFromStack(StackItem item, bool isCountered, string text, ZoneType destination = ZoneType.Graveyard, bool hasLostTargets = false)
+        private void RemoveFromStack(StackItem item, bool isCountered, string text, ZoneType destination = ZoneType.Graveyard, bool hasLostTargets = false, int cardsAbove = 0)
         {
             Raise(new StackItemRemoved(item, isCountered, hasLostTargets), text);
             TakeOffStack(item);
             var card = State.GetCard(item.SourceCardId);
             if (item.Kind != StackItemKind.Spell || card.HasLeftGame) return;
             if (card.IsToken) RemoveCopy(card);
-            else MoveCard(card, destination);
+            else Begin(new CardMove(new[] { card }, destination) { CardsAbove = cardsAbove });
         }
 
         private void Counter(StackItem item, ZoneType destination = ZoneType.Graveyard)

@@ -37,7 +37,7 @@ namespace Commander.Core.Effects
     /// <summary>What every Siege does when it is defeated: "Exile it, then you may cast it transformed without paying its mana cost."</summary>
     internal sealed class CastDefeatedSiege : Effect
     {
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             if (!context.IsSourceStillThere) yield break;
             var siege = context.Source;
@@ -57,7 +57,7 @@ namespace Commander.Core.Effects
             _what = what;
         }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             // An exiled card would not come back when the champion has already left.
             if (!context.IsSourceStillThere || context.Source.Zone != ZoneType.Battlefield) yield break;

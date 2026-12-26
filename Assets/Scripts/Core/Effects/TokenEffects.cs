@@ -17,7 +17,7 @@ namespace Commander.Core.Effects
         /// <summary>For "that's attacking that player". Otherwise their controller chooses.</summary>
         internal PlayerSet Whom { get; set; }
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             foreach (var card in _cards.Find(context))
             {
@@ -43,7 +43,7 @@ namespace Commander.Core.Effects
         private readonly Models.CardDefinition _token;
         public CreateAttackerForEachOpponent(Models.CardDefinition token) => _token = token;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             context.Selected.Clear();
             foreach (var opponent in PlayerSet.Opponents.Find(context))
@@ -76,7 +76,7 @@ namespace Commander.Core.Effects
         /// <summary>For "its controller amasses Zombies X". Only one player does it.</summary>
         public PlayerSet Who { get; internal set; } = PlayerSet.You;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext context)
         {
             var count = _count.Evaluate(context);
             if (!(Who.Find(context).FirstOrDefault() is PlayerState player)) yield break;

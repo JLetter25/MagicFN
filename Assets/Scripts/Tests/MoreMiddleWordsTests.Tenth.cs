@@ -99,6 +99,52 @@ namespace Commander.Tests
             Assert.That((game.State.PendingChoice == null, game.Named(0, "Food").Count, esix.Zone), Is.EqualTo((true, 3, ZoneType.Battlefield)), "whoever declines is not asked again");
         }
 
+        /// <summary>
+        /// "Once the chosen effect has been applied, this process is repeated (taking into account only replacement or prevention effects that would
+        /// now be applicable)" (616.1f), so what makes Angels of creatures also does that with what Treasures have become.
+        /// </summary>
+        [TestCase("Esix, Fractal Bloom", "Copy Giant", "Angel", 2)]
+        [TestCase("Esix, Fractal Bloom", "Create 2 Treasure", "Treasure", 2)]
+        [TestCase("Jinnie Fay, Jetmir's Second", "Create 2 Angel", "Angel", 2)]
+        [TestCase("Jinnie Fay, Jetmir's Second", "Create 2 Treasure", "Treasure", 2)]
+        public void WhatTokensBecomeCanBecomeSomethingElse(string name, string answer, string token, int count)
+        {
+            var game = Start();
+            game.Put(0, Real(name));
+            game.Put(0, Real("Divine Visitation"));
+            game.Put(1, Creature("Giant", "{4}{R}", 5, 5, "Giant"));
+            game.Resolve(0, Hoard, "R");
+            game.Say(answer);
+            Assert.That((game.State.PendingChoice == null, game.Named(0, token).Count, game.State.Battlefield.Count(o => o.IsToken)), Is.EqualTo((true, count, count)));
+        }
+
+        [TestCase("Cat", 2)]
+        [TestCase("Dog", 2)]
+        [TestCase("Angel", 2)]
+        public void EachEffectCountsOnceForTheSameTokens(string token, int count)
+        {
+            // The creatures are Angels first, and Cats or Dogs after that. Then the Visitation has had its turn (614.5).
+            var game = Start();
+            game.Put(0, Real("Jinnie Fay, Jetmir's Second"));
+            game.Put(0, Real("Divine Visitation"));
+            game.Resolve(0, MockDecks.Card("Call", "{R}", "Sorcery", "Create two 1/1 white Soldier creature tokens."), "R");
+            game.Say(token);
+            Assert.That((game.Named(0, token).Count, game.State.Battlefield.Count(o => o.IsToken)), Is.EqualTo((count, count)));
+        }
+
+        [Test]
+        public void EsixCopiesWhatEverythingElseWouldAdd()
+        {
+            // Two Treasures and two Squirrels are four tokens, and then twice as many.
+            var game = Start();
+            foreach (var name in new[] { "Esix, Fractal Bloom", "Chatterfang, Squirrel General", "Parallel Lives" }) game.Put(0, Real(name));
+            game.Put(1, Creature("Giant", "{4}{R}", 5, 5, "Giant"));
+            game.Resolve(0, Hoard, "R");
+            Assert.That(game.State.PendingChoice.Prompt, Does.Contain("8 tokens"));
+            game.Say("Giant");
+            Assert.That((game.Named(0, "Giant").Count, game.State.Battlefield.Count(o => o.IsToken)), Is.EqualTo((8, 8)));
+        }
+
         [Test]
         public void EsixThatComesAfterTheFirstTokenHasToWait()
         {
@@ -129,6 +175,39 @@ namespace Commander.Tests
             game.ResolveStack();
             game.Say("Copy Rock");
             Assert.That((game.Named(0, "Rock").Count, game.Named(0, "Food").Count), Is.EqualTo((4, 0)));
+        }
+
+        /// <summary>The Zombies come along with something that is replaced. Whoever creates them is asked right after that, also when Kalitas is gone by then.</summary>
+        [TestCase(true, 1, 1)]
+        [TestCase(false, 0, 2)]
+        public void TokensOfAReplacementEffectCanBeOthersToo(bool copies, int rocks, int zombies)
+        {
+            var game = Start();
+            var rock = game.Put(0, Rock);
+            game.Resolve(0, Real("Moonlit Meditation"), "UUU", On(rock));
+            var kalitas = game.Put(0, Real("Kalitas, Traitor of Ghet"));
+            var theirs = Enumerable.Range(0, 2).Select(_ => game.Put(1, TestGame.Bear)).ToList();
+            game.Resolve(0, MockDecks.Card("End", "{B}", "Sorcery", "Destroy all creatures. You gain 1 life for each creature you control."), "B");
+            game.Choose(copies ? 0 : game.Options.Count - 1);
+            Assert.That((game.Named(0, "Rock").Count - 1, game.Named(0, "Zombie").Count, game.State.PendingChoice == null), Is.EqualTo((rocks, zombies, true)));
+            Assert.That((kalitas.Zone, theirs.All(o => o.Zone == ZoneType.Exile)), Is.EqualTo((ZoneType.Graveyard, true)));
+            Assert.That(game.Player(0).Life, Is.EqualTo(40 + zombies), "They are there before the next sentence.");
+        }
+
+        [Test]
+        public void InklingsCanBeCopiesOfSomethingElse()
+        {
+            var game = Start();
+            var rock = game.Put(0, Rock);
+            game.Resolve(0, Real("Moonlit Meditation"), "UUU", On(rock));
+            game.Main(1);
+            game.Fight(game.Put(1, Creature("Giant", "{4}{R}", 3, 3, "Giant")), At(0));
+            while (game.State.DecisionPlayerId != 0) game.Pass();
+            game.Cast(0, Real("Inkshield"), "WBCCC");
+            game.ResolveStack();
+            game.PassAround();
+            game.Say("Copy Rock");
+            Assert.That((game.Player(0).Life, game.Named(0, "Rock").Count, game.Named(0, "Inkling").Count), Is.EqualTo((40, 4, 0)));
         }
 
         [Test]

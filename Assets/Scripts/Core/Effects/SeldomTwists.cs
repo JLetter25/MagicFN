@@ -119,6 +119,7 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Rampage(EffectContext c)
         {
             c.Game.Destroy(c.State.Battlefield.Where(o => o.Effective.HasType("Artifact") && o.ControllerId != c.ControllerId).Select(o => o.InstanceId).ToList());
+            if (c.State.IsMoveOpen) yield return null;
             var broken = c.State.History.Count(e => e.Type == TriggerType.Dies && e.Snapshot?.Looks.HasType("Artifact") == true);
             foreach (var request in new ExileTop(PlayerSet.You, broken).Run(c)) yield return request;
             var creatures = c.Selected.Select(c.State.GetCard).Where(o => o.Zone == ZoneType.Exile && o.Face.HasType("Creature")).ToList();
@@ -187,6 +188,7 @@ namespace Commander.Core.Effects
             foreach (var player in players) counts[player.PlayerId] = permanents.Count(o => o.OwnerId == player.PlayerId);
             c.Game.MoveCards(permanents.Select(o => o.InstanceId).ToList(), ZoneType.Library);
             foreach (var player in players) c.Game.Shuffle(player.PlayerId);
+            if (c.State.IsMoveOpen) yield return null;
             // Tokens count as permanents, but they are no cards that could be revealed.
             var revealed = players.SelectMany(o => o.Library.Where(card => !card.IsToken).Take(counts[o.PlayerId])).ToList();
             foreach (var player in players) c.Game.Write($"{player.Name} reveals {string.Join(", ", revealed.Where(o => o.OwnerId == player.PlayerId).Select(o => o.Name).DefaultIfEmpty("nothing"))}.");

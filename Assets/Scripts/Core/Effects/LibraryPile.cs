@@ -83,6 +83,7 @@ namespace Commander.Core.Effects
                     var order = new List<int>();
                     foreach (var request in CardOrders.Arrange(c, c.Controller, owner, order)) yield return request;
                     c.Game.MoveCards(order.Where(id => c.State.GetCard(id).Zone != ZoneType.Library).ToList(), ZoneType.Library, isInOrder: true);
+                    if (c.State.IsMoveOpen) yield return null;
                     c.Game.ArrangeLibraryTop(owner.Key, order);
                 }
             }
@@ -176,7 +177,7 @@ namespace Commander.Core.Effects
         /// <summary>False when nothing fits, so that nobody is asked about it.</summary>
         internal override bool IsPossible(EffectContext c) => c.Pile != null && (TakesFound ? c.Selected.Any(c.Pile.IsThere) : c.Pile.Rest.Any(o => _kinds.Any(k => k.Filter.Matches(o, c))));
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext c)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext c)
         {
             if (c.Pile == null) yield break;
             var pile = c.Pile;
@@ -234,7 +235,7 @@ namespace Commander.Core.Effects
         private readonly PilePlace _to;
         public PutPileAway(PilePlace to) => _to = to;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext c) => c.Pile == null ? Enumerable.Empty<ChoiceRequest>() : _to.Put(c, c.Pile.Rest.ToList());
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext c) => c.Pile == null ? Enumerable.Empty<ChoiceRequest>() : _to.Put(c, c.Pile.Rest.ToList());
     }
 
     /// <summary>"... If you do, repeat this process."</summary>
@@ -244,7 +245,7 @@ namespace Commander.Core.Effects
         private readonly Effect _once;
         public RepeatProcess(Effect once) => _once = once;
 
-        public override IEnumerable<ChoiceRequest> Run(EffectContext c)
+        protected override IEnumerable<ChoiceRequest> Do(EffectContext c)
         {
             var before = c.StartOver();
             for (var i = 0; i < Most; i++)

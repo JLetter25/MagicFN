@@ -44,6 +44,7 @@ namespace Commander.Core.Effects
             var cards = c.Controller.Library.Take(count).ToList();
             c.Game.Write($"{c.Controller.Name} chooses {ask.Answer.Label} and reveals {string.Join(", ", cards.Select(o => o.Name).DefaultIfEmpty("nothing"))}.");
             c.Game.MoveCards(Ids(cards.Where(o => o.IsNamed(ask.Answer.Label))), ZoneType.Hand);
+            if (c.State.IsMoveOpen) yield return null;
             c.Game.MoveCards(Ids(cards.Where(o => o.Zone == ZoneType.Library)), ZoneType.Graveyard);
         }
 

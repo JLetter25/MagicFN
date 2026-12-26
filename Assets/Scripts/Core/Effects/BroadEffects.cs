@@ -103,6 +103,7 @@ namespace Commander.Core.Effects
             c.Game.MoveCards(player.Library.Concat(player.Graveyard).Except(kept).Select(o => o.InstanceId).ToList(), ZoneType.Exile);
             var fromGraveyard = kept.Where(o => o.Zone == ZoneType.Graveyard).Select(o => o.InstanceId).ToList();
             if (fromGraveyard.Count > 0) c.Game.MoveCards(fromGraveyard, ZoneType.Library, isInOrder: true);
+            if (c.State.IsMoveOpen) yield return null;
             c.Game.ArrangeLibraryTop(player.PlayerId, kept.Where(o => o.Zone == ZoneType.Library).Select(o => o.InstanceId).ToList());
         }
 

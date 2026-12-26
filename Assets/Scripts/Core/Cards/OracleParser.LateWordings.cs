@@ -300,7 +300,7 @@ namespace Commander.Core.Cards
             if (UnattachesOwn.IsMatch(text))
             {
                 _scope.Mention(CardSet.Selected);
-                return new Script(LateScripts.UnattachOwn);
+                return new Script(LateScripts.UnattachOwn) { Needs = c => LateScripts.FindWorn(c).Count > 0 };
             }
             match = AttackingToo.Match(text);
             if (match.Success)

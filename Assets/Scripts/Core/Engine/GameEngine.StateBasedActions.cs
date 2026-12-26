@@ -303,7 +303,7 @@ namespace Commander.Core.Engine
             }
             foreach (var card in State.Cards.Where(c => c.OwnerId == player.PlayerId && !c.HasLeftGame).ToList())
             {
-                if (card.Zone == ZoneType.Battlefield) EndLinkedExiles(card);
+                if (card.Zone == ZoneType.Battlefield || card.Zone == ZoneType.PhasedOut) EndLinkedExiles(card);
                 RemoveFromZone(card);
                 card.ResetForZoneChange();
                 card.HasLeftGame = true;
@@ -325,7 +325,7 @@ namespace Commander.Core.Engine
                 if (item.Kind == StackItemKind.Spell && !source.HasLeftGame) MoveCard(source, ZoneType.Exile);
                 State.MutableStack.Remove(item);
             }
-            MoveTogether(player.Battlefield.Concat(State.Cards.Where(c => c.Zone == ZoneType.PhasedOut && c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
+            MoveTogether(player.Battlefield.Concat(FindPhasedOut().Where(c => c.ControllerId == player.PlayerId)).ToList(), ZoneType.Exile);
             State.CommanderMoves.RemoveAll(m => State.GetCard(m.CardId).HasLeftGame);
             State.Miracles.RemoveAll(m => m.Card.HasLeftGame);
             player.ManaPool.Clear();

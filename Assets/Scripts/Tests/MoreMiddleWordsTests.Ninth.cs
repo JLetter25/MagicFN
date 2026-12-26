@@ -138,7 +138,7 @@ namespace Commander.Tests
             game.AdvanceTo(TurnStep.PrecombatMain, 0);
             game.Fight(card, At(1));
             game.AdvanceTo(TurnStep.PostcombatMain, 0);
-            Assert.That((game.State.MonarchId, card.Name), Is.EqualTo((0, "Starscream, Power Hungry")));
+            Assert.That((game.State.MonarchId.Value, card.Name), Is.EqualTo((0, "Starscream, Power Hungry")));
             var life = game.State.Players.Sum(p => p.PlayerId == 0 ? 0 : p.Life);
             game.Cast(0, Insight, "U");
             Answer(game, "P2");

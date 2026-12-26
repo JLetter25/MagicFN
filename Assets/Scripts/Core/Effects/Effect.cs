@@ -19,6 +19,12 @@ namespace Commander.Core.Effects
     public abstract class Effect
     {
         public abstract IEnumerable<ChoiceRequest> Run(EffectContext context);
+
+        /// <summary>
+        /// Whether a player may choose to do this. Nobody can choose what is impossible (608.2d), so "you may exile it. If you do, ..."
+        /// does nothing when "it" is gone.
+        /// </summary>
+        internal virtual bool IsPossible(EffectContext context) => true;
     }
 
     /// <summary>An effect that never has to ask anything.</summary>
@@ -46,6 +52,10 @@ namespace Commander.Core.Effects
         /// <summary>True for one sentence and all that come after it.</summary>
         internal bool IsBySentence { get; set; }
 
+        /// <summary>Without a choice at the beginning, one possible step is enough. After one, the others are about what was chosen.</summary>
+        internal override bool IsPossible(EffectContext context) =>
+            Steps.Count == 0 || Steps[0].IsPossible(context) || (Steps[0] is SimpleEffect && Steps.Skip(1).Any(step => step.IsPossible(context)));
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             foreach (var step in Steps)
@@ -54,6 +64,42 @@ namespace Commander.Core.Effects
                 if (context.State.IsMoveOpen) yield return null;
                 foreach (var request in step.Run(context)) yield return request;
             }
+        }
+    }
+
+    /// <summary>
+    /// "... If you do, ..." and "... When you do, ...": the first part is a cost, so it has to be possible, but what other effects make of
+    /// it does not matter (118.12).
+    /// </summary>
+    internal sealed class IfYouDo : Effect
+    {
+        private readonly Effect _cost;
+        private readonly Effect _then;
+
+        public IfYouDo(Effect cost, Effect then)
+        {
+            _cost = cost;
+            _then = then;
+        }
+
+        internal IEnumerable<Effect> Effects => new[] { _cost, _then };
+
+        private IReadOnlyList<Effect> Parts => _cost is Sequence sequence && !sequence.IsBySentence ? sequence.Steps : new[] { _cost };
+
+        internal override bool IsPossible(EffectContext context) => Parts.Count == 0 || Parts[0].IsPossible(context);
+
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
+        {
+            foreach (var part in Parts)
+            {
+                // Who has to do it does as much as possible, but that is not enough for the rest.
+                var isPossible = part.IsPossible(context);
+                foreach (var request in part.Run(context)) yield return request;
+                // Whoever has to decide where a card goes does so before the next part, as in a Sequence.
+                if (context.State.IsMoveOpen) yield return null;
+                if (!isPossible) yield break;
+            }
+            foreach (var request in _then.Run(context)) yield return request;
         }
     }
 
@@ -118,6 +164,8 @@ namespace Commander.Core.Effects
             _otherwise = otherwise;
         }
 
+        internal override bool IsPossible(EffectContext context) => (_condition.IsMet(context) ? _then : _otherwise)?.IsPossible(context) != false;
+
         public override IEnumerable<ChoiceRequest> Run(EffectContext context) =>
             (_condition.IsMet(context) ? _then : _otherwise)?.Run(context) ?? Enumerable.Empty<ChoiceRequest>();
     }
@@ -150,7 +198,6 @@ namespace Commander.Core.Effects
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             if (IsOncePerTurn && context.Source.WasUsedThisTurn(this)) yield break;
-            if (Cost == null && _effect is TakeFromPile take && !take.CanTake(context)) yield break;
             var question = _question.Replace("~", context.Source.Name);
             // For "each opponent who doesn't": how much everybody did.
             var did = new Dictionary<int, int>();
@@ -159,6 +206,11 @@ namespace Commander.Core.Effects
             var answers = new Dictionary<int, bool>();
             foreach (var player in Cost == null && players.Count > 1 ? players : new List<PlayerState>())
             {
+                if (!IsPossibleFor(player, context))
+                {
+                    answers[player.PlayerId] = false;
+                    continue;
+                }
                 var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
                 yield return ask;
                 answers[player.PlayerId] = ask.IsYes;
@@ -172,6 +224,8 @@ namespace Commander.Core.Effects
                 }
                 else if (Cost != null)
                 {
+                    // What has left cannot be given any more, even if the card has come back (400.7).
+                    if ((Cost.SacrificesSource || Cost.ExilesSource) && !context.IsSourceStillThere) continue;
                     var payment = new Outcome();
                     foreach (var request in context.Game.Pay(player.PlayerId, Cost.For(context), question, context.Source, payment)) yield return request;
                     if (!payment.IsSuccess) continue;
@@ -179,6 +233,7 @@ namespace Commander.Core.Effects
                 }
                 else
                 {
+                    if (!IsPossibleFor(player, context)) continue;
                     var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{context.Source.Name}: {question}", context.Source.InstanceId);
                     yield return ask;
                     if (!ask.IsYes) continue;
@@ -192,6 +247,15 @@ namespace Commander.Core.Effects
             if (did.Count < 2 && Who.Text == PlayerSet.You.Text) yield break;
             context.AmountByPlayer.Clear();
             foreach (var pair in did) context.AmountByPlayer[pair.Key] = pair.Value;
+        }
+
+        private bool IsPossibleFor(PlayerState player, EffectContext context)
+        {
+            var before = context.DecidingPlayerId;
+            context.DecidingPlayerId = player.PlayerId;
+            var isPossible = _effect.IsPossible(context);
+            context.DecidingPlayerId = before;
+            return isPossible;
         }
     }
 
@@ -244,6 +308,11 @@ namespace Commander.Core.Effects
 
         internal IEnumerable<Effect> Effects => _modes.Select(m => m.Effect);
 
+        /// <summary>For a villainous choice, which can also be something impossible (701.55b).</summary>
+        internal bool AllowsImpossible { get; set; }
+
+        internal override bool IsPossible(EffectContext context) => _modes.Any(m => m.Effect.IsPossible(context));
+
         public ModalChoice(PlayerSet who, params (string Text, Effect Effect)[] modes)
         {
             _who = who;
@@ -254,8 +323,9 @@ namespace Commander.Core.Effects
         {
             foreach (var player in _who.Find(context))
             {
-                var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{context.Source.Name}: choose one.",
-                    _modes.Select((m, i) => new ChoiceOption(m.Text, value: i)), context.Source.InstanceId);
+                var options = _modes.Select((m, i) => new ChoiceOption(m.Text, value: i)).Where(o => AllowsImpossible || _modes[o.Value].Effect.IsPossible(context)).ToList();
+                if (options.Count == 0) continue;
+                var ask = new ChoiceRequest(ChoiceType.Mode, player.PlayerId, $"{context.Source.Name}: choose one.", options, context.Source.InstanceId);
                 yield return ask;
                 foreach (var request in _modes[ask.Value].Effect.Run(context)) yield return request;
             }

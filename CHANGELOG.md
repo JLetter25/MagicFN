@@ -20,6 +20,19 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **155 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,927, and of the first
+  10,500 it is 10,304. Among them are Slicer, Urabrask, Lolth, Kaya, Kellan, Gollum, Feather, Superior Spider-Man, Mr. House, Knowledge Pool, Possibility Storm, Telepathy,
+  Master Warcraft, Thaumatic Compass, Rogue Class, The Kami War, and more planeswalkers. Each one has a test from its official text and rulings.
+- **Nobody can choose "You may ..." any more when it is impossible.** The game asked anyway, and what follows after "If you do" happened although nothing had been done. This
+  concerns about 290 cards: a card that has left the graveyard cannot be exiled from it, a tapped permanent cannot be tapped, and who can draw only one card cannot choose
+  to draw two. "Tap or untap" and fabricate offer only what is possible.
+- **Cards that worked before, but not quite right,** are corrected with them:
+  - Akiri, Fearless Voyager taps and protects the creature that had the Equipment, and not the Equipment.
+  - Sarulf, Realm Eater exiles nothing when it is gone before its ability resolves.
+  - Whoever may look at a card that is exiled face down goes on knowing it (Gonti, Edward Kenway, Dream-Thief's Bandana, Blightwing Bandit).
+  - The Ragavan from Baral and Kari Zev has haste, and not the card that made it.
+  - What is phased out leaves the game with its owner, and does not come back.
+- With Telepathy, the names of the cards in the hands of your opponents are in their details on the table.
 - **Finished cards ranked 3,501 to 7,000 were compared with their official rulings,** and what did not match is fixed:
   - Ghostway and Legion's Initiative bring the creatures back, Birthing Ritual finds its creature, Soldevi Adnate and Illuminor Szeras give their mana, and Vizkopa
     Guildmage makes opponents lose life. Before, these abilities did nothing.

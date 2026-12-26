@@ -403,6 +403,7 @@ namespace Commander.Core.Engine
                 if (cost.TakesCounterCount > 0 && FindCostCounters(cost).Sum(c => c.Count) < cost.TakesCounterCount) return "There are not enough counters to remove.";
                 if (cost.Evidence > 0 && FindEvidence().Sum(c => c.ManaValue) < cost.Evidence) return "The cards in your graveyard do not have enough mana value.";
                 if (cost.SacrificesSource && (Card.HasKeyword(Keyword.CannotBeSacrificed) || (!IsOnlyPayment && ActionRules.IsBarredAsCost(State, Card)))) return $"{Card.Name} can't be sacrificed.";
+                if (cost.SacrificesSource && IsOnlyPayment && (Card.Zone != ZoneType.Battlefield || Card.ControllerId != Player.PlayerId)) return $"{Card.Name} is not yours to sacrifice.";
                 if (!CanPayLife(GetLife(cost, 0))) return GetLife(cost, 0) > Player.Life ? "You do not have enough life." : "You cannot pay life now.";
                 if (cost.Energy > Player.GetCounters(CounterType.Energy)) return "You do not have enough energy.";
                 if (cost.Loyalty is int loyalty && !cost.IsLoyaltyX && Card.Loyalty + loyalty + ActionRules.FindMoreLoyalty(State, Player) < 0) return $"{Card.Name} does not have enough loyalty.";

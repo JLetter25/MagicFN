@@ -756,6 +756,11 @@ namespace Commander.Tests
             Assert.That(game.State.IsHandRevealed(1), Is.False);
             game.Put(0, Real("Telepathy"));
             Assert.That(game.State.Players.Select(p => game.State.IsHandRevealed(p.PlayerId)), Is.EqualTo(new[] { false, true, true, true }));
+            game.Put(0, Bolt, ZoneType.Hand);
+            game.Put(1, Rock, ZoneType.Hand);
+            game.Put(1, Bolt, ZoneType.Hand);
+            var (yours, theirs) = (new Table3D.TableView(game.State, 0), new Table3D.TableView(game.State, 1));
+            Assert.That((yours.Seats[1].Details, yours.Seats[0].Details, theirs.Seats[0].Details), Is.EqualTo(("Hand: Rock / Bolt", "", "")), "nobody but the opponents shows a hand");
         }
 
         [Test]

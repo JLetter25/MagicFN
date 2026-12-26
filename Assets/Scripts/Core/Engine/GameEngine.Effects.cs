@@ -925,15 +925,19 @@ namespace Commander.Core.Engine
 
         void IGameEffects.Shuffle(int playerId) => Shuffle(State.GetPlayer(playerId));
 
-        void IGameEffects.Transform(int cardId)
+        bool IGameEffects.CanTransform(int cardId)
         {
             var card = State.GetCard(cardId);
-            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card) || State.FindRules(RuleType.CannotTransform).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return;
+            if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card) || State.FindRules(RuleType.CannotTransform).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return false;
             // An ability only turns its own permanent over if that has not happened since the ability went on the stack, and a delayed one if not since it was made (701.27g).
             var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
-            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.TimesTurnedOver != card.TimesTurnedOver) return;
-            if (card.HasKeyword(Keyword.Daybound) || card.HasKeyword(Keyword.Nightbound)) return; // Only day and night turn these over.
-            TurnOver(card);
+            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.TimesTurnedOver != card.TimesTurnedOver) return false;
+            return !card.HasKeyword(Keyword.Daybound) && !card.HasKeyword(Keyword.Nightbound); // Only day and night turn these over.
+        }
+
+        void IGameEffects.Transform(int cardId)
+        {
+            if (((IGameEffects)this).CanTransform(cardId)) TurnOver(State.GetCard(cardId));
         }
 
         void IGameEffects.Flip(int cardId)

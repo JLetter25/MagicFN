@@ -351,6 +351,8 @@ namespace Commander.Core.Effects
         /// <summary>What it becomes a copy of may be gone, as in "Exile target creature. This permanent becomes a copy of it."</summary>
         internal bool IsLastKnown { get; set; }
 
+        internal override bool IsPossible(EffectContext context) => _cards.Find(context).Count > 0 && (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Count > 0;
+
         protected override void Apply(EffectContext context)
         {
             foreach (var original in (IsLastKnown ? _original.Recall(context) : _original.Find(context)).Take(1).ToList())

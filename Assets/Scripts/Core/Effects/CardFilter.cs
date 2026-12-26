@@ -186,6 +186,12 @@ namespace Commander.Core.Effects
         /// <summary>For "creatures without flying" and other groups on the battlefield: who belongs to it.</summary>
         internal CardFilter Group { get; private set; }
 
+        /// <summary>For "all cards from your graveyard" and "your hand": even with no cards there, all of them can be exiled.</summary>
+        internal bool IsWhole { get; set; }
+
+        /// <summary>Whether there is anything to do something to.</summary>
+        internal bool IsThere(EffectContext context) => IsWhole || Find(context).Count > 0;
+
         /// <summary>A copy, so that the effect can move cards while going through them.</summary>
         public List<CardInstance> Find(EffectContext context) => _find(context).Where(c => !c.HasLeftGame).ToList();
 
@@ -234,7 +240,7 @@ namespace Commander.Core.Effects
                 .Select(l => l.Find(c.State)).Where(card => card != null));
 
         public static CardSet All(CardFilter filter, ZoneType zone = ZoneType.Battlefield) =>
-            new CardSet("all " + filter.Text, c => filter.FindIn(zone, c)) { Group = zone == ZoneType.Battlefield ? filter : null };
+            new CardSet("all " + filter.Text, c => filter.FindIn(zone, c)) { Group = zone == ZoneType.Battlefield ? filter : null, IsWhole = true };
 
         public override string ToString() => Text;
     }

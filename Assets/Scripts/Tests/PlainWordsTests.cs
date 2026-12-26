@@ -99,7 +99,7 @@ namespace Commander.Tests
                 game.ResolveStack("Leave");
                 var (hand, library) = (game.Player(0).Hand.Count, game.Player(0).Library.Count);
                 game.Attack((hakbal, At(1)));
-                game.ResolveStack("Yes");
+                game.ResolveStack(hasLand ? new[] { "Yes" } : new string[0]);
                 if (hasLand) Assert.That((land.Zone, game.Player(0).Library.Count), Is.EqualTo((ZoneType.Battlefield, library)));
                 else Assert.That((game.Player(0).Hand.Count, game.Player(0).Library.Count), Is.EqualTo((hand + 1, library - 1)));
             }

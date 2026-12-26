@@ -149,7 +149,7 @@ namespace Commander.Core.Cards
                 p._scope.Targets[before] = p._scope.Targets[before].Narrow(new CardFilter(m.Groups["what"].Value) { Where = (card, c) => isExact ? card.ManaValue == value.Evaluate(c) : card.ManaValue <= value.Evaluate(c) });
                 return effect;
             }),
-            new Rule(@"add (?<colors>\{[WUBRGC]\}(?:, \{[WUBRGC]\})*,? or \{[WUBRGC]\})", (p, m) => new AddMana(1) { Colors = Regex.Matches(m.Groups["colors"].Value, "[WUBRGC]", RegexOptions.IgnoreCase).Cast<Match>().Select(o => (ManaType)Enum.Parse(typeof(ManaType), o.Value, true)).ToArray() }),
+            new Rule(@"add (?<colors>\{[WUBRGC]\}(?:, \{[WUBRGC]\})*,? or \{[WUBRGC]\})", (p, m) => new AddMana(1) { Colors = Regex.Matches(m.Groups["colors"].Value, @"(?<=\{)[WUBRGC]", RegexOptions.IgnoreCase).Cast<Match>().Select(o => (ManaType)Enum.Parse(typeof(ManaType), o.Value, true)).ToArray() }),
             new Rule("you choose which creatures attack this turn", (p, m) => new Act(c => c.State.AttacksChosenBy = c.ControllerId)),
             new Rule("you choose which creatures block this turn and how those creatures block", (p, m) => new Act(c => c.State.BlocksChosenBy.Add((c.ControllerId, false)))),
             new Rule("creatures your opponents control block this turn if able, and you choose how those creatures block", (p, m) => new Sequence(
@@ -284,7 +284,8 @@ namespace Commander.Core.Cards
                 var first = p.ParseSentence("you may " + m.Groups["first"].Value) ?? (m.Groups["first"].Value == "cast it" && p._scope.It != null ? new CastNow(p._scope.It) { IsFree = false } : null);
                 var before = (p._scope.It, p._scope.That);
                 var then = first is OptionalMay || first is CastNow ? p.ParseSentence(m.Groups["then"].Value) : null;
-                (p._scope.It, p._scope.That) = before;
+                // "It gains haste until end of turn" after a token is about that token.
+                if (!(then is CreateToken)) (p._scope.It, p._scope.That) = before;
                 return then == null ? null : p.Then(m, new Script(c => LateMiddleScripts.IfYouDoNot(c, first, then)));
             }),
             new Rule(@"(?<one>[^.]+?) if (?<if>[^.]+)\. Otherwise, (?<else>you may pay \{X\}\. When you do, .+)", (p, m) =>

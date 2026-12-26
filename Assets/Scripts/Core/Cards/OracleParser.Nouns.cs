@@ -276,7 +276,7 @@ namespace Commander.Core.Cards
             var hasNoun = false;
 
             // Here "legendary" is one of two kinds, and in "legendary creature" something that has to be true as well.
-            text = Regex.Replace(text, "\\blegendary and/or\\b", "either-legendary and/or", Options);
+            text = Regex.Replace(text, "\\blegendary (?=and/or |or )", "either-legendary ", Options);
             foreach (var word in Regex.Replace(text.Replace("Time Lord", "Time-Lord"), "\\b(enchanted|equipped) or (?:enchanted|equipped)\\b", "enchanted-or-equipped", Options).Replace(",", " ,").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 lastWord = word.ToLowerInvariant();

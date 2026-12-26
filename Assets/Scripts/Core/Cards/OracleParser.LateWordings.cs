@@ -285,7 +285,8 @@ namespace Commander.Core.Cards
                 return count == null ? null : new Act(c => LateScripts.AddGift(c, new ManaGift { Counter = type, IsOnlyThisTurn = false }, count.Evaluate(c)));
             }
             if (_scope.IsAboutCastSpell && Regex.IsMatch(text, "^(?:that spell|it) gains rebound$", Options)) return new Act(c => LateMiddleScripts.GiveSpell(c, Keyword.Rebound));
-            if (_scope.IsAboutCastSpell && Regex.IsMatch(text, "^(?:that creature|it) gains haste until end of turn$", Options)) return new Act(c => LateScripts.AddGift(c, new ManaGift { GivesHaste = true, IsOnlyThisTurn = true }, 1));
+            // After "create a token" it is about that one.
+            if (_scope.IsAboutCastSpell && _scope.It?.Text != CardSet.Selected.Text && Regex.IsMatch(text, "^(?:that creature|it) gains haste until end of turn$", Options)) return new Act(c => LateScripts.AddGift(c, new ManaGift { GivesHaste = true, IsOnlyThisTurn = true }, 1));
             match = UsesLibraryDifferentNames.Match(text);
             if (match.Success)
             {

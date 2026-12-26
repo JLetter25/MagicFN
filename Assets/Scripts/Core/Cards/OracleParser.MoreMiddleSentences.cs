@@ -830,7 +830,7 @@ namespace Commander.Core.Cards
             new Rule(@"Pay any amount of mana\. Look at (?:that many cards from the top|the top that many cards) of your library, then put one of those cards into your hand and the rest on the bottom of your library in a random order\.", (p, m) =>
             {
                 var before = (p._scope.X, p._scope.UsesX);
-                p._scope.X = Amount.ThatMany;
+                p._scope.X = Amount.X;
                 var then = p.ParseEffect("Look at the top X cards of your library. Put one of them into your hand and the rest on the bottom of your library in a random order.");
                 (p._scope.X, p._scope.UsesX) = before;
                 return then == null ? null : new PayAnyX("{X}", then);

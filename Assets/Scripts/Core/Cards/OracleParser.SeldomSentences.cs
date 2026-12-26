@@ -164,8 +164,8 @@ namespace Commander.Core.Cards
                 if (than == null) return null;
                 var less = m.Groups["how"].Value.Equals("lesser", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                 var hasKind = m.Groups["kind"].Success;
-                var fits = new CardFilter("spell") { Where = (card, c) => !hasKind || than.Recall(c).Any(o => CardTypes.Any(t => o.Face.HasType(t) && card.Face.HasType(t))) };
-                return p._scope.FreeCast = new CastNow(new CardSet("your hand", c => c.Controller.Hand), hasKind ? fits : null)
+                bool SharesKind(CardInstance card, EffectContext c) => than.Recall(c).Any(o => CardTypes.Any(t => o.Face.HasType(t) && card.Face.HasType(t)));
+                return p._scope.FreeCast = new CastNow(new CardSet("your hand", c => c.Controller.Hand.Where(card => !hasKind || SharesKind(card, c))))
                 {
                     MaximumManaValue = new Amount("its mana value", c => than.Recall(c).Select(o => c.Remember(o).ManaValue).DefaultIfEmpty(0).Max() - less)
                 };

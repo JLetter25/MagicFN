@@ -280,11 +280,11 @@ namespace Commander.Core.Cards
         }
 
         /// <summary>What the emblem can do is written like the text of a card. Quotes inside its quotes are single ones.</summary>
-        private static CardDefinition CreateEmblemOf(string text)
+        private static CardDefinition CreateEmblemOf(string text, string name = "Emblem")
         {
             text = Regex.Replace(text, @"(?<=\b(?:have|has|gain|gains|with|and) )'([^']+(?:\.|\)))'", "\"$1\"", Options);
             text = Regex.Replace(text, @"(?<=\w)(?=\n|$)", ".");
-            var emblem = new CardDefinition { Id = "emblem:" + text, OracleId = "emblem:" + text, Name = "Emblem", Layout = "emblem", TypeLine = "Emblem", OracleText = text };
+            var emblem = new CardDefinition { Id = "emblem:" + text, OracleId = "emblem:" + text, Name = name, Layout = "emblem", TypeLine = "Emblem", OracleText = text };
             return CardCharacteristics.Of(emblem, 0).Behavior.UnimplementedLines.Count == 0 ? emblem : null;
         }
 

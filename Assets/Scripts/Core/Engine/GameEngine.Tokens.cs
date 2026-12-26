@@ -130,8 +130,7 @@ namespace Commander.Core.Engine
             var count = ReplaceAmount(ReplacementType.CreateTokens, player.PlayerId, null, kind.Count, token: definition);
             LoopGuard.Check(nameof(GameLimits.Permanents), State.Battlefield.Count() + count, _guard.Limits.Permanents, DescribeSituation);
 
-            // The only thing about a definition that is ever filled in later. It says nothing about the rules.
-            if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
+            AddPicture(definition);
 
             for (var i = 0; i < count; i++)
             {
@@ -142,6 +141,12 @@ namespace Commander.Core.Engine
                 entered.Add(token);
             }
             if (count > 0) WriteLog($"{player.Name} creates {count} {definition.Name} token{(count == 1 ? "" : "s")}.");
+        }
+
+        /// <summary>For cards that no deck has. The picture is all of a definition that is ever filled in later, and says nothing about the rules.</summary>
+        private void AddPicture(CardDefinition definition)
+        {
+            if (definition.GetImageUris() == null) definition.ImageUris = _options.TokenPictures?.Find(definition);
         }
 
         private IEnumerable<ChoiceRequest> MakeCopies(PlayerState player, TokenKind kind, List<CardInstance> entered)

@@ -32,7 +32,7 @@ namespace Commander.Core.Effects
             Zone = zone;
         }
 
-        public string Text { get; }
+        public string Text { get; internal set; }
 
         /// <summary>Null when only players can be targeted.</summary>
         public CardFilter Cards { get; private set; }
@@ -72,6 +72,15 @@ namespace Commander.Core.Effects
 
         /// <summary>For "for each player, target creature that player controls": it is only left out when there is none.</summary>
         internal bool IsNeededIfPossible { get; set; }
+
+        /// <summary>
+        /// For "target creature of an opponent's choice": the players of whom one chooses this target, with the targets that were chosen
+        /// before it. Null when the controller of the spell or ability chooses, as usual.
+        /// </summary>
+        internal Func<EffectContext, IReadOnlyList<GameTarget>, IEnumerable<int>> ChosenBy { get; set; }
+
+        /// <summary>For "of an opponent's choice they control".</summary>
+        internal bool OnlyOwnOfChooser { get; set; }
 
         /// <summary>For "X target creatures": the third of them is chosen when X is at least 3. 0 when X does not matter.</summary>
         internal int NeedsX { get; set; }
@@ -248,7 +257,9 @@ namespace Commander.Core.Effects
         {
             for (var i = 0; i < specs.Count; i++)
             {
-                if (specs[i].IsOptional) continue;
+                // "X target creatures" are needed as soon as it is known how many there are.
+                var isNeeded = !specs[i].IsOptional || (specs[i].Number != null && !specs[i].CanStop && !specs[i].IsNeededIfPossible && !specs[i].IsBeyondX(context));
+                if (!isNeeded) continue;
                 // Distinct targets with the same wording share one pool, so it has to be large enough for all of them.
                 var needed = specs[i].IsDistinct ? specs.Take(i + 1).Count(s => s.Text == specs[i].Text) : 1;
                 if (GetLegalTargets(specs[i], context).Take(needed).Count() < needed) return false;

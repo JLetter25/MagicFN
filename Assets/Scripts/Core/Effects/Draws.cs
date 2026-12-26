@@ -16,15 +16,18 @@ namespace Commander.Core.Effects
     /// </summary>
     internal static class Draws
     {
-        public static IEnumerable<ChoiceRequest> Take(EffectContext context, int playerId, int count) =>
-            Take(context.State, context.Game, context.State.GetPlayer(playerId), count, context.UsedDraws);
+        public static IEnumerable<ChoiceRequest> Take(EffectContext context, int playerId, int count)
+        {
+            foreach (var request in Take(context.State, context.Game, context.State.GetPlayer(playerId), count, context.UsedDraws)) yield return request;
+            if (count > 0) context.UsedDraws.Remove(StillFirst(playerId));
+        }
 
         /// <summary>How many cards this player has drawn this turn. What came into the hand without the word "draw" does not count (121.5).</summary>
         public static int CountThisTurn(GameState state, int playerId) => state.History.Count(e => e.Type == TriggerType.DrawsCard && e.PlayerId == playerId);
 
         /// <summary>False when the player simply draws, so that nobody has to be asked anything.</summary>
         public static bool CanBeReplaced(GameState state, PlayerState player) =>
-            Dredge.IsPossible(player) || FindOthers(state, player, Array.Empty<object>(), false).Any() || state.FindRules(RuleType.SharesDraws, player).Any() || state.FindStatics(s => s.Replacement?.Type == ReplacementType.DrawSeveral).Any();
+            Dredge.IsPossible(player) || FindOthers(state, player, Array.Empty<object>(), false, IsFirstOfTurn(state, player)).Any() || state.FindRules(RuleType.SharesDraws, player).Any() || state.FindStatics(s => s.Replacement?.Type == ReplacementType.DrawSeveral).Any();
 
         /// <param name="state">The game.</param>
         /// <param name="game">Does what is decided here.</param>
@@ -64,12 +67,15 @@ namespace Commander.Core.Effects
             // A draw that is not possible cannot be replaced either (614.17c).
             for (; count > 0 && state.CanDraw(player); count--)
             {
-                var others = FindOthers(state, player, used, game.IsFirstDrawInDrawStep(player.PlayerId));
+                var isFirst = IsFirstOfTurn(state, player) || used.Contains(StillFirst(player.PlayerId));
+                player.LastDrawTurn = state.TurnNumber;
+                used = used.Where(o => !StillFirst(player.PlayerId).Equals(o)).ToList();
+                var others = FindOthers(state, player, used, game.IsFirstDrawInDrawStep(player.PlayerId), isFirst);
                 var canDredge = Dredge.IsPossible(player);
                 if (others.Count == 0 && !canDredge)
                 {
                     // Nothing changes the draws after it either, unless only the first one of a draw step is left alone.
-                    var isPlain = FindOthers(state, player, used, false).Count == 0;
+                    var isPlain = FindOthers(state, player, used, false, false).Count == 0;
                     game.DrawCards(player.PlayerId, isPlain ? count : 1);
                     if (isPlain) yield break;
                     continue;
@@ -107,8 +113,10 @@ namespace Commander.Core.Effects
                 var item = new StackItem(state.NextId++, StackItemKind.Ability, player.PlayerId, source) { SourceSnapshot = new CardSnapshot(source) };
                 var context = new EffectContext(game, item, Array.Empty<GameTarget>());
                 context.UsedDraws.AddRange(now);
+                if (isFirst) context.UsedDraws.Add(StillFirst(player.PlayerId));
                 if (ability.Rule.IsOnlyNext) state.RuleEffects.RemoveAll(e => e.Ability == ability);
                 foreach (var request in ability.Rule.Instead.Run(context)) yield return request;
+                if (state.IsMoveOpen) yield return null;
             }
         }
 
@@ -140,9 +148,16 @@ namespace Commander.Core.Effects
         private const int Normally = -1;
 
         /// <summary>What can happen instead of a single draw of this player, without dredge. The player's own cards come first.</summary>
-        private static List<ActiveStatic> FindOthers(GameState state, PlayerState player, IReadOnlyCollection<object> used, bool isFirstInDrawStep) =>
+        private static List<ActiveStatic> FindOthers(GameState state, PlayerState player, IReadOnlyCollection<object> used, bool isFirstInDrawStep, bool isFirstOfTurn) =>
             state.FindRules(RuleType.DrawsOtherwise, player).Concat(state.FindRules(RuleType.StealsDraws, player))
-                .Where(r => !used.Contains(KeyOf(r)) && !(isFirstInDrawStep && r.Ability.Rule.ExceptFirstInDrawStep) && (!r.Ability.Rule.OnlyWithoutLibrary || player.Library.Count == 0)).ToList();
+                .Where(r => !used.Contains(KeyOf(r)) && !(isFirstInDrawStep && r.Ability.Rule.ExceptFirstInDrawStep) && (!r.Ability.Rule.OnlyWithoutLibrary || player.Library.Count == 0) &&
+                    (!r.Ability.Rule.OnlyFirstDraw || isFirstOfTurn)).ToList();
+
+        /// <summary>For "the first time you would draw a card each turn", also when something else happened instead.</summary>
+        private static bool IsFirstOfTurn(GameState state, PlayerState player) => player.LastDrawTurn != state.TurnNumber;
+
+        /// <summary>Among what changed a draw already: the next draw of this player is a part of what happens instead of the first one, and so it is still the first.</summary>
+        private static object StillFirst(int playerId) => (nameof(RuleChange.OnlyFirstDraw), playerId);
 
         /// <summary>Two permanents with the same text count each on their own.</summary>
         private static object KeyOf(ActiveStatic rule) => (rule.Source.InstanceId, rule.Ability);

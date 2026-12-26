@@ -18,7 +18,7 @@ namespace Commander.Core.Cards
     {
         private static readonly (Regex From, string To)[] DeedRewords = new[]
         {
-            (@"\bconvert (~|it)\b", "transform $1"),
+            (@"\bconvert (~|it\b)", "transform $1"),
             (@"\bgets an additional ([+-]\d+/[+-]\d+)", "gets $1"),
             (@"\bget an additional ([+-]\d+/[+-]\d+)", "get $1"),
             (@"\bput another (\+1/\+1|[a-z]+) counter on\b", "put a $1 counter on"),

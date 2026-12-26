@@ -71,6 +71,7 @@ namespace Commander.Core.Cards
                 if (effect == null || _scope.UsesX) return false;
                 AddTrigger(line, new TriggerCondition(TriggerType.Attacks, TriggerSubject.Source), new OptionalMay("Exert ~, so that it doesn't untap during your next untap step?",
                     new Sequence(new SkipUntap(CardSet.Source), new WhenYouDo(Capitalize(text.Substring(0, 1)) + text.Substring(1), new Mode(text, effect, _scope.Targets.ToArray())))) { IsOncePerTurn = true });
+                _behavior.Triggers.Last().IsExert = true;
                 return true;
             }
             match = Regex.Match(line, "^Boast — (?<rest>.+)$", RegexOptions.CultureInvariant);
@@ -132,13 +133,21 @@ namespace Commander.Core.Cards
             })
         };
 
+        /// <summary>Several different targets that may be players. Whoever says "no target" for one is not asked for the ones after it.</summary>
+        /// <param name="count">How many there can be.</param>
+        /// <param name="needed">How many there have to be.</param>
+        /// <param name="isX">Whether X limits their number.</param>
+        private void AddAnyTargets(int count, int needed, bool isX = false)
+        {
+            // The same filter for all of them shows that they belong together.
+            var cards = TargetSpec.AnyTarget.Cards;
+            for (var i = 0; i < count; i++) _scope.Targets.Add(new TargetSpec("any target", cards) { Players = Side.Any, IsDistinct = true, IsOptional = i >= needed, CanStop = true, NeedsX = isX ? i + 1 : 0 });
+        }
+
         private Effect DamageEach(Amount amount, int count, bool isX)
         {
             var start = _scope.Targets.Count;
-            for (var i = 0; i < count; i++)
-            {
-                _scope.Targets.Add(new TargetSpec("any target", TargetSpec.AnyTarget.Cards) { Players = Side.Any, IsDistinct = true, IsOptional = true, CanStop = true, NeedsX = isX ? i + 1 : 0 });
-            }
+            AddAnyTargets(count, 0, isX);
             // All of them are dealt it at the same time.
             return new Act(c =>
             {
@@ -251,7 +260,7 @@ namespace Commander.Core.Cards
             // Wash Away
             new Rule("counter target spell that wasn't cast from its owner's hand", (p, m) =>
             {
-                var elsewhere = new CardFilter("spell that wasn't cast from its owner's hand") { Where = (card, c) => c.State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) is StackItem item && (item.CastFrom != ZoneType.Hand || item.ControllerId != card.OwnerId) };
+                var elsewhere = new CardFilter("spell that wasn't cast from its owner's hand") { Where = (card, c) => c.State.Stack.FirstOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) is StackItem item && item.CastFrom != (item.ControllerId == card.OwnerId ? ZoneType.Hand : StackItem.HandOfAnother) };
                 p._scope.Targets.Add(new TargetSpec("target " + elsewhere.Text, null) { AlsoSpells = elsewhere });
                 return new CounterOnStack(p._scope.Targets.Count - 1);
             }),

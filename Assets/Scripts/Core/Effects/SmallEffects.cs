@@ -127,7 +127,7 @@ namespace Commander.Core.Effects
 
         public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
-            var copy = context.Game.CopyInExile((_card ?? context.Source).InstanceId, context.ControllerId);
+            var copy = context.Game.CopyCard((_card ?? context.Source).InstanceId, context.ControllerId);
             foreach (var request in new CastNow(new CardSet(copy.Name, _ => new[] { copy })).Run(context)) yield return request;
             if (copy.Zone == ZoneType.Exile) context.State.StrayTokens.Add(copy);
         }

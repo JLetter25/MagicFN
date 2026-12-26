@@ -17,7 +17,7 @@ namespace Commander.Core.Engine
         private void EndTemporaryRules(Func<Duration, int, int, bool> isOver)
         {
             State.PlayPermissions.RemoveAll(p => isOver(p.Duration, p.PlayerId, p.Turn));
-            EndLastingCopies(isOver);
+            EndCopies(o => isOver(o.Lasts, o.PlayerId, 0));
             if (State.RuleEffects.RemoveAll(e => isOver(e.Duration, e.ControllerId, e.Turn)) > 0) State.Touch();
             EndEffects(e => isOver(e.Duration, e.ControllerId, e.Turn));
         }
@@ -68,12 +68,12 @@ namespace Commander.Core.Engine
 
         void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).NoMaximumHandSizeSince = State.NextId++;
 
-        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem)
+        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn)
         {
             var card = CreateCard(playerId, emblem, ZoneType.Command);
-            card.IsEmblem = true;
+            (card.IsEmblem, card.IsOnlyThisTurn) = (true, onlyThisTurn);
             State.Touch();
-            WriteLog($"{State.GetPlayer(playerId).Name} gets an emblem: {emblem.OracleText}");
+            WriteLog($"{State.GetPlayer(playerId).Name} {(onlyThisTurn ? "can use this until end of turn" : "gets an emblem")}: {emblem.OracleText}");
         }
 
         // ---------------------------------------------------------------- Casting while something resolves
@@ -103,7 +103,7 @@ namespace Commander.Core.Engine
             var from = card.Zone;
             player.LandsPlayedThisTurn++;
             foreach (var request in EnterBattlefield(card, playerId, false, 0, text: $"{player.Name} plays {card.GetFace(0).Name}.")) yield return request;
-            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = from });
+            Trigger(new TriggerEvent(TriggerType.PlaysLand) { Card = card, PlayerId = playerId, CameFrom = AsSeenBy(playerId, card, from) });
         }
 
         void IGameEffects.ExileFaceDown(IReadOnlyList<int> cardIds, int? knownTo)
@@ -154,7 +154,8 @@ namespace Commander.Core.Engine
                     Zone = ZoneType.Stack,
                     CurrentFaceIndex = spell.CurrentFaceIndex,
                     CopiedFace = changes == null ? spell.CopiedFace : spell.Face.With(changes),
-                    SpellX = original.X
+                    SpellX = original.X,
+                    ChosenType = spell.ChosenType
                 };
                 State.AddCard(card);
             }
@@ -211,7 +212,11 @@ namespace Commander.Core.Engine
         private EffectContext CreateTargetContext(StackItem item, CardInstance source)
         {
             var context = new EffectContext(State, source, item.ControllerId, item.SourceSnapshot) { AnnouncedX = item.X, AnnouncedTimes = () => item.TimesPaid };
+            // How a spell was cast can decide how many targets it has, as with "if it was kicked, instead choose any number of targets".
+            if (item.Kind == StackItemKind.Spell) context.AnnouncedOption = () => item.CastingOption;
             item.Memory?.RestoreAmounts(context);
+            context.Origin = item.Origin;
+            context.Pay(item.PaidCards);
             return context;
         }
 

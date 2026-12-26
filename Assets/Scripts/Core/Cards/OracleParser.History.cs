@@ -11,7 +11,7 @@ namespace Commander.Core.Cards
     // "At the beginning of the next end step" and "if a creature died this turn".
     internal sealed partial class OracleParser
     {
-        private const string LaterStep = "the next end step|your next end step|the next turn's upkeep|your next upkeep|your next main phase|end of combat";
+        private const string LaterStep = "the next end step|your next end step|the next turn's upkeep|your next upkeep|your next main phase|your next first main phase|end of combat";
         private static readonly Regex LaterFirst = new Regex($@"^At (?:the beginning of )?(?<when>{LaterStep}), (?<rest>.+)$", Options);
         private static readonly Regex LaterLast = new Regex($@"^(?<rest>.+?) at (?:the beginning of )?(?<when>{LaterStep})$", Options);
 
@@ -38,7 +38,7 @@ namespace Commander.Core.Cards
         {
             when = when.ToLowerInvariant();
             var type = when.Contains("end step") ? TriggerType.EndStep : when.Contains("upkeep") ? TriggerType.BeginningOfUpkeep
-                : when.Contains("main") ? TriggerType.MainPhase : TriggerType.EndOfCombat;
+                : when.Contains("first main") ? TriggerType.PrecombatMain : when.Contains("main") ? TriggerType.MainPhase : TriggerType.EndOfCombat;
             return new TriggerCondition(type) { Player = when.StartsWith("your", StringComparison.Ordinal) ? Side.You : Side.Any };
         }
 

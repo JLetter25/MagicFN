@@ -60,12 +60,6 @@ namespace Commander.Core.State
         /// <summary>The spell itself, or the card the ability came from.</summary>
         public int SourceCardId { get; }
 
-        /// <summary>
-        /// For "exile that card instead of putting it into your graveyard as it resolves": what happens then, and whether only when the
-        /// player owns the card.
-        /// </summary>
-        internal List<(bool OnlyOwn, Action<CardInstance> Then)> ExiledAsItResolves { get; } = new List<(bool OnlyOwn, Action<CardInstance> Then)>();
-
         /// <summary>A copy of a spell or ability was not cast or activated.</summary>
         public bool IsCopy { get; internal set; }
 
@@ -74,6 +68,9 @@ namespace Commander.Core.State
 
         /// <summary>What it does. Null for permanent spells and for cards the engine does not know.</summary>
         public Ability Ability { get; }
+
+        /// <summary>For an ability that its source only has because of another card: that card.</summary>
+        internal (int CardId, int ZoneChanges)? Origin => Memory?.Origin ?? SourceSnapshot?.Looks.FindOrigin(Ability);
 
         /// <summary>One per target in the chosen modes, in order.</summary>
         public IReadOnlyList<GameTarget> Targets { get; internal set; } = Array.Empty<GameTarget>();
@@ -112,7 +109,10 @@ namespace Commander.Core.State
         internal IReadOnlyList<(CardInstance Card, int ZoneChangeCount)> Convokers { get; set; } = Array.Empty<(CardInstance, int)>();
         public int CommanderTaxPaid { get; internal set; }
 
-        /// <summary>The zone a spell was cast from. Null for copies and abilities.</summary>
+        /// <summary>Stands for the hand of another player, which is none of the places that cards ask for with "your hand". Nothing is cast from the stack.</summary>
+        internal const ZoneType HandOfAnother = ZoneType.Stack;
+
+        /// <summary>The zone a spell was cast from, or <see cref="HandOfAnother"/>. Null for copies and abilities.</summary>
         public ZoneType? CastFrom { get; internal set; }
 
         /// <summary>Set by the mana that was spent on it, as from Cavern of Souls.</summary>
@@ -249,8 +249,14 @@ namespace Commander.Core.State
         /// <summary>For CounterPlaced: the creature's own evolve ability did it.</summary>
         internal bool IsByEvolve { get; set; }
 
-        /// <summary>For RollsDice: what each die showed, and how many sides it has.</summary>
-        internal (IReadOnlyList<int> Results, int Sides)? Dice { get; set; }
+        /// <summary>For RollsDie.</summary>
+        internal Effects.DieRoll Die { get; set; }
+
+        /// <summary>For LeavesBattlefield: who is activating a craft ability at that moment, or null.</summary>
+        internal int? CrafterId { get; set; }
+
+        /// <summary>For FinishesVoting: who voted for what.</summary>
+        internal IReadOnlyList<(int PlayerId, int Choice)> Votes { get; set; }
 
         /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
         internal bool IsFirstInDrawStep { get; set; }

@@ -38,16 +38,21 @@ namespace Commander.Core.State
 
         /// <summary>Whether what is paid contains {X}.</summary>
         internal bool HasX { get; set; }
-        internal ManaPurpose With(bool hasX)
+        internal ManaPurpose With(bool hasX, GameState state)
         {
             HasX = hasX;
+            _changeColors = colors => state.ChangeColors(colors);
             return this;
         }
 
         /// <summary>The spell or the source of the ability, or null when only a face of it is known.</summary>
         internal CardInstance SpellCard => _spellCard;
 
-        internal bool IsSpellOfOnly(ManaType color) => Spell != null && (_spellCard?.Effective.Colors ?? Spell.Colors).Distinct().SequenceEqual(new[] { color });
+        /// <summary>The colors of the spell, with what effects do to them.</summary>
+        internal IEnumerable<ManaType> SpellColors => _spellCard?.Effective.Colors ?? _changeColors?.Invoke(Spell.Colors) ?? Spell.Colors;
+        private Func<IReadOnlyCollection<ManaType>, IReadOnlyCollection<ManaType>> _changeColors;
+
+        internal bool IsSpellOfOnly(ManaType color) => Spell != null && SpellColors.Distinct().SequenceEqual(new[] { color });
         internal bool IsSpellOf(string type) => Spell != null && type != null && (_spellCard?.Effective.HasType(type) ?? Spell.HasType(type));
         internal bool IsAbilityOf(string type) => AbilitySource != null && type != null && AbilitySource.Effective.HasType(type);
 
@@ -143,6 +148,7 @@ namespace Commander.Core.State
         public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false, bool isForCombat = false, bool isFromTreasure = false, CardInstance from = null)
         {
             From = from;
+            FromZoneChanges = from?.ZoneChangeCount ?? 0;
             IsFromCreature = from?.IsCreature == true;
             IsFromArtifact = from?.Effective.HasType("Artifact") == true;
             IsFromTreasure = isFromTreasure;
@@ -171,6 +177,9 @@ namespace Commander.Core.State
 
         /// <summary>The permanent that produced it, if a mana ability did.</summary>
         internal CardInstance From { get; }
+
+        /// <summary>The zone changes of that permanent then, because it can have left before the mana is spent.</summary>
+        internal int FromZoneChanges { get; }
 
         /// <summary>Whether that was a creature when it did.</summary>
         internal bool IsFromCreature { get; }
@@ -222,7 +231,12 @@ namespace Commander.Core.State
 
         internal void Spend(IEnumerable<ManaUnit> mana)
         {
-            foreach (var unit in mana) _units.RemoveAt(_units.FindIndex(u => u.IsSameAs(unit)));
+            foreach (var unit in mana)
+            {
+                // Mana from the same permanent first, because what it does afterwards comes from there.
+                var index = _units.FindIndex(u => u.IsSameAs(unit) && u.From == unit.From);
+                _units.RemoveAt(index >= 0 ? index : _units.FindIndex(u => u.IsSameAs(unit)));
+            }
         }
 
         public override string ToString()
@@ -249,6 +263,9 @@ namespace Commander.Core.State
 
         /// <summary>For "Spend only mana of the chosen color": the only color that pays, or null.</summary>
         internal ManaType? OnlyColor { get; set; }
+
+        /// <summary>For cards that count the {S} spent on them. Otherwise snow mana is saved for costs that need it.</summary>
+        internal bool PrefersSnow { get; set; }
 
         internal bool Accepts(ManaUnit unit) => (OnlyColor == null || unit.Type == OnlyColor) && (unit.Restriction == null || unit.Restriction.Allows(Purpose));
     }
@@ -321,15 +338,17 @@ namespace Commander.Core.State
         public static string Format(IEnumerable<ManaType> mana) => string.Concat(mana.Select(m => "{" + m + "}"));
 
         /// <summary>The same cost, with more kinds of mana that can pay for its symbols.</summary>
-        internal ManaCost PaidWith(ManaUse use)
+        /// <param name="use">What all mana can be spent as.</param>
+        /// <param name="asAnyColor">For "you may spend blue mana as though it were mana of any color": the colors that this is said of.</param>
+        internal ManaCost PaidWith(ManaUse use, IReadOnlyCollection<ManaType> asAnyColor)
         {
-            if (use == ManaUse.AsItIs) return this;
+            if (use == ManaUse.AsItIs && asAnyColor.Count == 0) return this;
             var cost = new ManaCost(Text);
             // Only "mana of any type" can also pay for {C}. Snow stays snow.
             foreach (var symbol in cost._symbols.Where(s => s.Types.Any(t => t != ManaType.C) || (use == ManaUse.AnyType && !s.IsSnow)))
             {
-                var more = use == ManaUse.ColorlessAsAnyColor ? new[] { ManaType.C } : (ManaType[])Enum.GetValues(typeof(ManaType));
-                symbol.Types.AddRange(more.Except(symbol.Types).ToList());
+                var more = use == ManaUse.AsItIs ? Array.Empty<ManaType>() : use == ManaUse.ColorlessAsAnyColor ? new[] { ManaType.C } : (ManaType[])Enum.GetValues(typeof(ManaType));
+                symbol.Types.AddRange(more.Concat(asAnyColor).Except(symbol.Types).ToList());
             }
             return cost;
         }
@@ -385,14 +404,14 @@ namespace Commander.Core.State
             if (usable.Count < generic + _symbols.Count - terms.PhyrexianPaidWithLife) return false;
 
             var spent = new List<ManaUnit>();
-            if (!Pay(0, Pile.Sort(usable), generic, terms.PhyrexianPaidWithLife, spent)) return false;
+            if (!Pay(0, Pile.Sort(usable, terms.PrefersSnow), generic, terms.PhyrexianPaidWithLife, spent, terms.PrefersSnow)) return false;
             payment = spent;
             return true;
         }
 
-        private bool Pay(int index, List<Pile> piles, int generic, int lifeLeft, List<ManaUnit> payment)
+        private bool Pay(int index, List<Pile> piles, int generic, int lifeLeft, List<ManaUnit> payment, bool prefersSnow)
         {
-            if (index == _symbols.Count) return lifeLeft == 0 && PayGeneric(piles, generic, payment);
+            if (index == _symbols.Count) return lifeLeft == 0 && PayGeneric(piles, generic, payment, prefersSnow);
 
             var symbol = _symbols[index];
             foreach (var pile in piles)
@@ -400,17 +419,17 @@ namespace Commander.Core.State
                 if (pile.Count == 0 || !symbol.Accepts(pile.Unit)) continue;
                 pile.Count--;
                 payment.Add(pile.Unit);
-                if (Pay(index + 1, piles, generic, lifeLeft, payment)) return true;
+                if (Pay(index + 1, piles, generic, lifeLeft, payment, prefersSnow)) return true;
                 payment.RemoveAt(payment.Count - 1);
                 pile.Count++;
             }
-            if (symbol.IsPhyrexian && lifeLeft > 0 && Pay(index + 1, piles, generic, lifeLeft - 1, payment)) return true;
+            if (symbol.IsPhyrexian && lifeLeft > 0 && Pay(index + 1, piles, generic, lifeLeft - 1, payment, prefersSnow)) return true;
             return symbol.GenericAlternative > 0 &&
-                   Pay(index + 1, piles, generic + symbol.GenericAlternative, lifeLeft, payment);
+                   Pay(index + 1, piles, generic + symbol.GenericAlternative, lifeLeft, payment, prefersSnow);
         }
 
         /// <summary>Spends restricted mana first, then colorless mana, and then whichever color there is most of.</summary>
-        private static bool PayGeneric(List<Pile> piles, int generic, List<ManaUnit> payment)
+        private static bool PayGeneric(List<Pile> piles, int generic, List<ManaUnit> payment, bool prefersSnow)
         {
             piles = piles.Where(p => p.Unit.Restriction?.IsNotForGeneric != true).ToList();
             if (piles.Sum(p => p.Count) < generic) return false;
@@ -418,6 +437,7 @@ namespace Commander.Core.State
             for (; generic > 0; generic--)
             {
                 var pile = piles.Where(p => left[p] > 0).OrderByDescending(p => p.Unit.IsHelp).ThenByDescending(p => p.Unit.Restriction != null)
+                    .ThenByDescending(p => prefersSnow && p.Unit.IsSnow)
                     .ThenByDescending(p => p.Unit.Type == ManaType.C).ThenBy(p => p.Unit.IsSnow).ThenByDescending(p => left[p]).First();
                 left[pile]--;
                 payment.Add(pile.Unit);
@@ -478,8 +498,8 @@ namespace Commander.Core.State
             public ManaUnit Unit;
             public int Count;
 
-            /// <summary>Restricted mana comes first, because it is the hardest to use up later, and snow mana last.</summary>
-            public static List<Pile> Sort(IEnumerable<ManaUnit> units)
+            /// <summary>Restricted mana comes first, because it is the hardest to use up later, and snow mana last, unless the card counts it.</summary>
+            public static List<Pile> Sort(IEnumerable<ManaUnit> units, bool prefersSnow)
             {
                 var piles = new List<Pile>();
                 foreach (var unit in units)
@@ -488,7 +508,7 @@ namespace Commander.Core.State
                     if (pile == null) piles.Add(pile = new Pile { Unit = unit });
                     pile.Count++;
                 }
-                return piles.OrderByDescending(p => p.Unit.IsHelp).ThenByDescending(p => p.Unit.Restriction != null).ThenBy(p => p.Unit.IsSnow).ToList();
+                return piles.OrderByDescending(p => p.Unit.IsHelp).ThenByDescending(p => p.Unit.Restriction != null).ThenBy(p => p.Unit.IsSnow != prefersSnow).ToList();
             }
         }
     }

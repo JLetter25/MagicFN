@@ -96,7 +96,13 @@ namespace Commander.Core.State
                 looks.ChangeTypes(elsewhere, null);
                 (looks.Power, looks.Toughness, looks.HasUnknownToughness) = (elsewhere.SetPower.Evaluate(null), elsewhere.SetToughness.Evaluate(null), false);
             }
-            if (!card.HasLeftGame && state.IsEverythingColorless) looks.SetColors(Array.Empty<ManaType>());
+            if (!card.HasLeftGame)
+            {
+                // "Target spell becomes white until end of turn." and "All cards that aren't on the battlefield are colorless."
+                var painted = card.Zone != ZoneType.Stack ? Enumerable.Empty<(int Timestamp, ManaType? Added)>() : state.ContinuousEffects
+                    .Where(e => e.Change.SetColors != null && e.Affects(card)).SelectMany(e => e.Change.SetColors.Select(o => ((ManaType?)o)).Prepend(null).Select(o => (e.Timestamp, o)));
+                looks.SetColors(state.ChangeColors(looks.Colors.ToList(), painted));
+            }
             if (!card.HasLeftGame)
             {
                 foreach (var (source, ability) in state.TypeChangesInAllZones.Where(c => c.Source.ControllerId == card.ControllerId))
@@ -248,19 +254,16 @@ namespace Commander.Core.State
                     if (change.TypesOf != null) looks.AddTypes(change.TypesOf(context).ToList());
                     break;
                 case Layer.Colors:
-                    if (!change.SetsChosenColor) looks.SetColors(change.SetColors);
-                    else if (ManaCost.TryParseColor(context?.Source.ChosenType, out var chosenColor)) looks.SetColors(new[] { chosenColor });
+                    var colors = !change.SetsChosenColor ? change.SetColors : ManaCost.TryParseColor(context?.Source.ChosenType, out var chosenColor) ? new[] { chosenColor } : null;
+                    if (colors != null && change.AddsColors) looks.AddColors(colors);
+                    else if (colors != null) looks.SetColors(colors);
                     break;
                 case Layer.Abilities:
                     if (change.RemovesAbilities) looks.RemoveAbilities();
                     foreach (var keyword in change.RemoveKeywords) looks.RemoveKeyword(keyword, change.RemovesForGood);
                     foreach (var keyword in change.Keywords.Where(k => !Keyword.IsRestriction(k) && effect.Lasting?.NeverGives(card, k) != true)) looks.AddKeyword(keyword);
                     if (change.Abilities != null) looks.AddAbilities(change.Abilities, effect.Timestamp);
-                    if (change.ActivatedOf != null)
-                    {
-                        // They only work on the battlefield, so abilities for the hand or the graveyard are of no use there.
-                        foreach (var other in change.ActivatedOf(context).ToList()) looks.AddActivated(other.Zone == ZoneType.Battlefield ? other.Effective : new Characteristics(other.Face), change.OnlyLoyaltyOf, change.OnceEachOf);
-                    }
+                    if (change.ActivatedOf != null) foreach (var other in change.ActivatedOf(context).ToList()) looks.AddActivated(other, effect.Timestamp, change.OnlyLoyaltyOf, change.OnceEachOf, change.AlsoTriggeredOf);
                     if (change.KeywordsOf != null) foreach (var keyword in change.KeywordsOf(context).Distinct().ToList()) looks.AddKeyword(keyword);
                     break;
                 case Layer.SetStats:

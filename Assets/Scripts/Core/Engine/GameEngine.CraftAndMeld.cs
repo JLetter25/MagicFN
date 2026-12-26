@@ -17,8 +17,7 @@ namespace Commander.Core.Engine
             var result = card.IsToken || partner.IsToken ? null : MeldedCards.FindResult(card.Definition, partner.Definition);
             if (result == null || card.Zone != ZoneType.Exile || partner.Zone != ZoneType.Exile) yield break;
 
-            // The only thing about a definition that is ever filled in later, as for tokens.
-            if (result.ImageUris == null) result.ImageUris = _options.TokenPictures?.Find(result);
+            AddPicture(result);
             var entered = new List<CardInstance>();
             foreach (var request in EnterBattlefield(card, controllerId, isTapped, 0, text: $"{card.Name} and {partner.Name} meld into {result.Name}.",
                 copiedFace: CardCharacteristics.Of(result, 0), entered: entered)) yield return request;

@@ -314,7 +314,7 @@ namespace Commander.Core.Cards
             {
                 var least = int.Parse(m.Groups["n"].Value);
                 p._leastRoll = least;
-                return One(new TriggerCondition(TriggerType.RollsDice) { Player = Side.You, Fits = (e, _) => e.Dice?.Results.Any(r => r >= least) == true });
+                return One(new TriggerCondition(TriggerType.RollsDie) { Player = Side.You, Fits = (e, _) => e.Die.Result >= least });
             }),
             new Reading<List<TriggerCondition>>("the end of the first combat phase on your turn", (p, m) => One(new TriggerCondition(TriggerType.EndOfCombat) { Player = Side.You, Fits = (_, c) => c.State.CombatsThisTurn == 1 })),
         };

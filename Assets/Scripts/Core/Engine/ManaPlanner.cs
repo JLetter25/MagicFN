@@ -125,7 +125,7 @@ namespace Commander.Core.Engine
 
             // Whatever can do the least else is tapped first, and of the colors the one there is most of.
             var counts = sources.SelectMany(s => s.Uses.SelectMany(u => u.Mana.Select(m => m.Type)).Distinct()).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
-            return sources.OrderBy(s => s.Rank).ThenByDescending(s => s.Uses.SelectMany(u => u.Mana).Max(m => counts[m.Type])).ToList();
+            return sources.OrderByDescending(s => terms?.PrefersSnow == true && s.Uses.Any(u => u.Mana.Any(m => m.IsSnow))).ThenBy(s => s.Rank).ThenByDescending(s => s.Uses.SelectMany(u => u.Mana).Max(m => counts[m.Type])).ToList();
         }
 
         /// <summary>A creature can be tapped for mana or for convoke, but not for both.</summary>

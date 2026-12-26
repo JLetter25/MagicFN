@@ -395,7 +395,7 @@ namespace Commander.Tests
             game.GiveMana(0, "WW");
             game.Use(0, house, "Roll");
             game.ResolveStack();
-            var results = game.State.History.Where(e => e.Type == TriggerType.RollsDice).SelectMany(e => e.Dice.Value.Results).ToList();
+            var results = game.State.History.Where(e => e.Type == TriggerType.RollsDie).Select(e => e.Die.Result).ToList();
             Assert.That(results.Count, Is.EqualTo(3), "one and one for each Treasure");
             Assert.That(game.Named(0, "Robot").Count, Is.EqualTo(results.Count(n => n >= 4)));
             Assert.That(game.Named(0, "Treasure").Count, Is.EqualTo(results.Count(n => n >= 6)));

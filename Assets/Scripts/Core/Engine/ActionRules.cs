@@ -80,10 +80,11 @@ namespace Commander.Core.Engine
             {
                 return $"{card.Name} has to attack somebody else{(card.Effective.Keywords.Any(k => k.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal)) ? ", because it is goaded" : "")}.";
             }
-            if (FindWantedTarget(card) is int wanted && attack.Target.PlayerId != wanted && !state.GetPlayer(wanted).HasLost && !state.FindRules(RuleType.AttackLimit, state.GetPlayer(wanted)).Any() &&
-                GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(wanted)) }) == null)
+            var wanted = FindWantedTargets(card);
+            if (wanted.Count > 0 && !(attack.Target.PlayerId is int chosen && wanted.Contains(chosen)) && wanted.Where(w => !state.GetPlayer(w).HasLost && !state.FindRules(RuleType.AttackLimit, state.GetPlayer(w)).Any() &&
+                GetAttackTax(state, new[] { new AttackDeclaration(card.InstanceId, GameTarget.Player(w)) }) == null).Select(state.GetPlayer).FirstOrDefault() is PlayerState possible)
             {
-                return $"{card.Name} has to attack {state.GetPlayer(wanted).Name}.";
+                return $"{card.Name} has to attack {possible.Name}{(wanted.Count > 1 ? " or somebody else with the most life" : "")}.";
             }
             if (attack.Target.PlayerId is int attacked && state.GetPlayer(attacked) is PlayerState target && !target.HasLost &&
                 state.FindRules(RuleType.AttackLimit, target).Any(r => r.Ability.Rule.Number == 0 && r.Fits(r.Ability.Rule.Cards, card)))
@@ -117,9 +118,9 @@ namespace Commander.Core.Engine
         private static List<int> FindGoaders(CardInstance card) => new[] { Keyword.GoadedBy, Keyword.AttacksOthersThan }
             .SelectMany(start => card.Effective.Keywords.Where(k => k.StartsWith(start, StringComparison.Ordinal)).Select(k => int.Parse(k.Substring(start.Length)))).Distinct().ToList();
 
-        /// <summary>For "attacks that opponent this turn if able".</summary>
-        private static int? FindWantedTarget(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal))
-            .Select(k => (int?)int.Parse(k.Substring(Keyword.MustAttackPlayer.Length))).FirstOrDefault();
+        /// <summary>For "attacks that opponent this turn if able", and one of several for "an opponent with the most life".</summary>
+        private static List<int> FindWantedTargets(CardInstance card) => card.Effective.Keywords.Where(k => k.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal))
+            .Select(k => k.Substring(Keyword.MustAttackPlayer.Length).Split(',').Select(int.Parse).ToList()).FirstOrDefault() ?? new List<int>();
 
         /// <summary>The living player who defends against an attack on this target, or null if it cannot be attacked.</summary>
         public static int? GetDefendingPlayer(GameState state, GameTarget target)
@@ -222,9 +223,9 @@ namespace Commander.Core.Engine
         }
 
         /// <summary>For "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you." Null when nothing has to be paid.</summary>
-        public static ManaCost GetAttackTax(GameState state, IEnumerable<AttackDeclaration> attacks)
+        public static Cost GetAttackTax(GameState state, IEnumerable<AttackDeclaration> attacks)
         {
-            var (generic, symbols) = (0, "");
+            var (generic, symbols, life) = (0, "", 0);
             var rules = state.FindRules(RuleType.AttackTax).ToList();
             foreach (var attack in rules.Count == 0 ? Array.Empty<AttackDeclaration>() : attacks)
             {
@@ -233,18 +234,20 @@ namespace Commander.Core.Engine
                     (r.Ability.Rule.Cards == null || r.Fits(r.Ability.Rule.Cards, state.GetCard(attack.AttackerId))) &&
                     !(attack.Target.CardId is int id && state.GetCard(id).IsBattle)))
                 {
-                    if (rule.Ability.Rule.ManaSymbol is string symbol) symbols += symbol;
+                    if (rule.Ability.Rule.PaysLifeInstead) life += rule.Ability.Rule.Number;
+                    else if (rule.Ability.Rule.ManaSymbol is string symbol) symbols += symbol;
                     else generic += Math.Max(0, rule.Ability.Rule.AmountFor?.Invoke(state.GetCard(attack.AttackerId)) ?? rule.Ability.Rule.Amount.Evaluate(new EffectContext(state, rule.Source, rule.ControllerId)));
                 }
             }
-            return generic == 0 && symbols.Length == 0 ? null : ManaCost.Parse((generic > 0 ? $"{{{generic}}}" : "") + symbols);
+            if (generic == 0 && symbols.Length == 0 && life == 0) return null;
+            return new Cost { Mana = generic == 0 && symbols.Length == 0 ? null : ManaCost.Parse((generic > 0 ? $"{{{generic}}}" : "") + symbols), Life = life };
         }
 
         /// <summary>Attackers are tapped before the payment, so they cannot help with it.</summary>
-        public static Announcement CreateAttackPayment(GameState state, DeclareAttackers action, ManaCost tax)
+        public static Announcement CreateAttackPayment(GameState state, DeclareAttackers action, Cost tax)
         {
             var attackers = action.Attacks.Select(a => state.GetCard(a.AttackerId)).ToList();
-            var payment = Announcement.ForPayment(state, state.GetPlayer(action.PlayerId), attackers[0], new Cost { Mana = tax }, tapsForMana: true);
+            var payment = Announcement.ForPayment(state, state.GetPlayer(action.PlayerId), attackers[0], tax, tapsForMana: true);
             payment.Reserved = attackers.Where(c => !c.HasKeyword(Keyword.Vigilance)).ToList();
             return payment;
         }
@@ -265,7 +268,7 @@ namespace Commander.Core.Engine
             !state.FindRules(RuleType.IgnoresSummoningSickness, state.GetPlayer(card.ControllerId)).Any(r => r.Fits(r.Ability.Rule.Cards, card));
 
         /// <summary>Whether something requires this creature itself to attack.</summary>
-        internal static bool HasToAttack(CardInstance card) => card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTarget(card) != null ||
+        internal static bool HasToAttack(CardInstance card) => card.HasKeyword(Keyword.MustAttack) || FindGoaders(card).Count > 0 || FindWantedTargets(card).Count > 0 ||
             card.Game.ChosenAttackers?.Contains(card.InstanceId) == true;
 
         /// <summary>Creatures that attack each combat if able, and are able to. Nobody has to pay for that.</summary>
@@ -289,6 +292,51 @@ namespace Commander.Core.Engine
         /// <summary>Whether the attacking player may have a blocked creature assign its combat damage as though it weren't blocked. (510.1c)</summary>
         internal static bool DamagesAsUnblocked(GameState state, AttackingCreature attack) => attack.IsBlocked && CanDamageTarget(state, attack) &&
             state.FindRules(RuleType.DamageAsUnblocked).Any(r => r.Fits(r.Ability.Rule.Cards, state.GetCard(attack.CardId)));
+
+        internal static bool HasFirstStrike(CardInstance card) => card.HasKeyword(Keyword.FirstStrike) || card.HasKeyword(Keyword.DoubleStrike);
+
+        /// <summary>Whether a creature in a fight deals its damage in the damage step that it is now.</summary>
+        internal static bool DealsDamageNow(GameState state, CardInstance card) => state.Step == TurnStep.FirstStrikeDamage
+            ? HasFirstStrike(card)
+            : !state.Combat.FirstStrikers.Contains(card.InstanceId) || card.HasKeyword(Keyword.DoubleStrike);
+
+        /// <summary>
+        /// Whether damage of this attacker can go on to the player whose planeswalker it attacks (702.19c). Also when that planeswalker was
+        /// removed from combat (702.19e).
+        /// </summary>
+        internal static bool TramplesOverPlaneswalker(GameState state, AttackingCreature attack) => attack.IsAtPlaneswalker &&
+            state.GetCard(attack.CardId).HasKeyword(Keyword.TrampleOverPlaneswalkers) && !state.GetPlayer(attack.DefendingPlayerId).HasLost;
+
+        /// <summary>
+        /// For trample over planeswalkers: how much the planeswalker has to get before the rest may go to the player. Its loyalty, less what
+        /// other attackers deal to it at the same time.
+        /// </summary>
+        internal static int GetDamageBeforePlayer(GameState state, AttackingCreature attack)
+        {
+            if (!CanDamageTarget(state, attack)) return 0;
+            int FromOther(AttackingCreature other)
+            {
+                var attacker = state.GetCard(other.CardId);
+                if (!DealsDamageNow(state, attacker)) return 0;
+                if (other.Assignment == null && !other.IsBlocked) return other.Target != attack.Target || TramplesOverPlaneswalker(state, other) ? 0 : Math.Max(0, GetCombatDamage(state, attacker));
+                if (other.Assignment == null && TramplesOverPlaneswalker(state, other)) return 0; // It counts this one.
+                return (other.Assignment ?? LegalActionGenerator.GetDefaultAssignment(state, other)).Where(p => p.Target == attack.Target).Sum(p => p.Amount);
+            }
+
+            // Also from one that is blocked by the planeswalker, which is a creature then.
+            var others = state.Combat.Attackers.Where(o => o != attack).Sum(FromOther);
+            return Math.Max(0, state.GetCard(attack.Target.CardId.Value).GetCounters(CounterType.Loyalty) - others);
+        }
+
+        /// <summary>
+        /// Whether there is anything to choose about the damage of an attacker. Not when one that tramples over planeswalkers has nothing left
+        /// for the player, or when the planeswalker is gone and nothing blocks it.
+        /// </summary>
+        internal static bool CanDivideDamage(GameState state, AttackingCreature attack)
+        {
+            if (attack.BlockerIds.Count > 1 || !TramplesOverPlaneswalker(state, attack) || DamagesAsUnblocked(state, attack)) return true;
+            return LegalActionGenerator.GetDefaultAssignment(state, attack) is var usual && usual.Count(p => p.Amount > 0) > 1 && usual.Any(p => p.Target.PlayerId != null && p.Amount > 0);
+        }
 
         internal static string GetBlockError(GameState state, DeclareBlockers action)
         {
@@ -419,14 +467,22 @@ namespace Commander.Core.Engine
                 return action.Parts.All(p => blocked.Contains(p.Target) || p.Amount == 0) ? null : "Damage can only go to creatures that it blocks.";
             }
             var blockers = attack.BlockerIds.Select(GameTarget.Card).ToList();
+            int For(GameTarget target) => action.Parts.Where(p => p.Target == target).Sum(p => p.Amount);
             var beyond = action.Parts.Where(p => !blockers.Contains(p.Target) && p.Amount > 0).ToList();
             if (beyond.Count == 0) return null;
             // As though it weren't blocked: then everything goes to what it attacks.
-            if (beyond.All(p => p.Target == attack.Target) && action.Parts.Where(p => blockers.Contains(p.Target)).All(p => p.Amount == 0) && DamagesAsUnblocked(state, attack)) return null;
-            if (!attacker.HasKeyword(Keyword.Trample) || beyond.Any(p => p.Target != attack.Target) || !CanDamageTarget(state, attack)) return "Damage can only go to creatures that block this attacker.";
-            return blockers.All(b => action.Parts.Where(p => p.Target == b).Sum(p => p.Amount) >= GetLethalDamage(attacker, state.GetCard(b.CardId.Value)))
-                ? null
-                : "Every blocker needs lethal damage before the rest can trample over.";
+            var isUnblocked = DamagesAsUnblocked(state, attack) && blockers.All(b => For(b) == 0);
+            var isOverPlaneswalker = TramplesOverPlaneswalker(state, attack);
+            var player = GameTarget.Player(attack.DefendingPlayerId);
+            if (beyond.Any(p => !(p.Target == attack.Target && CanDamageTarget(state, attack)) && !(p.Target == player && isOverPlaneswalker)) ||
+                !(isUnblocked || !attack.IsBlocked || attacker.HasKeyword(Keyword.Trample) || isOverPlaneswalker))
+            {
+                return "Damage can only go to creatures that block this attacker.";
+            }
+            if (!isUnblocked && blockers.Any(b => For(b) < GetDamageBeforeTrample(state, attack, state.GetCard(b.CardId.Value)))) return "Every blocker needs lethal damage before the rest can trample over.";
+            return isOverPlaneswalker && For(player) > 0 && For(attack.Target) < GetDamageBeforePlayer(state, attack)
+                ? $"{state.GetCard(attack.Target.CardId.Value).Name} needs {GetDamageBeforePlayer(state, attack)} damage before the rest can go to its controller."
+                : null;
         }
 
         /// <summary>For "no more than one creature can attack each combat".</summary>
@@ -439,6 +495,32 @@ namespace Commander.Core.Engine
             var left = Math.Max(0, GetDamageToDie(creature) - creature.DamageMarked);
             return source.HasKeyword(Keyword.Deathtouch) ? Math.Min(1, left) : left;
         }
+
+        /// <summary>
+        /// How much damage of an attacker a creature that blocks it needs before the rest may trample over. What other attackers deal to it in
+        /// the same step counts too (702.19b), as far as that is certain by now.
+        /// </summary>
+        internal static int GetDamageBeforeTrample(GameState state, AttackingCreature attack, CardInstance blocker)
+        {
+            var others = state.Combat.Attackers.Where(o => o != attack && o.BlockerIds.Contains(blocker.InstanceId))
+                .Select(o => (Attacker: state.GetCard(o.CardId), Amount: GetCertainDamage(state, o, blocker))).Where(o => o.Amount > 0).ToList();
+            if (others.Any(o => o.Attacker.HasKeyword(Keyword.Deathtouch))) return 0;
+            var left = Math.Max(0, GetDamageToDie(blocker) - blocker.DamageMarked - others.Sum(o => o.Amount));
+            return state.GetCard(attack.CardId).HasKeyword(Keyword.Deathtouch) ? Math.Min(1, left) : left;
+        }
+
+        private static int GetCertainDamage(GameState state, AttackingCreature attack, CardInstance blocker)
+        {
+            var attacker = state.GetCard(attack.CardId);
+            if (!DealsDamageNow(state, attacker)) return 0;
+            if (attack.Assignment != null) return attack.Assignment.Where(p => p.Target == GameTarget.Card(blocker.InstanceId)).Sum(p => p.Amount);
+            // All of it, when it can go nowhere else.
+            return attack.BlockerIds.Count == 1 && !CanGoBeyondBlockers(state, attack) ? GetCombatDamage(state, attacker) : 0;
+        }
+
+        /// <summary>Whether some of an attacker's damage may go to what it attacks although it is blocked.</summary>
+        internal static bool CanGoBeyondBlockers(GameState state, AttackingCreature attack) =>
+            state.GetCard(attack.CardId).HasKeyword(Keyword.Trample) || TramplesOverPlaneswalker(state, attack) || DamagesAsUnblocked(state, attack);
 
         /// <summary>How much marked damage is lethal: as much as the toughness, unless a card says otherwise.</summary>
         internal static int GetDamageToDie(CardInstance creature) =>
@@ -469,7 +551,7 @@ namespace Commander.Core.Engine
 
         private static string GetTapForManaError(GameState state, PlayerState player, TapForMana action)
         {
-            if (!state.TryGetCard(action.CardId, out var card) || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Hand) ||
+            if (!state.TryGetCard(action.CardId, out var card) || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Hand && !card.IsEmblem) ||
                 card.ControllerId != player.PlayerId)
             {
                 return "You do not control that permanent.";
@@ -488,7 +570,7 @@ namespace Commander.Core.Engine
         /// <param name="ignoresMana">True to leave out whether the mana that the ability itself costs is there.</param>
         public static string GetManaError(GameState state, PlayerState player, CardInstance card, ManaOption option, bool ignoresMana = false)
         {
-            if (card.Zone != option.Zone) return $"{card.Name} cannot be used for mana from there.";
+            if (card.Zone != option.Zone && !(card.IsEmblem && option.Zone == ZoneType.Battlefield)) return $"{card.Name} cannot be used for mana from there.";
             if (option.TapsSource)
             {
                 if (card.IsTapped) return $"{card.Name} is already tapped.";
@@ -506,7 +588,7 @@ namespace Commander.Core.Engine
             if (option.NeedsOwnLandColor && !CanLandsProduce(state, new[] { player }, option.Produces[0], land => option.OwnLands?.Matches(land, new EffectContext(state, card, player.PlayerId)) != false)) return "None of your lands could produce that mana.";
             if (option.Extra != null && Announcement.ForPayment(state, player, card, option.Extra).FindCostProblem() is string problem) return problem;
             if (!player.CanPayLife(option.LifeCost)) return "You do not have enough life.";
-            if (option.LifeCost > 0 && state.FindRules(RuleType.CannotPayWith).Any()) return "You cannot pay life now.";
+            if (option.LifeCost > 0 && !card.IsEmblem && state.FindRules(RuleType.CannotPayWith).Any()) return "You cannot pay life now.";
             if (option.SacrificesSource && IsBarredAsCost(state, card)) return $"{card.Name} can't be sacrificed for that.";
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
             var context = new EffectContext(state, card, player.PlayerId);
@@ -548,7 +630,7 @@ namespace Commander.Core.Engine
         {
             if (!state.TryGetCard(action.CardId, out var card)) return "That card is gone.";
             if (!card.PlayableFaces.Contains(action.FaceIndex)) return "That side of the card cannot be cast.";
-            if (action.FaceIndex == card.Definition.CardFaces.Length && action.FaceIndex > 0 && card.Zone != ZoneType.Hand) return "Only cards in your hand can be fused.";
+            if (action.FaceIndex == card.Definition.CardFaces.Length && action.FaceIndex > 0 && (card.Zone != ZoneType.Hand || card.OwnerId != player.PlayerId)) return "Only cards in your hand can be fused.";
 
             var face = card.GetFace(action.FaceIndex);
             if (!IsCastableByItself(player, card) && !HasGivenFlashback(state, player, card) && !FindPermissions(state, player, card, face).Any(p => p.ForSpells))
@@ -661,7 +743,8 @@ namespace Commander.Core.Engine
         private static bool IsAllowedBy(GameState state, PlayerState player, ActiveStatic active, CardInstance card, CardCharacteristics face)
         {
             var rule = active.Ability.Rule;
-            if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && player.Library[0] != card)) return false;
+            if (rule.Zone != card.Zone || (card.OwnerId != player.PlayerId && !rule.OfAnyOwner && !rule.OnlyExiledWithIt) || (rule.Zone == ZoneType.Library && state.GetPlayer(rule.ZoneOf ?? player.PlayerId).Library.FirstOrDefault() != card)) return false;
+            if (rule.ZoneOf != null && card.OwnerId != rule.ZoneOf) return false;
             if (rule.OnlyExiledWithIt && !OracleParser.FindExiledWith(state, active.Source).Contains(card)) return false;
             if (rule.OnlyOwnCards && card.OwnerId != player.PlayerId) return false;
             if (face.IsLand ? !rule.ForLands : !rule.ForSpells) return false;
@@ -808,7 +891,7 @@ namespace Commander.Core.Engine
             if (modes.Count > 0)
             {
                 if (spell.Ability == null || modes.Any(m => m < 0 || m >= spell.Ability.Modes.Count) || (HasDuplicates(modes) && !spell.Ability.MayRepeatModes)) return "There is no such mode.";
-                if (modes.Count < spell.Ability.GetMinimumModes(spell.Context) || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
+                if (spell.Ability.ChoosesXModes ? modes.Count != x : modes.Count < spell.Ability.GetMinimumModes(spell.Context) || modes.Count > spell.Ability.GetMaximumModes(spell.Context)) return "Choose a different number of modes.";
                 if (spell.Ability.IsWorthTooMuch(modes)) return "These modes are worth too much together.";
                 if (modes.Except(spell.GetPossibleModes()).Any()) return "There is no legal target for that mode.";
                 if (!spell.CanPayFor(modes)) return "There is not enough mana for these modes.";

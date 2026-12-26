@@ -133,6 +133,50 @@ namespace Commander.Tests
             Assert.That((guard.DamageMarked, helper.DamageMarked, attackers[0].DamageMarked, attackers[1].Zone), Is.EqualTo((1, 3, 0, ZoneType.Graveyard)));
         }
 
+        // Rule 702.19b: what other attackers deal to the same blocker in the same step counts for how much damage is lethal.
+        [TestCase("Trample", 5, "Trample", 5, 36)] // 6 of the 10 are enough together.
+        [TestCase("Trample", 3, "Trample", 4, 39)] // The first one deals 3, and the second one adds what is missing.
+        [TestCase("Trample", 5, "", 4, 37)] // The other one deals all of its 4 to the blocker.
+        [TestCase("", 4, "Trample", 5, 37)]
+        [TestCase("Trample", 5, "Deathtouch", 1, 35)] // Any damage from deathtouch is lethal.
+        [TestCase("Trample, deathtouch", 5, "Trample", 5, 31)]
+        [TestCase("Trample", 5, "First strike", 4, 37)] // This damage is already there.
+        [TestCase("Trample, first strike", 5, "Trample", 5, 36)]
+        [TestCase("Trample", 5, "", 0, 40)]
+        public void TrampleCountsWhatOthersDealToTheSameBlocker(string first, int firstPower, string second, int secondPower, int life)
+        {
+            var game = new TestGame(2).Main();
+            game.Put(1, Real("Brave the Sands"));
+            var blocker = game.Put(1, Creature(0, 6));
+            var attackers = new[] { game.Put(0, Creature(firstPower, 9, first)), game.Put(0, Creature(secondPower, 9, second)) };
+            game.Attack(attackers.Select(a => (a, Defender)).ToArray());
+            game.PassAround();
+            game.Submit(Blocks(blocker, attackers));
+            game.AdvanceTo(TurnStep.PostcombatMain, 0);
+            Assert.That(game.Player(1).Life, Is.EqualTo(life));
+        }
+
+        [Test]
+        public void TheDivisionOfOneAttackerCountsForTheNext()
+        {
+            var game = new TestGame(2, options: new GameOptions()).Main();
+            game.Put(1, Real("Brave the Sands"));
+            var (shared, own) = (game.Put(1, Creature(0, 6)), game.Put(1, Creature(0, 2)));
+            var attackers = new[] { game.Put(0, Creature(6, 9, "Trample")), game.Put(0, Creature(4, 9)), game.Put(0, Creature(5, 9, "Trample")) };
+            game.Attack(attackers.Select(a => (a, Defender)).ToArray());
+            game.PassAround();
+            game.Submit(new DeclareBlockers(1, Block(shared, attackers[0]), Block(own, attackers[0]), Block(shared, attackers[1])));
+            game.PassAround();
+            Assert.That((game.State.Decision, game.State.AssigningCardId), Is.EqualTo((DecisionType.AssignDamage, (int?)attackers[0].InstanceId)));
+            AssignDamage Assign(int toShared, int toOwn, int beyond) => new AssignDamage(0, attackers[0].InstanceId, new DamageAssignment(TestGame.On(shared), toShared),
+                new DamageAssignment(TestGame.On(own), toOwn), new DamageAssignment(Defender, beyond));
+            game.AssertRejected(Assign(1, 2, 3), "lethal");
+            game.AssertRejected(Assign(2, 1, 3), "lethal");
+            game.Submit(Assign(2, 2, 2));
+            game.AdvanceTo(TurnStep.PostcombatMain, 0);
+            Assert.That((game.Player(1).Life, shared.Zone, own.Zone), Is.EqualTo((40 - 2 - 5, ZoneType.Graveyard, ZoneType.Graveyard)));
+        }
+
         [Test]
         public void ABlockerWithDoubleStrikeDividesItsDamageTwice()
         {

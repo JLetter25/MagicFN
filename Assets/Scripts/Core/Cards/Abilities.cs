@@ -45,6 +45,7 @@ namespace Commander.Core.Cards
         public IReadOnlyList<Mode> Modes { get; }
         public int MinimumModes { get; internal set; } = 1;
         public int MaximumModes { get; internal set; } = 1;
+
         /// <summary>For "choose one that hasn't been chosen this turn".</summary>
         public bool OnlyNewModes { get; internal set; }
 
@@ -54,7 +55,7 @@ namespace Commander.Core.Cards
         /// <summary>For "you may choose two": none or that many.</summary>
         internal bool MayChooseNoMode { get; set; }
 
-        /// <summary>For "Choose one at random": nobody is asked, and only modes that are possible count.</summary>
+        /// <summary>For "Choose one at random": nobody is asked, only modes that are possible count, and it is known before anybody can respond.</summary>
         internal bool ChoosesAtRandom { get; set; }
 
         /// <summary>For "You may choose the same mode more than once."</summary>
@@ -62,6 +63,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "choose up to X, where X is the number of Lesson cards in your graveyard", or null.</summary>
         internal Amount ModeCount { get; set; }
+
+        /// <summary>For "Choose X. You may choose the same mode more than once."</summary>
+        internal bool ChoosesXModes { get; set; }
 
         /// <summary>For "choose up to five {P} worth of modes", or null.</summary>
         internal int? MaximumWorth { get; set; }
@@ -88,8 +92,8 @@ namespace Commander.Core.Cards
         /// <summary>Together with <see cref="MoreModesIf"/>, for "choose both instead" without "you may".</summary>
         internal bool NeedsMoreModes { get; set; }
 
-        internal int GetMinimumModes(EffectContext context) => NeedsMoreModes && MoreModesIf?.IsMet(context) == true ? MaximumModes : MinimumModes;
-        internal int GetMaximumModes(EffectContext context) => MoreModesIf?.IsMet(context) == false ? 1 : ModeCount != null ? System.Math.Min(MaximumModes, ModeCount.Evaluate(context)) : !HasOwnPlayerForEachMode ? MaximumModes
+        internal int GetMinimumModes(EffectContext context) => ChoosesXModes ? context.X : NeedsMoreModes && MoreModesIf?.IsMet(context) == true ? MaximumModes : MinimumModes;
+        internal int GetMaximumModes(EffectContext context) => ChoosesXModes ? context.X : MoreModesIf?.IsMet(context) == false ? 1 : ModeCount != null ? System.Math.Min(MaximumModes, ModeCount.Evaluate(context)) : !HasOwnPlayerForEachMode ? MaximumModes
             : System.Math.Min(MaximumModes, Modes.SelectMany(m => m.Targets.Where(t => t.Players != null)).SelectMany(t => Targeting.GetLegalTargets(t, context)).Where(t => t.PlayerId != null).Distinct().Count());
 
         public bool IsModal => Modes.Count > 1;
@@ -168,6 +172,9 @@ namespace Commander.Core.Cards
         /// <summary>Who may activate it besides its controller: nobody, "any player", or instead of the controller "only your opponents".</summary>
         /// <summary>"Activate only once." It works again only when the card becomes a new object.</summary>
         internal bool IsOnlyOnceEver { get; set; }
+
+        /// <summary>For an X in the cost that nobody chooses, because the ability says what it is.</summary>
+        internal Amount OnlyX { get; set; }
         internal bool IsForOthers { get; set; }
         internal bool IsOnlyForOthers { get; set; }
         public ZoneType Zone { get; internal set; } = ZoneType.Battlefield;
@@ -203,6 +210,9 @@ namespace Commander.Core.Cards
 
         /// <summary>For "whenever this creature evolves": the keyword's own ability.</summary>
         internal bool IsEvolve { get; set; }
+
+        /// <summary>For "You may exert this as it attacks", which is no triggered ability (701.43d). Without it, "when you do" never happens.</summary>
+        internal bool IsExert { get; set; }
     }
 
     public enum TriggerType
@@ -298,6 +308,12 @@ namespace Commander.Core.Cards
         /// <summary>A card was milled. The player is whose library it was.</summary>
         Mills,
         Scries,
+
+        /// <summary>A player put cards on the bottom of their library while scrying. The amount is how many.</summary>
+        ScriesToBottom,
+
+        /// <summary>All votes of one vote are there. The event has them.</summary>
+        FinishesVoting,
         Surveils,
         Proliferates,
         Investigates,
@@ -349,6 +365,9 @@ namespace Commander.Core.Cards
         /// <summary>A player rolled one or more dice. The amount is their total.</summary>
         RollsDice,
 
+        /// <summary>The same for each of those dice, for "whenever you roll a 6".</summary>
+        RollsDie,
+
         /// <summary>A creature with exploit sacrificed another creature with it, or itself.</summary>
         Exploits,
 
@@ -373,6 +392,12 @@ namespace Commander.Core.Cards
         /// <summary>A card was exiled. The player is its owner.</summary>
         PutIntoExile,
 
+        /// <summary>Permanents that phase out together have the same moment. They never leave the battlefield by it.</summary>
+        PhasesOut,
+
+        /// <summary>For "Whenever you reveal ... this way" after "You may reveal the first card you draw each turn": the owner is asked, and nothing else triggers it.</summary>
+        RevealsFirstDraw,
+
         /// <summary>An ability of a creature triggered because that creature attacked. The item is that ability.</summary>
         CausesTrigger,
 
@@ -385,6 +410,9 @@ namespace Commander.Core.Cards
 
         /// <summary>A player exiled a card face down to cast it later for its foretell cost.</summary>
         Foretells,
+
+        /// <summary>A player gains control of a permanent. PlayerId is who loses it, and DoneBy who gets it.</summary>
+        ChangesControl,
 
         /// <summary>A player has won a clash.</summary>
         WinsClash
@@ -519,7 +547,9 @@ namespace Commander.Core.Cards
         /// <summary>How many cards a player looks at for scry.</summary>
         Scry,
         /// <summary>How many cards a player draws at once, whatever the number.</summary>
-        DrawSeveral
+        DrawSeveral,
+        /// <summary>Whoever controls the permanent may put it on top of its owner's library instead of into a graveyard.</summary>
+        MayGoToLibrary
     }
 
     /// <summary>"If ... would ..., ... instead." for the kinds of events that the engine lets cards replace.</summary>
@@ -709,11 +739,17 @@ namespace Commander.Core.Cards
         /// <summary>For "enchanted land is the chosen color".</summary>
         internal bool SetsChosenColor { get; set; }
 
+        /// <summary>For "in addition to their other colors".</summary>
+        internal bool AddsColors { get; set; }
+
         /// <summary>Abilities in quotation marks, as in "Lands you control have '{T}: Add one mana of any color.'"</summary>
         public CardBehavior Abilities { get; internal set; }
 
         /// <summary>For "has all activated abilities of ...": the cards that have them. It is looked up when the abilities are worked out.</summary>
         internal Func<EffectContext, IEnumerable<CardInstance>> ActivatedOf { get; set; }
+
+        /// <summary>For "has all activated and triggered abilities of ...".</summary>
+        internal bool AlsoTriggeredOf { get; set; }
 
         /// <summary>For "you may activate each of those abilities only once each turn".</summary>
         internal bool OnceEachOf { get; set; }
@@ -817,7 +853,7 @@ namespace Commander.Core.Cards
         internal Side HandSizeOf { get; set; } = Side.You;
 
         /// <summary>For "your maximum hand size is five".</summary>
-        internal int? SetsHandSize { get; set; }
+        internal Amount SetsHandSize { get; set; }
         public int ExtraLandPlays { get; internal set; }
         public RuleChange Rule { get; internal set; }
 

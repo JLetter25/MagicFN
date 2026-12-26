@@ -71,6 +71,14 @@ namespace Commander.Tests
                     "+1: Creatures you control get +1/+1 and gain trample until end of turn.\n−1: Arlinn deals 3 damage to any target. Transform Arlinn.\n−6: You " +
                     "get an emblem with \"Creatures you control have haste and '{T}: This creature deals damage equal to its power to any target.'\"")),
             TestCards.TwoFaced("transform",
+                Card("Arlinn, the Pack's Hope", "{2}{R}{G}", "Legendary Planeswalker — Arlinn",
+                    "Daybound (If a player casts no spells during their own turn, it becomes night next turn.)\n+1: Until your next turn, you may cast " +
+                    "creature spells as though they had flash, and each creature you control enters with an additional +1/+1 counter on it.\n−3: Create " +
+                    "two 2/2 green Wolf creature tokens.", loyalty: 4),
+                Card("Arlinn, the Moon's Fury", "", "Legendary Planeswalker — Arlinn",
+                    "Nightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)\n+2: Add {R}{G}.\n0: Until end of " +
+                    "turn, Arlinn becomes a 5/5 Werewolf creature with trample, indestructible, and haste.", loyalty: 4)),
+            TestCards.TwoFaced("transform",
                 Card("Ashling, Rekindled", "{1}{R}", "Legendary Creature — Elemental Sorcerer",
                     "Whenever this creature enters or transforms into Ashling, Rekindled, you may discard a card. If you do, draw a card.\nAt the beginning of " +
                     "your first main phase, you may pay {U}. If you do, transform Ashling.", "1", "3"),
@@ -127,6 +135,14 @@ namespace Commander.Tests
                 Card("Search for Blex", "{2}{B}{B}", "Sorcery",
                     "Look at the top five cards of your library. You may put any number of them into your hand and the rest into your graveyard. You lose " +
                     "3 life for each card you put into your hand this way.")),
+            TestCards.TwoFaced("transform",
+                Card("Blitzwing, Cruel Tormentor", "{5}{B}", "Legendary Artifact Creature — Robot",
+                    "More Than Meets the Eye {3}{B} (You may cast this card converted for {3}{B}.)\nAt the beginning of your end step, target opponent " +
+                    "loses life equal to the life that player lost this turn. If no life is lost this way, convert Blitzwing.", "6", "5"),
+                Card("Blitzwing, Adaptive Assailant", "", "Legendary Artifact — Vehicle",
+                    "Living metal (During your turn, this Vehicle is also a creature.)\nAt the beginning of combat on your turn, choose flying or " +
+                    "indestructible at random. Blitzwing gains that ability until end of turn.\nWhenever Blitzwing deals combat damage to a player, " +
+                    "convert it.", "3", "5")),
             TestCards.TwoFaced("prepare",
                 Card("Bloodline Recollector", "{1}{B}", "Creature — Vampire Warlock",
                     "At the beginning of each end step, if three or more creatures died this turn, this creature becomes prepared. (While it's prepared, you may " +
@@ -448,6 +464,13 @@ namespace Commander.Tests
                     "Vigilance\nEcho of the Lost — During your turn, you may play cards from your graveyard.\nIf a card or token would be put into your graveyard " +
                     "from anywhere, exile it instead.", "6", "6")),
             TestCards.TwoFaced("transform",
+                Card("Enduring Angel", "{2}{W}{W}{W}", "Creature — Angel",
+                    "Flying, double strike\nYou have hexproof.\nIf your life total would be reduced to 0 or less, instead transform this creature and your " +
+                    "life total becomes 3. Then if this creature didn't transform this way, you lose the game.", "3", "3"),
+                Card("Angelic Enforcer", "", "Creature — Angel",
+                    "Flying\nYou have hexproof.\nAngelic Enforcer's power and toughness are each equal to your life total.\nWhenever this creature " +
+                    "attacks, double your life total.", "*", "*")),
+            TestCards.TwoFaced("transform",
                 Card("Esper Origins", "{1}{G}", "Sorcery",
                     "Surveil 2. You gain 2 life. If this spell was cast from a graveyard, exile it, then put it onto the battlefield transformed under its owner's " +
                     "control with a finality counter on it. (If a creature with a finality counter on it would die, exile it instead.)\nFlashback {3}{G} (You may cast " +
@@ -577,6 +600,13 @@ namespace Commander.Tests
                     "so unprepares it.)", "1", "1"),
                 Card("Brainstorm", "{U}", "Instant",
                     "Draw three cards, then put two cards from your hand on top of your library in any order.")),
+            TestCards.TwoFaced("transform",
+                Card("Havengul Laboratory", "", "Legendary Land",
+                    "{T}: Add {C}.\n{4}, {T}: Investigate. (Create a colorless Clue artifact token with \"{2}, Sacrifice this artifact: Draw a " +
+                    "card.\")\nAt the beginning of your end step, if you sacrificed three or more Clues this turn, transform Havengul Laboratory."),
+                Card("Havengul Mystery", "", "Legendary Land",
+                    "When this land transforms into Havengul Mystery, return target creature card from your graveyard to the battlefield.\nWhen the " +
+                    "creature put onto the battlefield with Havengul Mystery leaves the battlefield, transform Havengul Mystery.\n{T}, Pay 1 life: Add {B}.")),
             TestCards.TwoFaced("prepare",
                 Card("Heartwood Crafter", "{G}", "Creature — Elf Artificer",
                     "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n{T}: Add {C}. This " +
@@ -970,6 +1000,14 @@ namespace Commander.Tests
                 Card("Temple of Cyclical Time", "", "Land",
                     "(Transforms from Ojer Pakpatiq, Deepest Epoch.)\n{T}: Add {U}. Remove a time counter from this land.\n{2}{U}, {T}: Transform this land. Activate " +
                     "only if it has no time counters on it and only as a sorcery.")),
+            TestCards.TwoFaced("transform",
+                Card("Optimus Prime, Hero", "{3}{U}{R}{W}", "Legendary Artifact Creature — Robot",
+                    "More Than Meets the Eye {2}{U}{R}{W} (You may cast this card converted for {2}{U}{R}{W}.)\nAt the beginning of each end step, bolster " +
+                    "1. (Choose a creature with the least toughness among creatures you control and put a +1/+1 counter on it.)\nWhen Optimus Prime dies, " +
+                    "return it to the battlefield converted under its owner's control.", "4", "8"),
+                Card("Optimus Prime, Autobot Leader", "", "Legendary Artifact — Vehicle",
+                    "Living metal (During your turn, this Vehicle is also a creature.)\nTrample\nWhenever you attack, bolster 2. The chosen creature gains " +
+                    "trample until end of turn. When that creature deals combat damage to a player this turn, convert Optimus Prime.", "6", "8")),
             TestCards.TwoFaced("transform",
                 Card("Outland Liberator", "{1}{G}", "Creature — Human Werewolf",
                     "{1}, Sacrifice this creature: Destroy target artifact or enchantment.\nDaybound (If a player casts no spells during their own turn, it " +
@@ -1512,6 +1550,12 @@ namespace Commander.Tests
                     "(Transforms from Welcome to ....)\nEach Dinosaur card in your graveyard has escape. The escape cost is equal to the card's mana cost plus " +
                     "exile three other cards from your graveyard. (You may cast cards from your graveyard for their escape cost.)\n{T}: Add {G} for each Dinosaur " +
                     "you control.")),
+            TestCards.TwoFaced("prepare",
+                Card("Yavimaya Bloomsage", "{2}{G}", "Creature — Dryad Druid",
+                    "At the beginning of your end step, put a +1/+1 counter on target creature you control. Then if that creature has power 7 or greater, " +
+                    "this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)", "2", "2"),
+                Card("Channel", "{G}{G}", "Sorcery",
+                    "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}.")),
             TestCards.TwoFaced("transform",
                 Card("Zenos yae Galvus", "{3}{B}{B}", "Legendary Creature — Human Noble Warrior",
                     "My First Friend — When Zenos yae Galvus enters, choose a creature an opponent controls. Until end of turn, creatures other than Zenos yae Galvus " +

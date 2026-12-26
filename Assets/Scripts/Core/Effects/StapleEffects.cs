@@ -172,7 +172,7 @@ namespace Commander.Core.Effects
         /// <summary>Copies cards in exile, and lets the controller cast any of the copies for free. The others cease to exist.</summary>
         public static IEnumerable<ChoiceRequest> CastCopies(EffectContext c, IReadOnlyList<CardInstance> cards)
         {
-            var copies = cards.Select(card => c.Game.CopyInExile(card.InstanceId, c.ControllerId)).ToList();
+            var copies = cards.Select(card => c.Game.CopyCard(card.InstanceId, c.ControllerId)).ToList();
             foreach (var request in new CastNow(new CardSet("the copies", _ => copies)) { IsAnyNumber = true }.Run(c)) yield return request;
             foreach (var copy in copies.Where(o => o.Zone == ZoneType.Exile && !c.State.StrayTokens.Contains(o))) c.State.StrayTokens.Add(copy);
         }

@@ -31,7 +31,6 @@ namespace Commander.Core.Cards
             (@"\bfor each ([A-Z][a-z]+), ([A-Z][a-z]+), and/or ([A-Z][a-z]+) you control\b", "for each permanent that's one of $1/$2/$3 you control"),
             (@"^At the beginning of your end step, (.+)\. Do this only (once) each turn\.$", "At the beginning of your end step, $1."),
             (@"\bshuffles? him into (?:their|his) library\b", "shuffles ~ into their library"),
-            (@"\bif you would draw a card, you may instead search\b", "if you would draw a card, you may search"),
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Nouns, conditions and amounts

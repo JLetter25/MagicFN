@@ -76,7 +76,7 @@ namespace Commander.Core.Effects
     }
 
     /// <summary>"Turn target face-down creature face up", or face down.</summary>
-    internal sealed class TurnOverCards : SimpleEffect
+    internal sealed class TurnOverCards : Effect
     {
         private readonly CardSet _cards;
         private readonly bool _isFaceUp;
@@ -87,12 +87,12 @@ namespace Commander.Core.Effects
             _isFaceUp = isFaceUp;
         }
 
-        protected override void Apply(EffectContext context)
+        public override IEnumerable<ChoiceRequest> Run(EffectContext context)
         {
             foreach (var card in _cards.Find(context).ToList())
             {
-                if (_isFaceUp) context.Game.TurnFaceUp(card.InstanceId);
-                else context.Game.TurnFaceDown(card.InstanceId);
+                if (!_isFaceUp) context.Game.TurnFaceDown(card.InstanceId);
+                else foreach (var request in context.Game.TurnFaceUp(card.InstanceId)) yield return request;
             }
         }
     }

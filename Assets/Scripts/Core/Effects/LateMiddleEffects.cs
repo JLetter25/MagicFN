@@ -81,17 +81,17 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"Each player rolls a d20. If one or more opponents had the highest result, this can't attack those players this combat."</summary>
-        public static void RollToAttack(EffectContext c, int sides, string text)
+        public static IEnumerable<ChoiceRequest> RollToAttack(EffectContext c, int sides, string text)
         {
             var results = new Dictionary<int, int>();
             foreach (var player in PlayerSet.Everyone.Find(c))
             {
-                RollDice.Roll(c, 1, sides, player);
+                foreach (var request in RollDice.Roll(c, 1, sides, player)) yield return request;
                 results[player.PlayerId] = c.DieResult;
             }
             var barred = results.Where(r => r.Key != c.ControllerId && r.Value == results.Values.Max()).Select(r => r.Key).ToList();
             var (cardId, moves) = (c.Source.InstanceId, c.Source.ZoneChangeCount);
-            if (barred.Count == 0) return;
+            if (barred.Count == 0) yield break;
             c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility(text)
             {
                 Rule = new RuleChange(RuleType.AttackBan) { Player = Side.Any, Forbids = (_, attacker, __, defenderId) => attacker.InstanceId == cardId && attacker.ZoneChangeCount == moves && barred.Contains(defenderId) }
@@ -221,7 +221,7 @@ namespace Commander.Core.Effects
             var card = cards.Recall(c).FirstOrDefault();
             foreach (var request in exile.Run(c)) yield return request;
             if (card == null || card.Zone != ZoneType.Exile) yield break;
-            var copy = c.Game.CopyInExile(card.InstanceId, c.ControllerId);
+            var copy = c.Game.CopyCard(card.InstanceId, c.ControllerId);
             c.LastAmount = 0;
             foreach (var request in new CastNow(new CardSet(copy.Name, _ => new[] { copy })) { IsFree = false }.Run(c)) yield return request;
             if (copy.Zone == ZoneType.Exile) c.State.StrayTokens.Add(copy);
@@ -396,7 +396,7 @@ namespace Commander.Core.Effects
         public static void ExileAsItResolves(EffectContext c, bool onlyOwn, bool returns)
         {
             if (!(c.Trigger?.Item is StackItem spell) || spell.Kind != StackItemKind.Spell || !c.State.Stack.Contains(spell)) return;
-            spell.ExiledAsItResolves.Add((onlyOwn, card =>
+            c.State.GetCard(spell.SourceCardId).Ends.Add(new SpellEnd { OnlyAsItResolves = true, OnlyOwn = onlyOwn, Then = card =>
             {
                 if (!returns)
                 {
@@ -408,7 +408,7 @@ namespace Commander.Core.Effects
                 {
                     if (later.State.TryGetCard(id, out var there) && there.Zone == ZoneType.Exile && there.ZoneChangeCount == count) later.Game.MoveCard(id, ZoneType.Hand);
                 })).Run(c)) { }
-            }));
+            } });
         }
 
         /// <summary>Possibility Storm: the original spell is one of the cards that go to the bottom.</summary>

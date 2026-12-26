@@ -24,6 +24,7 @@ namespace Commander.Core.State
 
             if (card.MeldedAs != null) lines.Add($"Melded from {string.Join(" and ", new[] { card }.Concat(card.MergedCards).Select(c => c.GetFace(0).Name))}. When it leaves the battlefield, both cards go there.");
             else if (card.MergedCards.Count > 0) lines.Add($"Several cards in one, because of mutate: {DescribeParts(card)}. It has the abilities of all of them.");
+            else if (card.Face.Form is string form && card.Face.Name == card.GetFace(0).Name) lines.Add($"It entered as {form}, which its controller chose.");
             else if (card.CopiedFace != null && !card.IsToken) lines.Add($"A copy. The card itself is {card.GetFace(card.CurrentFaceIndex).Name}.");
             AddControl(lines, state, card, viewerId);
             var counters = card.GetCounters(CounterType.PlusOnePlusOne) - card.GetCounters(CounterType.MinusOneMinusOne);
@@ -138,7 +139,7 @@ namespace Commander.Core.State
             string Whom(string prefix) => int.TryParse(keyword.Substring(prefix.Length), out var id) ? id == viewerId ? "you" : state.GetPlayer(id).Name : "somebody";
             if (keyword.StartsWith(Keyword.GoadedBy, StringComparison.Ordinal)) return $"goaded by {Whom(Keyword.GoadedBy)}, so it has to attack";
             if (keyword.StartsWith(Keyword.AttacksOthersThan, StringComparison.Ordinal)) return $"it has to attack somebody else than {Whom(Keyword.AttacksOthersThan)}, if it can";
-            if (keyword.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal)) return $"it has to attack {Whom(Keyword.MustAttackPlayer)}";
+            if (keyword.StartsWith(Keyword.MustAttackPlayer, StringComparison.Ordinal)) return keyword.Contains(",") ? "it has to attack an opponent with the most life" : $"it has to attack {Whom(Keyword.MustAttackPlayer)}";
             if (keyword.StartsWith(Keyword.MustBlockCard, StringComparison.Ordinal))
             {
                 return $"it has to block {(int.TryParse(keyword.Substring(Keyword.MustBlockCard.Length), out var id) && state.TryGetCard(id, out var attacker) ? attacker.Name : "a creature")}";

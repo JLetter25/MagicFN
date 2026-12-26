@@ -15,6 +15,7 @@ namespace Commander.Core.Engine
         private void DrawCards(PlayerState player, int count)
         {
             if (player.HasLost || count <= 0) return;
+            if (State.Step != TurnStep.Setup) player.LastDrawTurn = State.TurnNumber;
             var drawn = 0;
             for (; drawn < count; drawn++)
             {
@@ -32,7 +33,13 @@ namespace Commander.Core.Engine
                 var isFirstThisTurn = !State.History.Any(e => e.Type == TriggerType.DrawsCard && e.PlayerId == player.PlayerId);
                 Trigger(new TriggerEvent(TriggerType.DrawsCard) { PlayerId = player.PlayerId, Amount = 1, IsFirstInDrawStep = IsFirstDrawInDrawStep(player), Drawn = card });
                 if (!isFirstThisTurn || card.Zone != ZoneType.Hand) continue;
-                State.Miracles.AddRange(card.Effective.Triggers.Where(t => t.Zone == ZoneType.Hand).Select(t => (card, card.ZoneChangeCount, t)));
+                State.Miracles.AddRange(card.Effective.Triggers.Where(t => t.Zone == ZoneType.Hand).Select(t => (card, card.ZoneChangeCount, t, card)));
+                var seen = new TriggerEvent(TriggerType.RevealsFirstDraw) { Card = card, Snapshot = new CardSnapshot(card), PlayerId = player.PlayerId };
+                foreach (var source in player.Battlefield.ToList())
+                {
+                    var looks = source.Effective;
+                    State.Miracles.AddRange(looks.Triggers.Where((t, i) => IsTriggered(t, source, seen, looks.FindGrant(i))).Select(t => (card, card.ZoneChangeCount, t, source)));
+                }
             }
             if (drawn > 0) WriteLog($"{player.Name} draws {(drawn == 1 ? "a card" : drawn + " cards")}.");
         }
@@ -44,14 +51,14 @@ namespace Commander.Core.Engine
         /// <summary>Miracle: the ability only triggers when the card is revealed as it is drawn, so nobody else has to know about it (702.94a).</summary>
         private void AskAboutMiracle()
         {
-            var (card, count, miracle) = State.Miracles[0];
+            var (card, count, _, source) = State.Miracles[0];
             var player = State.GetPlayer(card.OwnerId);
             if (card.Zone != ZoneType.Hand || card.ZoneChangeCount != count || player.HasLost)
             {
                 State.Miracles.RemoveAt(0);
                 return;
             }
-            Ask(ChoiceType.Miracle, player, $"You have drawn {card.Name}. Reveal it, to cast it for its miracle cost?", new[]
+            Ask(ChoiceType.Miracle, player, $"You have drawn {card.Name}. Reveal it{(source == card ? ", to cast it for its miracle cost" : $" for {source.Name}")}?", new[]
             {
                 new ChoiceOption("Reveal it", value: 1), new ChoiceOption("Keep it hidden")
             }, card.InstanceId);
@@ -169,15 +176,28 @@ namespace Commander.Core.Engine
         /// <summary>For "whenever one or more creatures become tapped": what is tapped together while attacking or paying. The untap step is one moment too.</summary>
         private object _tapping;
 
-        private void ChangeLife(PlayerState player, int change)
+        /// <param name="player">Whose life it is.</param>
+        /// <param name="change">What is gained, or lost when it is negative.</param>
+        /// <param name="isReplaced">For a loss that happens instead of another one, whose amount has been changed already.</param>
+        private void ChangeLife(PlayerState player, int change, bool isReplaced = false)
         {
+            if (change < 0 && _lostTogether != null && _rescued.Contains(player.PlayerId)) return;
             if (change > 0 && State.FindRules(RuleType.CannotGainLife, player).Any()) return;
             if (change > 0 && State.FindRules(RuleType.LosesInsteadOfGaining, player).Any()) change = -change;
             if (change != 0 && State.FindRules(RuleType.LifeCannotChange, player).Any()) return;
             if (change < 0 && State.FindRules(RuleType.CannotLoseLife, player).Any()) return;
             if (change > 0) change = ReplaceAmount(ReplacementType.GainLife, player.PlayerId, null, change);
-            if (change < 0) change = -ReplaceAmount(ReplacementType.LoseLife, player.PlayerId, null, -change);
+            if (change < 0 && !isReplaced) change = -ReplaceAmount(ReplacementType.LoseLife, player.PlayerId, null, -change);
             if (change == 0 || player.HasLost) return;
+            if (change < 0 && !isReplaced && player.Life + change <= 0)
+            {
+                // Of several, one that can transform is the best choice (616.1).
+                foreach (var rescue in State.FindRules(RuleType.TransformsAtNoLife, player).OrderBy(r => ((IGameEffects)this).CanTransform(r.Source.InstanceId) ? 0 : 1).Take(1))
+                {
+                    Rescue(player, rescue);
+                    return;
+                }
+            }
             player.Life += change;
             State.Touch();
             Raise(new LifeChanged(player.PlayerId, change, player.Life), $"{player.Name} is at {player.Life} life.");
@@ -192,6 +212,26 @@ namespace Commander.Core.Engine
 
         /// <summary>What each player loses by damage that is dealt at the same time. For "whenever a player loses life" that is one loss.</summary>
         private Dictionary<int, int> _lostTogether;
+
+        /// <summary>Whose loss by damage that is dealt at the same time was replaced as a whole.</summary>
+        private readonly HashSet<int> _rescued = new HashSet<int>();
+
+        /// <summary>The creature transforms, and the life total becomes the number. Without transforming the player loses the game.</summary>
+        private void Rescue(PlayerState player, ActiveStatic rescue)
+        {
+            var turns = rescue.Source.TimesTurnedOver;
+            ((IGameEffects)this).Transform(rescue.Source.InstanceId);
+            var isTurned = rescue.Source.TimesTurnedOver != turns;
+            // Damage that is dealt at the same time is one loss, so none of it counts, also not what came first.
+            if (_lostTogether != null && _lostTogether.TryGetValue(player.PlayerId, out var already))
+            {
+                _lostTogether.Remove(player.PlayerId);
+                player.Life += already;
+            }
+            ChangeLife(player, rescue.Ability.Rule.Number - player.Life, isReplaced: true);
+            if (_lostTogether != null) _rescued.Add(player.PlayerId);
+            if (!isTurned) ((IGameEffects)this).LoseGame(player.PlayerId, $"lost to {rescue.Source.Name}");
+        }
 
         /// <summary>Losing life as a cost, for "whenever you pay life".</summary>
         private void PayLife(PlayerState player, int life)
@@ -416,6 +456,7 @@ namespace Commander.Core.Engine
             var dealtToPlayers = new Dictionary<int, int>();
             var dealtToCards = new Dictionary<CardInstance, (int Amount, int Excess, CardInstance Source, int? DoneBy)>();
             var lost = _lostTogether = new Dictionary<int, int>();
+            _rescued.Clear();
             var sources = all.GroupBy(h => h.Source)
                 .Select(g => (Card: g.Key, Keywords: lastKnown?.Keywords ?? g.Key.Effective.Keywords, Hits: g.ToList())).ToList();
             foreach (var (card, keywords, dealtBySource) in sources)
@@ -531,7 +572,11 @@ namespace Commander.Core.Engine
                 else card.DamageMarked += amount;
                 if (Has(Keyword.Deathtouch)) card.HasDeathtouchDamage = true;
             }
-            if (isPlaneswalker) ChangeCounters(card, CounterType.Loyalty, -amount);
+            if (isPlaneswalker)
+            {
+                var keepsOne = amount >= card.Loyalty && card.Loyalty > 0 && State.FindRules(RuleType.KeepsLastLoyalty).Any(r => r.Fits(r.Ability.Rule.Cards, card));
+                ChangeCounters(card, CounterType.Loyalty, keepsOne ? 1 - card.Loyalty : -amount);
+            }
             if (isBattle) ChangeCounters(card, CounterType.Defense, -amount);
             return true;
         }
@@ -577,8 +622,15 @@ namespace Commander.Core.Engine
             for (var round = 0; hasMoved && round < 10; round++)
             {
                 if (State.MutableContinuousEffects.RemoveAll(e => e.IsOver?.Invoke() == true) > 0) State.Touch();
+                EndCopies(o => o.IsOver?.Invoke() == true);
                 hasMoved = false;
                 abandoned.Clear();
+                // Looked at before anything changes, because abilities of these permanents trigger for whoever controlled them until now.
+                foreach (var card in State.Battlefield.ToList())
+                {
+                    var controllerId = FindController(card);
+                    if (controllerId != card.ControllerId && !State.GetPlayer(controllerId).HasLost) Trigger(new TriggerEvent(TriggerType.ChangesControl) { Card = card, PlayerId = card.ControllerId, DoneBy = controllerId });
+                }
                 foreach (var card in State.Battlefield.ToList())
                 {
                     var controllerId = FindController(card);
@@ -744,13 +796,23 @@ namespace Commander.Core.Engine
             if (destination == ZoneType.Exile && _resolving?.Kind == StackItemKind.Ability && State.Stack.Contains(_resolving)) ((IGameEffects)this).LinkExiledCards(_resolving, cardIds, false);
         }
 
-        IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex) =>
-            State.TryGetCard(cardId, out var card) && !card.IsToken
-                ? card.ExiledWith.Count == 0 ? EnterBattlefield(card, controllerId, isTapped, faceIndex) : EnterWithExiledParts(card, controllerId, isTapped)
-                : Enumerable.Empty<ChoiceRequest>();
+        IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex)
+        {
+            if (!State.TryGetCard(cardId, out var card) || card.IsToken) yield break;
+            foreach (var request in card.ExiledWith.Count == 0 ? EnterBattlefield(card, controllerId, isTapped, faceIndex) : EnterWithExiledParts(card, controllerId, isTapped)) yield return request;
+            if (card.Zone == ZoneType.Battlefield) RememberPutOntoBattlefield(new[] { card });
+        }
+
+        /// <summary>For "the creature put onto the battlefield with ~", if an ability of a permanent does it that is still there.</summary>
+        private void RememberPutOntoBattlefield(IEnumerable<CardInstance> cards)
+        {
+            if (!(_resolving?.SourceSnapshot is CardSnapshot source) || State.GetCard(source.CardId).ZoneChangeCount != source.ZoneChangeCount) return;
+            State.GetCard(source.CardId).HasPutOntoBattlefield.AddRange(cards.Select(c => (c.InstanceId, c.ZoneChangeCount)));
+        }
 
         Action<CardInstance> IGameEffects.AsItEnters { get; set; }
         bool IGameEffects.IsEnteringWithoutAbilities { get; set; }
+        TargetSpec IGameEffects.EntersEnchanting { get; set; }
 
         IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefieldTogether(IReadOnlyList<int> cardIds, Func<CardInstance, int> findController, bool isTapped)
         {
@@ -759,6 +821,7 @@ namespace Commander.Core.Engine
             {
                 foreach (var request in EnterBattlefield(card, findController(card), isTapped, 0, entered: entered)) yield return request;
             }
+            RememberPutOntoBattlefield(entered);
             foreach (var card in entered) AnnounceEntering(card, entered);
         }
 
@@ -780,7 +843,7 @@ namespace Commander.Core.Engine
         void IGameEffects.LinkExiledCards(StackItem ability, IReadOnlyList<int> cardIds, bool isUntilSourceLeaves, Func<GameState, bool> isOver)
         {
             if (ability.SourceSnapshot == null) return; // A spell is gone afterwards, so nothing can ask what was exiled with it.
-            foreach (var link in FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver }).ToList())
+            foreach (var link in FindCards(cardIds).Where(c => c.Zone == ZoneType.Exile).Select(c => new LinkedExile(ability.SourceSnapshot, c, isUntilSourceLeaves) { IsOver = isOver, Origin = ability.Origin }).ToList())
             {
                 var already = State.LinkedExiles.FindIndex(link.IsSameAs);
                 if (already < 0) State.LinkedExiles.Add(link);
@@ -906,9 +969,9 @@ namespace Commander.Core.Engine
         {
             var card = State.GetCard(cardId);
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card) || State.FindRules(RuleType.CannotTransform).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return false;
-            // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
+            // An ability only turns its own permanent over if that has not happened since the ability went on the stack, and a delayed one if not since it was made (701.27g).
             var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
-            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return false;
+            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.TimesTurnedOver != card.TimesTurnedOver) return false;
             return !card.HasKeyword(Keyword.Daybound) && !card.HasKeyword(Keyword.Nightbound); // Only day and night turn these over.
         }
 
@@ -929,7 +992,9 @@ namespace Commander.Core.Engine
         /// <summary>Both kinds of double-faced cards can transform (rule 712.3), but not into an instant or a sorcery (rule 701.27e).</summary>
         private static bool CanTurnOver(CardInstance card)
         {
-            if (card.CopiedFace != null || card.CurrentFaceIndex > 1) return false;
+            if (card.CurrentFaceIndex > 1) return false;
+            // A double-faced card that is a copy turns over like any other, and goes on being that copy (701.27c).
+            if (card.CopiedFace != null) return !card.IsToken && card.MergedCards.Count == 0 && card.Definition.Layout == "transform";
             return card.Definition.Layout == "transform" || (card.Definition.Layout == "modal_dfc" && card.GetFace(1 - card.CurrentFaceIndex).IsPermanent);
         }
 
@@ -938,6 +1003,7 @@ namespace Commander.Core.Engine
             if (!CanTurnOver(card)) return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
+            card.TimesTurnedOver++;
             card.Timestamp = State.NextId++;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");
             Trigger(new TriggerEvent(TriggerType.Transforms) { Card = card, PlayerId = card.ControllerId });

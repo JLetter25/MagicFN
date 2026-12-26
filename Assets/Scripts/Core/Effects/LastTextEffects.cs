@@ -147,7 +147,7 @@ namespace Commander.Core.Effects
         /// <summary>Wand of Wonder. The table is only a number here: how many of the spells can be cast.</summary>
         public static IEnumerable<ChoiceRequest> WandOfWonder(EffectContext c)
         {
-            new RollDice(1, 20).Run(c).Count();
+            foreach (var request in new RollDice(1, 20).Run(c)) yield return request;
             var count = c.DieResult >= 20 ? 3 : c.DieResult >= 10 ? 2 : 1;
             var spells = new List<CardInstance>();
             foreach (var player in PlayerSet.Opponents.Find(c).ToList())
@@ -168,7 +168,7 @@ namespace Commander.Core.Effects
         {
             var creatures = c.Controller.Battlefield.Where(o => o.IsCreature && !o.IsToken).ToList();
             c.Game.MoveCards(Ids(creatures), ZoneType.Exile);
-            new RollDice(1, 20).Run(c).Count();
+            foreach (var request in new RollDice(1, 20).Run(c)) yield return request;
             var exiled = creatures.Where(o => o.Zone == ZoneType.Exile).ToList();
             if (c.DieResult >= 10)
             {
@@ -183,13 +183,13 @@ namespace Commander.Core.Effects
         }
 
         /// <summary>"You may reselect which player or permanent target attacking creature is attacking." Not its controller or what they control.</summary>
-        public static IEnumerable<ChoiceRequest> Reselect(EffectContext c, CardSet cards)
+        public static IEnumerable<ChoiceRequest> Reselect(EffectContext c, CardSet cards, bool onlyPlayers = false)
         {
-            foreach (var card in cards.Find(c).ToList())
+            foreach (var card in cards.Find(c).Where(o => c.State.Combat?.Attackers.Any(a => a.CardId == o.InstanceId) == true).ToList())
             {
                 var current = card.AttackTarget;
                 var options = c.State.TurnOrderFrom(c.ControllerId).Select(p => (p.Name, Target: GameTarget.Player(p.PlayerId)))
-                    .Concat(c.State.Battlefield.Where(o => o.IsPlaneswalker || o.IsBattle).Select(o => (o.Name, Target: GameTarget.Card(o.InstanceId))))
+                    .Concat(c.State.Battlefield.Where(o => !onlyPlayers && (o.IsPlaneswalker || o.IsBattle)).Select(o => (o.Name, Target: GameTarget.Card(o.InstanceId))))
                     .Where(o => o.Target != current && ActionRules.GetDefendingPlayer(c.State, o.Target) is int defender && defender != card.ControllerId)
                     .Select(o => new ChoiceOption("Attack " + o.Name, o.Target.CardId) { Target = o.Target }).ToList();
                 if (options.Count == 0) continue;
@@ -246,10 +246,9 @@ namespace Commander.Core.Effects
         public static IEnumerable<ChoiceRequest> Reversal(EffectContext c, int target)
         {
             if (!(StackTargets.Find(c, target) is StackItem item)) yield break;
-            new RollDice(1, 20).Run(c).Count();
-            var more = c.Controller.Battlefield.Where(o => o.IsCreature).Select(o => o.Power).DefaultIfEmpty(0).Max();
-            var result = c.DieResult + Math.Max(0, more);
-            if (more > 0) c.Game.Write($"With {more} added, the result is {result}.");
+            var more = Math.Max(0, c.Controller.Battlefield.Where(o => o.IsCreature).Select(o => o.Power).DefaultIfEmpty(0).Max());
+            foreach (var request in new RollDice(1, 20) { Plus = more }.Run(c)) yield return request;
+            var result = c.DieResult;
             foreach (var request in c.Game.ChooseNewTargets(item, c.ControllerId)) yield return request;
             if (result < 15) yield break;
             foreach (var request in c.Game.CopyStackItem(item, c.ControllerId, true)) yield return request;

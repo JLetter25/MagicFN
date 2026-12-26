@@ -307,7 +307,7 @@ namespace Commander.Core.Cards
             var match = Regex.Match(text, @"^you roll a natural (?<n>\d+)$", Options);
             if (!match.Success) return null;
             var n = int.Parse(match.Groups["n"].Value);
-            return One(new TriggerCondition(TriggerType.RollsDice) { Player = Side.You, Fits = (e, _) => e.Dice?.Results.Contains(n) == true });
+            return One(new TriggerCondition(TriggerType.RollsDie) { Player = Side.You, Fits = (e, _) => e.Die.Natural == n });
         }
 
         // ---------------------------------------------------------------- Kinds of cards

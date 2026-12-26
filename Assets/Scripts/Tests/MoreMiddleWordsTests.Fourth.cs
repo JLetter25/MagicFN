@@ -902,8 +902,9 @@ namespace Commander.Tests
         {
             var game = Start();
             var lantern = game.Put(0, Real("Lantern of Insight"));
+            Assert.That(game.State.TopCardViews, Is.EquivalentTo(game.State.Players.Select(p => (p.PlayerId, (int?)null))));
             game.Submit(new ActivateAbility(0, lantern.InstanceId, 0, new[] { At(1) }));
-            Assert.That(lantern.Zone, Is.EqualTo(ZoneType.Graveyard));
+            Assert.That((lantern.Zone, game.State.TopCardViews.Any()), Is.EqualTo((ZoneType.Graveyard, false)));
             game.ResolveStack();
         }
 

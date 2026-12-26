@@ -124,10 +124,10 @@ namespace Commander.Tests
             game.GiveMana(0, "GGCCCCCC");
             game.Submit(new CastSpell(0, hydra.InstanceId, x: 3));
             game.PassAround();
-            var roll = game.State.History.Single(e => e.Type == TriggerType.RollsDice);
-            Assert.That(roll.Dice.Value.Results.Count, Is.EqualTo(3));
-            Assert.That(roll.Dice.Value.Results.All(r => r >= 1 && r <= 6), Is.True);
-            Assert.That((hydra.Zone, Counters(hydra), hydra.Power), Is.EqualTo((ZoneType.Battlefield, roll.Dice.Value.Results.Sum(), roll.Dice.Value.Results.Sum())));
+            var results = game.State.History.Where(e => e.Type == TriggerType.RollsDie).Select(e => e.Die.Result).ToList();
+            Assert.That(results.Count, Is.EqualTo(3));
+            Assert.That(results.All(r => r >= 1 && r <= 6), Is.True);
+            Assert.That((hydra.Zone, Counters(hydra), hydra.Power), Is.EqualTo((ZoneType.Battlefield, results.Sum(), results.Sum())));
             Assert.That(hydra.HasKeyword(Keyword.Trample), Is.True);
         }
 

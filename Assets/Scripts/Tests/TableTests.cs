@@ -4,6 +4,7 @@ using System.Linq;
 using Commander.Core.Engine;
 using Commander.Core.Models;
 using Commander.Core.State;
+using Commander.Network;
 using Commander.Table3D;
 using NUnit.Framework;
 
@@ -641,6 +642,77 @@ namespace Commander.Tests
                 Assert.That(layout.Areas.Any(a => !a.IsEmpty && a.PlayerId == place.Card.SeatId && a.Left <= place.X && a.Right >= place.X && a.Bottom <= place.Z && a.Top >= place.Z),
                     Is.True, $"{place.Card.Name} in {place.Card.Zone}");
             }
+        }
+
+        [Test]
+        public void AHandThatYouMayLookAtIsAPileOfItsPlayer()
+        {
+            var test = CreateMain(3);
+            var (bolt, bear) = (test.Put(1, TestCards.LightningBolt, ZoneType.Hand), test.Put(1, TestGame.Bear, ZoneType.Hand));
+            test.Put(0, TestGame.Bear, ZoneType.Hand);
+            TableLayout Lay(int? closeSeat = null, int viewer = 0) => new TableLayout(new TableView(test.State, viewer), 15, closeSeat);
+            Assert.That(Lay().Cards.Count(c => c.Card.Zone == ZoneType.Hand), Is.EqualTo(1), "Nobody shows a hand.");
+
+            test.Put(0, MockDecks.Card("Glasses", "{U}", "Enchantment", "Your opponents play with their hands revealed."));
+            var game = new TableGame(test.Engine);
+            foreach (var layout in new[] { Lay(), Lay(1) })
+            {
+                var place = layout.Cards.Single(c => c.Card.Zone == ZoneType.Hand && c.Card.SeatId == 1);
+                Assert.That((place.Card.IsPile, place.Card.Count, place.Card.Name), Is.EqualTo((true, 2, "Lightning Bolt")));
+                Assert.That(game.GetCards(place.Card).SelectMany(c => c.CardIds), Is.EqualTo(new[] { bolt.InstanceId, bear.InstanceId }));
+                Assert.That(layout.Areas.Any(a => a.Area == MatArea.Hand && a.PlayerId == 1 && a.Left <= place.X && a.Right >= place.X && a.Bottom <= place.Z && a.Top >= place.Z), Is.True);
+                Assert.That(layout.Cards.Count(c => c.Card.Zone == ZoneType.Hand && c.Card.SeatId == 0 && !c.Card.IsPile), Is.EqualTo(1), "Yours lies in front of you as always.");
+                CheckRows(layout);
+            }
+            Assert.That(Lay(viewer: 1).Cards.Where(c => c.Card.Zone == ZoneType.Hand).Select(c => c.Card.SeatId), Is.All.EqualTo(1), "They see only their own cards.");
+            var seat = game.GetView().Seats[1];
+            Assert.That((seat.FindPile(ZoneType.Hand).Count, seat.DescribePile(ZoneType.Hand, false).Text), Is.EqualTo((2, "P1's hand")));
+            Assert.That(game.GetView().Seats[2].FindPile(ZoneType.Hand), Is.Null, "It is empty.");
+        }
+
+        [Test]
+        public void TopCardsThatEverybodySeesLieOnTheTable([Range(0, 2)] int viewer)
+        {
+            var test = CreateMain(3);
+            test.Put(1, RealCards.Real("Lantern of Insight"));
+            var layout = new TableLayout(new TableView(test.State, viewer), 15);
+            Assert.That(layout.Cards.Where(c => c.Card.Zone == ZoneType.Library && c.Card.IsFaceUp).Select(c => c.Card.SeatId), Is.EquivalentTo(new[] { 0, 1, 2 }));
+            CheckRows(layout);
+        }
+
+        [Test]
+        public void CardsOfOpponentsThatYouMayPlayAreOnTheTable()
+        {
+            var test = CreateMain(3);
+            test.Put(0, RealCards.Real("Xanathar, Guild Kingpin"));
+            test.Put(0, RealCards.Real("Sen Triplets"));
+            test.AdvanceTo(TurnStep.Upkeep, 0);
+            foreach (var card in test.Player(0).Hand.Concat(test.Player(1).Hand).ToList()) test.Engine.MoveCard(card, ZoneType.Exile);
+            test.Put(1, TestCards.LightningBolt, ZoneType.Hand);
+            test.Put(1, TestGame.Bear, ZoneType.Hand);
+            test.PutOnTop(2, TestCards.LightningBolt);
+            // Two abilities, and each of them asks for an opponent.
+            for (var i = 0; i < 10 && (test.State.PendingChoice != null || test.State.Stack.Count > 0); i++)
+            {
+                if (test.State.PendingChoice == null) test.ResolveStack();
+                else if (test.State.PendingChoice.Type == ChoiceType.Target) test.Say(test.State.PendingChoice.Prompt.StartsWith("Sen") ? "P1" : "P2");
+                else test.Choose(0);
+            }
+            test.Put(0, MockDecks.BasicLand('R'));
+            var game = new TableGame(test.Engine);
+            WaitForYou(game);
+            var guest = new RemoteTable(new TableReceiver().Read(new MessageReader(new TableSender(game, 0).Write())), _ => { });
+            foreach (var table in new Table[] { game, guest })
+            {
+                var layout = new TableLayout(table.GetView(), 15);
+                var hand = layout.Cards.Single(c => c.Card.Zone == ZoneType.Hand && c.Card.SeatId == 1).Card;
+                Assert.That(table.GetActions(hand).Select(a => a.Text), Is.EqualTo(new[] { "Cast Lightning Bolt {R}" }), "The pile glows.");
+                Assert.That(table.GetCards(hand).Select(c => (c.Name, table.GetActions(c).Count)), Is.EqualTo(new[] { ("Lightning Bolt", 1), ("Bear", 0) }));
+                var library = layout.Cards.Single(c => c.Card.Zone == ZoneType.Library && c.Card.SeatId == 2).Card;
+                Assert.That((library.Name, library.Count, table.GetActions(library).Count), Is.EqualTo(("Lightning Bolt", test.Player(2).Library.Count, 1)));
+                Assert.That(layout.Cards.Any(c => c.Card.Zone == ZoneType.Library && c.Card.SeatId == 1), Is.False, "Nothing is to be seen there.");
+            }
+            Assert.That(game.Submit(game.GetActions(game.GetView().Seats[1].OpenHand).Single()).Error, Is.Null);
         }
 
         [Test]

@@ -296,7 +296,7 @@ namespace Commander.Core.Cards
             const string outside = "(?=[^\"]*(?:\"[^\"]*\"[^\"]*)*$)";
             text = Regex.Replace(text.Trim(), "\\b(?:they're|he's|she's|the token is|the token's)\\b", "it's", Options);
             text = Regex.Replace(text, "\\b(?:his|her) name\\b", "its name", Options);
-            text = Regex.Replace(text, "(?<comma>, | and |, and )(?<verb>is|has) " + outside, m => m.Groups["comma"].Value + (m.Groups["verb"].Value.Equals("is", StringComparison.OrdinalIgnoreCase) ? "it's " : "it has "), Options);
+            text = Regex.Replace(text, "(?<comma>, | and |, and )(?<verb>is|has|loses) " + outside, m => m.Groups["comma"].Value + (m.Groups["verb"].Value.Equals("is", StringComparison.OrdinalIgnoreCase) ? "it's " : $"it {m.Groups["verb"].Value.ToLowerInvariant()} "), Options);
             foreach (var part in Regex.Split(text, @",? and (?=(?:it|its|his|her|the token)\b)" + outside + @"|, (?=(?:it|its|his|her|the token)\b)" + outside, Options))
             {
                 if (Regex.IsMatch(part, "^(?:it isn't|it's not|the token isn't|the token's not|they aren't|the tokens aren't) legendary$", Options))
@@ -310,6 +310,16 @@ namespace Commander.Core.Cards
                     var types = match.Groups["types"].Value.Split(' ').Select(ParseType).ToList();
                     if (types.Contains(null)) return null;
                     changes.AddTypes.AddRange(types);
+                    continue;
+                }
+                if (Regex.IsMatch(part, "^its power and toughness are equal to ~'s power and toughness$", Options))
+                {
+                    changes.KeepsSize = true;
+                    continue;
+                }
+                if (Regex.IsMatch(part, "^(?:it|the token) loses soulbond$", Options))
+                {
+                    changes.LosesSoulbond = true;
                     continue;
                 }
                 if (ParseNewSelf(part, changes) || ParseMoreCopyChange(part, changes)) continue;

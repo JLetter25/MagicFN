@@ -19,7 +19,7 @@ namespace Commander.Core.Engine
 
         IEnumerable<ChoiceRequest> IGameEffects.PutFaceDownAs(int cardId, int controllerId, int faceIndex, bool isTapped) => EnterBattlefield(State.GetCard(cardId), controllerId, isTapped, faceIndex);
 
-        void IGameEffects.TurnFaceUp(int cardId, int x, bool withCounter)
+        IEnumerable<ChoiceRequest> IGameEffects.TurnFaceUp(int cardId, int x, bool withCounter)
         {
             var card = State.GetCard(cardId);
             if (card.Zone == ZoneType.Exile && card.IsHidden)
@@ -27,14 +27,27 @@ namespace Commander.Core.Engine
                 (card.IsHidden, card.HiddenFor) = (false, null);
                 WriteLog($"{card.Name} is turned face up in exile.");
             }
-            if (card.Zone != ZoneType.Battlefield || !card.IsFaceDown || FaceDown.IsHeldDown(State, card)) return;
+            if (card.Zone != ZoneType.Battlefield || !card.IsFaceDown || FaceDown.IsHeldDown(State, card)) yield break;
             var player = State.GetPlayer(card.ControllerId);
             var front = card.CopiedFace ?? card.GetFace(card.FaceWhenUp);
             if (!front.IsPermanent)
             {
                 // It is shown and stays as it is (701.40g).
                 WriteLog($"{player.Name} reveals {front.Name}, which stays face down.");
-                return;
+                yield break;
+            }
+            if (front.Behavior.EntersAsCopy is CopyRule copy && copy.AlsoWhenTurnedUp && !LosesAbilitiesWhenTurnedUp(card))
+            {
+                var originals = copy.Cards.FindIn(copy.Zone, new EffectContext(State, card, card.ControllerId)).Where(c => c != card).ToList();
+                var ask = ChoiceRequest.ForCards(card.ControllerId, $"{front.Name}: choose what it copies.", originals, "Copy {0}", "Copy nothing");
+                if (originals.Count > 0) yield return ask;
+                if (ask.Answer != null && ask.CardId is int id)
+                {
+                    WriteLog($"{front.Name} becomes a copy of {State.GetCard(id).Name} as it is turned face up.");
+                    var face = State.GetCard(id).FaceToCopy.With(copy.Changes, front);
+                    card.CopyWhileFaceUp = (face, card.CopiedFace);
+                    card.CopiedFace = front = face;
+                }
             }
             card.CurrentFaceIndex = card.FaceWhenUp;
             card.IsManifested = false;
@@ -50,13 +63,28 @@ namespace Commander.Core.Engine
         void IGameEffects.TurnFaceDown(int cardId, int faceIndex)
         {
             var card = State.GetCard(cardId);
-            // Double-faced and meld cards cannot be turned face down (712.16, 713.7).
+            // Double-faced and meld cards cannot be turned face down (712.13).
             if (card.Zone != ZoneType.Battlefield || card.IsFaceDown || card.Definition.Layout == "transform" || card.Definition.Layout == "modal_dfc" || card.Definition.Layout == "meld") return;
             var name = card.Name;
             card.FaceWhenUp = card.CurrentFaceIndex;
             card.CurrentFaceIndex = faceIndex;
+            // If it has become a copy of something else since then, it stays that.
+            if (card.CopyWhileFaceUp != null && card.CopyWhileFaceUp.Value.Copy == card.CopiedFace) card.CopiedFace = card.CopyWhileFaceUp.Value.Before;
+            card.CopyWhileFaceUp = null;
             State.Touch();
             WriteLog($"{name} is turned face down.");
+        }
+
+        /// <summary>Whether something takes away the abilities that this card would have face up, so that they don't change how it is turned.</summary>
+        private bool LosesAbilitiesWhenTurnedUp(CardInstance card)
+        {
+            var before = card.CurrentFaceIndex;
+            card.CurrentFaceIndex = card.FaceWhenUp;
+            State.Touch();
+            var loses = card.Effective.HasLostAbilities;
+            card.CurrentFaceIndex = before;
+            State.Touch();
+            return loses;
         }
 
         /// <summary>When such a card goes anywhere but onto the battlefield, everybody sees which one it was (708.9).</summary>

@@ -26,7 +26,8 @@ namespace Commander.Core.Effects
             X = context.X;
             var ids = Selected.Concat(context.Targets.Where(t => t.CardId != null).Select(t => t.CardId.Value)).Concat(context.Trigger?.Card == null ? new int[0] : new[] { context.Trigger.Card.InstanceId });
             _zoneChanges = ids.Distinct().ToDictionary(id => id, id => context.State.GetCard(id).ZoneChangeCount);
-            foreach (var id in _zoneChanges.Keys) Snapshots[id] = new CardSnapshot(context.State.GetCard(id));
+            // A spell that was countered is still remembered with its X.
+            foreach (var id in _zoneChanges.Keys) Snapshots[id] = context.Remember(context.State.GetCard(id)) ?? new CardSnapshot(context.State.GetCard(id));
             foreach (var target in context.Targets.Where(t => t.CardId != null)) Spent[target.CardId.Value] = context.CountManaSpent(context.State.GetCard(target.CardId.Value));
             LastAmount = context.LastAmount;
             Exiled = context.CountExiled();
@@ -38,6 +39,9 @@ namespace Commander.Core.Effects
             ChosenNumber = context.ChosenNumber;
             Named = context.Named;
         }
+
+        /// <summary>See <see cref="EffectContext.Origin"/>. What an ability sets up for later belongs to the same card.</summary>
+        internal (int CardId, int ZoneChanges)? Origin => _then.Origin;
 
         private List<int> Selected { get; }
         private Dictionary<int, CardSnapshot> Snapshots { get; } = new Dictionary<int, CardSnapshot>();
@@ -67,7 +71,7 @@ namespace Commander.Core.Effects
         /// <summary>What is known already while the targets are chosen: "when you do, ... with mana value X or less, where X is the result".</summary>
         internal void RestoreAmounts(EffectContext now)
         {
-            (now.LastAmount, now.DieResults, now.MovedEarlier) = (LastAmount, DieResults, Moved);
+            (now.LastAmount, now.DieResults, now.MovedEarlier, now.Origin) = (LastAmount, DieResults, Moved, Origin);
             if (!HasOwnTargets) return;
             foreach (var named in Named) now.RememberAs(named.Key, named.Value);
             now.Selected.AddRange(Selected.Where(id => IsSame(now, id)));
@@ -112,6 +116,9 @@ namespace Commander.Core.Effects
 
         /// <summary>The turn in which it was set up.</summary>
         internal int Turn { get; set; }
+
+        /// <summary>Set for one ability that waits for several events: the same object for all of them. The first one uses it up.</summary>
+        internal object Shared { get; set; }
     }
 
     /// <summary>"At the beginning of the next end step, ..." and "When that creature dies this turn, ...".</summary>
@@ -143,13 +150,16 @@ namespace Commander.Core.Effects
         /// <summary>Whether "that player" and the like mean what happens then, even if the event is not about a permanent.</summary>
         internal bool KeepsNewEvent { get; set; }
 
+        /// <summary>For "when you next cast a spell or activate an ability": the other events that it waits for. It triggers once for all of them.</summary>
+        internal TriggerCondition[] OrWhen { get; set; } = System.Array.Empty<TriggerCondition>();
+
         /// <summary>What the delayed ability targets. That is chosen when it triggers.</summary>
         internal TargetSpec[] Targets { get; set; } = System.Array.Empty<TargetSpec>();
 
         /// <summary>The same trigger with something else to do.</summary>
         public SetUpTrigger With(Func<Effect, Effect> change) => new SetUpTrigger(_text, _when, change(_effect))
         {
-            Cards = Cards, IsRepeated = IsRepeated, Lasts = Lasts, KeepsNewEvent = KeepsNewEvent, Targets = Targets
+            Cards = Cards, IsRepeated = IsRepeated, Lasts = Lasts, KeepsNewEvent = KeepsNewEvent, OrWhen = OrWhen, Targets = Targets
         };
 
         protected override void Apply(EffectContext context)
@@ -164,21 +174,26 @@ namespace Commander.Core.Effects
                     OnlyToPlayers = _when.OnlyToPlayers, OrToPlaneswalkers = _when.OrToPlaneswalkers, Player = _when.Player, Fits = _when.Fits
                 };
             }
-            context.Game.AddDelayedTrigger(new DelayedTrigger
+            var shared = OrWhen.Length == 0 ? null : new object();
+            foreach (var one in OrWhen.Prepend(when))
             {
-                Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), when, new Mode(_text, _effect, Targets)),
-                Source = context.Source,
-                SourceSnapshot = context.IsSourceStillThere ? new CardSnapshot(context.Source) : context.Item.SourceSnapshot,
-                ControllerId = context.ControllerId,
-                Memory = new EffectMemory(context)
+                context.Game.AddDelayedTrigger(new DelayedTrigger
                 {
-                    KeepsNewEvent = KeepsNewEvent || Cards != null || _when.Subject != TriggerSubject.Anything || !_when.IsAboutTime,
-                    HasOwnTargets = Targets.Length > 0
-                },
-                IsRepeated = IsRepeated,
-                Lasts = Lasts,
-                Turn = context.State.TurnNumber
-            });
+                    Ability = new TriggeredAbility(_text.Replace("~", context.Source.Name), one, new Mode(_text, _effect, Targets)),
+                    Source = context.Source,
+                    SourceSnapshot = context.IsSourceStillThere ? new CardSnapshot(context.Source) : context.Item.SourceSnapshot,
+                    ControllerId = context.ControllerId,
+                    Memory = new EffectMemory(context)
+                    {
+                        KeepsNewEvent = KeepsNewEvent || Cards != null || _when.Subject != TriggerSubject.Anything || !_when.IsAboutTime,
+                        HasOwnTargets = Targets.Length > 0
+                    },
+                    IsRepeated = IsRepeated,
+                    Lasts = Lasts,
+                    Turn = context.State.TurnNumber,
+                    Shared = shared
+                });
+            }
         }
     }
 }

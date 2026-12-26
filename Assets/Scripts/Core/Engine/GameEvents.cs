@@ -33,6 +33,17 @@ namespace Commander.Core.Engine
         public TurnPhase Phase => Step.GetPhase();
     }
 
+    /// <summary>An effect has ended this game without a winner, and a new one begins with the same cards.</summary>
+    public sealed class GameRestarted : GameEvent
+    {
+        internal GameRestarted(int startingPlayerId)
+        {
+            StartingPlayerId = startingPlayerId;
+        }
+
+        public int StartingPlayerId { get; }
+    }
+
     public sealed class PriorityChanged : GameEvent
     {
         internal PriorityChanged(int playerId)

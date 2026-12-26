@@ -149,7 +149,7 @@ namespace Commander.Core.Effects
         }
     }
 
-    /// <summary>"Create a Monster Role token attached to it."</summary>
+    /// <summary>"Create a Monster Role token attached to it.", and other Aura tokens.</summary>
     internal sealed class CreateRole : Effect
     {
         private readonly CardDefinition _role;
@@ -165,6 +165,9 @@ namespace Commander.Core.Effects
         {
             foreach (var host in _host.Find(context).Where(c => c.Zone == ZoneType.Battlefield).ToList())
             {
+                // An Aura token that could not be on this permanent is not created at all (303.4g).
+                var trial = new CardInstance(context.State, 0, _role, context.ControllerId, false, true);
+                if (host.IsProtectedFrom(trial) || trial.Enchant?.Cards?.Matches(host, context) == false) continue;
                 var created = new List<int>();
                 foreach (var request in context.CreateTokens(context.ControllerId, _role, 1, created: created)) yield return request;
                 foreach (var id in created) context.Game.Attach(id, host.InstanceId);

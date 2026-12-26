@@ -433,7 +433,7 @@ namespace Commander.Core.Effects
             {
                 foreach (var request in c.Game.PutOntoBattlefield(aura.InstanceId, aura.OwnerId, false))
                 {
-                    var option = aura.Zone != ZoneType.Battlefield && request.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
+                    var option = aura.Zone != ZoneType.Battlefield && request?.Type == ChoiceType.Card ? request.Options.FirstOrDefault(o => o.CardId == host.InstanceId) : null;
                     if (option != null) request.Answer = option;
                     else yield return request;
                 }

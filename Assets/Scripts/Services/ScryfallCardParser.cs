@@ -41,12 +41,22 @@ namespace Commander.Services
                 Defense = Text(RootOrFront("defense")),
                 Artist = Text(RootOrFront("artist")) ?? "",
                 TokenIds = (json["all_parts"] as JArray)?.OfType<JObject>().Where(p => Text(p["component"]) == "token" || Text(p["component"]) == "meld_result").Select(p => Text(p["id"]))
-                    .Where(id => id != null).ToArray() ?? Array.Empty<string>(),
+                    .Where(id => id != null).ToArray() ?? (Text(json["name"]) == "Garth One-Eye" ? CopiedByGarth : Array.Empty<string>()),
                 Legalities = ParseLegalities(json["legalities"] as JObject),
                 ImageUris = ParseImages(json["image_uris"] as JObject),
                 CardFaces = faceObjects.Select(ParseFace).ToArray()
             };
         }
+
+        /// <summary>
+        /// Printings of Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth and Black Lotus. Garth One-Eye makes copies of them by their
+        /// names, but Scryfall does not list them as parts of him.
+        /// </summary>
+        private static readonly string[] CopiedByGarth =
+        {
+            "7ac43e16-8b14-46f2-877a-600ea918766b", "23b33d16-dbaa-4742-9317-eac745f772ac", "a3870eba-4e8f-414d-817c-14ec97f6a93c",
+            "702c4781-670b-49ae-b511-90ed119841b0", "d771fc5d-b9a1-4637-8241-3f54616b64af", "bd8fa327-dd41-4737-8f19-2cf5eb1f7cdd"
+        };
 
         private static CardFace ParseFace(JObject json) => new CardFace
         {

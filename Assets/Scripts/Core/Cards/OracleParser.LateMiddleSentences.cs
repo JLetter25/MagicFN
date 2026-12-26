@@ -297,7 +297,7 @@ namespace Commander.Core.Cards
             new Rule(@"Choose left or right\. Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.", (p, m) =>
                 new Script(c => LateMiddleScripts.AttackOneWay(c, m.Value))),
             new Rule(@"Each player rolls a d(?<sides>\d+)\. If one or more opponents had the highest result, ~ can't attack those players or planeswalkers they control this combat\.", (p, m) =>
-                new Act(c => LateMiddleScripts.RollToAttack(c, int.Parse(m.Groups["sides"].Value), m.Value))),
+                new Script(c => LateMiddleScripts.RollToAttack(c, int.Parse(m.Groups["sides"].Value), m.Value))),
             new Rule(@"(?:The|Until end of turn, the) next time they would draw a card this turn, instead they exile the top card of their library\. They may play it this turn\.", (p, m) => p._scope.ThatPlayer is PlayerSet who
                 ? new Act(c => LateMiddleScripts.ExileInsteadOfDraw(c, who, m.Value)) : null),
             new Rule(@"Flip a coin\. (?:If you lose the flip, (?<lose>[^.]+\.) )?If you win the flip, (?<win>you may [^.]+\. If you do, .+)", (p, m) =>
@@ -390,12 +390,10 @@ namespace Commander.Core.Cards
             new Rule(@"For each player, you choose a creature that player controls\. Then each player sacrifices all other creatures they control that don't share a creature type with the chosen creature they control\.", (p, m) => new Script(LateMiddleScripts.Winnow)),
             new Rule(@"(?<one>Create [^.]+?\.) If you rolled (?:an? )?(?<n>\d+) or higher, instead create that token and (?<two>[^.]+)\.", (p, m) =>
             {
-                if (!(p._leastRoll is int least)) return null;
+                if (p._leastRoll == null) return null;
                 var (one, two) = (p.ParseEffect(m.Groups["one"].Value), p.ParseSentence("create " + m.Groups["two"].Value));
                 var more = int.Parse(m.Groups["n"].Value);
-                // Every die that is good enough counts for itself.
-                Amount Rolls(int from) => new Amount("the dice", c => c.Trigger?.Dice?.Results.Count(r => r >= from) ?? 0);
-                return one == null || two == null ? null : new Sequence(new Repeat(Rolls(least), one), new Repeat(Rolls(more), two));
+                return one == null || two == null ? null : new Sequence(one, new Conditional(new Condition($"it was {more} or higher", c => c.Trigger?.Die?.Result >= more), two));
             }),
             new Rule(@"Choose a kind of counter at random that ~ doesn't have on it from among (?<kinds>[^.]+)\. Put a counter of that kind on ~\.", (p, m) =>
             {

@@ -130,6 +130,12 @@ namespace Commander.Core.State
         /// <summary>An emblem only has abilities. It stays in the command zone for the rest of the game.</summary>
         public bool IsEmblem { get; internal set; }
 
+        /// <summary>For something that a player may do "until end of turn, any time you could activate a mana ability": it lies there like an emblem, and is gone with the turn.</summary>
+        internal bool IsOnlyThisTurn { get; set; }
+
+        /// <summary>The permanents that its own abilities have put onto the battlefield, as they were then, for "the creature put onto the battlefield with ~".</summary>
+        internal List<(int CardId, int ZoneChanges)> HasPutOntoBattlefield { get; } = new List<(int CardId, int ZoneChanges)>();
+
         /// <summary>For the companion of a deck. It lies in the command zone until its player puts it into their hand.</summary>
         public bool IsCompanion { get; internal set; }
         internal GameState Game => _state;
@@ -183,8 +189,14 @@ namespace Commander.Core.State
         /// <summary>For face-down permanents: the face that is up again when it is turned.</summary>
         internal int FaceWhenUp { get; set; }
 
+        /// <summary>A copy that lasts until this is turned face down, and what it was before that. Null for all others.</summary>
+        internal (CardCharacteristics Copy, CardCharacteristics Before)? CopyWhileFaceUp { get; set; }
+
         /// <summary>For Classes. Every other permanent stays at 1.</summary>
         public int ClassLevel { get; internal set; } = 1;
+
+        /// <summary>How often this permanent has transformed or converted since it entered (701.27g).</summary>
+        internal int TimesTurnedOver { get; set; }
 
         /// <summary>For echo: whether it came under its controller's control since their last turn began.</summary>
         internal bool IsNewThisTurn { get; set; }
@@ -260,6 +272,12 @@ namespace Commander.Core.State
         /// <summary>For Animate Dead: the only creature that this Aura can enchant any more, as it is now. Null for other Auras.</summary>
         internal (int CardId, int ZoneChanges)? EnchantsOnly { get; set; }
 
+        /// <summary>What it can enchant because an effect made it an Aura, or null.</summary>
+        internal Effects.TargetSpec EnchantGiven { get; set; }
+
+        /// <summary>What it can enchant, or null when it has no such ability.</summary>
+        internal Effects.TargetSpec Enchant => EnchantGiven ?? Face.Behavior.Enchant;
+
         /// <summary>Has menace and can't block. It stays suspected until it leaves (701.60).</summary>
         public bool IsSuspected { get => _isSuspected; internal set => Change(ref _isSuspected, value); }
         private bool _isSuspected;
@@ -270,6 +288,22 @@ namespace Commander.Core.State
 
         /// <summary>The life that was paid or noted as this permanent entered, or noted later.</summary>
         internal int NotedNumber { get; set; }
+
+        /// <summary>The creature types that were noted for this permanent, or the card names that were chosen for it and cannot be chosen again. In that order.</summary>
+        public IReadOnlyList<string> NotedWords => _notedWords;
+        private readonly List<string> _notedWords = new List<string>();
+
+        /// <summary>True for creature types, and false for card names.</summary>
+        public bool HasNotedTypes => _notedWords.Count > 0 && _notedWords.All(Cards.Subtypes.IsCreatureType);
+
+        internal void NoteWord(string word)
+        {
+            _notedWords.Add(word);
+            _state.Touch();
+        }
+
+        /// <summary>Who chose it, for a permanent that only tells the player who did.</summary>
+        internal int? NotedBy { get; set; }
 
         /// <summary>The creature that was chosen as this permanent entered.</summary>
         internal (int CardId, int ZoneChanges)? NotedCard { get; set; }
@@ -348,12 +382,12 @@ namespace Commander.Core.State
         /// <summary>True for a spell that was cast with flashback: it is exiled instead of going anywhere else.</summary>
         internal bool IsExiledFromStack { get; set; }
 
-        /// <summary>For "If that spell would be put into a graveyard, exile it instead." Anywhere else it goes as usual.</summary>
-        internal bool IsExiledInsteadOfGraveyard { get; set; }
-
         /// <summary>For "If you do, it is a Vampire in addition to its other types": the spell is one already. Null for no change.</summary>
         internal Modification ChangeAsSpell { get => _changeAsSpell; set => Change(ref _changeAsSpell, value); }
         private Modification _changeAsSpell;
+
+        /// <summary>For a spell: what else happens to it when it would be put into a graveyard.</summary>
+        internal List<SpellEnd> Ends { get; } = new List<SpellEnd>();
 
         /// <summary>What it is a copy of, with any exceptions already applied. Null for a card that is only itself.</summary>
         internal CardCharacteristics CopiedFace { get => _copiedFace; set => Change(ref _copiedFace, value); }
@@ -379,7 +413,19 @@ namespace Commander.Core.State
         }
 
         /// <summary>The same without an exchanged text box, which copies don't get (707.2).</summary>
-        internal CardCharacteristics FaceToCopy => (IsFaceDown ? null : CopiedFace) ?? GetFace(CurrentFaceIndex);
+        internal CardCharacteristics FaceToCopy
+        {
+            get
+            {
+                if (CopiedFace == null) return GetFace(CurrentFaceIndex);
+                if (!IsFaceDown) return CopiedFace;
+                // What it costs to turn it up is written on what it will be then (702.37e).
+                if (_copyFaceDown.Up != CopiedFace || _copyFaceDown.Index != CurrentFaceIndex) _copyFaceDown = (CopiedFace, CurrentFaceIndex, CardCharacteristics.OfFaceDown(CopiedFace, CurrentFaceIndex));
+                return _copyFaceDown.Down;
+            }
+        }
+
+        private (CardCharacteristics Up, int Index, CardCharacteristics Down) _copyFaceDown;
 
         private CardCharacteristics _textBox;
         private (CardCharacteristics Before, CardCharacteristics After) _faceWithText;
@@ -666,6 +712,8 @@ namespace Commander.Core.State
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
             ClassLevel = 1;
+            TimesTurnedOver = 0;
+            HasPutOntoBattlefield.Clear();
             IsHidden = false;
             HiddenFor = null;
             DrawnOnTurn = 0;
@@ -679,6 +727,7 @@ namespace Commander.Core.State
             CastFrom = null;
             ManaSpent = null;
             NotedMana = null;
+            _notedWords.Clear();
             TreasureMana = 0;
             ArtifactMana = 0;
             Convokers = Array.Empty<(CardInstance, int)>();
@@ -692,15 +741,17 @@ namespace Commander.Core.State
             IsHarnessed = false;
             IsSuspected = false;
             EnchantsOnly = null;
+            EnchantGiven = null;
             MonstrousX = 0;
             IsManifested = false;
             FaceWhenUp = 0;
+            CopyWhileFaceUp = null;
             RegenerationShields = 0;
             IsExiledIfDying = false;
             IsExiledWhenLeaving = false;
             IsExiledFromStack = false;
-            IsExiledInsteadOfGraveyard = false;
             _changeAsSpell = null;
+            Ends.Clear();
             CopiedFace = null;
             _textBox = null;
             _otherWords = null;
@@ -709,6 +760,7 @@ namespace Commander.Core.State
             ChosenKeywords = Array.Empty<string>();
             ChosenName = null;
             NotedNumber = 0;
+            NotedBy = null;
             NotedCard = null;
             _pairedWithId = null;
             _mergedCards.Clear();

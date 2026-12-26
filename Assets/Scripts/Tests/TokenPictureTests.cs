@@ -36,6 +36,21 @@ namespace Commander.Tests
             Assert.That(PictureOf(Make("Create a 3/3 green Beast creature token.", Printed("Beast", "4/4", "G"), Printed("Beast", "3/3", "B"))), Is.Null);
 
         [Test]
+        public void ACopyOfACardThatIsNotInTheGameHasItsPicture()
+        {
+            var printed = new[] { Printed("Shivan Dragon", "5/5", "R", "Flying", "Creature \u2014 Dragon"), Printed("Terror", null, "B", "Destroy target creature.", "Instant") };
+            var test = new TestGame(2, options: new GameOptions { TokenPictures = new TokenPictures(printed) }).Main();
+            var garth = test.Put(0, RealCards.Real("Garth One-Eye"));
+            test.GiveMana(0, "CCCCRR");
+            test.Use(0, garth, "Choose a card name");
+            test.ResolveStack();
+            test.Say("Shivan Dragon");
+            test.Say("Cast");
+            test.ResolveStack();
+            Assert.That(PictureOf(test.Player(0).Battlefield.Single(c => c.IsToken)), Is.EqualTo("Shivan Dragon 5/5 R Flying"));
+        }
+
+        [Test]
         public void ArtifactsAndTheBackOfATokenCardAreFound()
         {
             var both = new CardDefinition

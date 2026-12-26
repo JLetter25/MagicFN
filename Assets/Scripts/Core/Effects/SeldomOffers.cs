@@ -440,14 +440,15 @@ namespace Commander.Core.Effects
         {
             if (!(c.Trigger?.Card is CardInstance dead) || dead.Zone != ZoneType.Graveyard || dead.ZoneChangeCount != c.Remember(dead).ZoneChangeCount + 1) yield break;
             var outcome = new Outcome();
-            foreach (var request in c.Game.Pay(c.ControllerId, Cost.OfMana("{1}"), $"{c.Source.Name}: pay {{1}} and exile {dead.Name}, for a Bat that can bring it back?", c.Source, outcome)) yield return request;
+            foreach (var request in c.Game.Pay(c.ControllerId, Cost.OfMana("{1}"), $"pay {{1}} and exile {dead.Name}, for a Bat that can bring it back?", c.Source, outcome)) yield return request;
             if (!outcome.IsSuccess) yield break;
             c.Game.MoveCard(dead.InstanceId, ZoneType.Exile);
             if (dead.Zone != ZoneType.Exile) yield break;
             var changes = dead.ZoneChangeCount;
             var created = new List<int>();
             foreach (var request in c.CreateTokens(c.ControllerId, token, 1, created: created)) yield return request;
-            var bats = created.Select(c.State.GetCard).ToList();
+            // All Bats get it, but not what somebody else's effect creates along with them.
+            var bats = created.Select(c.State.GetCard).Where(o => o.Name == token.Name).ToList();
             const string text = "When this token deals combat damage to a player, sacrifice it and return the exiled card to the battlefield tapped.";
             var back = new Script(Return);
             var ability = new CardBehavior();
@@ -457,7 +458,7 @@ namespace Commander.Core.Effects
             IEnumerable<ChoiceRequest> Return(EffectContext x)
             {
                 if (x.IsSourceStillThere && x.Source.ControllerId == x.ControllerId) x.Game.Sacrifice(new[] { x.Source.InstanceId });
-                if (dead.Zone == ZoneType.Exile && dead.ZoneChangeCount == changes) foreach (var request in x.Game.PutOntoBattlefield(dead.InstanceId, dead.OwnerId, true)) yield return request;
+                if (dead.Zone == ZoneType.Exile && dead.ZoneChangeCount == changes) foreach (var request in x.Game.PutOntoBattlefield(dead.InstanceId, x.ControllerId, true)) yield return request;
             }
         }
 
@@ -585,7 +586,7 @@ namespace Commander.Core.Effects
                 foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false))
                 {
                     // Whom it enchants is not a choice here.
-                    var there = request.Type == ChoiceType.Player ? request.Options.FirstOrDefault(o => o.Value == player.PlayerId) : null;
+                    var there = request?.Type == ChoiceType.Player ? request.Options.FirstOrDefault(o => o.Value == player.PlayerId) : null;
                     if (there != null) request.Answer = there;
                     else yield return request;
                 }
@@ -599,7 +600,7 @@ namespace Commander.Core.Effects
             if (!c.IsSourceStillThere) yield break;
             var outcome = new Outcome();
             var cost = new Cost { Mana = ManaCost.Parse("{3}"), SacrificesSource = true };
-            foreach (var request in c.Game.Pay(c.ControllerId, cost, $"{c.Source.Name}: pay {{3}} and sacrifice it, to search for two basic lands?", c.Source, outcome)) yield return request;
+            foreach (var request in c.Game.Pay(c.ControllerId, cost, $"pay {{3}} and sacrifice it, to search for two basic lands?", c.Source, outcome)) yield return request;
             var lands = c.Controller.Battlefield.Where(o => o.Effective.HasType("Land")).ToList();
             if (!outcome.IsSuccess) yield break;
             string name = null;

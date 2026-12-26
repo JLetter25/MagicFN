@@ -37,8 +37,28 @@ Changes are first listed under Unreleased. To make a version:
   - A card with sneak that you may play from exile can also be cast with sneak.
   - "Mana of any type" pays for colorless symbols, and "mana of any color" does not. Chromatic Orrery and its like also count for abilities and other payments.
   - What a spell costs more or less for its targets only counts players and what is on the battlefield (Killian).
-- **155 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,927, and of the first
-  10,500 it is 10,304. Among them are Slicer, Urabrask, Lolth, Kaya, Kellan, Gollum, Feather, Superior Spider-Man, Mr. House, Knowledge Pool, Possibility Storm, Telepathy,
+- **122 more cards work completely,** and with them all but one of the cards ranked 7,001 to 10,500. Of the first 10,500 it is now 10,426. Among them are Painter's Servant,
+  Karn Liberated, Garth One-Eye, The Mimeoplasm, Sen Triplets, Koh, Volo, Galactus, Thrasta, Omen Machine, Pulmonic Sliver, Vesuvan Shapeshifter, God-Eternal Kefnet, Arlinn,
+  Optimus Prime, Enduring Angel, Monk Class, and more planeswalkers. Each one has a test from its official text and rulings. Only Mastermind's Acquisition is left out: it looks for a card
+  outside the game, and a Commander game has none.
+- **New rules came with them:** restarting the game (Karn Liberated), trample over planeswalkers, targets that somebody else chooses, colors and types for cards in every zone,
+  copies of cards that are not in the game, costs in life for attacking, what goes on top of a library instead of into a graveyard, and what happens instead of a life total of 0.
+- **On the table** you see the hand of an opponent as a pile when you may look at it, and the top card of their library when it lies open. What a card has noted, such as the
+  creature types of Volo's Journal, is written on it. When you hover over a card, 48 more words are explained, such as transform, suspend, unearth and escape.
+- **Rules that were not quite right, also for cards that worked before:**
+  - Freerunning works. Before, it could never be used (Overpowering Attack, Eagle Vision, Achilles Davenport).
+  - Every die counts by itself for "whenever you roll a 6", and what is added to a die belongs to its result (Critical Hit, Revivify, Gale's Redirection).
+  - Trample counts what other attackers deal to a blocker that they share. Before, too little went on to the player when one creature blocked several.
+  - An ability turns its own card over only if that has not happened since. Before, two of them could turn it back.
+  - Double-faced cards that have become a copy of something can transform.
+  - Both limits of an ability count, as in "only during your turn and only if ..." (Tomb Tyrant, Essence Anchor).
+  - When a card stops being a copy, a later copy effect on the same card stays.
+  - Abilities that a permanent has from another card only know what they exiled themselves.
+  - A spell that has to be cast cannot be called off.
+  - Somebody who is asked to pay can use the same mana ability several times for it.
+  - "Players play with the top card of their libraries revealed" (Lantern of Insight) shows the top cards of all players. Before, only your own was shown.
+  - Questions name the card, where about 16 cards showed "~".
+- **155 more cards work completely,** nearly all of them among the 3,501st to 7,000th most played Commander cards. Of the first 7,000 it is now 6,927. Among them are Slicer, Urabrask, Lolth, Kaya, Kellan, Gollum, Feather, Superior Spider-Man, Mr. House, Knowledge Pool, Possibility Storm, Telepathy,
   Master Warcraft, Thaumatic Compass, Rogue Class, The Kami War, and more planeswalkers. Each one has a test from its official text and rulings.
 - **Nobody can choose "You may ..." any more when it is impossible.** The game asked anyway, and what follows after "If you do" happened although nothing had been done. This
   concerns about 290 cards: a card that has left the graveyard cannot be exiled from it, a tapped permanent cannot be tapped, and who can draw only one card cannot choose

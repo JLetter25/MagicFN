@@ -36,6 +36,7 @@ namespace Commander.Table3D
             ("E", "Stop at every step, for full control"),
             ("B, 1-4, F", "The full board, one player, or a free view"),
             ("L", "The full log"),
+            ("S", "Stats of the turn and the game"),
             ("H", "This page"),
             ("Escape", "Settings")
         };

@@ -52,7 +52,7 @@ namespace Commander.Core.Effects
                 {
                     var options = seen.Where(o => !taken.Contains(o) && kind.Matches(o, c)).ToList();
                     if (options.Count == 0) continue;
-                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: reveal {kind.Text} and put it into your hand?", options, "Take {0}", "Take none");
+                    var ask = ChoiceRequest.ForCards(player.PlayerId, $"{c.Source.Name}: reveal {kind.Text} and put it into your hand?", options, "Take {0}", "Take none").Showing(seen, o => taken.Contains(o) ? "taken" : null);
                     yield return ask;
                     if (ask.CardId is int id) taken.Add(c.State.GetCard(id));
                 }

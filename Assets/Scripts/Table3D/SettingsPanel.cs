@@ -156,6 +156,7 @@ namespace Commander.Table3D
             AddSwitch("Explain words", _local.ExplainsWords, value => ChangeLocal(() => _local.ExplainsWords = value), "What the words on the card you point at mean.");
             AddChoices("Animations", new[] { (0, "Off"), (1, "Normal"), (2, "Fast") }, () => _local.AnimationSpeed, value => ChangeLocal(() => _local.AnimationSpeed = value),
                 "How cards move. The game waits until they have arrived.");
+            AddSwitch("Special effects", _local.ShowsEffects, value => ChangeLocal(() => _local.ShowsEffects = value), "Light and sparks for spells, hits and large moments, and a table that shakes a little. The game never waits for them.");
             AddSwitch("Update by itself", _local.UpdatesItself, value => ChangeLocal(() => _local.UpdatesItself = value), "Gets new versions from GitHub, and installs them when you quit.");
             if (_local.UpdatesItself)
             {

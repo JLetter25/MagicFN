@@ -28,6 +28,7 @@ namespace Commander.Table3D
 
         private void LoadSettings()
         {
+            EarlierName.BringSettings();
             _setup.Match = MatchSettings.FromText(PlayerPrefs.GetString(MatchKey), PlayerPrefs.GetString(LocalKey));
             _local = LocalSettings.FromText(PlayerPrefs.GetString(LocalKey));
             _audio = new GameAudio(_local, gameObject);

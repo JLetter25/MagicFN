@@ -60,6 +60,7 @@ namespace Commander.Table3D
         private void StartStory()
         {
             _motion.Reset();
+            StartEffects();
             _story = new TableStory(TableGame.You, NameOf);
             _shownStory = -1;
             _bannerUntil = 0;
@@ -80,6 +81,7 @@ namespace Commander.Table3D
             _motion.Show(_layout, events, look == _shownLook);
             _shownLook = look;
             _cardObjects.Show(_motion.DrawOrder, _images);
+            ShowEffects();
 
             var turn = events.LastOrDefault(e => e.Kind == TableEventKind.TurnBegins);
             if (turn == null) return;
@@ -116,7 +118,8 @@ namespace Commander.Table3D
             {
                 var flash = i < _motion.Flashes.Count ? _motion.Flashes[i] : null;
                 var label = _flashLabels[i];
-                label.style.display = flash?.Part == null ? DisplayStyle.None : DisplayStyle.Flex;
+                // A shot is only a dot when there is nothing better.
+                label.style.display = flash?.Part == null || (flash.Text == null && HasEffects) ? DisplayStyle.None : DisplayStyle.Flex;
                 if (!(flash?.Part is float part)) continue;
                 var isShot = flash.Text == null;
                 label.text = flash.Text ?? "";

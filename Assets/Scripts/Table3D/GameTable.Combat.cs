@@ -16,7 +16,7 @@ namespace Commander.Table3D
         /// <summary>How solid the arrows are that you can still change.</summary>
         private const float PlannedStrength = 0.8f;
 
-        private ArrowLayer _arrowLayer;
+        private ArrowObjects _arrowObjects;
         private IReadOnlyList<TableArrow> _arrows = new List<TableArrow>();
         private Vector2? _mouse;
 
@@ -24,9 +24,6 @@ namespace Commander.Table3D
         {
             _arrows = new List<TableArrow>();
             _mouse = null;
-            _arrowLayer = new ArrowLayer { name = "arrows" };
-            _arrowLayer.AddToClassList("area-names"); // It covers the whole table as well.
-            _tableArea.Add(_arrowLayer);
             _tableArea.RegisterCallback<PointerMoveEvent>(e => FollowMouse(_tableArea.WorldToLocal(e.position)));
             _tableArea.RegisterCallback<PointerLeaveEvent>(_ => FollowMouse(null));
             // The space between the cards of an opponent also stands for the player.
@@ -98,16 +95,16 @@ namespace Commander.Table3D
 
         private void PlaceArrows()
         {
-            var shown = new List<ArrowLayer.Arrow>();
+            var shown = new List<ArrowObjects.Arrow>();
             foreach (var arrow in _arrows)
             {
                 if (!(FindBounds(arrow.FromCardId) is Rect from) || float.IsNaN(from.x)) continue;
                 if (!(FindArrowEnd(arrow, from) is Vector2 end) || float.IsNaN(end.x)) continue;
                 var color = arrow.Kind == TableArrowKind.Attack ? AttackColor : arrow.Kind == TableArrowKind.Block ? BlockColor : TargetColor;
                 if (arrow.IsPlanned) color.a = PlannedStrength;
-                shown.Add(new ArrowLayer.Arrow(FindArrowStart(from, end), end, color));
+                shown.Add(new ArrowObjects.Arrow(arrow, ToTable(FindArrowStart(from, end)), ToTable(end), color));
             }
-            _arrowLayer.Show(shown);
+            _arrowObjects.Show(shown, isInstant: _local.AnimationSpeed == 0);
         }
 
         /// <summary>On the edge of the card, so that the arrow does not cover the card itself.</summary>
@@ -143,7 +140,7 @@ namespace Commander.Table3D
         {
             for (var i = 0; i < _layout.Cards.Count; i++)
             {
-                if (_layout.Cards[i].Card.CardIds.Contains(cardId)) return GetBounds(_layout.Cards[i], _motion.Cards[i].Now);
+                if (_layout.Cards[i].Card.CardIds.Contains(cardId)) return GetBounds(_layout.Cards[i], Project(_motion.Cards[i].Now, _motion.Cards[i].Lift));
             }
             foreach (var seat in _shownView.Seats)
             {

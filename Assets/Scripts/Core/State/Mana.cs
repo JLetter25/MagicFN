@@ -133,6 +133,7 @@ namespace Commander.Core.State
         public ManaUnit(ManaType type, bool isSnow = false, ManaRestriction restriction = null, bool isKept = false, bool isForCombat = false, bool isFromTreasure = false, CardInstance from = null)
         {
             From = from;
+            FromZoneChanges = from?.ZoneChangeCount ?? 0;
             IsFromCreature = from?.IsCreature == true;
             IsFromArtifact = from?.Effective.HasType("Artifact") == true;
             IsFromTreasure = isFromTreasure;
@@ -161,6 +162,9 @@ namespace Commander.Core.State
 
         /// <summary>The permanent that produced it, if a mana ability did.</summary>
         internal CardInstance From { get; }
+
+        /// <summary>The zone changes of that permanent then, because it can have left before the mana is spent.</summary>
+        internal int FromZoneChanges { get; }
 
         /// <summary>Whether that was a creature when it did.</summary>
         internal bool IsFromCreature { get; }
@@ -212,7 +216,12 @@ namespace Commander.Core.State
 
         internal void Spend(IEnumerable<ManaUnit> mana)
         {
-            foreach (var unit in mana) _units.RemoveAt(_units.FindIndex(u => u.IsSameAs(unit)));
+            foreach (var unit in mana)
+            {
+                // Mana from the same permanent first, because what it does afterwards comes from there.
+                var index = _units.FindIndex(u => u.IsSameAs(unit) && u.From == unit.From);
+                _units.RemoveAt(index >= 0 ? index : _units.FindIndex(u => u.IsSameAs(unit)));
+            }
         }
 
         public override string ToString()

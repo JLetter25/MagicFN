@@ -26,19 +26,58 @@ namespace Commander.Core.Cards
             // The next one is this turn's only until this turn's upkeep has begun, when nobody can do anything yet.
             (@"\bat the beginning of the next upkeep\b", "at the beginning of the next turn's upkeep"),
             // The number is what is sacrificed, and nobody is asked for it before that.
-            (@"\byou may sacrifice X ([A-Z][a-z]+s)\. When you do, ", "you may choose X and sacrifice X $1. When you do, ")
+            (@"\byou may sacrifice X ([A-Z][a-z]+s)\. When you do, ", "you may choose X and sacrifice X $1. When you do, "),
+            (@"\bexile a number of cards from the top of your library equal to ([^.]+)\.", "exile the top X cards of your library, where X is $1."),
+            // Both last equally long.
+            (@"\buntil your next turn, (you may cast [^,.]+ as though they had flash), and ([^.]+)\.", "until your next turn, $1. Until your next turn, $2.")
         }.Select(r => (new Regex(r.Item1, Options), r.Item2)).ToArray();
 
         // ---------------------------------------------------------------- Whole lines
 
+        private bool _choosesTwoColors;
+
         private static readonly Reading<object>[] OddLines =
         {
+            new Reading<object>(@"As ~ enters, choose two colors\.", (p, m) =>
+            {
+                if (p._behavior.ChoosesTypeFrom != null) return null;
+                p._behavior.ChoosesTypeFrom = ColorPair.All;
+                return p._choosesTwoColors = true;
+            }),
+            new Reading<object>(@"Whenever you cast a spell, if it's at least one of the chosen colors, you gain (?<n>\d+) life for each of the chosen colors it is\.", (p, m) =>
+            {
+                if (!p._choosesTwoColors) return null;
+                var (each, shared) = (int.Parse(m.Groups["n"].Value), new Amount("the chosen colors it is", SeldomRare.CountChosenColors));
+                p.AddTrigger(m.Value, new TriggerCondition(TriggerType.CastSpell) { Player = Side.You }, new GainLife(PlayerSet.You, new Amount("life for each of the chosen colors it is", c => each * shared.Evaluate(c))),
+                    new Condition("it's at least one of the chosen colors", c => shared.Evaluate(c) > 0));
+                return true;
+            })
+        };
+
+        // ---------------------------------------------------------------- Events
+
+        private static readonly Reading<List<TriggerCondition>>[] OddEvents =
+        {
+            new Reading<List<TriggerCondition>>("you choose to put one or more cards on the bottom of your library while scrying", (p, m) =>
+            {
+                p._scope.ThatMuch = Amount.FromTrigger;
+                return One(new TriggerCondition(TriggerType.ScriesToBottom) { Player = Side.You });
+            }),
+            new Reading<List<TriggerCondition>>("players finish voting", (p, m) => One(new TriggerCondition(TriggerType.FinishesVoting))),
+            new Reading<List<TriggerCondition>>("the creature put onto the battlefield with ~ leaves the battlefield", (p, m) => One(new TriggerCondition(TriggerType.LeavesBattlefield)
+            {
+                Fits = (e, c) => e.Snapshot != null && c.Source.HasPutOntoBattlefield.Contains((e.Card.InstanceId, e.Snapshot.ZoneChangeCount))
+            }))
         };
 
         // ---------------------------------------------------------------- Rules that are always true
 
         private static readonly StaticRule[] OddStatics =
         {
+            new StaticRule(@"creatures can't attack you(?<walkers> or planeswalkers you control)? unless their controller pays (?<n>\d+) life for each (?:of those creatures|creature they control that's attacking you)", (p, m) =>
+                Only(m, new RuleChange(RuleType.AttackTax) { Player = Side.You, PaysLifeInstead = true, Number = int.Parse(m.Groups["n"].Value), OnlyToPlayers = !m.Groups["walkers"].Success })),
+            // The line by itself is known already. This is for "Until your next turn, ...".
+            new StaticRule(@"each (?<what>[^,.]+? you control) enters with an additional (?<type>[+-]1/[+-]1) counter on it", (p, m) => p.EntersWithExtra(m, _ => 1)),
             new StaticRule("if (?:~|this permanent) would be put into a graveyard, you may put it on top of its owner's library instead", (p, m) => new[]
             {
                 new StaticAbility(m.Value) { Replacement = new ReplacementEffect(ReplacementType.MayGoToLibrary) }

@@ -751,10 +751,19 @@ namespace Commander.Core.Engine
             if (destination == ZoneType.Exile && _resolving?.Kind == StackItemKind.Ability && State.Stack.Contains(_resolving)) ((IGameEffects)this).LinkExiledCards(_resolving, cardIds, false);
         }
 
-        IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex) =>
-            State.TryGetCard(cardId, out var card) && !card.IsToken
-                ? card.ExiledWith.Count == 0 ? EnterBattlefield(card, controllerId, isTapped, faceIndex) : EnterWithExiledParts(card, controllerId, isTapped)
-                : Enumerable.Empty<ChoiceRequest>();
+        IEnumerable<ChoiceRequest> IGameEffects.PutOntoBattlefield(int cardId, int controllerId, bool isTapped, int faceIndex)
+        {
+            if (!State.TryGetCard(cardId, out var card) || card.IsToken) yield break;
+            foreach (var request in card.ExiledWith.Count == 0 ? EnterBattlefield(card, controllerId, isTapped, faceIndex) : EnterWithExiledParts(card, controllerId, isTapped)) yield return request;
+            if (card.Zone == ZoneType.Battlefield) RememberPutOntoBattlefield(new[] { card });
+        }
+
+        /// <summary>For "the creature put onto the battlefield with ~", if an ability of a permanent does it that is still there.</summary>
+        private void RememberPutOntoBattlefield(IEnumerable<CardInstance> cards)
+        {
+            if (!(_resolving?.SourceSnapshot is CardSnapshot source) || State.GetCard(source.CardId).ZoneChangeCount != source.ZoneChangeCount) return;
+            State.GetCard(source.CardId).HasPutOntoBattlefield.AddRange(cards.Select(c => (c.InstanceId, c.ZoneChangeCount)));
+        }
 
         Action<CardInstance> IGameEffects.AsItEnters { get; set; }
         bool IGameEffects.IsEnteringWithoutAbilities { get; set; }
@@ -766,6 +775,7 @@ namespace Commander.Core.Engine
             {
                 foreach (var request in EnterBattlefield(card, findController(card), isTapped, 0, entered: entered)) yield return request;
             }
+            RememberPutOntoBattlefield(entered);
             foreach (var card in entered) AnnounceEntering(card, entered);
         }
 
@@ -919,9 +929,9 @@ namespace Commander.Core.Engine
         {
             var card = State.GetCard(cardId);
             if (card.Zone != ZoneType.Battlefield || card.HasLeftGame || !CanTurnOver(card) || State.FindRules(RuleType.CannotTransform).Any(r => r.Fits(r.Ability.Rule.Cards, card))) return;
-            // An ability only turns its own permanent over if that has not happened since the ability went on the stack.
+            // An ability only turns its own permanent over if that has not happened since the ability went on the stack, and a delayed one if not since it was made (701.27g).
             var then = _resolving?.Kind == StackItemKind.Ability && _resolving.SourceCardId == cardId ? _resolving.SourceSnapshot : null;
-            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.Face != card.Face) return;
+            if (then != null && then.ZoneChangeCount == card.ZoneChangeCount && then.TimesTurnedOver != card.TimesTurnedOver) return;
             if (card.HasKeyword(Keyword.Daybound) || card.HasKeyword(Keyword.Nightbound)) return; // Only day and night turn these over.
             TurnOver(card);
         }
@@ -947,6 +957,7 @@ namespace Commander.Core.Engine
             if (!CanTurnOver(card)) return;
             var before = card.Name;
             card.CurrentFaceIndex = 1 - card.CurrentFaceIndex;
+            card.TimesTurnedOver++;
             card.Timestamp = State.NextId++;
             Raise(new CardTransformed(card.InstanceId, card.CurrentFaceIndex), $"{before} transforms into {card.Name}.");
             Trigger(new TriggerEvent(TriggerType.Transforms) { Card = card, PlayerId = card.ControllerId });

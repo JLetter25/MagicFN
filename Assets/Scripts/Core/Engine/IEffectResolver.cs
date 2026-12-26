@@ -185,7 +185,7 @@ namespace Commander.Core.Engine
 
         /// <summary>For "You have no maximum hand size for the rest of the game."</summary>
         void RemoveMaximumHandSize(int playerId);
-        void CreateEmblem(int playerId, CardDefinition emblem);
+        void CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn = false);
 
         /// <summary>Whether a player could cast a card now, in the middle of an effect.</summary>
         /// <param name="playerId">Who would cast it.</param>
@@ -277,6 +277,9 @@ namespace Commander.Core.Engine
 
         /// <summary>Unlocks one half of a Room. Nothing happens when it is unlocked already.</summary>
         void UnlockDoor(int cardId, int half);
+
+        /// <summary>Locks one half of a Room. Nothing happens when it is locked already.</summary>
+        void LockDoor(int cardId, int half);
 
         /// <summary>Puts the counters on it and makes it monstrous, unless it is already.</summary>
         void BecomeMonstrous(int cardId, int counters);

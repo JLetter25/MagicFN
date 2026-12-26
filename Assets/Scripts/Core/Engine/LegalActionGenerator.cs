@@ -257,7 +257,7 @@ namespace Commander.Core.Engine
             var player = state.GetPlayer(playerId);
             candidates.Add(new PassPriority(playerId));
             candidates.AddRange(GetCardPlays(state, player, tapsForMana: false));
-            candidates.AddRange(player.Battlefield.Concat(player.Hand.Where(c => c.Effective.ManaOptions.Any(o => o.Zone == ZoneType.Hand))).SelectMany(card =>
+            candidates.AddRange(player.Battlefield.Concat(player.Hand.Where(c => c.Effective.ManaOptions.Any(o => o.Zone == ZoneType.Hand))).Concat(player.CommandZone.Where(c => c.IsEmblem)).SelectMany(card =>
                 card.Effective.ManaOptions.Select((_, i) => new TapForMana(playerId, card.InstanceId, i))));
             candidates.AddRange(GetAbilities(state, player, tapsForMana: false));
         }

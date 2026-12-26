@@ -237,6 +237,9 @@ namespace Commander.Core.State
         /// <summary>For RollsDice: what each die showed, and how many sides it has.</summary>
         internal (IReadOnlyList<int> Results, int Sides)? Dice { get; set; }
 
+        /// <summary>For FinishesVoting: who voted for what.</summary>
+        internal IReadOnlyList<(int PlayerId, int Choice)> Votes { get; set; }
+
         /// <summary>For DrawsCard: the first card that the player draws in their own draw step.</summary>
         internal bool IsFirstInDrawStep { get; set; }
     }

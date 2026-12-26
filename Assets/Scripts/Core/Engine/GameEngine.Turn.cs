@@ -406,6 +406,7 @@ namespace Commander.Core.Engine
                     EndTemporaryRules((duration, controllerId, turn) => duration == Duration.EndOfTurn ||
                         (duration == Duration.UntilEndOfYourNextTurn && controllerId == active.PlayerId && turn < State.TurnNumber));
                     EndTemporaryCopies();
+                    foreach (var over in State.Emblems.Where(e => e.IsOnlyThisTurn).ToList()) RemoveCopy(over);
                     State.DelayedTriggers.RemoveAll(d => d.IsOnlyThisTurn);
                     break;
             }

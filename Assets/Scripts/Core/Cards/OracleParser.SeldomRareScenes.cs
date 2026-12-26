@@ -39,11 +39,55 @@ namespace Commander.Core.Cards
                 else if (p._scope.FreeCast != null) p._scope.FreeCast.GoesUnderLibrary = true;
                 else return null;
                 return new Nothing();
+            }),
+            new Rule("exile (?:that card|it) with an? (?<type>[a-z]+) counter on it instead of putting it into your graveyard as it resolves", (p, m) =>
+            {
+                var type = m.Groups["type"].Value.ToLowerInvariant();
+                return !p._scope.IsAboutCastSpell ? null : new Act(c => SeldomRare.EndDifferently(c, new SpellEnd { OnlyOwn = true, CounterType = type }));
+            }),
+            new Rule("you may exile (?:that spell|it) instead of putting it into its owner's graveyard as it resolves", (p, m) => !p._scope.IsAboutCastSpell ? null
+                : new Act(c => SeldomRare.EndDifferently(c, new SpellEnd { AskedPlayerId = c.ControllerId, With = c.Item.SourceSnapshot }))),
+            new Rule("lock or unlock a door of (?<cards>target .+)", (p, m) => p.On(m, rooms => new Script(c => SeldomRare.TurnKey(c, rooms)))),
+            new Rule("exile (?<n>#) cards? from the bottom of your library", (p, m) =>
+            {
+                var count = p.ParseNumber(m.Groups["n"].Value);
+                if (count == null) return null;
+                p._scope.Mention(CardSet.Selected);
+                p._scope.HasPile = true;
+                return new ExileTop(PlayerSet.You, count) { FromBottom = true };
+            }),
+            new Rule(@"you and each opponent who voted for a choice you voted for may scry (?<n>\d+)", (p, m) => new Script(c => SeldomRare.ScryWithAllies(c, int.Parse(m.Groups["n"].Value)))),
+            new Rule("(?<first>until your next turn, )?(?<cards>target .+?) becomes a copy of target (?<what>(?:[a-z]+ )*?card) in exile with an? (?<type>[a-z]+) counter on it(?<last> until your next turn)?", (p, m) =>
+            {
+                var (filter, type) = (p.ParsePileCards(m.Groups["what"].Value), m.Groups["type"].Value.ToLowerInvariant());
+                if (filter == null || m.Groups["first"].Success == m.Groups["last"].Success || !(p.ParseCards(m.Groups["cards"].Value) is CardSet cards)) return null;
+                var text = $"{m.Groups["what"].Value} in exile with {Wording.One(type + " counter")} on it";
+                p._scope.Targets.Add(new TargetSpec("target " + text, new CardFilter(text) { Where = (card, c) => !card.IsHidden && filter.Matches(card, c) && card.GetCounters(type) > 0 }, ZoneType.Exile));
+                return new BecomeCopy(cards, CardSet.Target(p._scope.Targets.Count - 1), null, false) { Lasts = Duration.UntilYourNextTurn };
             })
         };
 
         private static readonly Rule[] OddPassages =
         {
+            new Rule(@"You may copy it\. If you do, those spells gain (?<keyword>wither|deathtouch|lifelink|infect)\. You may choose new targets for the copy\.", (p, m) => !p._scope.IsAboutCastSpell ? null
+                : new Script(c => SeldomRare.CopyAndGive(c, Capitalize(m.Groups["keyword"].Value), those => Fixed(those, "those spells")))),
+            new Rule(@"Exile (?<cards>it|~) face down\. It becomes foretold\.", (p, m) => p.On(m, cards => new Act(c => SeldomRare.BecomeForetold(c, cards)))),
+            // Channel
+            new Rule(@"Until end of turn, any time you could activate a mana ability, you may pay (?<n>\d+) life\. If you do, add (?<mana>(?:\{[WUBRGC]\})+)\.", (p, m) =>
+            {
+                var may = CreateEmblemOf($"Pay {m.Groups["n"].Value} life: Add {m.Groups["mana"].Value}.", p._name);
+                return may == null ? null : new Act(c => c.Game.CreateEmblem(c.ControllerId, may, onlyThisTurn: true));
+            }),
+            new Rule(@"You may cast (?<what>target [^.]*?card from your graveyard) without paying its mana cost\. If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead\.", (p, m) =>
+                p.ParseCards(m.Groups["what"].Value) is CardSet cards ? new CastNow(cards) { ExilesWhich = o => o.Face.HasType("Instant") || o.Face.HasType("Sorcery") } : null),
+            new Rule(@"(?<first>Choose (?<n>two|three) target creatures\..+?)(?<add>After this main phase, there is an additional combat phase)\. Only the chosen creatures can attack during that combat phase\.", (p, m) =>
+            {
+                var index = p._scope.Targets.Count;
+                var (first, add) = (p.ParseEffect(m.Groups["first"].Value.Trim()), p.ParseSentence(m.Groups["add"].Value));
+                var count = WordIn(m, "n");
+                return first == null || add == null || p._scope.Targets.Count != index + count ? null
+                    : new Sequence(first, new Act(c => SeldomRare.AddCombatForChosen(c, add, TargetRange(index, count))));
+            }),
             new Rule(@"Choose target (?<what>[^.,]+?) you own\. If ~ was kicked, instead choose any number of target [^.,]+? you own\. Return each chosen [a-z]+ to your hand\. (?<when>At the beginning of [^,.]+), create an? (?<token>[^.]+? token)(?<with> with [^.]+?)? for each [a-z]+ returned to your hand this way\.", (p, m) =>
             {
                 var (noun, same) = (p.ParsePermanents(m.Groups["what"].Value + " you own"), p.ParsePermanents(m.Groups["what"].Value + " you own"));

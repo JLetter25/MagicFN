@@ -224,10 +224,16 @@ namespace Commander.Core.Engine
         /// <summary>For "When that mana is spent to cast a creature spell, scry 1." It happens once for each such mana.</summary>
         private void TriggerManaSpent(PlayerState player, CardInstance card, IEnumerable<ManaUnit> payment)
         {
-            foreach (var (spells, ability) in payment.Where(u => u.Restriction?.WhenSpent != null).Select(u => u.Restriction.WhenSpent.Value))
+            foreach (var unit in payment.Where(u => u.Restriction?.WhenSpent != null))
             {
-                if (spells?.Matches(card, new EffectContext(State, card, player.PlayerId)) == false) continue;
-                State.PendingTriggers.Add(new PendingTrigger(ability, card, player.PlayerId, new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = State.Stack.LastOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) }));
+                var (spells, ability) = unit.Restriction.WhenSpent.Value;
+                // It comes from the permanent that made the mana, which can have left since (603.7e).
+                var source = unit.From ?? card;
+                if (spells?.Matches(card, new EffectContext(State, source, player.PlayerId)) == false) continue;
+                var spent = new TriggerEvent(TriggerType.CastSpell) { Card = card, PlayerId = player.PlayerId, Item = State.Stack.LastOrDefault(i => i.Kind == StackItemKind.Spell && i.SourceCardId == card.InstanceId) };
+                var trigger = new PendingTrigger(ability, source, player.PlayerId, spent);
+                if (source.ZoneChangeCount != unit.FromZoneChanges && source.LastKnown?.ZoneChangeCount == unit.FromZoneChanges) trigger.SourceSnapshot = source.LastKnown;
+                State.PendingTriggers.Add(trigger);
             }
         }
 
@@ -872,7 +878,7 @@ namespace Commander.Core.Engine
 
         /// <summary>Every mana ability the player can use now. Permanents that do the same are listed once.</summary>
         private List<(CardInstance Card, ManaOption Option)> FindManaAbilities(PlayerState player) =>
-            player.Battlefield.SelectMany(c => c.Effective.ManaOptions.Select(o => (Card: c, Option: o)))
+            player.Battlefield.Concat(player.CommandZone.Where(c => c.IsEmblem)).SelectMany(c => c.Effective.ManaOptions.Select(o => (Card: c, Option: o)))
                 .Where(m => !m.Option.IsForAnother && ActionRules.GetManaError(State, player, m.Card, m.Option) == null)
                 .GroupBy(m => TapForMana.Describe(m.Card, m.Option)).Select(g => g.First()).ToList();
 
@@ -880,11 +886,19 @@ namespace Commander.Core.Engine
         private bool CouldPay(PlayerState player, ManaCost mana, List<(CardInstance Card, ManaOption Option)> abilities)
         {
             if (abilities.Count == 0) return false;
-            var available = player.Battlefield.Sum(card => card.Effective.ManaOptions.Where(o => ActionRules.GetManaError(State, player, card, o) == null)
-                .Select(o => o.Sacrifice == null
-                    ? o.Produces.Count * Math.Max(0, o.CountOf?.Evaluate(new EffectContext(State, card, player.PlayerId)) ?? 1)
-                    : ActionRules.GetSacrificesForMana(State, player, card, o).Max(s => ManaPlanner.GetMana(State, player, card, o, s).Count()))
-                .DefaultIfEmpty(0).Max());
+            // Some can be used as often as there is something to pay with.
+            bool IsUsedOnce(ManaOption o) => o.TapsSource || o.SacrificesSource || o.OnceFor != null;
+            int CountMana(CardInstance card, ManaOption o)
+            {
+                if (o.Sacrifice != null)
+                {
+                    var amounts = ActionRules.GetSacrificesForMana(State, player, card, o).Select(s => ManaPlanner.GetMana(State, player, card, o, s).Count()).DefaultIfEmpty(0);
+                    return IsUsedOnce(o) ? amounts.Max() : amounts.Sum();
+                }
+                return o.Produces.Count * Math.Max(0, o.CountOf?.Evaluate(new EffectContext(State, card, player.PlayerId)) ?? 1) * (o.LifeCost > 0 && !IsUsedOnce(o) ? player.Life / o.LifeCost : 1);
+            }
+            var available = abilities.Select(a => a.Card).Concat(player.Battlefield).Distinct().Sum(card =>
+                card.Effective.ManaOptions.Where(o => ActionRules.GetManaError(State, player, card, o) == null).Select(o => CountMana(card, o)).DefaultIfEmpty(0).Max());
             return player.ManaPool.Total + available >= mana.ManaValue;
         }
     }

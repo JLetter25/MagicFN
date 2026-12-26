@@ -559,7 +559,7 @@ namespace Commander.Core.Cards
             }),
             new Rule(@"(?<may>you may )?copy that spell\. The copy targets ~\.", (p, m) => !p._scope.IsAboutCastSpell ? null
                 : m.Groups["may"].Success ? (Effect)new OptionalMay("Copy that spell?", new Script(MiddleScripts.CopyForItself)) : new Script(MiddleScripts.CopyForItself)),
-            new Rule(@"(?<before>.+? )?Whenever that creature (?<event>deals combat damage(?: to a player)?|deals damage|is dealt damage|attacks|dies) this turn, (?<then>.+)", (p, m) =>
+            new Rule(@"(?<before>.+? )?When(?:ever)? that creature (?<event>deals combat damage(?: to a player)?|deals damage|is dealt damage|attacks|dies) this turn, (?<then>.+)", (p, m) =>
             {
                 var before = m.Groups["before"].Success ? p.ParseEffect(m.Groups["before"].Value.Trim()) : new Sequence();
                 if (before == null || !((p._scope.That ?? p._scope.It) is CardSet that)) return null;

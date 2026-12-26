@@ -79,6 +79,17 @@ namespace Commander.Core.Engine
             AnnounceDoor(card, half, isFull);
         }
 
+        /// <summary>That half has no name, cost or rules text any more. Nothing triggers for it (709.5g).</summary>
+        void IGameEffects.LockDoor(int cardId, int half)
+        {
+            var card = State.GetCard(cardId);
+            var isFull = card.CurrentFaceIndex == SpecialFace.RoomWithBothDoors;
+            if (card.Zone != ZoneType.Battlefield || !card.IsRoom || (!isFull && card.CurrentFaceIndex != half)) return;
+            WriteLog($"{State.GetPlayer(card.ControllerId).Name} locks {card.GetFace(half).Name}.");
+            card.CurrentFaceIndex = isFull ? 1 - half : SpecialFace.RoomWithoutDoors;
+            State.Touch();
+        }
+
         private void AnnounceDoor(CardInstance card, int half, bool isFull) =>
             Trigger(new TriggerEvent(TriggerType.UnlocksDoor) { Card = card, PlayerId = card.ControllerId, Door = card.GetFace(half).Name, IsFullyUnlocked = isFull });
 

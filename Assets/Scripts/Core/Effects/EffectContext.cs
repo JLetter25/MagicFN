@@ -25,6 +25,7 @@ namespace Commander.Core.Effects
             CastingOption = card.CastingOption;
             GiftedPlayerId = card.GiftedPlayerId;
             TimesPaid = card.TimesPaid;
+            TimesTurnedOver = card.TimesTurnedOver;
             WasCast = card.WasCast;
             EnchantedPlayerId = card.AttachedToPlayerId;
             CastFrom = card.CastFrom;
@@ -55,6 +56,7 @@ namespace Commander.Core.Effects
         internal string CastingOption { get; }
         internal int? GiftedPlayerId { get; }
         internal int TimesPaid { get; }
+        internal int TimesTurnedOver { get; }
         internal int NotedNumber { get; }
         internal (int CardId, int ZoneChanges)? NotedCard { get; }
         internal bool WasCast { get; }

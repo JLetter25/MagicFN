@@ -8,10 +8,106 @@ using Commander.Core.State;
 
 namespace Commander.Core.Effects
 {
+    /// <summary>"Choose two colors": the ten pairs, such as "White and Blue", which a permanent remembers like a chosen color.</summary>
+    internal static class ColorPair
+    {
+        private const string And = " and ";
+        private static readonly string[] Names = { "White", "Blue", "Black", "Red", "Green" };
+
+        public static IReadOnlyList<string> All { get; } = Names.SelectMany((one, i) => Names.Skip(i + 1).Select(two => one + And + two)).ToArray();
+
+        /// <returns>The two colors, or none when it is not such a pair.</returns>
+        public static IReadOnlyList<ManaType> Split(string pair) => pair == null || !All.Contains(pair) ? Array.Empty<ManaType>()
+            : pair.Split(new[] { And }, StringSplitOptions.None).Select(name => ManaCost.TryParseColor(name, out var color) ? color : ManaType.C).ToArray();
+    }
+
     /// <summary>What the last of the seldom played cards do. See OracleParser.SeldomRare.cs and OracleParser.SeldomRareScenes.cs.</summary>
     internal static class SeldomRare
     {
         private static CardSet These(IReadOnlyList<CardInstance> cards) => new CardSet("those cards", _ => cards);
+
+        /// <summary>For "choose two colors": how many of them the spell of the trigger has, or had when it left the stack.</summary>
+        public static int CountChosenColors(EffectContext c) => c.Trigger?.Card is CardInstance spell ? ColorPair.Split(c.ChosenType).Count(c.Remember(spell).Looks.Colors.Contains) : 0;
+
+        /// <summary>The spell of the trigger does not go to a graveyard. Only as it resolves, so not when it is countered.</summary>
+        public static void EndDifferently(EffectContext c, SpellEnd end)
+        {
+            if (!(c.Trigger?.Item is StackItem spell) || spell.Kind != StackItemKind.Spell || !c.State.Stack.Contains(spell)) return;
+            end.OnlyAsItResolves = true;
+            c.State.GetCard(spell.SourceCardId).Ends.Add(end);
+        }
+
+        /// <summary>"Lock or unlock a door of target Room you control."</summary>
+        public static IEnumerable<ChoiceRequest> TurnKey(EffectContext c, CardSet rooms)
+        {
+            foreach (var room in rooms.Find(c).Where(r => r.IsRoom).ToList())
+            {
+                bool IsOpen(int half) => room.CurrentFaceIndex == half || room.CurrentFaceIndex == SpecialFace.RoomWithBothDoors;
+                var ask = new ChoiceRequest(ChoiceType.Mode, c.ControllerId, $"{c.Source.Name}: which door do you lock or unlock?",
+                    Enumerable.Range(0, 2).OrderBy(i => IsOpen(i) ? 1 : 0).Select(i => new ChoiceOption((IsOpen(i) ? "Lock " : "Unlock ") + room.GetFace(i).Name, room.InstanceId, i)), room.InstanceId);
+                yield return ask;
+                if (IsOpen(ask.Value)) c.Game.LockDoor(room.InstanceId, ask.Value);
+                else c.Game.UnlockDoor(room.InstanceId, ask.Value);
+            }
+        }
+
+        /// <summary>"After this main phase, there is an additional combat phase. Only the chosen creatures can attack during that combat phase."</summary>
+        public static void AddCombatForChosen(EffectContext c, Effect add, CardSet chosen)
+        {
+            var those = chosen.Find(c).Select(o => (o.InstanceId, o.ZoneChangeCount)).ToList();
+            LastTextScripts.AddCombatOnlyFor(c, add, new CardFilter("the chosen creatures") { Where = (card, _) => those.Contains((card.InstanceId, card.ZoneChangeCount)) });
+        }
+
+        /// <summary>"You may copy it. If you do, those spells gain wither. You may choose new targets for the copy." A copy of the copy does not have it.</summary>
+        public static IEnumerable<ChoiceRequest> CopyAndGive(EffectContext c, string keyword, Func<IEnumerable<CardInstance>, CardFilter> only)
+        {
+            if (!(StackTargets.OfTrigger(c) is StackItem original)) yield break;
+            var ask = ChoiceRequest.YesOrNo(c.ControllerId, $"{c.Source.Name}: copy {original.Name}? Both gain {keyword.ToLowerInvariant()}.", original.SourceCardId, "Copy it", "Don't copy it");
+            yield return ask;
+            if (!ask.IsYes) yield break;
+            var before = c.State.Stack.ToList();
+            foreach (var request in new CopyOnStack(_ => original) { MayChooseTargets = true }.Run(c)) yield return request;
+            var copies = c.State.Stack.Except(before).ToList();
+            if (copies.Count == 0) yield break;
+            var those = copies.Append(original).Where(c.State.Stack.Contains).Select(o => c.State.GetCard(o.SourceCardId)).ToList();
+            c.Game.AddRule(c.Source, c.ControllerId, new StaticAbility($"Those spells have {keyword.ToLowerInvariant()}.")
+            {
+                Rule = new RuleChange(RuleType.DamageHasKeyword) { Player = Side.Any, Keyword = keyword, Cards = only(those) }
+            }, Duration.EndOfTurn);
+        }
+
+        /// <summary>"Exile it face down. It becomes foretold." Its owner may cast it on a later turn for a foretell cost of its own, if it has one (702.143d).</summary>
+        public static void BecomeForetold(EffectContext c, CardSet cards)
+        {
+            foreach (var card in cards.Find(c).ToList())
+            {
+                c.Game.ExileFaceDown(new[] { card.InstanceId }, card.OwnerId);
+                AllowForetoldCard(c, card, card.OwnerId, card.Face.Behavior.ForetellCost);
+            }
+        }
+
+        public static void AllowForetoldCard(EffectContext c, CardInstance card, int playerId, ManaCost cost)
+        {
+            if (cost == null || card.Zone != ZoneType.Exile) return;
+            c.Game.AllowPlaying(new PlayPermission
+            {
+                PlayerId = playerId, CardId = card.InstanceId, ZoneChanges = card.ZoneChangeCount, ForLands = false, Duration = Duration.Permanent, Name = "Foretell",
+                InsteadOfMana = cost, FirstTurn = c.State.TurnNumber + 1
+            });
+        }
+
+        /// <summary>For Model of Unity: whoever shares a vote with you may scry like you, in turn order.</summary>
+        public static IEnumerable<ChoiceRequest> ScryWithAllies(EffectContext c, int count)
+        {
+            var votes = c.Trigger?.Votes ?? Array.Empty<(int PlayerId, int Choice)>();
+            var mine = votes.Where(v => v.PlayerId == c.ControllerId).Select(v => v.Choice).ToList();
+            foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(p => !p.HasLost && (p.PlayerId == c.ControllerId || votes.Any(v => v.PlayerId == p.PlayerId && mine.Contains(v.Choice)))).ToList())
+            {
+                var ask = ChoiceRequest.YesOrNo(player.PlayerId, $"{c.Source.Name}: scry {count}?", c.Source.InstanceId, $"Scry {count}", "Don't scry");
+                yield return ask;
+                if (ask.IsYes) foreach (var request in new Scry(count) { Who = new PlayerSet(player.Name, _ => new[] { player }) }.Run(c)) yield return request;
+            }
+        }
 
         /// <summary>Tokens that were returned count as well, although they are gone at once. A commander that goes to the command zone instead does not.</summary>
         public static IEnumerable<ChoiceRequest> ReturnAndCount(EffectContext c, CardSet cards, Effect then)

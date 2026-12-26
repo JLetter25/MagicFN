@@ -300,6 +300,12 @@ namespace Commander.Core.Cards
         /// <summary>A card was milled. The player is whose library it was.</summary>
         Mills,
         Scries,
+
+        /// <summary>A player put cards on the bottom of their library while scrying. The amount is how many.</summary>
+        ScriesToBottom,
+
+        /// <summary>All votes of one vote are there. The event has them.</summary>
+        FinishesVoting,
         Surveils,
         Proliferates,
         Investigates,

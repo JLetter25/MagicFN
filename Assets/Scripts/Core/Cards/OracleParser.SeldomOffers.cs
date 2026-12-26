@@ -367,7 +367,7 @@ namespace Commander.Core.Cards
                 return new Script(c => SeldomOffer.Suppress(c, who));
             }),
             new Rule(@"Pay any amount of mana\. Look at the top that many cards of your library(?<then>.+)", (p, m) => p.ParseEffect("You may pay {X}. If you do, look at the top X cards of your library" + m.Groups["then"].Value)),
-            new Rule(@"You may pay \{1\} and exile it\. If you do, create (?<token>.+?)\. It gains ""When ~ deals combat damage to a player, sacrifice it and return the exiled card to the battlefield tapped\.""", (p, m) =>
+            new Rule(@"You may pay \{1\} and exile it\. If you do, create (?<token>.+?)\. It gains ""When (?:~|this token) deals combat damage to a player, sacrifice it and return the exiled card to the battlefield tapped\.""", (p, m) =>
                 p.ParseTokenDefinition(Regex.Replace(m.Groups["token"].Value, "^an? ", "", Options)) is Func<EffectContext, CardDefinition> token ? new Script(c => SeldomOffer.TurnIntoBat(c, token(c))) : null),
             new Rule(@"You may pay \{3\} and sacrifice it\. If you do, choose a land you control\. Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle\.", (p, m) => new Script(SeldomOffer.Scout)),
             new Rule(@"You may remove an? (?<type>[+-]1/[+-]1|[a-z]+) counter from each of two creatures you control\. If you do, (?<then>.+)", (p, m) =>

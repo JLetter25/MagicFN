@@ -368,6 +368,7 @@ namespace Commander.Core.Effects
                 context.Game.MoveCards(away, _isSurveil ? ZoneType.Graveyard : ZoneType.Library, toLibraryBottom: !_isSurveil);
                 context.Game.ArrangeLibraryTop(player.PlayerId, order);
                 if (cards.Count > 0) context.Game.Report(new TriggerEvent(_isSurveil ? TriggerType.Surveils : TriggerType.Scries) { PlayerId = player.PlayerId, Amount = cards.Count });
+                if (away.Count > 0 && !_isSurveil) context.Game.Report(new TriggerEvent(TriggerType.ScriesToBottom) { PlayerId = player.PlayerId, Amount = away.Count });
             }
         }
     }
@@ -450,11 +451,13 @@ namespace Commander.Core.Effects
             if (!types.All(Subtypes.IsCreatureType))
             {
                 // Colors and card types. The colors of the deck come first.
-                var isColor = types.All(t => ManaCost.TryParseColor(t, out _));
+                var isPair = types.All(t => ColorPair.Split(t).Count > 0);
+                var isColor = isPair || types.All(t => ManaCost.TryParseColor(t, out _));
+                var what = isPair ? "two colors" : isColor ? "a color" : types.Contains("Artifact") || types.Contains("Creature") ? "a card type" : "one";
                 var deck = state.GetPlayer(playerId).CommanderColorIdentity;
-                return new ChoiceRequest(isColor ? ChoiceType.Color : ChoiceType.CreatureType, playerId, $"{name}: choose {(isColor ? "a color" : types.Contains("Artifact") || types.Contains("Creature") ? "a card type" : "one")}.",
-                    types.OrderBy(t => isColor && ManaCost.TryParseColor(t, out var color) && deck.Contains(color.ToString()) ? 0 : 1)
-                        .Select(t => new ChoiceOption(t, value: ManaCost.TryParseColor(t, out var color) ? (int)color : 0)), card.InstanceId);
+                int CountInDeck(string type) => isPair ? ColorPair.Split(type).Count(c => deck.Contains(c.ToString())) : isColor && ManaCost.TryParseColor(type, out var color) && deck.Contains(color.ToString()) ? 1 : 0;
+                return new ChoiceRequest(isColor ? ChoiceType.Color : ChoiceType.CreatureType, playerId, $"{name}: choose {what}.",
+                    types.OrderByDescending(CountInDeck).Select(t => new ChoiceOption(t, value: ManaCost.TryParseColor(t, out var color) ? (int)color : 0)), card.InstanceId);
             }
 
             // All own cards count, wherever they are, so that the order says nothing about a hand or library.

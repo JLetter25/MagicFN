@@ -144,7 +144,7 @@ namespace Commander.Core.Effects
             foreach (var player in c.State.TurnOrderFrom(c.State.ActivePlayerId).Where(players.Contains).ToList())
             {
                 var payment = new Outcome();
-                foreach (var request in c.Game.Pay(player.PlayerId, findCost(player), $"{c.Source.Name}: {question}", c.Source, payment)) yield return request;
+                foreach (var request in c.Game.Pay(player.PlayerId, findCost(player), question, c.Source, payment)) yield return request;
                 if (!payment.IsSuccess || isDone) continue;
                 isDone = true;
                 foreach (var request in then.Run(c)) yield return request;
@@ -471,7 +471,7 @@ namespace Commander.Core.Effects
             c.Game.DealDamage(c.Source.InstanceId, target, damage);
             if (c.State.GetPlayer(who).HasLost) yield break;
             var payment = new Outcome();
-            foreach (var request in c.Game.Pay(who, cost, $"{c.Source.Name}: pay {cost.Mana} to copy it?", c.Source, payment)) yield return request;
+            foreach (var request in c.Game.Pay(who, cost, $"pay {cost.Mana} to copy it?", c.Source, payment)) yield return request;
             if (!payment.IsSuccess) yield break;
             foreach (var request in c.Game.CopyStackItem(c.Item, who, true)) yield return request;
         }
@@ -640,7 +640,7 @@ namespace Commander.Core.Effects
             var card = CardSet.Target(0).Find(c).FirstOrDefault();
             if (card == null) yield break;
             var payment = new Outcome();
-            foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Energy = card.ManaValue }, $"{c.Source.Name}: pay {card.ManaValue} energy to return {card.Name}?", c.Source, payment)) yield return request;
+            foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Energy = card.ManaValue }, $"pay {card.ManaValue} energy to return {card.Name}?", c.Source, payment)) yield return request;
             if (payment.IsSuccess) foreach (var request in c.Game.PutOntoBattlefield(card.InstanceId, c.ControllerId, false)) yield return request;
         }
 
@@ -753,7 +753,7 @@ namespace Commander.Core.Effects
         {
             var amount = life.Evaluate(c);
             var payment = new Outcome();
-            foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Life = amount }, $"{c.Source.Name}: pay {amount} life?", c.Source, payment)) yield return request;
+            foreach (var request in c.Game.Pay(c.ControllerId, new Cost { Life = amount }, $"pay {amount} life?", c.Source, payment)) yield return request;
             if (!payment.IsSuccess) yield break;
             c.LastAmount = amount;
             foreach (var request in then.Run(c)) yield return request;

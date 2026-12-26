@@ -261,6 +261,9 @@ namespace Commander.Core.Effects
         /// <summary>For "look at" before that, or null: whoever has seen a card may go on looking at it (406.3).</summary>
         internal PlayerSet KnownTo { get; set; }
 
+        /// <summary>For "from the bottom of your library" instead.</summary>
+        internal bool FromBottom { get; set; }
+
         public ExileTop(PlayerSet who, Amount count)
         {
             _who = who;
@@ -270,7 +273,7 @@ namespace Commander.Core.Effects
         protected override void Apply(EffectContext context)
         {
             var count = Math.Max(0, _count.Evaluate(context));
-            var cards = _who.Find(context).SelectMany(p => p.Library.Take(count)).Select(c => c.InstanceId).ToList();
+            var cards = _who.Find(context).SelectMany(p => FromBottom ? p.Library.Reverse().Take(count) : p.Library.Take(count)).Select(c => c.InstanceId).ToList();
             context.Selected.Clear();
             context.Pile = null;
             if (cards.Count == 0) return;

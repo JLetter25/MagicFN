@@ -130,6 +130,12 @@ namespace Commander.Core.State
         /// <summary>An emblem only has abilities. It stays in the command zone for the rest of the game.</summary>
         public bool IsEmblem { get; internal set; }
 
+        /// <summary>For something that a player may do "until end of turn, any time you could activate a mana ability": it lies there like an emblem, and is gone with the turn.</summary>
+        internal bool IsOnlyThisTurn { get; set; }
+
+        /// <summary>The permanents that its own abilities have put onto the battlefield, as they were then, for "the creature put onto the battlefield with ~".</summary>
+        internal List<(int CardId, int ZoneChanges)> HasPutOntoBattlefield { get; } = new List<(int CardId, int ZoneChanges)>();
+
         /// <summary>For the companion of a deck. It lies in the command zone until its player puts it into their hand.</summary>
         public bool IsCompanion { get; internal set; }
         internal GameState Game => _state;
@@ -188,6 +194,9 @@ namespace Commander.Core.State
 
         /// <summary>For Classes. Every other permanent stays at 1.</summary>
         public int ClassLevel { get; internal set; } = 1;
+
+        /// <summary>How often this permanent has transformed or converted since it entered (701.27g).</summary>
+        internal int TimesTurnedOver { get; set; }
 
         /// <summary>For echo: whether it came under its controller's control since their last turn began.</summary>
         internal bool IsNewThisTurn { get; set; }
@@ -614,6 +623,8 @@ namespace Commander.Core.State
             AwaitsCommandZoneChoice = false;
             SpellX = 0;
             ClassLevel = 1;
+            TimesTurnedOver = 0;
+            HasPutOntoBattlefield.Clear();
             IsHidden = false;
             HiddenFor = null;
             DrawnOnTurn = 0;

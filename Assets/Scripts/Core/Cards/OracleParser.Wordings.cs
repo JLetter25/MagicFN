@@ -16,7 +16,7 @@ namespace Commander.Core.Cards
     {
         // ---------------------------------------------------------------- Other words for the same thing
 
-        private static readonly Regex TokenWithQuote = new Regex(@"(?<create>\bcreates? [^.""]*?\btokens?)(?<with> with [a-z ,]+)?\. (?:It has|It gains|They have|Those tokens have|That token has) (?="")", Options);
+        private static readonly Regex TokenWithQuote = new Regex(@"(?<create>\bcreates? [^.""]*?\btokens?)(?<with> with [a-z ,]+)?\. (?:It has|They have|Those tokens have|That token has) (?="")", Options);
 
         /// <summary>Writes some rare wordings the way that most cards do.</summary>
         private static string Reword(string line)

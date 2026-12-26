@@ -60,12 +60,12 @@ namespace Commander.Core.Engine
 
         void IGameEffects.RemoveMaximumHandSize(int playerId) => State.GetPlayer(playerId).NoMaximumHandSizeSince = State.NextId++;
 
-        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem)
+        void IGameEffects.CreateEmblem(int playerId, CardDefinition emblem, bool onlyThisTurn)
         {
             var card = CreateCard(playerId, emblem, ZoneType.Command);
-            card.IsEmblem = true;
+            (card.IsEmblem, card.IsOnlyThisTurn) = (true, onlyThisTurn);
             State.Touch();
-            WriteLog($"{State.GetPlayer(playerId).Name} gets an emblem: {emblem.OracleText}");
+            WriteLog($"{State.GetPlayer(playerId).Name} {(onlyThisTurn ? "can use this until end of turn" : "gets an emblem")}: {emblem.OracleText}");
         }
 
         // ---------------------------------------------------------------- Casting while something resolves

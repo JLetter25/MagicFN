@@ -472,7 +472,7 @@ namespace Commander.Core.Engine
 
         private static string GetTapForManaError(GameState state, PlayerState player, TapForMana action)
         {
-            if (!state.TryGetCard(action.CardId, out var card) || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Hand) ||
+            if (!state.TryGetCard(action.CardId, out var card) || (card.Zone != ZoneType.Battlefield && card.Zone != ZoneType.Hand && !card.IsEmblem) ||
                 card.ControllerId != player.PlayerId)
             {
                 return "You do not control that permanent.";
@@ -491,7 +491,7 @@ namespace Commander.Core.Engine
         /// <param name="ignoresMana">True to leave out whether the mana that the ability itself costs is there.</param>
         public static string GetManaError(GameState state, PlayerState player, CardInstance card, ManaOption option, bool ignoresMana = false)
         {
-            if (card.Zone != option.Zone) return $"{card.Name} cannot be used for mana from there.";
+            if (card.Zone != option.Zone && !(card.IsEmblem && option.Zone == ZoneType.Battlefield)) return $"{card.Name} cannot be used for mana from there.";
             if (option.TapsSource)
             {
                 if (card.IsTapped) return $"{card.Name} is already tapped.";
@@ -509,7 +509,7 @@ namespace Commander.Core.Engine
             if (option.NeedsOwnLandColor && !CanLandsProduce(state, new[] { player }, option.Produces[0], land => option.OwnLands?.Matches(land, new EffectContext(state, card, player.PlayerId)) != false)) return "None of your lands could produce that mana.";
             if (option.Extra != null && Announcement.ForPayment(state, player, card, option.Extra).FindCostProblem() is string problem) return problem;
             if (!player.CanPayLife(option.LifeCost)) return "You do not have enough life.";
-            if (option.LifeCost > 0 && state.FindRules(RuleType.CannotPayWith).Any()) return "You cannot pay life now.";
+            if (option.LifeCost > 0 && !card.IsEmblem && state.FindRules(RuleType.CannotPayWith).Any()) return "You cannot pay life now.";
             if (option.SacrificesSource && IsBarredAsCost(state, card)) return $"{card.Name} can't be sacrificed for that.";
             if (option.Sacrifice != null && !GetSacrificesForMana(state, player, card, option).Any()) return "There is nothing you could sacrifice.";
             var context = new EffectContext(state, card, player.PlayerId);

@@ -252,6 +252,9 @@ namespace Commander.Core.Cards
         /// <summary>For "If this would be put into a graveyard from anywhere, shuffle it into its owner's library instead."</summary>
         public bool ShufflesInsteadOfGraveyard { get; internal set; }
 
+        /// <summary>For cards that become foretold in another way than from the hand. Null without foretell.</summary>
+        internal ManaCost ForetellCost { get; set; }
+
         /// <summary>For spells that ask how much {S} was spent on them.</summary>
         internal bool CountsSnowMana { get; set; }
 
@@ -416,6 +419,7 @@ namespace Commander.Core.Cards
                 EntersAsOneOf = EntersAsOneOf,
                 ChoosesTypeFrom = ChoosesTypeFrom,
                 ChoosesPlayer = ChoosesPlayer,
+                ForetellCost = ForetellCost,
                 Notes = Notes,
                 Strive = Strive, PaysLifeForTax = PaysLifeForTax, MinimumX = MinimumX,
                 Enchant = Enchant,

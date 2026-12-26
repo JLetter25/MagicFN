@@ -214,7 +214,7 @@ table seen at an angle and shared by all players, was replaced on request by one
 
 ## Where things stand (2026-12-26, check before relying on it)
 
-**`main` has everything that is finished.** Pull requests 1 to 93 are all in it, together with the work that was committed
+**`main` has everything that is finished.** Pull requests 1 to 94 are all in it, together with the work that was committed
 directly on the branch `claude/project-thread-4uni4w`. Start new work from `main`, and aim pull requests at `main`.
 
 - Version 0.4.0 has everything up to pull request 17: fewer pauses, help for new players, online play, the app for friends, choosing attacks, animations, many more
@@ -290,6 +290,9 @@ directly on the branch `claude/project-thread-4uni4w`. Start new work from `main
 - Pull request 93 builds more rules that `RULES.md` listed as missing or different: phasing (`PhasingTests`), who may look at hidden cards (`HiddenCardTests`), who chooses for a player who has left
   (`PlayersWhoLeftTests`, `ChoiceRequest.OrSomebodyElse`), battles without a protector, mana abilities that do more than add mana (`UnusualManaAbilityTests`, `ActivatedAbility.IsManaAbility`), draws that
   are not possible, and damage of attackers that share a blocker (`CombatDivision`). The new questions are sent as text, so `Protocol.Version` stays 11. Not compiled in Unity yet.
+- Pull request 94 tests popular cards that meet (`StapleInteractionTests`), and every ability, amount and condition of the 10,500 most played cards that no test and no watched game had used
+  before (`QuietPartTests`). A throwaway build that noted what was ever used found those. With them came 22 corrections, which `CHANGELOG.md` lists. It changes only `Core`, tests and
+  `Commander.Tools`, and guests are asked nothing of a new kind, so `Protocol.Version` stays 11. Not compiled in Unity yet.
 - Unity's NUnit is older than the one `dotnet test` uses. `Has.Count` on arrays, `Has.None.AnyOf`, `Has.Exactly(n).Items`, and `Does.Not.Contain` for anything but text do not work there. It also
   does not see an `int?` and an `int` inside a pair as equal, so compare with `.Value`, and give both sides of a pair the same types, also for null.
   Before a pull request with new tests, find such mistakes without Unity: `dotnet build DotNet/Commander.Tests -p:NUnitVersion=3.5.0` shows what does not compile there, also what .NET has and Unity does not, and
@@ -337,7 +340,7 @@ cannot run tests from the command line on a folder that the editor has open.
 | `Network` | Online games. `OnlinePlay` is what the screens use, `HostSession` and `GuestSession` the two sides, `TableSender`, `TableReceiver` and `RemoteTable` carry the table to a guest, and `TcpService` connects directly. No Unity code. |
 | `Relay` | `UnityRelay`, the connection over the internet. The only code that knows Unity's online packages. |
 | `Editor` | `AppBuilder`, which makes the apps for Mac and Windows. |
-| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 5,900 cards and `RealTwoFacedCards.cs` that of about 250 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
+| `Tests` | NUnit tests. `CardInteractionTests.cs` is for real cards that meet each other. `PracticeCardTests` plays the cards of the ready-made decks, and `SameGameTests` the same game on one computer and online. `TestGame.cs` and `TestCards.cs` are the helpers. `RealCards.cs` has the official text of about 6,400 cards and `RealTwoFacedCards.cs` that of about 300 with two faces, which all have to stay Full. `MechanicFamilyTests` plays real cards for about 45 mechanics. |
 
 How it fits together: screens show the engine's state and submit its legal actions. Rules belong in `Core`, not in a
 screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `UnityEngine`.
@@ -368,6 +371,9 @@ screen. `Core`, `Services`, `Network` and `Table3D/Model` must stay free of `Uni
   prevented, `IGameEffects.DoAtOnce` starts an effect, and from its first question on it waits until there is time for it.
 - **What a rule does later must not read `_scope`.** `_scope` says what "it" and "that creature" are while the text is read. By the time the game runs it means something
   else, so put what you need into a variable while reading. To find such mistakes, set `_scope` to null at the end of `Parse` for one run of the tests.
+- **Lasting effects change only permanents** (`ChangeUntilEot`), and colors of spells. What gives something to cards in a hand or a graveyard for a while adds a rule for exactly the cards that are
+  there now, as `OracleParser.GiveInGraveyard` does.
+- **Players must never read "~",** which stands for the card's name in the parser. `TestGame.CheckWords` makes every test look for it in questions, answers and the log.
 - "The chosen type" is only understood on a card that chooses a type itself: a creature type, a card type or a basic land type. On
   all others it may mean something else, so those lines stay unsupported. `CreatureTypeTests` checks this.
 - A face-down card must not reveal which card it is, to the table or in any button. `TableTests` checks this.

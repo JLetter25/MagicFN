@@ -36,6 +36,24 @@ Changes are first listed under Unreleased. To make a version:
 - **Nobody can choose to draw more cards than they can** (121.2b, 121.3), such as with Narset, Parter of Veils on the table.
 - **Attackers with trample that share a blocker have to give it lethal damage only together** (510.1e).
 - The game no longer hangs when somebody pays with thousands of mana, and no longer fails when a player's time runs out while they divide combat damage by hand.
+- **Often played cards together, and every part of a card that nothing had ever used:** 182 tests ask what judges are often asked about popular cards that meet, and play famous
+  combos. For another 335 tests, every ability, amount and condition of the 10,500 most played cards was checked for whether a test or a game had ever used it. That corrected:
+  - Reanimate, Phyrexian Delver, Death and Sister Hospitaller count the mana value that the card had in the graveyard, also when it could not enter. Cleric Class counts the toughness of the
+    creature that is on the battlefield.
+  - Laboratory Maniac, Jace, Wielder of Mysteries and Out of the Tombs work as well when the library runs out in the middle of a draw.
+  - Veil of Summer protects you from blue and from black spells that are already on the stack.
+  - Creatures that are cast from the graveyard with Underworld Breach, The Master of Keys or Jurassic Park have escaped (702.138c), so Uro and Kroxa stay.
+  - A card that was cast as an Adventure can be played from exile by whoever has cast it (716.3d), and only by them. That counts for lands with an Adventure, too.
+  - Harsh Mentor, Rings of Brighthearth and Locus of Enlightenment leave mana abilities alone.
+  - Echoes of Eternity also doubles the abilities of colorless spells, such as "when you cast this spell". With Gandalf the White, what leaves the battlefield counts twice and no longer
+    three times.
+  - How many targets there are is decided once (608.2b). Ureni, the Song Unending had none, and did nothing.
+  - "When you do, if ..." asks its condition for everything that follows (Earthbender Ascension, Ajani, Nacatl Avenger). Currency Converter no longer makes a Rogue for a land.
+  - Cards that Green Sun's Twilight and Empty the Laboratory put onto the battlefield enter as usual, with their counters, and tapped if they say so.
+  - "That player", "it" and "those cards" are the right ones for Dalek Drone, Brainstealer Dragon, Mirrorshell Crab, Sage of Hours, Beifong's Bounty Hunters and Polluted Cistern.
+  - Skrelv's Hive and Necrogen Rotpriest find creatures with toxic, Bothersome Quasit stops goaded creatures from blocking, and The Grim Captain's Locker gives escape to the cards in
+    your graveyard. All of that did nothing before.
+  - Questions, answers, emblems and the log name the card instead of "~".
 
 ## 0.16.0 - 2026-12-26
 

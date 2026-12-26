@@ -52,6 +52,13 @@ namespace Commander.Table3D
         /// <summary>Light, sparks, and a table that shakes. Without them cards and arrows still move.</summary>
         public bool ShowsEffects { get; set; } = true;
 
+        /// <summary>Your play mat and card back.</summary>
+        public StyleChoice Mat { get; set; }
+        public StyleChoice Back { get; set; }
+
+        /// <summary>Shows the pictures that other players have added themselves.</summary>
+        public bool ShowsOtherPictures { get; set; } = true;
+
         /// <summary>In pixels. 0 when none was chosen, see <see cref="FindSize"/>.</summary>
         public int Width { get; private set; }
         public int Height { get; private set; }
@@ -163,6 +170,9 @@ namespace Commander.Table3D
             text.Set("animation-speed", AnimationSpeed);
             text.Set("special-effects", ShowsEffects);
             text.Set("updates", UpdatesItself);
+            text.Set("mat", new[] { Mat.ToString() });
+            text.Set("back", new[] { Back.ToString() });
+            text.Set("other-pictures", ShowsOtherPictures);
             if (GetsBetas is bool getsBetas) text.Set("betas", getsBetas);
             text.Set("width", Width);
             text.Set("height", Height);
@@ -188,6 +198,9 @@ namespace Commander.Table3D
             settings.AnimationSpeed = text.Get("animation-speed", settings.AnimationSpeed);
             settings.ShowsEffects = text.Get("special-effects", settings.ShowsEffects);
             settings.UpdatesItself = text.Get("updates", settings.UpdatesItself);
+            settings.Mat = StyleChoice.Parse(StyleKind.Mat, text.GetLines("mat").FirstOrDefault());
+            settings.Back = StyleChoice.Parse(StyleKind.Back, text.GetLines("back").FirstOrDefault());
+            settings.ShowsOtherPictures = text.Get("other-pictures", settings.ShowsOtherPictures);
             var betas = text.Get("betas", -1);
             if (betas >= 0) settings.GetsBetas = betas > 0;
             settings.SetResolution(text.Get("width", 0), text.Get("height", 0));

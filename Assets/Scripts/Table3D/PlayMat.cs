@@ -13,6 +13,16 @@ namespace Commander.Table3D
         private const float LineWidth = 0.014f;
         private const float SeatLineWidth = 0.035f;
 
+        /// <summary>The dark rubber under a mat, which can be seen around it.</summary>
+        private const float EdgeWidth = 0.035f;
+        private const float MatCorner = 0.16f;
+        private static readonly Color EdgeColor = new Color(0.03f, 0.03f, 0.035f);
+
+        /// <summary>On a picture the places are darker and have thin tan lines, as on a printed mat.</summary>
+        private static readonly Color PrintedLineColor = new Color(0.85f, 0.78f, 0.58f, 0.20f);
+        private static readonly Color PrintedPlaceColor = new Color(0.01f, 0.015f, 0.03f, 0.42f);
+        private static readonly Color PrintedRowColor = new Color(0.01f, 0.015f, 0.03f, 0.30f);
+
         /// <summary>A picture is darkened, so that the cards stand out from it.</summary>
         private static readonly Color PictureColor = new Color(0.62f, 0.62f, 0.66f);
         private static readonly Color PlaceColor = new Color(0.01f, 0.02f, 0.05f, 0.30f);
@@ -42,7 +52,10 @@ namespace Commander.Table3D
         private readonly Mesh _placeMesh;
         private readonly GameObject _root;
         private readonly Transform _background;
+        private readonly Mesh _edgeMesh;
+        private readonly List<(GameObject Object, Mesh Mesh, Material Material)> _mats = new List<(GameObject, Mesh, Material)>();
         private List<Rect> _shown = new List<Rect>();
+        private List<Texture2D> _shownPictures = new List<Texture2D>();
 
         /// <param name="picture">The background, or null for a plain one.</param>
         public PlayMat(Transform parent, Texture2D picture)
@@ -56,9 +69,11 @@ namespace Commander.Table3D
             square.AddBox(new Rect(-0.5f, -0.5f, 1, 1), Vector2.zero, Color.white);
             _backgroundMesh = square.ToMesh();
             _backgroundMaterial = FlatShapes.CreateMaterial(picture == null ? Color.white : PictureColor, picture == null ? _ownBackground : picture);
-            _background = FlatShapes.CreateObject("Background", _root.transform, _backgroundMesh, _backgroundMaterial, -3).transform;
+            _background = FlatShapes.CreateObject("Background", _root.transform, _backgroundMesh, _backgroundMaterial, -5).transform;
             _placeMesh = new Mesh { hideFlags = HideFlags.DontSave };
             _placeMaterial = FlatShapes.CreateMaterial(Color.white);
+            _edgeMesh = new Mesh { hideFlags = HideFlags.DontSave };
+            FlatShapes.CreateObject("Edges", _root.transform, _edgeMesh, _placeMaterial, -4);
             FlatShapes.CreateObject("Places", _root.transform, _placeMesh, _placeMaterial, -2);
         }
 
@@ -86,40 +101,79 @@ namespace Commander.Table3D
             _background.localScale = new Vector3(size.x, 1, size.y);
         }
 
-        public void Show(IReadOnlyList<AreaPlacement> areas)
+        /// <param name="areas">The marked places.</param>
+        /// <param name="mats">Where the mats of the players lie.</param>
+        /// <param name="findPicture">What is on a player's mat, or null for one without a picture.</param>
+        public void Show(IReadOnlyList<AreaPlacement> areas, IReadOnlyList<MatPlacement> mats, Func<int, StylePicture?> findPicture)
         {
             var places = areas.Select(a => Rect.MinMaxRect(a.Left, a.Bottom, a.Right, a.Top)).ToList();
-            if (places.SequenceEqual(_shown)) return;
+            var pictures = mats.Select(m => findPicture(m.PlayerId)).ToList();
+            var textures = pictures.Select(p => p?.Texture).ToList();
+            if (places.SequenceEqual(_shown) && textures.SequenceEqual(_shownPictures)) return;
             _shown = places;
+            _shownPictures = textures;
+            ShowMats(mats, pictures);
+            var printed = new HashSet<int>(mats.Where((m, i) => pictures[i] != null).Select(m => m.PlayerId));
             var shapes = new FlatShapes();
             for (var i = 0; i < areas.Count; i++)
             {
+                var isPrinted = printed.Contains(areas[i].PlayerId);
                 switch (areas[i].Area)
                 {
                     case MatArea.Seat:
-                        shapes.AddBox(places[i], Vector2.one * Corner, SeatBottomColor, SeatTopColor);
+                        if (!isPrinted) shapes.AddBox(places[i], Vector2.one * Corner, SeatBottomColor, SeatTopColor);
                         // A line in the player's color tells whose place it is.
                         var line = new Rect(places[i].x + Corner, places[i].y, places[i].width - 2 * Corner, SeatLineWidth);
                         var color = PlayerColors[areas[i].PlayerId % PlayerColors.Length];
                         shapes.AddBox(line, Vector2.one * SeatLineWidth / 2, new Color(color.r, color.g, color.b, 0.35f));
                         break;
                     case MatArea.Creatures:
-                        AddOrnament(shapes, places[i].center);
+                        if (!isPrinted) AddOrnament(shapes, places[i].center);
                         break;
                     case MatArea.Lands:
                     case MatArea.Support:
-                        shapes.AddBox(places[i], Vector2.one * Corner, RowColor);
+                        shapes.AddBox(places[i], Vector2.one * Corner, isPrinted ? PrintedRowColor : RowColor);
+                        if (isPrinted) shapes.AddBorder(places[i], Corner, LineWidth, PrintedLineColor, PrintedLineColor);
                         break;
                     case MatArea.Hand:
                         break;
                     default:
                         // Piles are the places that stay when they are empty.
-                        shapes.AddBox(places[i], Vector2.one * Corner, PlaceColor);
-                        shapes.AddBorder(places[i], Corner, LineWidth, LineColor, LineColor);
+                        shapes.AddBox(places[i], Vector2.one * Corner, isPrinted ? PrintedPlaceColor : PlaceColor);
+                        shapes.AddBorder(places[i], Corner, LineWidth, isPrinted ? PrintedLineColor : LineColor, isPrinted ? PrintedLineColor : LineColor);
                         break;
                 }
             }
             shapes.WriteTo(_placeMesh);
+        }
+
+        private void ShowMats(IReadOnlyList<MatPlacement> mats, IReadOnlyList<StylePicture?> pictures)
+        {
+            var edges = new FlatShapes();
+            var count = 0;
+            for (var i = 0; i < mats.Count; i++)
+            {
+                if (!(pictures[i] is StylePicture picture)) continue;
+                if (_mats.Count == count)
+                {
+                    var (newMesh, newMaterial) = (new Mesh { hideFlags = HideFlags.DontSave }, FlatShapes.CreateMaterial(Color.white));
+                    _mats.Add((FlatShapes.CreateObject("Mat", _root.transform, newMesh, newMaterial, -3).gameObject, newMesh, newMaterial));
+                }
+                var (shape, mesh, material) = _mats[count++];
+                var area = Rect.MinMaxRect(mats[i].Left, mats[i].Bottom, mats[i].Right, mats[i].Top);
+                edges.AddBox(area, Vector2.one * MatCorner, EdgeColor);
+                area = Rect.MinMaxRect(area.xMin + EdgeWidth, area.yMin + EdgeWidth, area.xMax - EdgeWidth, area.yMax - EdgeWidth);
+                var part = MatShape.Fit((float)picture.Texture.width / picture.Texture.height, area.width / area.height, picture.Frame);
+                var printed = new FlatShapes { ImagePart = new Rect(part.X, part.Y, part.Width, part.Height) };
+                printed.AddBox(area, Vector2.one * (MatCorner - EdgeWidth), Color.white);
+                printed.WriteTo(mesh);
+                var shade = MatShape.FindShade(picture.Light);
+                material.color = new Color(shade, shade, shade).gamma; // Unity makes colors of a material linear again.
+                material.mainTexture = picture.Texture;
+                shape.SetActive(true);
+            }
+            for (var i = count; i < _mats.Count; i++) _mats[i].Object.SetActive(false);
+            edges.WriteTo(_edgeMesh);
         }
 
         /// <summary>Your side is mostly empty when a game begins, so something quiet is there to look at.</summary>
@@ -135,7 +189,7 @@ namespace Commander.Table3D
         public void Dispose()
         {
             if (_root != null) Object.Destroy(_root);
-            foreach (var item in new Object[] { _ownBackground, _backgroundMaterial, _placeMaterial, _backgroundMesh, _placeMesh })
+            foreach (var item in new Object[] { _ownBackground, _backgroundMaterial, _placeMaterial, _backgroundMesh, _placeMesh, _edgeMesh }.Concat(_mats.SelectMany(m => new Object[] { m.Mesh, m.Material })))
             {
                 if (item != null) Object.Destroy(item);
             }

@@ -20,6 +20,11 @@ Changes are first listed under Unreleased. To make a version:
 
 ## Unreleased
 
+- **Play mats and card backs.** Choose them under Mats & Backs, in the main menu, in the lobby and in the settings, also in the middle of a game.
+  - Six mats come with the game, one for each color and one for colorless decks, and seven card backs that were drawn for it. Until you choose, you get what fits your commander, and so do the bots.
+  - You can add your own pictures (JPEG or PNG). They are made smaller, and what a camera has noted in them, such as the place, is left out.
+  - Online, everybody sees everybody's mat and back, also their own pictures. A switch hides the pictures that others have added.
+- **Face-down cards show the back of their owner's deck** in place of a gray frame, with their power and toughness on it. Only you see the name of your own ones there, and pointing at one still shows you the card.
 - **You call heads or tails yourself, and everybody sees the coin.** Before, the game called for you and told the result only in the log.
   - The coin turns in the middle of the table, between the card that says so and the creature it is for, with who called what and whether the flip was won. The game waits until it can be read.
   - "Won" or "Lost" then appears on the creature, and as long as it matters, the creature says "next damage doubled" or "next damage prevented" (Impulsive Maneuvers). The side panel tells it, too.

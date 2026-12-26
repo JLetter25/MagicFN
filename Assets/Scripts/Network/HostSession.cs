@@ -37,6 +37,14 @@ namespace Commander.Network
         private float _untilLobby;
         private string _knownCode;
 
+        /// <summary>The own pictures of everybody. They go through this computer, because guests only know the host.</summary>
+        private readonly PictureShelf _shelf = new PictureShelf();
+        private PlayerStyle _style = PlayerStyle.Automatic;
+
+        /// <summary>The mats and backs of the people in the last game, by seat. They stay when somebody leaves.</summary>
+        private readonly Dictionary<int, PlayerStyle> _seatStyles = new Dictionary<int, PlayerStyle>();
+        private float _untilStyles;
+
         /// <summary>Lets a guest who comes back tell a new game from the one they know.</summary>
         private int _gameNumber = new Random().Next();
         private bool _isChanged;
@@ -53,6 +61,9 @@ namespace Commander.Network
             public PeerLine Line;
             public bool StopsEverywhere;
             public byte[] SentLobby;
+            public PlayerStyle Style = PlayerStyle.Automatic;
+            public PictureExchange Pictures;
+            public byte[] SentStyles;
             public DeckList NewDeck;
             public Task<IReadOnlyDictionary<string, CardDefinition>> Cards;
 
@@ -112,6 +123,9 @@ namespace Commander.Network
             var games = TableGame.CreateShared(seed, seats, paces, _setup.CreateOptions());
             Table = games[TableGame.You];
             _gameNumber++;
+            _seatStyles.Clear();
+            _seatStyles[TableGame.You] = _style;
+            foreach (var player in _players) _seatStyles[player.Seat] = player.Style;
             foreach (var player in _players)
             {
                 player.Game = games[player.Seat];
@@ -129,6 +143,7 @@ namespace Commander.Network
             started.Write(_gameNumber);
             player.Line.Send(started.ToMessage());
             player.Sender = new TableSender(player.Game, player.Seat);
+            TellAboutStyles(player);
         }
 
         /// <summary>Sends somebody away. In a running game a bot takes over.</summary>
@@ -168,6 +183,12 @@ namespace Commander.Network
                 if (player.Game.TakeNotice() is string text) SendNotice(player, text);
             }
             if (!IsGameRunning) TellAboutLobby(seconds);
+            _untilStyles -= seconds;
+            if (_untilStyles <= 0)
+            {
+                _untilStyles = LobbyInterval;
+                foreach (var player in _players.Where(p => p.Line != null)) TellAboutStyles(player);
+            }
 
             var now = Table == null ? ((int, int)?)null : (Table.Revision, Table.TimeChanges);
             var isChanged = _isChanged || now != _seen;
@@ -249,6 +270,9 @@ namespace Commander.Network
             welcome.Write(player.Name);
             player.Line.Send(welcome.ToMessage());
             player.SentLobby = null;
+            player.SentStyles = null;
+            player.Pictures = new PictureExchange(_shelf, () => new MessageWriter(HostMessage.AskPicture), () => new MessageWriter(HostMessage.PicturePart), player.Line.Send);
+            player.Pictures.Want(PictureExchange.FindOwn(new[] { player.Style }));
             _isChanged = true;
         }
 
@@ -346,6 +370,19 @@ namespace Commander.Network
                     break;
                 case GuestMessage.Act:
                     if (player.Game != null && player.Sender != null) Act(player, message);
+                    break;
+                case GuestMessage.Style:
+                    player.Style = PictureExchange.ReadStyle(message);
+                    if (player.Game != null) _seatStyles[player.Seat] = player.Style;
+                    CleanShelf();
+                    player.Pictures.Want(PictureExchange.FindOwn(new[] { player.Style }));
+                    _isChanged = true;
+                    break;
+                case GuestMessage.AskPicture:
+                    player.Pictures.Give(message);
+                    break;
+                case GuestMessage.PicturePart:
+                    if (player.Pictures.Take(message)) _isChanged = true;
                     break;
                 case GuestMessage.Leave:
                     Leave(player);
@@ -497,6 +534,48 @@ namespace Commander.Network
                 player.SentLobby = lobby;
                 player.Line.Send(lobby);
             }
+        }
+
+        // ---------------------------------------------------------------- Mats and card backs
+
+        /// <summary>What the host has chosen. It can change at any time.</summary>
+        public void SetStyle(PlayerStyle style)
+        {
+            _style = style;
+            if (Table != null) _seatStyles[TableGame.You] = style;
+            CleanShelf();
+            foreach (var kind in new[] { StyleKind.Mat, StyleKind.Back }) if (style.GetPicture(kind) is OwnPicture picture) _shelf.Add(picture);
+            _isChanged = true;
+        }
+
+        /// <summary>What the player at the table has chosen, or null for a bot.</summary>
+        public PlayerStyle GetStyle(int seat) => _seatStyles.TryGetValue(seat, out var style) ? _shelf.Complete(style.Mat, style.Back) : null;
+
+        private void CleanShelf() => _shelf.Keep(PictureExchange.FindOwn(_players.Select(p => p.Style).Concat(_seatStyles.Values).Append(_style)));
+
+        /// <summary>
+        /// Tells a guest what the others have chosen, whenever that is something new. Before their first game the places are those of the
+        /// lobby, so that the pictures are there when the game begins. A picture that is still on its way here is told about later.
+        /// </summary>
+        private void TellAboutStyles(Player player)
+        {
+            var isInGame = player.Game != null;
+            var count = isInGame ? player.Game.State.Players.Count : _setup.PlayerCount;
+            var seats = isInGame ? _seatStyles.ToList() : _players.Select(p => new KeyValuePair<int, PlayerStyle>(1 + _setup.Guests.ToList().IndexOf(p.Guest), p.Style))
+                .Append(new KeyValuePair<int, PlayerStyle>(TableGame.You, _style)).ToList();
+            var own = isInGame ? player.Seat : 1 + _setup.Guests.ToList().IndexOf(player.Guest);
+            var writer = new MessageWriter(HostMessage.Styles);
+            writer.WriteList(seats.Where(s => s.Key != own).OrderBy(s => s.Key).ToList(), seat =>
+            {
+                writer.Write((byte)TableSender.Renumber(seat.Key, own, count));
+                var style = _shelf.Complete(seat.Value.Mat, seat.Value.Back);
+                PictureExchange.WriteStyle(writer, new PlayerStyle(style.Mat.OwnHash != null && style.MatPicture == null ? default : style.Mat,
+                    style.Back.OwnHash != null && style.BackPicture == null ? default : style.Back));
+            });
+            var styles = writer.ToMessage();
+            if (player.SentStyles != null && player.SentStyles.SequenceEqual(styles)) return;
+            player.SentStyles = styles;
+            player.Line.Send(styles);
         }
 
         private static void Refuse(PeerLine line, string reason)

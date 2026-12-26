@@ -16,6 +16,7 @@ namespace Commander.Table3D
         internal TableCard(int seatId, ZoneType zone, int count, IReadOnlyList<int> cardIds)
         {
             SeatId = seatId;
+            OwnerId = seatId;
             Zone = zone;
             Count = count;
             CardIds = cardIds;
@@ -23,6 +24,21 @@ namespace Commander.Table3D
 
         public int SeatId { get; }
         public ZoneType Zone { get; }
+
+        /// <summary>Whose deck it is from, which decides what its back looks like.</summary>
+        public int OwnerId { get; internal set; }
+
+        /// <summary>
+        /// Lies face down on the battlefield or the stack. Everybody sees its back there, and whoever may know what it is can look at it.
+        /// </summary>
+        public bool IsTurned { get; internal set; }
+
+        /// <summary>The table shows its back, and not its picture.</summary>
+        public bool ShowsBack => !IsFaceUp || IsTurned;
+
+        /// <summary>What a card that shows its back really is, or nothing for whoever may not know it.</summary>
+        public string NameUnderBack => IsTurned && Name.EndsWith(FaceDownNote, StringComparison.Ordinal) ? Name.Substring(0, Name.Length - FaceDownNote.Length) : "";
+        private const string FaceDownNote = " (face down)";
 
         /// <summary>More than one for piles and for lands and the like that look the same.</summary>
         public int Count { get; private set; }
@@ -88,7 +104,7 @@ namespace Commander.Table3D
             return new TableCard(top.SeatId, top.Zone, hand.Count, hand.SelectMany(c => c.CardIds).ToList())
             {
                 Name = top.Name, TypeLine = top.TypeLine, Text = top.Text, ManaCost = top.ManaCost, Stats = top.Stats, Notes = top.Notes, Reasons = top.Reasons, StatsTrend = top.StatsTrend,
-                Colors = top.Colors, IsCommander = top.IsCommander, Definition = top.Definition, ImageIndex = top.ImageIndex, _isHand = true
+                Colors = top.Colors, IsCommander = top.IsCommander, Definition = top.Definition, ImageIndex = top.ImageIndex, OwnerId = top.OwnerId, _isHand = true
             };
         }
 
@@ -107,7 +123,9 @@ namespace Commander.Table3D
             var (picture, side) = card.Picture;
             return new TableCard(seatId, card.Zone, Math.Max(count, cards.Count), cards.Select(c => c.InstanceId).ToList())
             {
-                Name = isTurned ? $"{card.GetFace(0).Name} (face down)" : card.Name,
+                OwnerId = card.OwnerId,
+                IsTurned = isTurned && !state.IsGameOver,
+                Name = isTurned ? card.GetFace(0).Name + FaceDownNote : card.Name,
                 TypeLine = card.Face.TypeLine,
                 Text = isTurned ? $"{(card.Face.HasType("Land") ? "A Forest" : "A 2/2 creature")}{(state.IsGameOver ? "" : " for the others")}. Under it: {card.GetFace(0).OracleText}" : card.Face.OracleText,
                 ManaCost = card.Face.CostText,
@@ -128,6 +146,8 @@ namespace Commander.Table3D
         /// <summary>A face-down permanent or spell of somebody else. Only what everybody sees may be in here.</summary>
         private static TableCard FaceDownCreature(GameState state, int seatId, CardInstance card, int viewerId) => new TableCard(seatId, card.Zone, 1, new[] { card.InstanceId })
         {
+            OwnerId = card.OwnerId,
+            IsTurned = card.IsFaceDown,
             Name = card.Face.Name,
             TypeLine = card.Face.TypeLine,
             Text = card.Face.OracleText,
@@ -199,7 +219,7 @@ namespace Commander.Table3D
             if ((card.IsCreature && !card.IsToken) || card.IsPlaneswalker || card.IsBattle || FindHost(state, card) != null || state.Battlefield.Any(a => a.AttachedToId == card.InstanceId)) return "#" + card.InstanceId;
             var fights = (state.Combat?.Attackers ?? Enumerable.Empty<AttackingCreature>()).Where(a => a.CardId == card.InstanceId || a.BlockerIds.Contains(card.InstanceId))
                 .Select(a => a.CardId == card.InstanceId ? "by " + string.Join(" ", a.BlockerIds) : "on " + a.CardId);
-            return string.Join("|", new[] { card.Name, card.IsTapped.ToString(), card.Face.TypeLine, card.Face.OracleText, CardNotes.GetStats(card) }.Concat(card.Effective.Colors.Select(c => c.ToString()))
+            return string.Join("|", new[] { card.IsFaceDown ? "back " + card.OwnerId : "", card.Name, card.IsTapped.ToString(), card.Face.TypeLine, card.Face.OracleText, CardNotes.GetStats(card) }.Concat(card.Effective.Colors.Select(c => c.ToString()))
                 .Concat(card.Effective.Keywords).Concat(CardNotes.Get(state, card, viewerId)).Concat(CardReasons.Get(state, card, viewerId)).Concat(fights));
         }
 

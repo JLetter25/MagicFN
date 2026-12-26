@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Commander.Core.Engine;
 using Commander.Core.Models;
+using Commander.Table3D;
 
 namespace Commander.Network
 {
@@ -32,6 +37,11 @@ namespace Commander.Network
         private float _lostSeconds;
         private bool _wasWelcome;
         private DeckList _deck;
+        private readonly PictureShelf _shelf = new PictureShelf();
+        private PictureExchange _pictures;
+        private PlayerStyle _style = PlayerStyle.Automatic;
+        private Dictionary<int, PlayerStyle> _others = new Dictionary<int, PlayerStyle>();
+        private bool _showsPictures = true;
         private TableReceiver _receiver;
         private int? _gameNumber;
         private bool _isNewGame;
@@ -124,6 +134,59 @@ namespace Commander.Network
             var writer = new MessageWriter(GuestMessage.Stops);
             writer.Write(_stopsEverywhere);
             _line.Send(writer.ToMessage());
+        }
+
+        // ---------------------------------------------------------------- Mats and card backs
+
+        /// <summary>What you have chosen. It can change at any time.</summary>
+        public void SetStyle(PlayerStyle style)
+        {
+            _style = style;
+            KeepPictures();
+            foreach (var kind in new[] { StyleKind.Mat, StyleKind.Back }) if (style.GetPicture(kind) is OwnPicture picture) _shelf.Add(picture);
+            if (IsConnected) SendStyle();
+        }
+
+        /// <summary>Without this, the own pictures of others are not even fetched.</summary>
+        public bool ShowsPictures
+        {
+            get => _showsPictures;
+            set
+            {
+                if (_showsPictures == value) return;
+                _showsPictures = value;
+                _isChanged = true;
+                KeepPictures();
+                _pictures?.Want(FindWanted());
+            }
+        }
+
+        /// <summary>What a player at your table has chosen, or null for a bot. You are the first.</summary>
+        public PlayerStyle GetStyle(int player) => player == TableGame.You ? _style : _others.TryGetValue(player, out var style) ? _shelf.Complete(style.Mat, style.Back) : null;
+
+        private IEnumerable<(StyleKind, string)> FindWanted() => _showsPictures ? PictureExchange.FindOwn(_others.Values) : Enumerable.Empty<(StyleKind, string)>();
+
+        private void KeepPictures() => _shelf.Keep(FindWanted().Concat(PictureExchange.FindOwn(new[] { _style })));
+
+        private void SendStyle()
+        {
+            var writer = new MessageWriter(GuestMessage.Style);
+            PictureExchange.WriteStyle(writer, _style);
+            _line.Send(writer.ToMessage());
+        }
+
+        private void ReadStyles(MessageReader message)
+        {
+            var others = new Dictionary<int, PlayerStyle>();
+            foreach (var (player, style) in message.ReadList(() => (message.ReadByte(), PictureExchange.ReadStyle(message))))
+            {
+                if (player == TableGame.You || player >= GameEngine.MaximumPlayers) throw new InvalidDataException("There is no such player.");
+                others[player] = style;
+            }
+            _others = others;
+            KeepPictures();
+            _pictures?.Want(FindWanted());
+            _isChanged = true;
         }
 
         /// <summary>Lets time pass.</summary>
@@ -238,6 +301,18 @@ namespace Commander.Network
                     if (Table != null) Table.IsConnected = true;
                     SendDeck();
                     if (_stopsEverywhere) SendStops();
+                    _pictures = new PictureExchange(_shelf, () => new MessageWriter(GuestMessage.AskPicture), () => new MessageWriter(GuestMessage.PicturePart), bytes => _line?.Send(bytes));
+                    SendStyle();
+                    _pictures.Want(FindWanted());
+                    break;
+                case HostMessage.Styles:
+                    ReadStyles(message);
+                    break;
+                case HostMessage.AskPicture:
+                    _pictures?.Give(message);
+                    break;
+                case HostMessage.PicturePart:
+                    if (_pictures?.Take(message) == true) _isChanged = true;
                     break;
                 case HostMessage.Lobby:
                     Lobby = Lobby.Read(message);

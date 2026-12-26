@@ -81,6 +81,10 @@ namespace Commander.Table3D
             /// <summary>What its face looks like, for when it is not seen from the back.</summary>
             public Mesh Mesh;
             public Material Material;
+
+            /// <summary>What it looks like from there.</summary>
+            public Mesh BackMesh;
+            public Material BackMaterial;
             public bool IsLifted;
         }
 
@@ -124,18 +128,25 @@ namespace Commander.Table3D
         }
 
         /// <param name="cards">With the lowest one first.</param>
-        public void Show(IReadOnlyList<MovingCard> cards, CardImages images)
+        /// <param name="images">The pictures of the cards.</param>
+        /// <param name="findBack">The card back of a player, or null for one without a picture.</param>
+        public void Show(IReadOnlyList<MovingCard> cards, CardImages images, Func<int, Texture2D> findBack)
         {
             while (_cards.Count < cards.Count) _cards.Add(CreateCard());
             var used = new HashSet<Texture2D>();
+            var backs = new Dictionary<int, Texture2D>();
             for (var i = 0; i < _cards.Count; i++)
             {
                 if (i >= cards.Count) continue;
                 var (shown, card) = (_cards[i], cards[i].Card);
+                if (!backs.TryGetValue(card.OwnerId, out var back)) back = backs[card.OwnerId] = findBack(card.OwnerId);
+                if (back != null) used.Add(back);
+                shown.BackMaterial = back == null ? _backMaterial : GetImageMaterial(back);
+                shown.BackMesh = back == null ? _backMesh : _faceMesh;
                 var image = images.Get(card);
                 if (image != null) used.Add(image);
-                shown.Material = GetFaceMaterial(card, image);
-                shown.Mesh = !card.IsFaceUp ? _backMesh : image == null ? _plainMesh : _faceMesh;
+                shown.Material = card.ShowsBack ? shown.BackMaterial : image == null ? GetPlainMaterial(card) : GetImageMaterial(image);
+                shown.Mesh = card.ShowsBack ? shown.BackMesh : image == null ? _plainMesh : _faceMesh;
             }
             Place(cards);
             foreach (var old in _imageMaterials.Keys.Where(t => !used.Contains(t)).ToList())
@@ -180,7 +191,7 @@ namespace Commander.Table3D
                 }
                 // A card that turns over shows its back until it stands on its edge.
                 var isBack = lift.Flip > 0.5f;
-                var (mesh, material) = isBack ? (_backMesh, _backMaterial) : (shown.Mesh, shown.Material);
+                var (mesh, material) = isBack ? (shown.BackMesh, shown.BackMaterial) : (shown.Mesh, shown.Material);
                 if (shown.Shape.sharedMesh != mesh) shown.Shape.sharedMesh = mesh;
                 if (shown.Face.sharedMaterial != material) shown.Face.sharedMaterial = material;
             }
@@ -221,7 +232,7 @@ namespace Commander.Table3D
             var face = FlatShapes.CreateObject("Face", card.transform, _faceMesh, _backMaterial, order + 1);
             return new CardObject
             {
-                Card = card.transform, Face = face, Shape = face.GetComponent<MeshFilter>(), Mesh = _faceMesh, Material = _backMaterial,
+                Card = card.transform, Face = face, Shape = face.GetComponent<MeshFilter>(), Mesh = _faceMesh, Material = _backMaterial, BackMesh = _backMesh, BackMaterial = _backMaterial,
                 // It stays on the table when the card is lifted.
                 Shadow = FlatShapes.CreateObject("Shadow", _parent, _shadowMesh, _shadowMaterial, order)
             };
@@ -238,13 +249,11 @@ namespace Commander.Table3D
         private static void AddCircle(FlatShapes shapes, float radius, float tall, Color color) =>
             shapes.AddBox(Center(radius, radius * tall), new Vector2(radius, radius * tall), color);
 
-        private Material GetFaceMaterial(TableCard card, Texture2D image)
+        private Material GetImageMaterial(Texture2D image) =>
+            _imageMaterials.TryGetValue(image, out var known) ? known : _imageMaterials[image] = FlatShapes.CreateMaterial(Color.white, image);
+
+        private Material GetPlainMaterial(TableCard card)
         {
-            if (!card.IsFaceUp) return _backMaterial;
-            if (image != null)
-            {
-                return _imageMaterials.TryGetValue(image, out var known) ? known : _imageMaterials[image] = FlatShapes.CreateMaterial(Color.white, image);
-            }
             var color = card.Colors.Count == 0 ? ColorlessColor : card.Colors.Count > 1 ? MultiColor
                 : Colors.TryGetValue(card.Colors.First(), out var single) ? single : ColorlessColor;
             return _colorMaterials.TryGetValue(color, out var material) ? material : _colorMaterials[color] = FlatShapes.CreateMaterial(color);
